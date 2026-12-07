@@ -72,3 +72,24 @@ export function sessionReach(gate: Gate, isAuthenticated: boolean): SessionReach
   if (gate.kind !== 'signedIn') return { live: false, offline: false };
   return { live: !gate.offline && isAuthenticated, offline: gate.offline };
 }
+
+export interface ShellViewInput {
+  gate: Gate;
+  /** The navigator has been on screen before, in this run of the app. */
+  shownBefore: boolean;
+  /** The traveller asked to sign out, and the phone is being cleared. */
+  signingOut: boolean;
+}
+
+/**
+ * What the root shows: the loading screen, or the navigator. Before the gate first settles (a cold
+ * start) it is the loading screen. After that, the gate also passes through `loading` while an
+ * email link signs the traveller in, and the navigator must stay: the sign-in screen holds where
+ * the traveller is heading (an invite, a screen waiting for them), and a new navigator would open
+ * on Journeys. Signing out is the exception: the loading screen covers the wipe, and the app
+ * starts again from nothing.
+ */
+export function shellView(input: ShellViewInput): 'loading' | 'navigator' {
+  if (input.gate.kind !== 'loading') return 'navigator';
+  return input.shownBefore && !input.signingOut ? 'navigator' : 'loading';
+}

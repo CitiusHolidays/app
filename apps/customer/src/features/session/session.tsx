@@ -28,6 +28,8 @@ interface CustomerSession {
   live: boolean;
   /** Signed in without a connection (or a stalled server): screens show what was saved, and say so. */
   offline: boolean;
+  /** The traveller asked to sign out, and this phone is being cleared (the gate reads `loading`). */
+  signingOut: boolean;
   /** Ends the session here and on the server, and deletes everything saved on this phone. */
   signOut: () => Promise<void>;
   /** Deletes saved data and the local session after the account itself was deleted. */
@@ -155,7 +157,7 @@ export function CustomerSessionProvider({ children }: { children: ReactNode }) {
   }, [clearPhone, rejectedWithData]);
 
   return (
-    <SessionContext.Provider value={{ ...sessionReach(gate, isAuthenticated), forget: () => end(false), gate, online, signOut: () => end(true) }}>
+    <SessionContext.Provider value={{ ...sessionReach(gate, isAuthenticated), forget: () => end(false), gate, online, signingOut, signOut: () => end(true) }}>
       {children}
     </SessionContext.Provider>
   );

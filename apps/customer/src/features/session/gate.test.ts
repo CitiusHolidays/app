@@ -1,4 +1,4 @@
-import { type GateInput, resolveGate, sessionReach, sessionRejectedByServer } from './gate';
+import { type GateInput, resolveGate, sessionReach, sessionRejectedByServer, shellView } from './gate';
 
 const base: GateInput = {
   hasCachedSession: true,
@@ -87,5 +87,22 @@ describe('session rejection', () => {
     expect(sessionRejectedByServer({ data: null, error: { status: 401 }, isPending: false })).toBe(true);
     expect(sessionRejectedByServer({ data: null, error: new TypeError('Network'), isPending: false })).toBe(false);
     expect(sessionRejectedByServer({ data: {}, error: null, isPending: false })).toBe(false);
+  });
+});
+
+describe('shell view', () => {
+  const loading = { kind: 'loading' } as const;
+
+  it('shows the loading screen until the gate first settles', () => {
+    expect(shellView({ gate: loading, shownBefore: false, signingOut: false })).toBe('loading');
+    expect(shellView({ gate: { kind: 'signedOut' }, shownBefore: false, signingOut: false })).toBe('navigator');
+  });
+
+  it('keeps the navigator while an email link signs the traveller in', () => {
+    expect(shellView({ gate: loading, shownBefore: true, signingOut: false })).toBe('navigator');
+  });
+
+  it('covers signing out with the loading screen, so the app starts again from nothing', () => {
+    expect(shellView({ gate: loading, shownBefore: true, signingOut: true })).toBe('loading');
   });
 });
