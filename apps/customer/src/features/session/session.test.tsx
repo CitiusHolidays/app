@@ -1,4 +1,4 @@
-import { createMemoryStore, LiveStore } from '@citius/data';
+import { type AuthSessionState, createMemoryStore, LiveStore } from '@citius/data';
 import { act, render } from '@testing-library/react-native';
 
 import { AppStoreProvider } from '@/lib/app-store';
@@ -6,7 +6,7 @@ import { startAppStore } from '@/lib/app-store-boot';
 import { logEvent } from '@/lib/safe-log';
 import { BOOT_KEYS, LANGUAGE_KEY, PENDING_INVITE_KEY, TRIPS_KEY } from '@/lib/store-keys';
 
-import type { AuthSessionState, Gate } from './gate';
+import type { Gate } from './gate';
 import { CustomerSessionProvider, useCustomerSession } from './session';
 
 /** What the auth server and Convex have said so far; a test moves it along. */

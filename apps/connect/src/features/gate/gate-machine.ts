@@ -21,7 +21,7 @@ interface CookieRead {
  */
 type ServerCheck = 'unread' | 'required' | 'done';
 
-/** `stalled` once the server has kept the app waiting for SERVER_STALL_MS. */
+/** `stalled` once the server has kept the app waiting for SERVER_STALL_MS (`@citius/data`). */
 type ServerWait = 'idle' | 'waiting' | 'stalled';
 
 interface Shared {
@@ -44,9 +44,6 @@ export type GateEvent =
   | { type: 'retry' }
   | { type: 'signOutStarted' }
   | { type: 'signOutFinished' };
-
-/** How long the gate waits for the server before saying so (and before using the offline rules). */
-export const SERVER_STALL_MS = 8_000;
 
 export function initialGateMachine(isAuthenticated: boolean): GateMachine {
   return {

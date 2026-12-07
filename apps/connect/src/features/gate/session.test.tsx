@@ -1,12 +1,11 @@
 import { useNow } from '@citius/core/clock';
-import type { KeyValueStore } from '@citius/data';
+import { type KeyValueStore, SERVER_STALL_MS } from '@citius/data';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { Profiler, useEffect } from 'react';
 import { Text } from 'react-native';
 
 import { AppStoreProvider } from '@/lib/app-store';
 
-import { SERVER_STALL_MS } from './gate-machine';
 import { StaffSessionProvider, useStaffSession } from './session';
 
 const tmAccess = (staffId: string, roles = ['Tour Manager']) => ({
