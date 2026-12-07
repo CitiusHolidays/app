@@ -1,24 +1,3 @@
-export interface AuthSessionState {
-  data: unknown;
-  error: unknown;
-  isPending: boolean;
-}
-
-/**
- * True only when the server itself said there is no valid session: an empty answer, or 401/403.
- * A network failure, a timeout or a 5xx is not a rejection: the traveller keeps their saved trips.
- */
-export function sessionRejectedByServer(state: AuthSessionState) {
-  if (state.isPending || state.data) {
-    return false;
-  }
-  if (!state.error) {
-    return true;
-  }
-  const status = (state.error as { status?: unknown }).status;
-  return status === 401 || status === 403;
-}
-
 export type Gate = { kind: 'loading' } | { kind: 'signedOut' } | { kind: 'signedIn'; offline: boolean };
 
 export interface GateInput {

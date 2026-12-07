@@ -1,4 +1,4 @@
-import { type GateInput, resolveGate, sessionRejectedByServer, verificationStep, withinOfflineWindow } from './resolve-gate';
+import { type GateInput, resolveGate, verificationStep, withinOfflineWindow } from './resolve-gate';
 
 const NOW = Date.parse('2026-11-06T09:00:00+05:30');
 const staffAccess = {
@@ -133,21 +133,6 @@ describe('resolveGate', () => {
 
   it('does not open the offline trip pack for a cached record without the tour manager role', () => {
     expect(gate({ hasCachedSession: true, lastVerified: { ...verifiedTm, roles: ['Accounts'] } }).kind).toBe('notTourManager');
-  });
-});
-
-describe('sessionRejectedByServer', () => {
-  it('treats "no session" and 401/403 answers as a rejection', () => {
-    expect(sessionRejectedByServer({ data: null, error: null, isPending: false })).toBe(true);
-    expect(sessionRejectedByServer({ data: null, error: { status: 401 }, isPending: false })).toBe(true);
-    expect(sessionRejectedByServer({ data: null, error: { status: 403 }, isPending: false })).toBe(true);
-  });
-
-  it('does not treat a network failure, a server error or a pending check as a rejection', () => {
-    expect(sessionRejectedByServer({ data: null, error: new TypeError('Network request failed'), isPending: false })).toBe(false);
-    expect(sessionRejectedByServer({ data: null, error: { status: 502 }, isPending: false })).toBe(false);
-    expect(sessionRejectedByServer({ data: { session: { id: 's' } }, error: { status: 0 }, isPending: false })).toBe(false);
-    expect(sessionRejectedByServer({ data: null, error: null, isPending: true })).toBe(false);
   });
 });
 

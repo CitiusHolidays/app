@@ -1,4 +1,5 @@
 import { useNow } from '@citius/core/clock';
+import type { KeyValueStore, LiveStore } from '@citius/data';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { getFunctionName } from 'convex/server';
 import { Profiler, useEffect } from 'react';
@@ -7,8 +8,6 @@ import { AppState, Text } from 'react-native';
 import { batches, commandCenter, tourManagers, travellers } from '@/features/trip-pack/fixtures';
 import { buildTripPack } from '@/features/trip-pack/trip-pack';
 import { AppStoreProvider, useAppStore } from '@/lib/app-store';
-import type { KeyValueStore } from '@/lib/storage/kv';
-import type { LiveStore } from '@/lib/storage/live-store';
 
 import { TripsProvider, useTrips } from './trips-context';
 
@@ -73,7 +72,7 @@ const DURING_TRIP = Date.parse('2026-11-07T06:00:00.000Z');
 
 beforeEach(() => {
   jest.spyOn(Date, 'now').mockReturnValue(DURING_TRIP);
-  mockStore = jest.requireActual('@/lib/storage/memory-store').createMemoryStore();
+  mockStore = jest.requireActual('@citius/data').createMemoryStore();
   mockHold = null;
   mockTravellerPagesDone = true;
   mockTripPagesDone = true;

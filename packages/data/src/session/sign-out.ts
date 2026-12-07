@@ -1,12 +1,14 @@
-import { logEvent } from '@/lib/safe-log';
+import type { DataLog } from '../log';
 
 export interface SignOutDeps {
   /** Removes the session this device holds (SecureStore keys and the in-memory session). */
   clearSession: () => Promise<void>;
+  /** The app's `logEvent`: each failed step is reported there and the next step still runs. */
+  log: DataLog;
   /** Asks the server to end the session. Best effort: it may be offline or never answer. */
   revoke: () => Promise<unknown>;
   timeoutMs?: number;
-  /** Deletes cached verification, trip packs, headcounts, announcements, outbox and receipts. */
+  /** Deletes everything this phone keeps for the account (the store, and any files beside it). */
   wipeData: () => Promise<void>;
 }
 
@@ -37,16 +39,16 @@ export async function signOutDevice(deps: SignOutDeps) {
   try {
     await withTimeout(deps.revoke(), deps.timeoutMs ?? REVOKE_TIMEOUT_MS);
   } catch (error) {
-    logEvent('session.revoke-failed', error);
+    deps.log('session.revoke-failed', error);
   }
   try {
     await deps.clearSession();
   } catch (error) {
-    logEvent('session.clear-session-failed', error);
+    deps.log('session.clear-session-failed', error);
   }
   try {
     await deps.wipeData();
   } catch (error) {
-    logEvent('session.clear-failed', error);
+    deps.log('session.clear-failed', error);
   }
 }

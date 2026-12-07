@@ -1,3 +1,4 @@
+import type { KeyValueStore } from '@citius/data';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { getFunctionName } from 'convex/server';
 import { ConvexError } from 'convex/values';
@@ -5,7 +6,6 @@ import { useEffect } from 'react';
 import { Text } from 'react-native';
 
 import { AppStoreProvider } from '@/lib/app-store';
-import type { KeyValueStore } from '@/lib/storage/kv';
 
 import { FieldSyncProvider, useFieldSync } from './field-sync-context';
 import { enqueuePush, type FieldPush, fieldItemKey, fieldItemsPrefix, fieldOutboxKey, type SyncItem, syncKey } from './queue';
@@ -56,7 +56,7 @@ const storedRows = async () => (await mockStore.entries<SyncItem>(fieldItemsPref
 const pushedNames = () => mockMutation.mock.calls.map(([ref]) => getFunctionName(ref as Parameters<typeof getFunctionName>[0]));
 
 beforeEach(() => {
-  mockStore = jest.requireActual('@/lib/storage/memory-store').createMemoryStore();
+  mockStore = jest.requireActual('@citius/data').createMemoryStore();
   mockSession.online = true;
   mockSession.staffId = 'staff_1';
   mockMutation.mockReset();
