@@ -80,7 +80,11 @@ export type SyncSummary =
   | { at: number; ignored: number; kind: 'synced'; newerOnServer: boolean }
   | { keys: string[]; kind: 'problem'; problem: string };
 
+/** Where earlier versions kept the whole queue, as one array. Read until its items are moved to rows. */
 export const fieldOutboxKey = 'outbox:field';
+/** Each queued item is its own row under this prefix, so settling or replacing one writes only it. */
+export const fieldItemsPrefix = 'outbox:field:';
+export const fieldItemKey = (item: Pick<SyncItem, 'key' | 'staffId'>) => `${fieldItemsPrefix}${item.staffId}:${item.key}`;
 const KEEP_SYNCED_MS = 3 * 24 * 60 * 60 * 1000;
 const UNKNOWN_REFUSAL = 'The office did not accept this update. Refresh the trip, then try again.';
 
@@ -229,6 +233,33 @@ export function syncSummary(items: SyncItem[]): SyncSummary {
  */
 export function readSyncItems(stored: readonly StoredSyncItem[] | null | undefined): SyncItem[] {
   return (stored ?? []).map((item) => ('newerOnServer' in item ? fromLegacy(item) : item));
+}
+
+/**
+ * The queue as stored: one row per item, plus any items an earlier version kept in one array that
+ * have not been moved to rows yet (a row wins over the array's copy).
+ */
+export function storedQueue(legacy: readonly StoredSyncItem[] | null | undefined, rows: Iterable<StoredSyncItem>): SyncItem[] {
+  const fromRows = readSyncItems([...rows]);
+  const inRows = new Set(fromRows.map(fieldItemKey));
+  return [...readSyncItems(legacy).filter((item) => !inRows.has(fieldItemKey(item))), ...fromRows];
+}
+
+/**
+ * The row writes that turn the stored rows into `next`: only items that changed (a new object) are
+ * written, and rows whose item left the queue are removed. Unchanged items keep their identity
+ * through every queue function, so a change to one stop writes that stop's row alone.
+ */
+export function queueRowChanges(rows: ReadonlyMap<string, unknown>, next: readonly SyncItem[]) {
+  const set: [string, SyncItem][] = [];
+  const kept = new Set<string>();
+  for (const item of next) {
+    const key = fieldItemKey(item);
+    kept.add(key);
+    if (rows.get(key) !== item) set.push([key, item]);
+  }
+  const remove = [...rows.keys()].filter((key) => !kept.has(key));
+  return { remove, set };
 }
 
 function fromLegacy(item: LegacySyncItem): SyncItem {

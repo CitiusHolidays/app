@@ -8,7 +8,7 @@ import { AppStoreProvider } from '@/lib/app-store';
 import type { KeyValueStore } from '@/lib/storage/kv';
 
 import { FieldSyncProvider, useFieldSync } from './field-sync-context';
-import { enqueuePush, type FieldPush, fieldOutboxKey, type SyncItem } from './queue';
+import { enqueuePush, type FieldPush, fieldItemKey, fieldItemsPrefix, fieldOutboxKey, type SyncItem, syncKey } from './queue';
 
 let mockStore: KeyValueStore;
 const mockSession = { online: true, staffId: 'staff_1' };
@@ -50,6 +50,9 @@ async function renderApp() {
   );
 }
 
+/** The queue as the store holds it: one row per item. */
+const storedRows = async () => (await mockStore.entries<SyncItem>(fieldItemsPrefix)).map(([, item]) => item);
+
 const pushedNames = () => mockMutation.mock.calls.map(([ref]) => getFunctionName(ref as Parameters<typeof getFunctionName>[0]));
 
 beforeEach(() => {
@@ -70,7 +73,7 @@ describe('field sync provider', () => {
     await act(async () => handles.sync?.enqueue(stop(['t_1', 't_2'], 11)));
     expect(await screen.findByText('items:pending')).toBeOnTheScreen();
     expect(mockMutation).not.toHaveBeenCalled();
-    expect(await mockStore.getJSON<SyncItem[]>(fieldOutboxKey)).toHaveLength(1);
+    expect(await storedRows()).toHaveLength(1);
     await first.unmount();
 
     // The app is started again later, with a connection.
@@ -100,7 +103,7 @@ describe('field sync provider', () => {
     await renderApp();
     await screen.findByText('items:none');
     await act(async () => handles.sync?.enqueue(stop(['t_1'], 10)));
-    await waitFor(async () => expect((await mockStore.getJSON<SyncItem[]>(fieldOutboxKey))?.[0]).toMatchObject({ attempts: 1 }));
+    await waitFor(async () => expect((await storedRows())[0]).toMatchObject({ attempts: 1 }));
     expect(screen.getByText('items:pending')).toBeOnTheScreen();
   });
 
@@ -128,7 +131,9 @@ describe('field sync provider', () => {
     await renderApp();
     expect(await screen.findByText('items:synced')).toBeOnTheScreen();
     expect(mockMutation.mock.calls[0]?.[1]).toEqual(item.args);
-    expect((await mockStore.getJSON<SyncItem[]>(fieldOutboxKey))?.[0]).not.toHaveProperty('newerOnServer');
+    // Moved to its own row, in the current shape, and the old array is gone.
+    expect((await storedRows())[0]).not.toHaveProperty('newerOnServer');
+    expect(await mockStore.getJSON(fieldOutboxKey)).toBeNull();
   });
 
   it('sends a change made while the earlier state was in flight as soon as that push lands', async () => {
@@ -164,5 +169,21 @@ describe('field sync provider', () => {
     expect(await screen.findByText('items:synced')).toBeOnTheScreen();
     expect(mockMutation).toHaveBeenCalledTimes(1);
     expect(mockMutation.mock.calls[0]?.[1]).toMatchObject({ presentTravellerIds: ['t_1'] });
+  });
+
+  it("writes only the changed stop's row, not the whole queue", async () => {
+    mockSession.online = false;
+    await renderApp();
+    await screen.findByText('items:none');
+    const lunch = (present: string[], at: number): FieldPush => {
+      const push = stop(present, at);
+      return { ...push, args: { ...push.args, clientStopId: 'stop-2', label: 'Lunch' } } as FieldPush;
+    };
+    await act(async () => handles.sync?.enqueue(stop(['t_1'], 10)));
+    await act(async () => handles.sync?.enqueue(lunch(['t_1'], 11)));
+    const writes = jest.spyOn(mockStore, 'setJSON');
+    await act(async () => handles.sync?.enqueue(lunch(['t_1', 't_2'], 12)));
+    expect(writes.mock.calls.map(([name]) => name)).toEqual([fieldItemKey({ key: syncKey(lunch([], 0)), staffId: 'staff_1' })]);
+    expect(await storedRows()).toHaveLength(2);
   });
 });

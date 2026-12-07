@@ -77,3 +77,23 @@ export function useStoredValue<T>(key: string | null, initial: T) {
   );
   return [value, update, loaded] as const;
 }
+
+const NO_ROWS: ReadonlyMap<string, unknown> = new Map<string, unknown>();
+
+/**
+ * Every value stored under a key prefix, one row per item, read in one query and shared live
+ * between readers. Write a row with `live.set(key, value)` and remove one with `live.remove(key)`:
+ * a change touches only its own row. `loaded` is false until the first read.
+ */
+export function useStoredCollection<T>(prefix: string | null) {
+  const { live } = useAppStore();
+  const subscribe = useCallback(
+    (listener: () => void) => (prefix ? live.subscribeCollection(prefix, listener) : () => undefined),
+    [live, prefix]
+  );
+  const snapshot = useSyncExternalStore(subscribe, () => (prefix ? live.collectionSnapshot(prefix) : undefined));
+  useEffect(() => {
+    if (prefix) live.ensureCollectionLoaded(prefix);
+  }, [live, prefix]);
+  return [(snapshot ?? NO_ROWS) as ReadonlyMap<string, T>, snapshot !== undefined] as const;
+}
