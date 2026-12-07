@@ -1,0 +1,168 @@
+import type { TripSummary } from '@citius/backend/customer';
+import { perfMark } from '@citius/core/perf';
+import { PageTitle, PressableScale, space, Spacer, TAB_BAR_CLEARANCE, Text, useAppTheme } from '@citius/ui';
+import { FlashList } from '@shopify/flash-list';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useMemo } from 'react';
+import { Platform, RefreshControl, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { DestinationCover } from '@/components/destination-cover';
+import { GlassChip, RoundChevron, TimingPill, TripProgress } from '@/components/photo-chrome';
+import { partyChips, tripTimingText } from '@/features/trips/card-text';
+import { datesAndNights } from '@/features/trips/labels';
+import { useI18n } from '@/i18n/i18n';
+
+import type { JourneysLayoutProps } from './layout-props';
+import { type CardOpen, useCardOpen } from './photo-card';
+import { JourneyRail } from './rail';
+import { journeyRails } from './rails';
+import { cardSizes } from './sizes';
+import { CoverSkeleton } from './skeletons';
+import { setPhotoUnderStatusBar } from './status-bar';
+
+function markLeadCoverSharp() {
+  perfMark('customer', 'lead-cover-sharp');
+}
+
+/**
+ * The lead trip as the screen's cover (board pick 09 brought to the list): its photo edge to edge
+ * under the status bar, the screen's date and title over the top of it, and the trip's timing,
+ * name, dates, group and the traveller's own facts on the darkened foot. The whole cover opens
+ * the trip, and grows into it.
+ */
+function LeadCover({ height, kicker, now, onOpen, onPressIn, title, trip }: { height: number; kicker: string; now: number; onOpen: (open: CardOpen) => void; onPressIn: (trip: TripSummary) => void; title: string; trip: TripSummary }) {
+  const theme = useAppTheme();
+  const insets = useSafeAreaInsets();
+  const i18n = useI18n();
+  const { width } = useWindowDimensions();
+  const { frame, hide, open, pixelWidth } = useCardOpen(trip, width, onOpen);
+  const { live, stage, text } = tripTimingText(i18n, trip, now);
+  const chips = partyChips(i18n, trip);
+  return (
+    <View>
+      <PressableScale
+        accessibilityLabel={[trip.destination, datesAndNights(i18n, trip), text, trip.groupName].join(', ')}
+        accessibilityRole="button"
+        onPress={open}
+        onPressIn={() => onPressIn(trip)}
+      >
+        <Animated.View style={hide}>
+          <View collapsable={false} ref={frame} style={[styles.cover, { backgroundColor: theme.color.photoBase, height }]}>
+            <DestinationCover onSharp={markLeadCoverSharp} photo={trip.cover} pixelWidth={pixelWidth} priority="high" scrim="top" />
+            <View style={[styles.coverBody, { paddingBottom: space.xxl, paddingHorizontal: theme.frame, paddingTop: insets.top + space.md }]}>
+              <View accessible accessibilityRole="header" style={{ gap: space.xs + 2 }}>
+                <Text numberOfLines={1} style={{ color: theme.color.onPhotoMuted }} variant="mono">
+                  {kicker}
+                </Text>
+                <Text tone="onDark" variant="display">
+                  {title}
+                </Text>
+              </View>
+              <View style={{ gap: space.sm }}>
+                <View style={styles.footTop}>
+                  <TimingPill live={live} text={text} />
+                  <RoundChevron />
+                </View>
+                <Text numberOfLines={2} tone="onDark" variant="poster">
+                  {trip.destination}
+                </Text>
+                <Text numberOfLines={1} style={{ color: theme.color.onPhotoMuted }} variant="mono">
+                  {datesAndNights(i18n, trip)}
+                </Text>
+                <Text numberOfLines={1} style={{ color: theme.color.onPhotoMuted }} variant="secondary">
+                  {trip.groupName}
+                </Text>
+                <TripProgress timing={stage.timing} />
+                {chips.length ? (
+                  <View style={styles.chips}>
+                    {chips.map((chip) => (
+                      <GlassChip key={chip} label={chip} />
+                    ))}
+                  </View>
+                ) : null}
+              </View>
+            </View>
+          </View>
+        </Animated.View>
+      </PressableScale>
+      {/* The cover's foot tucks under a paper lip, as the trip's sheet does over its hero. */}
+      <View style={[{ backgroundColor: theme.color.ground, borderTopLeftRadius: theme.radius.hero, borderTopRightRadius: theme.radius.hero, height: theme.radius.hero, marginTop: -theme.radius.hero }]} />
+    </View>
+  );
+}
+
+/**
+ * Journeys C, the cover: the lead trip full-bleed at the top, then the other trips as rails of
+ * peek cards, and the pass. Without a lead trip (none yet, or nothing saved) the title sits on
+ * paper as in the other layouts. The status bar is light while the photo is under it.
+ */
+export function JourneysCover({ footer, kicker, loading, onOpen, onPressIn, refresh, rows, status, title, today }: JourneysLayoutProps) {
+  const theme = useAppTheme();
+  const insets = useSafeAreaInsets();
+  const { t } = useI18n();
+  const { height, width } = useWindowDimensions();
+  const sizes = cardSizes(width - theme.frame * 2, height);
+  const lead = useMemo(() => {
+    const row = rows.find((item) => item.kind === 'lead');
+    return row && row.kind === 'lead' ? row.trip : null;
+  }, [rows]);
+  const rails = useMemo(() => journeyRails(rows, true), [rows]);
+  const photoTop = Boolean(lead) || loading;
+  // The cover's edge, where the paper takes over under the status bar.
+  const edge = sizes.cover - insets.top - theme.radius.hero;
+  useFocusEffect(
+    useCallback(() => {
+      setPhotoUnderStatusBar(photoTop);
+      return () => setPhotoUnderStatusBar(false);
+    }, [photoTop])
+  );
+  return (
+    <FlashList
+      ListFooterComponent={
+        <>
+          {footer ? <View style={{ paddingHorizontal: theme.frame, paddingTop: space.sm }}>{footer}</View> : null}
+          <Spacer height={insets.bottom + TAB_BAR_CLEARANCE} />
+        </>
+      }
+      ListHeaderComponent={
+        <>
+          {lead ? (
+            <LeadCover height={sizes.cover} kicker={kicker} now={today} onOpen={onOpen} onPressIn={onPressIn} title={title} trip={lead} />
+          ) : loading ? (
+            <CoverSkeleton height={sizes.cover} label={t('common.loading')} />
+          ) : (
+            <View style={{ paddingHorizontal: theme.frame }}>
+              <Spacer height={insets.top + space.md} />
+              <PageTitle kicker={kicker} title={title} />
+            </View>
+          )}
+          <View style={{ gap: space.lg + 4, marginTop: lead ? -space.sm : space.lg, paddingBottom: space.lg, paddingHorizontal: theme.frame }}>{status}</View>
+        </>
+      }
+      contentInsetAdjustmentBehavior="never"
+      data={rails}
+      keyExtractor={(rail) => rail.key}
+      onScroll={(event) => setPhotoUnderStatusBar(photoTop && event.nativeEvent.contentOffset.y < edge)}
+      refreshControl={
+        <RefreshControl
+          onRefresh={refresh.onRefresh}
+          progressViewOffset={Platform.OS === 'android' ? insets.top : undefined}
+          refreshing={refresh.refreshing}
+          tintColor={photoTop ? theme.color.onGlass : theme.color.muted}
+        />
+      }
+      renderItem={({ item }) => <JourneyRail now={today} onOpen={onOpen} onPressIn={onPressIn} rail={item} />}
+      scrollEventThrottle={64}
+      style={{ backgroundColor: theme.color.ground }}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingTop: space.xs },
+  cover: { overflow: 'hidden' },
+  coverBody: { flex: 1, justifyContent: 'space-between' },
+  footTop: { alignItems: 'flex-end', flexDirection: 'row', justifyContent: 'space-between' },
+});

@@ -5,13 +5,21 @@ import { customerTheme, ThemeProvider } from '@citius/ui';
 import Journeys from '@/app/(tabs)/index';
 import Updates from '@/app/(tabs)/updates';
 
-import { AnnouncementRows, JourneysSkeleton } from './skeletons';
+import { CoverSkeleton, RailsSkeleton, StackSkeleton } from './journeys/skeletons';
+import { AnnouncementRows } from './skeletons';
 
 jest.mock('expo-image', () => {
   const { View } = jest.requireActual('react-native');
   return { Image: (props: object) => <View {...props} /> };
 });
-jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
+jest.mock('expo-router', () => ({ router: { push: jest.fn() }, useFocusEffect: jest.fn() }));
+jest.mock('@/lib/app-store', () => ({ useStoredValue: (_key: string, initial: unknown) => [initial, jest.fn(), true] }));
+let mockJourneys = 'C';
+jest.mock('@/specimens/use-specimen', () => ({
+  ...jest.requireActual('@/specimens/use-specimen'),
+  useSeed: () => 'off',
+  useVariants: () => ({ ...jest.requireActual('@/specimens/variants').RECOMMENDED, journeys: mockJourneys }),
+}));
 jest.mock('@/lib/env', () => ({ WEBSITE_URL: 'https://www.citiusholidays.com' }));
 jest.mock('@/components/destination-cover', () => ({ DestinationCover: () => null }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
@@ -55,7 +63,8 @@ describe('loading placeholders', () => {
     expect(screen.getByText(/isn't saved on this phone yet/)).toBeOnTheScreen();
   });
 
-  it('Journeys shows its placeholder while trips load, not an empty screen', async () => {
+  it.each(['A', 'B', 'C'])('Journeys %s shows its placeholder while trips load, not an empty screen', async (layout) => {
+    mockJourneys = layout;
     await withTheme(<Journeys />);
     const placeholder = screen.getByLabelText('Loading');
     expect(placeholder).toBeOnTheScreen();
@@ -69,8 +78,12 @@ describe('loading placeholders', () => {
     expect(hiddenByAncestor(placeholder)).toBe(false);
   });
 
-  it('reads as one loading element, not a pile of empty lines', async () => {
-    await withTheme(<JourneysSkeleton label="Loading" />);
+  it.each([
+    ['stack', <StackSkeleton key="a" label="Loading" />],
+    ['rails', <RailsSkeleton key="b" label="Loading" />],
+    ['cover', <CoverSkeleton height={600} key="c" label="Loading" />],
+  ])('the %s placeholder reads as one loading element, not a pile of empty lines', async (_name, element) => {
+    await withTheme(element);
     expect(screen.getAllByLabelText('Loading')).toHaveLength(1);
     // The sizing lines inside the bars are hidden from screen readers.
     expect(screen.queryAllByText(' ')).toHaveLength(0);

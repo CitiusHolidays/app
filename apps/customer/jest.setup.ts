@@ -14,8 +14,15 @@ jest.mock('react-native-reanimated', () => {
     FadeIn: chain,
     FadeInDown: chain,
     FadeInRight: chain,
+    FadeInUp: chain,
     FadeOut: chain,
+    FadeOutUp: chain,
     LayoutAnimationConfig: ({ children }: { children: unknown }) => children,
+    makeMutable: (initial: unknown) => {
+      let value = initial;
+      return { get: () => value, set: (next: unknown) => (value = next) };
+    },
+    useAnimatedReaction: () => undefined,
     useAnimatedScrollHandler: () => () => undefined,
     useAnimatedStyle: (style: () => object) => style(),
     useReducedMotion: () => false,

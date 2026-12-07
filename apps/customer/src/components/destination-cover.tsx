@@ -29,6 +29,17 @@ function Poster() {
 }
 
 /**
+ * The darkening that lets white type read on any photo. bottom: type low on a card. full: type
+ * over the whole photo. top: type at the top and the foot (the poster hero).
+ */
+export function CoverScrim({ kind }: { kind: 'bottom' | 'full' | 'top' }) {
+  const theme = useAppTheme();
+  const { scrimClear: clear, scrimFaint: faint, scrimFoot: foot, scrimSoft: soft, scrimTop: top } = theme.color;
+  const colours = { bottom: [soft, clear, foot], full: [top, faint, foot], top: [top, clear, foot] }[kind] as [string, string, string];
+  return <LinearGradient colors={colours} locations={kind === 'top' ? [0, 0.42, 1] : [0, 0.38, 1]} pointerEvents="none" style={StyleSheet.absoluteFill} />;
+}
+
+/**
  * A sharp photo that would not load while the phone was online: which photo, and what to try
  * next (the original file, then only the preview). It belongs to that photo, so a cover that
  * moves on to another trip starts sharp again, and it is forgotten when the phone comes back
@@ -97,13 +108,6 @@ export function DestinationCover({
   const width = pixelWidth ? photoWidth(pixelWidth) : layoutWidth ? photoWidth(Math.ceil(layoutWidth * PixelRatio.get())) : null;
   const { failed, source } = useSharpSource(photo, width);
   const hold = photo && holdPixelWidth && photoWidth(holdPixelWidth) !== width ? coverUri(photo.path, photoWidth(holdPixelWidth)) : null;
-  const { scrimClear: clear, scrimFoot: foot, scrimTop: top } = theme.color;
-  const scrimColours = {
-    bottom: [theme.color.scrimSoft, clear, foot],
-    full: [top, theme.color.scrimFaint, foot],
-    none: null,
-    top: [top, clear, foot],
-  }[scrim];
   return (
     <View
       importantForAccessibility="no-hide-descendants"
@@ -142,9 +146,7 @@ export function DestinationCover({
           transition={reduced ? 0 : 350}
         />
       ) : null}
-      {scrimColours ? (
-        <LinearGradient colors={scrimColours as [string, string, string]} locations={scrim === 'top' ? [0, 0.42, 1] : [0, 0.38, 1]} style={StyleSheet.absoluteFill} />
-      ) : null}
+      {scrim === 'none' ? null : <CoverScrim kind={scrim} />}
     </View>
   );
 }

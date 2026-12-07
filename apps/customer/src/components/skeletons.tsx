@@ -24,53 +24,6 @@ import { DESTINATION_TYPE } from '@/components/destination-type';
  * breathe slowly while a 3G answer is on its way.
  */
 
-/** A trip photo card while it loads: the pill, group line, destination, dates and the people row. */
-function TripCardSkeleton({ lead }: { lead?: boolean }) {
-  const theme = useAppTheme();
-  return (
-    <View
-      style={{
-        backgroundColor: theme.color.dark,
-        borderRadius: theme.radius.hero,
-        height: lead ? 460 : 300,
-        justifyContent: 'space-between',
-        padding: lead ? space.xl : space.lg + 4,
-      }}
-    >
-      <Pill dark width={120} />
-      <View style={{ gap: space.sm }}>
-        <Line dark variant="secondary" width="55%" />
-        <Line dark style={lead ? DESTINATION_TYPE.leadCard : undefined} variant="display" width="60%" />
-        <Line dark variant="secondary" width="70%" />
-        <View style={{ alignItems: 'center', flexDirection: 'row', gap: space.md, paddingTop: space.xs }}>
-          <View style={{ flex: 1 }}>
-            <Line dark variant="label" width="60%" />
-          </View>
-          <Circle dark size={48} />
-        </View>
-      </View>
-    </View>
-  );
-}
-
-/**
- * Journeys while the first answer is on its way, row for row as the list draws it: the lead card,
- * the "Upcoming" heading and the next card.
- */
-export function JourneysSkeleton({ label }: { label: string }) {
-  return (
-    <Pulse>
-      <View accessibilityLabel={label} accessible>
-        <TripCardSkeleton lead />
-        <View style={{ paddingBottom: space.md, paddingTop: space.md + space.lg }}>
-          <SectionLine width="35%" />
-        </View>
-        <TripCardSkeleton />
-      </View>
-    </Pulse>
-  );
-}
-
 /** One message row: the orange rule, a two-line message and the sender line. */
 function AnnouncementRow({ last }: { last?: boolean }) {
   const theme = useAppTheme();

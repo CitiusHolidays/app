@@ -7,7 +7,7 @@ import { StyleSheet, View } from 'react-native';
 import { Screen } from '@/components/kit';
 import { PlanSkeleton } from '@/components/skeletons';
 import { NotSaved, TripUnavailable } from '@/components/trip-states';
-import { Freshness } from '@/components/trip-cards';
+import { Freshness } from '@/components/freshness';
 import { useCustomerSession } from '@/features/session/session';
 import { tripDates } from '@/features/trips/labels';
 import { dayNumber } from '@/features/trips/model';

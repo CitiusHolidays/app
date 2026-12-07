@@ -22,7 +22,7 @@ import { FamilyCard } from '@/components/family-card';
 import { TripHeroSkeleton, TripSheetSkeleton } from '@/components/skeletons';
 import { DESTINATION_TYPE } from '@/components/destination-type';
 import { DestinationCover } from '@/components/destination-cover';
-import { Freshness } from '@/components/trip-cards';
+import { Freshness } from '@/components/freshness';
 import { AnnouncementItem, ContactRow, DocumentsCard } from '@/components/trip-sections';
 import { NotSaved, TripUnavailable } from '@/components/trip-states';
 import { RoundBackButton } from '@/components/round-button';
