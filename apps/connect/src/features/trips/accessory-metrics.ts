@@ -5,8 +5,30 @@ import { Platform } from 'react-native';
 /** iOS 26 and later draw the accessory natively, in liquid glass. */
 export const NATIVE_ACCESSORY = Platform.OS === 'ios' && Number.parseInt(String(Platform.Version), 10) >= 26;
 export const ACCESSORY_HEIGHT = 56;
+/** The gap between the tab bar and the capsule, and between the capsule and the orb pill. */
+export const DOCK_GAP = 8;
+/** iOS's tab bar before 26: only a first guess, until the screen's own safe area is measured. */
+const IOS_TAB_BAR = 49;
+
 /**
- * From the bottom inset to the top of the tab bar, for the floating capsule. iOS before 26 has the
- * 49pt bar; Android's bar is 80dp. Check on devices: the Phase 3 device run confirms both.
+ * Where the tab bar starts, measured up from the bottom edge of a tab screen's own view, before
+ * that view has been measured. Android lays tab screens out above the bar (and the navigation bar,
+ * gesture or 3-button), so the bar starts at the screen's edge. iOS runs the screen under the bar,
+ * so the bar starts above the home indicator. The measured value replaces this on the first frame.
  */
-export const TAB_BAR_TOP = Platform.OS === 'ios' ? 49 : 80;
+export function guessBarTop(os: string, bottomInset: number) {
+  return os === 'ios' ? bottomInset + IOS_TAB_BAR : 0;
+}
+
+/**
+ * The bottoms of the floating capsule and the orb pill on a tab screen, from `barTop`: how far
+ * above the screen's bottom edge the tab bar starts. The capsule sits one gap above the bar; the
+ * pill one gap above the capsule while it shows, else where the capsule would be.
+ */
+export function dockBottoms(barTop: number, accessoryShown: boolean) {
+  const accessory = barTop + DOCK_GAP;
+  return { accessory, pill: accessoryShown ? accessory + ACCESSORY_HEIGHT + DOCK_GAP : accessory };
+}
+
+/** Room under a tab screen's last block, past its usual end, so it scrolls clear of the capsule. */
+export const ACCESSORY_CLEARANCE = DOCK_GAP + ACCESSORY_HEIGHT + DOCK_GAP;

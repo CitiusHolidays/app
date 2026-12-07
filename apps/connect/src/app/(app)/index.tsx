@@ -3,15 +3,15 @@ import { usePerfMark } from '@citius/core/perf';
 import { router } from 'expo-router';
 import { ObserveInteractiveMarker } from 'expo-observe';
 import { StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Screen } from '@/components/kit';
 import { StatusLayer, useIslandTop } from '@/features/field-sync/status-layer';
 import { notificationHref } from '@/features/inbox/notification-href';
 import { useInbox } from '@/features/inbox/use-inbox';
 import { useVariant } from '@/features/specimens/variants';
-import { ACCESSORY_HEIGHT, NATIVE_ACCESSORY, TAB_BAR_TOP } from '@/features/trips/accessory-metrics';
-import { FloatingAccessory, useAccessoryWords } from '@/features/trips/today-accessory';
+import { ACCESSORY_CLEARANCE, dockBottoms, NATIVE_ACCESSORY } from '@/features/trips/accessory-metrics';
+import { TabDock, useBarTop } from '@/features/trips/tab-dock';
+import { type AccessoryWords, FloatingAccessory, useAccessoryWords } from '@/features/trips/today-accessory';
 import { HeadcountCard } from '@/features/trips/today-headcount';
 import { TripHero } from '@/features/trips/today-hero';
 import { TodayNext } from '@/features/trips/today-next-variants';
@@ -48,6 +48,17 @@ function InboxPreview() {
   );
 }
 
+/** What floats over Today, docked just above the tab bar as measured from the screen. */
+function TodayDock({ accessoryShown, floating, islandTop }: { accessoryShown: boolean; floating: AccessoryWords | null; islandTop: number }) {
+  const dock = dockBottoms(useBarTop(), accessoryShown);
+  return (
+    <>
+      {floating ? <FloatingAccessory bottom={dock.accessory} words={floating} /> : null}
+      <StatusLayer bottom={dock.pill} orbHosted={accessoryShown} top={islandTop} />
+    </>
+  );
+}
+
 /**
  * "What's next, and is everyone here?" for the trip on tour, then the tour manager's trips. Over
  * it float the sync status (island and orb) and, where iOS does not draw it natively, the tab
@@ -56,14 +67,12 @@ function InboxPreview() {
 export default function Today() {
   const { canRefresh, pack, refreshPack, refreshTrips, refreshing } = useTrips('canRefresh', 'pack', 'refreshPack', 'refreshTrips', 'refreshing');
   const toast = useToast();
-  const insets = useSafeAreaInsets();
   const islandTop = useIslandTop(true);
   const accessory = useVariant('accessory');
   const words = useAccessoryWords();
   // The accessory shows the connection itself (the orb), so the orb pill stays away while it shows.
   const accessoryShown = accessory === 'A' && words !== null;
   const floating = accessoryShown && !NATIVE_ACCESSORY ? words : null;
-  const dock = insets.bottom + TAB_BAR_TOP + space.sm;
   usePerfMark('connect', 'today-ready', pack != null);
   return (
     <View style={styles.fill}>
@@ -88,11 +97,12 @@ export default function Today() {
         <InboxPreview />
         <TripsStatus />
         <YourTrips />
-        {floating ? <Spacer height={ACCESSORY_HEIGHT} /> : null}
+        {floating ? <Spacer height={ACCESSORY_CLEARANCE} /> : null}
         {pack != null ? <ObserveInteractiveMarker /> : null}
       </Screen>
-      {floating ? <FloatingAccessory bottom={dock} words={floating} /> : null}
-      <StatusLayer bottom={dock + (accessoryShown ? ACCESSORY_HEIGHT + space.sm : 0)} orbHosted={accessoryShown} top={islandTop} />
+      <TabDock>
+        <TodayDock accessoryShown={accessoryShown} floating={floating} islandTop={islandTop} />
+      </TabDock>
     </View>
   );
 }
