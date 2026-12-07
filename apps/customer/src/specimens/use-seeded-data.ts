@@ -2,7 +2,7 @@ import type { TripDetail, TripSummary } from '@citius/backend/customer';
 import { useToday } from '@citius/core/clock';
 import { useMemo } from 'react';
 
-import type { CachedResult } from '@/features/data/use-cached-query';
+import type { CachedResult } from '@citius/data';
 import { useCustomerSession } from '@/features/session/session';
 import { useTrip, useTrips } from '@/features/trips/use-trips';
 import { useStoredValue } from '@/lib/app-store';
