@@ -34,6 +34,8 @@ jest.mock('react-native-reanimated', () => {
     withTiming: () => 0,
   };
 });
+// FlashList's own Jest setup: a 400×900 window and 100pt rows, so the first screens of a list render.
+require('@shopify/flash-list/jestSetup');
 // The keyboard controller's own Jest mock: plain ScrollView stand-ins, no native module.
 jest.mock('react-native-keyboard-controller', () => jest.requireActual('react-native-keyboard-controller/jest'));
 jest.mock('expo-haptics', () => ({
