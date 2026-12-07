@@ -1,4 +1,5 @@
 import type { TripSummary } from '@citius/backend/customer';
+import { useNow } from '@citius/core/clock';
 import { perfMark } from '@citius/core/perf';
 import { citius, PressableScale, space, Text, useAppTheme } from '@citius/ui';
 import { View } from 'react-native';
@@ -113,9 +114,10 @@ export function TripCard({ lead, now, onPress, trip }: { lead?: boolean; now: nu
   );
 }
 
-/** "Updated 07:12", with an offline note when the phone cannot reach Citius. */
+/** "Updated 07:12" ("Updated 7 Dec, 07:12" from an earlier day), with an offline note when the phone cannot reach Citius. */
 export function Freshness({ offline, savedAt }: { offline: boolean; savedAt: number | null }) {
-  const { t, time } = useI18n();
+  const { moment, t } = useI18n();
+  const now = useNow();
   const theme = useAppTheme();
   if (!offline && savedAt === null) return null;
   // Going offline, or saved data arriving, swaps the line in place (a 4pt rise over 150ms). Opening
@@ -132,7 +134,7 @@ export function Freshness({ offline, savedAt }: { offline: boolean; savedAt: num
       <Text style={{ flex: 1 }} tone={offline ? 'warning' : 'muted'} variant="label">
         {offline ? t('common.offline') : ''}
         {offline && savedAt ? ' ' : ''}
-        {savedAt ? t('common.updatedAt', { time: time(savedAt) }) : ''}
+        {savedAt ? t('common.updatedAt', { time: moment(savedAt, now) }) : ''}
       </Text>
     </Animated.View>
     </LayoutAnimationConfig>

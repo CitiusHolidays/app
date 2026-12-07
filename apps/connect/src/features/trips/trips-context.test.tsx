@@ -1,6 +1,7 @@
+import { useNow } from '@citius/core/clock';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { getFunctionName } from 'convex/server';
-import { useEffect } from 'react';
+import { Profiler, useEffect } from 'react';
 import { AppState, Text } from 'react-native';
 
 import { batches, commandCenter, tourManagers, travellers } from '@/features/trip-pack/fixtures';
@@ -228,6 +229,112 @@ describe('trips provider', () => {
     await act(async () => handles.trips?.refreshTrips());
     expect(handles.trips?.tripsStatus.kind).toBe('empty');
     expect(handles.trips?.tripsProblem).toBeNull();
+  });
+
+  it('re-renders only the readers of what changed: a pack refresh leaves the list, a list refresh leaves the pack', async () => {
+    const packRenders = jest.fn();
+    const listRenders = jest.fn();
+    const actions: { refreshPack?: () => Promise<void>; refreshTrips?: () => Promise<void> } = {};
+    function Actions() {
+      const { refreshPack, refreshTrips } = useTrips('refreshPack', 'refreshTrips');
+      useEffect(() => {
+        actions.refreshPack = refreshPack;
+        actions.refreshTrips = refreshTrips;
+      });
+      return null;
+    }
+    function PackReader() {
+      const { pack, packStatus } = useTrips('pack', 'packStatus');
+      return <Text>{`pack:${pack ? 'ready' : 'none'} ${packStatus.kind}`}</Text>;
+    }
+    function ListReader() {
+      const { selectTrip, selected, trips, tripsStatus } = useTrips('selectTrip', 'selected', 'trips', 'tripsStatus');
+      return <Text>{`list:${trips.length} ${tripsStatus.kind} ${selected ? typeof selectTrip : 'none'}`}</Text>;
+    }
+    await render(
+      <AppStoreProvider fallback={null}>
+        <TripsProvider>
+          <Actions />
+          <Profiler id="pack" onRender={packRenders}>
+            <PackReader />
+          </Profiler>
+          <Profiler id="list" onRender={listRenders}>
+            <ListReader />
+          </Profiler>
+        </TripsProvider>
+      </AppStoreProvider>
+    );
+    expect(await screen.findByText('pack:ready ready')).toBeOnTheScreen();
+    expect(await screen.findByText('list:1 ready function')).toBeOnTheScreen();
+    await act(async () => {
+      for (let round = 0; round < 20; round += 1) await new Promise<void>((resolve) => setImmediate(() => resolve()));
+    });
+
+    const listBefore = listRenders.mock.calls.length;
+    const packBefore = packRenders.mock.calls.length;
+    await act(async () => actions.refreshPack?.());
+    expect(screen.getByText('pack:ready ready')).toBeOnTheScreen();
+    expect(packRenders.mock.calls.length).toBeGreaterThan(packBefore);
+    expect(listRenders.mock.calls.length).toBe(listBefore);
+
+    const packAfter = packRenders.mock.calls.length;
+    await act(async () => actions.refreshTrips?.());
+    // The server sends the list again (new rows), so its readers re-render; the pack's do not.
+    expect(listRenders.mock.calls.length).toBeGreaterThan(listBefore);
+    expect(packRenders.mock.calls.length).toBe(packAfter);
+  });
+
+  it('re-renders no consumer when the minute clock ticks', async () => {
+    jest.restoreAllMocks();
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'], now: DURING_TRIP });
+    try {
+      const packRenders = jest.fn();
+      const listRenders = jest.fn();
+      const clockRenders = jest.fn();
+      function PackReader() {
+        const { pack } = useTrips('pack');
+        return <Text>{pack ? 'pack:ready' : 'pack:none'}</Text>;
+      }
+      function ListReader() {
+        const { selected, trips } = useTrips('selected', 'trips');
+        return <Text>{`list:${trips.length} selected:${selected ? 'yes' : 'no'}`}</Text>;
+      }
+      function MinuteReader() {
+        return <Text>{`now:${useNow()}`}</Text>;
+      }
+      await render(
+        <AppStoreProvider fallback={null}>
+          <TripsProvider>
+            <Profiler id="pack" onRender={packRenders}>
+              <PackReader />
+            </Profiler>
+            <Profiler id="list" onRender={listRenders}>
+              <ListReader />
+            </Profiler>
+            <Profiler id="clock" onRender={clockRenders}>
+              <MinuteReader />
+            </Profiler>
+          </TripsProvider>
+        </AppStoreProvider>
+      );
+      expect(await screen.findByText('pack:ready')).toBeOnTheScreen();
+      expect(await screen.findByText('list:1 selected:yes')).toBeOnTheScreen();
+      // Let the list and pack downloads, and the writes after them, finish.
+      await act(async () => {
+        for (let round = 0; round < 20; round += 1) await new Promise<void>((resolve) => setImmediate(() => resolve()));
+      });
+      const before = { clock: clockRenders.mock.calls.length, list: listRenders.mock.calls.length, pack: packRenders.mock.calls.length };
+
+      await act(async () => {
+        jest.advanceTimersByTime(3 * 60_000);
+      });
+      // The clock did tick; the trip list (sorted by the day) and the pack did not change, so their readers stayed put.
+      expect(clockRenders.mock.calls.length).toBe(before.clock + 3);
+      expect(listRenders.mock.calls.length).toBe(before.list);
+      expect(packRenders.mock.calls.length).toBe(before.pack);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('refreshes a stale pack when the app comes back to the foreground', async () => {

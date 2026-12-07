@@ -22,7 +22,8 @@ export interface GateInput {
   isAuthenticated: boolean;
   /** The verification saved on this device; its staff id says whose data the store holds. */
   lastVerified?: VerifiedStaff | null;
-  now: number;
+  /** `withinOfflineWindow(lastVerified, now)`: the saved verification is recent enough to open offline. */
+  offlineWindowOpen: boolean;
   /** The auth server answered that the session is gone (signed out, expired or revoked). */
   sessionRejected: boolean;
   /** The server has not answered for a while: a hanging connection, treated like no connection. */
@@ -44,6 +45,11 @@ export type Gate =
   | { kind: 'staff'; offline: boolean; staff: StaffIdentity };
 
 const isTourManager = (roles: readonly string[]) => roles.includes(TOUR_MANAGER_ROLE);
+
+/** The saved verification is recent enough for the device to open the trip pack offline. */
+export function withinOfflineWindow(verified: VerifiedStaff | null | undefined, now: number) {
+  return verified != null && now - verified.verifiedAt <= OFFLINE_VERIFICATION_WINDOW_MS;
+}
 
 /** The Better Auth session state the gate reads (`authClient.useSession()`). */
 export interface AuthSessionState {
@@ -124,12 +130,7 @@ function whileWaiting(input: GateInput): Gate {
  */
 function offlineGate(input: GateInput): Gate | null {
   const verified = input.lastVerified;
-  if (
-    input.sessionRejected ||
-    !input.hasCachedSession ||
-    !verified ||
-    input.now - verified.verifiedAt > OFFLINE_VERIFICATION_WINDOW_MS
-  ) {
+  if (input.sessionRejected || !input.hasCachedSession || !verified || !input.offlineWindowOpen) {
     return null;
   }
   if (!isTourManager(verified.roles)) {

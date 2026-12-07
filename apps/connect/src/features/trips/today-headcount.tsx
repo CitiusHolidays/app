@@ -128,7 +128,7 @@ function Count({ jobCardId, pack }: { jobCardId: string; pack: TripPack }) {
  * why and offers to save one.
  */
 export function HeadcountCard() {
-  const { packStatus, selected, tripsStatus } = useTrips();
+  const { packStatus, selected, tripsStatus } = useTrips('packStatus', 'selected', 'tripsStatus');
   if (!selected) {
     return tripsPending(tripsStatus) ? <HeadcountSkeleton /> : null;
   }

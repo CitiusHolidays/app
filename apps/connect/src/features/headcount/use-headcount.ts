@@ -1,5 +1,6 @@
+import { useToday } from '@citius/core/clock';
+
 import { useAppStore, useStoredCollection, useStoredValue } from '@/lib/app-store';
-import { useNow } from '@/lib/use-now';
 
 import {
   type HeadcountMark,
@@ -23,26 +24,28 @@ import {
  */
 export function useHeadcount(jobCardId: string | null) {
   const { live } = useAppStore();
-  const now = useNow();
-  const day = localDay(now);
+  // Re-renders at midnight, not every minute: nothing else here depends on the time of day.
+  const today = useToday();
+  const day = localDay(today);
   const key = jobCardId ? headcountKey(jobCardId, day) : null;
   const prefix = jobCardId ? headcountMarksPrefix(jobCardId, day) : null;
   const [stored, setStored, recordLoaded] = useStoredValue<HeadcountState | null>(key, null);
   const [marks, marksLoaded] = useStoredCollection<HeadcountMark>(prefix);
   const loaded = recordLoaded && marksLoaded;
   // Until today's record is read, `state` is a fresh start for display only.
-  const base = stored ?? (jobCardId ? startHeadcount(jobCardId, now) : null);
+  const base = stored ?? (jobCardId ? startHeadcount(jobCardId, today) : null);
   const state = base ? withMarks(base, marks.values()) : null;
 
   /**
    * The record and marks as the store holds them this instant, so two taps between renders each
    * see the other. Before today's record is read nothing is saved: a fresh start would overwrite it.
+   * Today's first change starts the day's record at the time of that change.
    */
   const latest = () => {
-    if (!loaded || !key || !prefix || !base) return null;
+    if (!loaded || !key || !prefix || !jobCardId) return null;
     const record = (live.snapshot(key)?.value as HeadcountState | null | undefined) ?? null;
     const rows = live.collectionSnapshot(prefix) as ReadonlyMap<string, HeadcountMark> | undefined;
-    return { record, state: withMarks(record ?? base, rows?.values() ?? []) };
+    return { record, state: withMarks(record ?? startHeadcount(jobCardId, Date.now()), rows?.values() ?? []) };
   };
 
   return {

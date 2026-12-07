@@ -1,4 +1,5 @@
 import type { TripDetail } from '@citius/backend/customer';
+import { useClock } from '@citius/core/clock';
 import { citius, space, StatusPill, Surface, Text, useAppTheme } from '@citius/ui';
 import { StyleSheet, View } from 'react-native';
 
@@ -106,17 +107,11 @@ export function DocumentsCard({ documents }: { documents: TripDetail['documents'
 }
 
 /** One message from a tour manager. */
-export function AnnouncementItem({
-  announcement,
-  last,
-  now,
-}: {
-  announcement: TripDetail['announcements'][number];
-  last?: boolean;
-  now: number;
-}) {
+export function AnnouncementItem({ announcement, last }: { announcement: TripDetail['announcements'][number]; last?: boolean }) {
   const theme = useAppTheme();
   const { moment, t } = useI18n();
+  // Only this line reads the clock, and it re-renders only when the words change ("5 min ago").
+  const when = useClock('minute', (now) => moment(announcement.sharedAt, now));
   return (
     <View
       accessible
@@ -132,7 +127,7 @@ export function AnnouncementItem({
       <View style={{ flex: 1, gap: space.xs }}>
         <Text>{announcement.body}</Text>
         <Text tone="muted" variant="label">
-          {t('updates.from', { name: announcement.authorName })} · {moment(announcement.sharedAt, now)}
+          {t('updates.from', { name: announcement.authorName })} · {when}
         </Text>
       </View>
     </View>

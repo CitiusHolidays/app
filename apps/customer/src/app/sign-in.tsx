@@ -1,3 +1,4 @@
+import { useClock } from '@citius/core/clock';
 import { usePerfMark } from '@citius/core/perf';
 import { Banner, Button, PressableScale, space, Surface, Text, useAppTheme } from '@citius/ui';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
@@ -20,7 +21,6 @@ import { haptic } from '@/lib/haptic';
 import { logEvent } from '@/lib/safe-log';
 import { useAnnounce } from '@/lib/use-announce';
 import { useRevealEndOnKeyboard } from '@/lib/use-reveal-end-on-keyboard';
-import { useNow } from '@/lib/use-now';
 
 const RESEND_AFTER_MS = 30_000;
 
@@ -133,20 +133,41 @@ function SendProblemBanner({ problem }: { problem: SendProblem | null }) {
   );
 }
 
+/** Whole seconds until another link may be sent; 0 once it may. */
+const secondsUntilResend = (sentAt: number, now: number) => Math.max(0, Math.ceil((sentAt + RESEND_AFTER_MS - now) / 1000));
+
+/**
+ * "Send again in 26 s", then "Send it again". The only part of the screen that reads the
+ * per-second clock, so the rest (hero, sheet, fields) does not re-render every second.
+ */
+function ResendButton({ busy, onResend, sentAt }: { busy: boolean; onResend: () => void; sentAt: number }) {
+  const { t } = useI18n();
+  const seconds = useClock('second', (now) => secondsUntilResend(sentAt, now));
+  return (
+    <Button
+      disabled={seconds > 0 || busy}
+      busy={busy}
+      label={seconds > 0 ? t('signIn.resendIn', { seconds }) : t('signIn.resend')}
+      onPress={onResend}
+      variant="secondary"
+    />
+  );
+}
+
 function LinkSent({
   busy,
   onResend,
   onUseOther,
   problem,
+  sentAt,
   sentTo,
-  waitMs,
 }: {
   busy: boolean;
   onResend: () => void;
   onUseOther: () => void;
   problem: SendProblem | null;
+  sentAt: number;
   sentTo: string;
-  waitMs: number;
 }) {
   const theme = useAppTheme();
   const { t } = useI18n();
@@ -162,13 +183,7 @@ function LinkSent({
         </Text>
       </View>
       <SendProblemBanner problem={problem} />
-      <Button
-        disabled={waitMs > 0 || busy}
-        busy={busy}
-        label={waitMs > 0 ? t('signIn.resendIn', { seconds: Math.ceil(waitMs / 1000) }) : t('signIn.resend')}
-        onPress={onResend}
-        variant="secondary"
-      />
+      <ResendButton busy={busy} onResend={onResend} sentAt={sentAt} />
       <Button label={t('signIn.useOther')} onPress={onUseOther} variant="secondary" />
     </View>
   );
@@ -269,7 +284,6 @@ export default function SignIn() {
   // The link being opened and the request for one, as one state (sign-in-flow.ts).
   const [state, dispatch] = useReducer(signInReducer, Boolean(token), initialSignIn);
   const { link, send: request } = state;
-  const now = useNow(1_000);
   const verifiedToken = useRef<string | null>(null);
   /** The link arrived while the traveller was already in the app, on top of another screen. */
   const openedSignedIn = useRef(false);
@@ -278,7 +292,6 @@ export default function SignIn() {
   useAnnounce(request.problem ? t(request.problem) : null);
 
   const signedIn = gate.kind === 'signedIn';
-  const returnTo = currentReturnTo(storedReturnTo, now);
 
   const open = useCallback((value: string, alreadySignedIn: boolean) => {
     openedSignedIn.current = alreadySignedIn;
@@ -298,12 +311,14 @@ export default function SignIn() {
 
   // Once the session is live, go where the traveller was heading (after-sign-in.ts).
   useEffect(() => {
+    // The return note expires; it is read as it stands when the session goes live.
+    const returnTo = currentReturnTo(storedReturnTo, Date.now());
     const next = afterSignIn({ canGoBack: openedSignedIn.current && router.canGoBack(), link, pendingInvite, returnTo, signedIn });
     if (next.kind === 'return') router.dismissTo(next.path);
     else if (next.kind === 'invite') router.replace({ params: { token: next.token }, pathname: '/invite' });
     else if (next.kind === 'back') router.back();
     else if (next.kind === 'home' && link.kind === 'opened') router.replace('/');
-  }, [link, pendingInvite, returnTo, signedIn]);
+  }, [link, pendingInvite, signedIn, storedReturnTo]);
 
   const startAgain = () => {
     dispatch({ link: { kind: 'none' }, type: 'link' });
@@ -348,8 +363,8 @@ export default function SignIn() {
           setEmail('');
         }}
         problem={request.problem}
+        sentAt={request.at}
         sentTo={request.to}
-        waitMs={request.at + RESEND_AFTER_MS - now}
       />
     );
   } else {

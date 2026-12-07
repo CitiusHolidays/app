@@ -16,7 +16,7 @@ import { useAppStore } from '@/lib/app-store';
 export default function Me() {
   const theme = useAppTheme();
   const staff = useStaff();
-  const { signOut } = useStaffSession();
+  const { signOut } = useStaffSession('signOut');
   const { persistent } = useAppStore();
   const outbox = useOutbox();
   const fieldSync = useFieldSync();

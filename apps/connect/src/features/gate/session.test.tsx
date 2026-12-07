@@ -1,5 +1,6 @@
+import { useNow } from '@citius/core/clock';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
-import { useEffect } from 'react';
+import { Profiler, useEffect } from 'react';
 import { Text } from 'react-native';
 
 import { AppStoreProvider } from '@/lib/app-store';
@@ -201,6 +202,55 @@ describe('staff session', () => {
         </AppStoreProvider>
       );
       expect(await screen.findByText('gate:staff')).toBeOnTheScreen();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('does not re-render the provider or any consumer when the minute clock ticks', async () => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
+    try {
+      await mockStore.setJSON('session:verifiedStaff', { name: 'A', roles: ['Tour Manager'], staffId: 'staff_a', verifiedAt: Date.now() });
+      mockAuth.access = tmAccess('staff_a');
+      const sessionRenders = jest.fn();
+      const clockRenders = jest.fn();
+      function SignOutReader() {
+        const { signOut } = useStaffSession('signOut');
+        return <Text>{`signOut:${typeof signOut}`}</Text>;
+      }
+      function MinuteReader() {
+        return <Text>{`now:${useNow()}`}</Text>;
+      }
+      await render(
+        <>
+          <Profiler id="session" onRender={sessionRenders}>
+            <AppStoreProvider fallback={null}>
+              <StaffSessionProvider>
+                <Probe />
+                <SignOutReader />
+              </StaffSessionProvider>
+            </AppStoreProvider>
+          </Profiler>
+          <Profiler id="clock" onRender={clockRenders}>
+            <MinuteReader />
+          </Profiler>
+        </>
+      );
+      expect(await screen.findByText('gate:staff')).toBeOnTheScreen();
+      // Let the verification write and its re-render finish.
+      await act(async () => {
+        for (let round = 0; round < 20; round += 1) await new Promise<void>((resolve) => setImmediate(() => resolve()));
+      });
+      const sessionBefore = sessionRenders.mock.calls.length;
+      const clockBefore = clockRenders.mock.calls.length;
+
+      await act(async () => {
+        jest.advanceTimersByTime(3 * 60_000);
+      });
+      // The clock did tick (three minute boundaries), and nothing under the session re-rendered.
+      expect(clockRenders.mock.calls.length).toBe(clockBefore + 3);
+      expect(sessionRenders.mock.calls.length).toBe(sessionBefore);
+      expect(screen.getByText('gate:staff')).toBeOnTheScreen();
     } finally {
       jest.useRealTimers();
     }

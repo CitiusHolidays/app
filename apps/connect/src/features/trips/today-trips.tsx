@@ -1,3 +1,4 @@
+import { useToday } from '@citius/core/clock';
 import { space, useAppTheme } from '@citius/ui';
 import { View } from 'react-native';
 
@@ -26,9 +27,11 @@ function SelectedMark() {
  * marked with a check; each trip's status is plain text. Switching says so near the finger, since
  * the trip card it changes is at the top of the screen.
  */
-export function YourTrips({ now }: { now: number }) {
-  const { selectTrip, selected, trips } = useTrips();
+export function YourTrips() {
+  const { selectTrip, selected, trips } = useTrips('selectTrip', 'selected', 'trips');
   const toast = useToast();
+  // Each trip's phase follows the calendar day.
+  const today = useToday();
   if (trips.length <= 1) return null;
   return (
     <View style={{ gap: space.md }}>
@@ -38,7 +41,7 @@ export function YourTrips({ now }: { now: number }) {
           const isSelected = trip.id === selected?.id;
           const name = trip.clientName || trip.jobCode;
           const dates = formatDateRange(trip.travelStartDate, trip.travelEndDate);
-          const phase = phaseLabel(trip, now);
+          const phase = phaseLabel(trip, today);
           const facts = [trip.jobCode, dates, phase, trip.status && trip.status !== phase ? trip.status : null].filter(Boolean);
           return (
             <Row
