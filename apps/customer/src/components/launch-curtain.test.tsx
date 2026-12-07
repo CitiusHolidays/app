@@ -2,7 +2,11 @@ import { act, render, screen } from '@testing-library/react-native';
 import { PixelRatio, StyleSheet, Text } from 'react-native';
 import { useEffect } from 'react';
 
-import { LaunchCurtain, TEXTURE_LAYERS, useLaunchDone } from './launch-curtain';
+import { CURTAIN_OUT_MS, LaunchCurtain, TEXTURE_LAYERS, useLaunchDone } from './launch-curtain';
+
+/** Every timed animation started, by duration; a delay would show up as `withDelay`. */
+const mockTimings: number[] = [];
+const mockDelays: number[] = [];
 
 // Motion is checked on device; here timings finish at once so the hand-off logic can be tested.
 jest.mock('react-native-reanimated', () => {
@@ -19,30 +23,40 @@ jest.mock('react-native-reanimated', () => {
     default: { View },
     useAnimatedStyle: () => ({}),
     useReducedMotion: () => false,
+    // Stable across renders, as the real shared value is.
     useSharedValue: (initial: unknown) => {
-      let value = initial;
-      return { get: () => value, set: (next: unknown) => (value = next) };
+      const { useState } = jest.requireActual('react');
+      const [shared] = useState(() => {
+        let value = initial;
+        return { get: () => value, set: (next: unknown) => (value = next) };
+      });
+      return shared;
     },
-    withTiming: (to: unknown, _config: unknown, done?: (finished: boolean) => void) => {
+    withTiming: (to: unknown, config: { duration?: number } | undefined, done?: (finished: boolean) => void) => {
+      mockTimings.push(config?.duration ?? 0);
       done?.(true);
       return to;
     },
     Easing: { bezier: () => () => 0, inOut: () => () => 0, sin: () => 0 },
-    interpolate: () => 0,
-    withDelay: (_delay: number, animation: unknown) => animation,
+    withDelay: (delay: number, animation: unknown) => {
+      mockDelays.push(delay);
+      return animation;
+    },
     withRepeat: (animation: unknown) => animation,
     withSequence: (...animations: unknown[]) => animations[animations.length - 1],
   };
 });
 jest.mock('react-native-worklets', () => ({ scheduleOnRN: (fn: (...args: unknown[]) => void, ...args: unknown[]) => fn(...args) }));
-jest.mock('expo-splash-screen', () => ({ hideAsync: jest.fn(async () => undefined) }));
+jest.mock('expo-splash-screen', () => ({ hideAsync: jest.fn(async () => undefined), setOptions: jest.fn() }));
 jest.mock('expo-status-bar', () => ({ StatusBar: () => null }));
 jest.mock('expo-image', () => {
   const { View } = jest.requireActual('react-native');
   return { Image: (props: object) => <View testID="image" {...props} /> };
 });
 
-const SplashScreen = jest.requireMock<{ hideAsync: jest.Mock }>('expo-splash-screen');
+const SplashScreen = jest.requireMock<{ hideAsync: jest.Mock; setOptions: jest.Mock }>('expo-splash-screen');
+// Read before any test clears the mocks: it is set once, when the module loads.
+const splashOptions = SplashScreen.setOptions.mock.calls[0]?.[0] as { duration: number; fade: boolean } | undefined;
 
 function ReadyWhen({ ready }: { ready: boolean }) {
   const done = useLaunchDone();
@@ -62,6 +76,8 @@ describe('launch curtain', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     SplashScreen.hideAsync.mockClear();
+    mockTimings.length = 0;
+    mockDelays.length = 0;
   });
   afterEach(() => jest.useRealTimers());
 
@@ -111,12 +127,56 @@ describe('launch curtain', () => {
   it('never strands the app behind the native splash if the texture does not load', async () => {
     await render(
       <LaunchCurtain>
+        <ReadyWhen ready={false} />
+      </LaunchCurtain>
+    );
+    await act(async () => jest.advanceTimersByTime(1500));
+    expect(SplashScreen.hideAsync).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText('Citius')).toBeOnTheScreen();
+  });
+
+  it('shows no curtain when the first screen is ready under the native splash', async () => {
+    await render(
+      <LaunchCurtain>
         <ReadyWhen ready />
       </LaunchCurtain>
     );
-    expect(screen.getByLabelText('Citius')).toBeOnTheScreen();
-    await act(async () => jest.advanceTimersByTime(1500));
-    expect(SplashScreen.hideAsync).toHaveBeenCalled();
+    // No texture, no timer: the native splash goes straight onto the first screen.
+    expect(SplashScreen.hideAsync).toHaveBeenCalledTimes(1);
     expect(screen.queryByLabelText('Citius')).not.toBeOnTheScreen();
+    expect(screen.getByText('First screen')).toBeOnTheScreen();
+    expect(mockTimings).toEqual([]);
+    await act(async () => jest.advanceTimersByTime(1500));
+    expect(SplashScreen.hideAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('never delays first content: it renders under the curtain at once, and the exit is short and undelayed', async () => {
+    const view = await render(
+      <LaunchCurtain>
+        <ReadyWhen ready={false} />
+      </LaunchCurtain>
+    );
+    // The app is mounted underneath from the first render.
+    expect(screen.getByText('First screen')).toBeOnTheScreen();
+    // The texture never arrives: the curtain still leaves as soon as the app is ready.
+    await act(async () => jest.advanceTimersByTime(1500));
+    await act(async () => undefined);
+    expect(screen.getByLabelText('Citius')).toBeOnTheScreen();
+    // Only the exit counts from here (the planes' hover loop is the wait, not the exit).
+    mockTimings.length = 0;
+    await view.rerender(
+      <LaunchCurtain>
+        <ReadyWhen ready />
+      </LaunchCurtain>
+    );
+    expect(screen.queryByLabelText('Citius')).not.toBeOnTheScreen();
+    expect(mockTimings.length).toBeGreaterThan(0);
+    expect(Math.max(...mockTimings)).toBeLessThanOrEqual(150);
+    expect(mockDelays).toEqual([]);
+  });
+
+  it('fades the native splash out within the same budget', () => {
+    expect(CURTAIN_OUT_MS).toBeLessThanOrEqual(150);
+    expect(splashOptions).toEqual({ duration: CURTAIN_OUT_MS, fade: true });
   });
 });

@@ -59,4 +59,38 @@ describe('LiveStore', () => {
     await flush();
     expect(live.snapshot('k')).toEqual({ value: null });
   });
+
+  it('preloads several keys in one read, loaded (empty or not) before anyone subscribes', async () => {
+    const store = createMemoryStore();
+    await store.setJSON('a', 1);
+    const getMany = jest.spyOn(store, 'getMany');
+    const getJSON = jest.spyOn(store, 'getJSON');
+    const live = new LiveStore(store);
+    await live.preload(['a', 'b']);
+    expect(getMany).toHaveBeenCalledTimes(1);
+    expect(live.snapshot('a')).toEqual({ value: 1 });
+    expect(live.snapshot('b')).toEqual({ value: null });
+    live.ensureLoaded('a');
+    expect(getJSON).not.toHaveBeenCalled();
+  });
+
+  it('falls back to one read per key when the batch read fails', async () => {
+    const store = createMemoryStore();
+    await store.setJSON('a', 1);
+    jest.spyOn(store, 'getMany').mockRejectedValueOnce(new Error('disk I/O error'));
+    const live = new LiveStore(store);
+    await live.preload(['a']);
+    await flush();
+    expect(live.snapshot('a')).toEqual({ value: 1 });
+  });
+
+  it('does not let a preload that started before a wipe bring old data back', async () => {
+    const store = createMemoryStore();
+    await store.setJSON('k', 'user A');
+    const live = new LiveStore(store);
+    const preloading = live.preload(['k']);
+    await live.wipe();
+    await preloading;
+    expect(live.snapshot('k')).toEqual({ value: null });
+  });
 });

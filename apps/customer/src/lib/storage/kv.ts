@@ -7,5 +7,7 @@ export interface KeyValueStore {
   /** True only when the store is encrypted at rest. The web preview store is not. */
   encrypted: boolean;
   getJSON: <T>(key: string) => Promise<T | null>;
+  /** Several keys in one read; a key with nothing stored is missing from the map. */
+  getMany: (keys: readonly string[]) => Promise<Map<string, unknown>>;
   setJSON: (key: string, value: unknown) => Promise<void>;
 }

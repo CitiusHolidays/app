@@ -1,9 +1,7 @@
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useState, useSyncExternalStore } from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 
-import { openDeviceStore } from './storage/device-store';
-import { LiveStore } from './storage/live-store';
-import { createMemoryStore } from './storage/memory-store';
-import { logEvent } from './safe-log';
+import { openedStore } from './app-store-boot';
+import type { LiveStore } from './storage/live-store';
 
 interface AppStoreValue {
   live: LiveStore;
@@ -11,24 +9,20 @@ interface AppStoreValue {
 
 const AppStoreContext = createContext<AppStoreValue | null>(null);
 
-export function AppStoreProvider({ children, fallback }: { children: ReactNode; fallback: ReactNode }) {
-  const [value, setValue] = useState<AppStoreValue | null>(null);
+/** The app's store, once `store` (from `startAppStore`) has opened; `fallback` shows until then. */
+export function AppStoreProvider({ children, fallback, store }: { children: ReactNode; fallback: ReactNode; store: Promise<LiveStore> }) {
+  const [live, setLive] = useState<LiveStore | null>(() => openedStore(store));
   useEffect(() => {
+    if (live) return;
     let active = true;
-    openDeviceStore()
-      .then((store) => {
-        if (active) setValue({ live: new LiveStore(store) });
-      })
-      .catch((error: unknown) => {
-        // Fail closed: without encryption nothing is written to disk.
-        logEvent('store.open-failed', error);
-        const store = createMemoryStore();
-        if (active) setValue({ live: new LiveStore(store) });
-      });
+    void store.then((value) => {
+      if (active) setLive(value);
+    });
     return () => {
       active = false;
     };
-  }, []);
+  }, [live, store]);
+  const value = useMemo(() => (live ? { live } : null), [live]);
   if (!value) {
     return fallback;
   }
@@ -45,7 +39,8 @@ export function useAppStore() {
 
 /**
  * A JSON value in the store, shared live between every screen that reads the same key and
- * written through to the encrypted store on each change. `loaded` is false until the first read.
+ * written through to the encrypted store on each change. `loaded` is false until the first read;
+ * `BOOT_KEYS` are read before the first render, so they are loaded from the start.
  */
 export function useStoredValue<T>(key: string | null, initial: T) {
   const { live } = useAppStore();
