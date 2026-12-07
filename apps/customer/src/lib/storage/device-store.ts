@@ -30,7 +30,8 @@ async function databaseKey() {
   return hex;
 }
 
-async function openKeyed() {
+/** Opens the file and checks that this build can encrypt it. */
+async function openCipherDatabase() {
   const db = await SQLite.openDatabaseAsync(DATABASE_NAME);
   // SQLite ignores PRAGMA key without SQLCipher and would store plain text, so check first.
   const cipher = await db.getFirstAsync<{ cipher_version?: string }>('PRAGMA cipher_version');
@@ -38,14 +39,23 @@ async function openKeyed() {
     await db.closeAsync();
     throw new EncryptionUnavailableError();
   }
-  const key = await databaseKey();
-  if (!/^[0-9a-f]{64}$/.test(key)) {
+  return db;
+}
+
+/**
+ * The open is on the launch path, so the key is read from SecureStore while the file opens, and the
+ * key and the table go in one call (the key is applied first, as SQLCipher needs).
+ */
+async function openKeyed() {
+  const [opened, key] = await Promise.allSettled([openCipherDatabase(), databaseKey()]);
+  if (opened.status === 'rejected') throw opened.reason;
+  const db = opened.value;
+  if (key.status === 'rejected' || !/^[0-9a-f]{64}$/.test(key.value)) {
     await db.closeAsync();
-    throw new Error('Stored database key is malformed');
+    throw key.status === 'rejected' ? key.reason : new Error('Stored database key is malformed');
   }
-  await db.execAsync(`PRAGMA key = "x'${key}'"`);
   await db.execAsync(
-    'CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL, updated_at INTEGER NOT NULL)'
+    `PRAGMA key = "x'${key.value}'"; CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL, updated_at INTEGER NOT NULL)`
   );
   return db;
 }
@@ -84,6 +94,12 @@ export async function openDeviceStore(): Promise<KeyValueStore> {
     getJSON: async <T,>(key: string) => {
       const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM kv WHERE key = ?', key);
       return row ? (JSON.parse(row.value) as T) : null;
+    },
+    getMany: async (keys) => {
+      if (!keys.length) return new Map();
+      const marks = keys.map(() => '?').join(', ');
+      const rows = await db.getAllAsync<{ key: string; value: string }>(`SELECT key, value FROM kv WHERE key IN (${marks})`, ...keys);
+      return new Map(rows.map((row) => [row.key, JSON.parse(row.value) as unknown]));
     },
     setJSON: async (key, value) => {
       await db.runAsync(

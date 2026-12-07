@@ -1,15 +1,11 @@
-import { InstrumentSerif_400Regular } from '@expo-google-fonts/instrument-serif';
-import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
-import { JetBrainsMono_500Medium } from '@expo-google-fonts/jetbrains-mono';
 import { ConvexAuthProvider } from '@citius/core/convex-auth';
 import { perfMark } from '@citius/core/perf';
 import { customerTheme, Text, ThemeProvider, themeForScript } from '@citius/ui';
-import { useFonts } from 'expo-font';
 import { Observe, ObserveRoot } from 'expo-observe';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { type ReactNode, useEffect, useMemo } from 'react';
-import { LogBox, Platform, View } from 'react-native';
+import { LogBox, View } from 'react-native';
 
 import { AppShell, Waiting } from '@/components/app-shell';
 import { AppErrorBoundary } from '@/components/error-boundary';
@@ -17,23 +13,23 @@ import { LaunchCurtain, useLaunchDone } from '@/components/launch-curtain';
 import { CustomerSessionProvider, useCustomerSession } from '@/features/session/session';
 import { I18nProvider, useI18n } from '@/i18n/i18n';
 import { AppStoreProvider } from '@/lib/app-store';
+import { startAppStore } from '@/lib/app-store-boot';
 import { clients } from '@/lib/clients';
+import { useAppFonts } from '@/lib/fonts';
 import { useOnline } from '@/lib/network';
 import { publicConfig } from '@/lib/env';
+import { readStoredSessionAtBoot } from '@/lib/stored-session';
 
 // A known React Native dev-only warning from native scroll animations; it has no effect in release.
 LogBox.ignoreLogs(['Sending `onAnimatedValueUpdate` with no listeners registered']);
 
-const ANDROID_FACES = {
-  InstrumentSerif_400Regular,
-  Inter_400Regular,
-  Inter_500Medium,
-  Inter_600SemiBold,
-  JetBrainsMono_500Medium,
-};
-
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 perfMark('customer', 'root-module');
+
+// Started while the rest of the app's code loads, not after the first render: the encrypted store
+// opens and reads the first screen's keys in one go, and the session cookie is read alongside, so
+// the first screen renders once, already knowing who is signed in and what is saved.
+const appStore = startAppStore([readStoredSessionAtBoot()]);
 
 // Launch and navigation timings go to EAS Observe. Route params can carry invite and sign-in
 // tokens or trip ids, so they are stripped from exported navigation metrics.
@@ -79,32 +75,43 @@ function ConvexAuth({ children, clients: app }: { children: ReactNode; clients: 
   );
 }
 
+/** The store's screens: the language, its script's theme, then the session and the app. */
+function StoredApp() {
+  return (
+    <AppStoreProvider fallback={<Waiting />} store={appStore}>
+      <I18nProvider>
+        <ScriptTheme>
+          {clients ? (
+            <CustomerSessionProvider>
+              <GuardedShell />
+            </CustomerSessionProvider>
+          ) : (
+            <MissingConfiguration />
+          )}
+        </ScriptTheme>
+      </I18nProvider>
+    </AppStoreProvider>
+  );
+}
+
 function RootLayout() {
-  // iOS uses Apple's system faces. Elsewhere the splash stays up until the bundled faces are
-  // ready; a font error falls back to system type.
-  const [fontsLoaded, fontError] = useFonts(Platform.OS === 'ios' ? {} : ANDROID_FACES);
-  if (!fontsLoaded && !fontError) {
+  // Native builds carry their faces from the first frame; only the web preview loads them.
+  const fontsReady = useAppFonts();
+  if (!fontsReady) {
     return null;
   }
   return (
     <LaunchCurtain>
       {/* Mounted first, so the loading screen's light status bar wins while it is up. */}
       <StatusBar style="dark" />
-      <AppStoreProvider fallback={<Waiting />}>
-        <I18nProvider>
-          <ScriptTheme>
-            {clients ? (
-              <ConvexAuth clients={clients}>
-                <CustomerSessionProvider>
-                  <GuardedShell />
-                </CustomerSessionProvider>
-              </ConvexAuth>
-            ) : (
-              <MissingConfiguration />
-            )}
-          </ScriptTheme>
-        </I18nProvider>
-      </AppStoreProvider>
+      {/* Auth sits above the store (as in Connect), so the session check starts while the store opens. */}
+      {clients ? (
+        <ConvexAuth clients={clients}>
+          <StoredApp />
+        </ConvexAuth>
+      ) : (
+        <StoredApp />
+      )}
     </LaunchCurtain>
   );
 }

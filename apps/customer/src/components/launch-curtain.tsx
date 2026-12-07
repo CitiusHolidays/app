@@ -7,11 +7,9 @@ import { PixelRatio, Platform, StyleSheet, useWindowDimensions, View } from 'rea
 import { Screen, ScreenContainer } from 'react-native-screens';
 import Animated, {
   Easing,
-  interpolate,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withDelay,
   withRepeat,
   withSequence,
   withTiming,
@@ -53,19 +51,23 @@ export const TEXTURE_LAYERS = 2;
  */
 const SPLASH_BLUE = Platform.OS === 'ios' ? '#032b88' : citius.blue;
 const PLANES_SIZE = 180;
+/** The texture's arrival over the blue while the app is still loading; the exit never waits for it. */
 const TEXTURE_IN_MS = 420;
-const CURTAIN_OUT_MS = 320;
+/**
+ * The whole exit, native splash or curtain: the first screen is already drawn underneath, so the
+ * curtain never holds it back for longer than this.
+ */
+export const CURTAIN_OUT_MS = 150;
 /** The planes' hover while the app loads: a slow breath, a few points each way. */
 const HOVER_MS = 1600;
 const HOVER_PT = 4;
-/** Takeoff: the orange plane leads, the green follows; the blue fades out under them. */
-const TAKEOFF_MS = 720;
-const FOLLOW_MS = 90;
-const CURTAIN_OUT_DELAY_MS = 160;
-/** Gathers speed and is off screen before it would slow down. */
-const EASE_TAKEOFF = Easing.bezier(0.6, 0, 0.4, 1);
+/** On the way out the planes lift a little along their noses (up and to the right) as they fade. */
+const LIFT_PT = 24;
 /** If the texture never reports loaded, the native splash still goes after this long. */
 const NATIVE_SPLASH_LIMIT_MS = 1500;
+
+// The native splash leaves with a short fade (its default is a 400 ms fade on Android, a cut on iOS).
+SplashScreen.setOptions({ duration: CURTAIN_OUT_MS, fade: true });
 
 const LaunchContext = createContext<() => void>(() => undefined);
 
@@ -75,18 +77,41 @@ export function useLaunchDone() {
 }
 
 /**
- * The loading screen. It takes over from the native splash (a flat blue with the planes, all that
- * Android 12+ allows) with the planes in exactly the same place and fades the website's doodle
- * texture in. The planes hover while the app loads; once its first screen is ready they take off,
- * and the blue fades out under them so they fly away over that screen.
+ * The loading screen. The app renders underneath it from the start; the curtain only covers a
+ * wait. When the first screen is ready while the native splash is still up (a returning traveller
+ * on saved trips, or sign-in), there is no curtain: the native splash fades straight onto it.
+ * Otherwise the curtain takes over from the native splash (a flat blue with the planes, all that
+ * Android 12+ allows) with the planes in exactly the same place, fades the website's doodle
+ * texture in, and the planes hover. Once the first screen is ready the planes lift away and the
+ * blue fades, all within CURTAIN_OUT_MS.
  */
 export function LaunchCurtain({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
-  const markReady = useMemo(() => () => setReady(true), []);
+  const [phase, setPhase] = useState<Phase>('splash');
+  /** The native splash has been asked to go (it goes once). */
+  const handedOff = useRef(false);
+  const handOff = useMemo(
+    () => (next: Phase) => {
+      if (handedOff.current) return;
+      handedOff.current = true;
+      hideNativeSplash();
+      setPhase(next);
+    },
+    []
+  );
+  // Ready while the native splash is still up: no curtain, the splash fades onto the first screen.
+  const markReady = useMemo(
+    () => () => {
+      setReady(true);
+      handOff('gone');
+    },
+    [handOff]
+  );
+  const leave = useMemo(() => () => setPhase('gone'), []);
   return (
     <LaunchContext value={markReady}>
       {children}
-      <Curtain ready={ready} />
+      {phase === 'gone' ? null : <Curtain handOff={handOff} onGone={leave} phase={phase} ready={ready} />}
     </LaunchContext>
   );
 }
@@ -143,34 +168,26 @@ function hideNativeSplash() {
   void SplashScreen.hideAsync().catch(() => undefined);
 }
 
-/** One plane, on the mark's canvas: hovering while the app loads, then climbing away. */
+/** One plane, on the mark's canvas: hovering while the app loads, then lifting away as it fades. */
 function Plane({
-  climb,
-  flight,
+  exit,
   hover,
+  lift,
   source,
   sway,
 }: {
-  climb: number;
-  flight: { get: () => number };
+  exit: { get: () => number };
   hover: { get: () => number };
+  lift: number;
   source: number;
   sway: number;
 }) {
-  const { height, width } = useWindowDimensions();
   const style = useAnimatedStyle(() => {
-    const f = flight.get();
-    // Along the nose (up and to the right), climbing more steeply as it goes, nose lifting.
-    const x = interpolate(f, [0, 0.5, 1], [0, width * 0.34, width * 0.95]);
-    const y = interpolate(f, [0, 0.5, 1], [0, -height * 0.1, -height * climb]);
-    const breathe = (1 - f) * hover.get();
+    const e = exit.get();
+    const breathe = (1 - e) * hover.get();
     return {
-      transform: [
-        { translateX: x + breathe * sway },
-        { translateY: y - breathe * HOVER_PT },
-        { rotate: `${interpolate(f, [0, 1], [0, -7])}deg` },
-        { scale: interpolate(f, [0, 1], [1, 0.78]) },
-      ],
+      opacity: 1 - e,
+      transform: [{ translateX: e * lift + breathe * sway }, { translateY: -e * lift - breathe * HOVER_PT }],
     };
   });
   return (
@@ -180,47 +197,45 @@ function Plane({
   );
 }
 
-function Curtain({ ready }: { ready: boolean }) {
+/**
+ * - `splash`: the native splash is still up; the curtain is drawn under it so the texture can load.
+ * - `curtain`: the native splash has handed over; the curtain covers the wait.
+ * - `gone`: the first screen is showing.
+ */
+type Phase = 'splash' | 'curtain' | 'gone';
+
+function Curtain({
+  handOff,
+  onGone,
+  phase,
+  ready,
+}: {
+  handOff: (next: Phase) => void;
+  onGone: () => void;
+  phase: Phase;
+  ready: boolean;
+}) {
   const reduced = useReducedMotion();
   const textureOpacity = useSharedValue(0);
-  const groundOpacity = useSharedValue(1);
-  const planesOpacity = useSharedValue(1);
+  const exit = useSharedValue(0);
   const hover = useSharedValue(0);
-  const orangeFlight = useSharedValue(0);
-  const greenFlight = useSharedValue(0);
-  const [textureShown, setTextureShown] = useState(false);
-  const [gone, setGone] = useState(false);
-  const handedOff = useRef(false);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      hideNativeSplash();
-      setTextureShown(true);
-    }, NATIVE_SPLASH_LIMIT_MS);
+    const timer = setTimeout(() => handOff('curtain'), NATIVE_SPLASH_LIMIT_MS);
     return () => clearTimeout(timer);
-  }, []);
+  }, [handOff]);
 
   const onTextureReady = () => {
-    if (handedOff.current) return;
-    handedOff.current = true;
+    if (phase !== 'splash') return;
     // The curtain already matches the native splash, so the hand-off can't be seen; the texture
-    // then fades in over the blue.
-    hideNativeSplash();
-    if (reduced) {
-      textureOpacity.set(1);
-      setTextureShown(true);
-      return;
-    }
-    textureOpacity.set(
-      withTiming(1, { duration: TEXTURE_IN_MS }, (finished) => {
-        if (finished) scheduleOnRN(setTextureShown, true);
-      })
-    );
+    // then fades in over the blue, on its own cached layer.
+    handOff('curtain');
+    textureOpacity.set(reduced ? 1 : withTiming(1, { duration: TEXTURE_IN_MS }));
   };
 
   // While the app is still loading, the planes hover: the wait reads as the app at work.
   useEffect(() => {
-    if (reduced || !textureShown || ready) return;
+    if (reduced || phase !== 'curtain' || ready) return;
     hover.set(
       withRepeat(
         withSequence(
@@ -231,39 +246,23 @@ function Curtain({ ready }: { ready: boolean }) {
         -1
       )
     );
-  }, [hover, ready, reduced, textureShown]);
+  }, [hover, phase, ready, reduced]);
 
-  // Leave once the app is ready and the texture has finished arriving (no half-faded flash): the
-  // planes take off and the blue fades out under them, so they fly over the first screen.
+  // The first screen is ready under the curtain: the planes lift away and the blue fades, at once.
   useEffect(() => {
-    if (!ready || !textureShown) return;
-    if (reduced) {
-      // Fewer and gentler: no flight, the whole curtain simply fades.
-      planesOpacity.set(withTiming(0, { duration: CURTAIN_OUT_MS, easing: EASE_OUT }));
-      groundOpacity.set(
-        withTiming(0, { duration: CURTAIN_OUT_MS, easing: EASE_OUT }, (finished) => {
-          if (finished) scheduleOnRN(setGone, true);
-        })
-      );
-      return;
-    }
-    orangeFlight.set(withTiming(1, { duration: TAKEOFF_MS, easing: EASE_TAKEOFF }));
-    greenFlight.set(
-      withDelay(
-        FOLLOW_MS,
-        withTiming(1, { duration: TAKEOFF_MS, easing: EASE_TAKEOFF }, (finished) => {
-          if (finished) scheduleOnRN(setGone, true);
-        })
-      )
+    if (!ready || phase !== 'curtain') return;
+    exit.set(
+      withTiming(1, { duration: CURTAIN_OUT_MS, easing: EASE_OUT }, (finished) => {
+        if (finished) scheduleOnRN(onGone);
+      })
     );
-    groundOpacity.set(withDelay(CURTAIN_OUT_DELAY_MS, withTiming(0, { duration: CURTAIN_OUT_MS, easing: EASE_OUT })));
-  }, [greenFlight, groundOpacity, orangeFlight, planesOpacity, ready, reduced, textureShown]);
+  }, [exit, onGone, phase, ready]);
 
-  const groundStyle = useAnimatedStyle(() => ({ opacity: groundOpacity.get() }));
+  const groundStyle = useAnimatedStyle(() => ({ opacity: 1 - exit.get() }));
   const textureStyle = useAnimatedStyle(() => ({ opacity: textureOpacity.get() }));
-  const planesStyle = useAnimatedStyle(() => ({ opacity: planesOpacity.get() }));
 
-  if (gone) return null;
+  // Reduced motion: no lift, the planes only fade with the blue.
+  const lift = reduced ? 0 : LIFT_PT;
   return (
     <View
       accessibilityLabel="Citius"
@@ -272,22 +271,20 @@ function Curtain({ ready }: { ready: boolean }) {
       style={StyleSheet.absoluteFill}
     >
       <LightStatusBar>
-        {/* The ground never changes shape, so it is cached as one layer; frames only move the planes. */}
-        <Animated.View
-          pointerEvents="none"
-          renderToHardwareTextureAndroid
-          shouldRasterizeIOS
-          style={[StyleSheet.absoluteFill, styles.curtain, groundStyle]}
-        >
-          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, textureStyle]}>
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.curtain, groundStyle]}>
+          {/* The doodles never change, so they are cached as one layer; only its opacity animates. */}
+          <Animated.View
+            pointerEvents="none"
+            renderToHardwareTextureAndroid
+            shouldRasterizeIOS
+            style={[StyleSheet.absoluteFill, textureStyle]}
+          >
             <Doodles onReady={onTextureReady} />
           </Animated.View>
         </Animated.View>
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, planesStyle]}>
-          {/* The green plane sits behind the orange one, as in the mark. */}
-          <Plane climb={0.78} flight={greenFlight} hover={hover} source={PLANES.green} sway={-1.5} />
-          <Plane climb={0.66} flight={orangeFlight} hover={hover} source={PLANES.orange} sway={1.5} />
-        </Animated.View>
+        {/* The green plane sits behind the orange one, as in the mark; the orange one leads. */}
+        <Plane exit={exit} hover={hover} lift={lift * 0.8} source={PLANES.green} sway={-1.5} />
+        <Plane exit={exit} hover={hover} lift={lift} source={PLANES.orange} sway={1.5} />
       </LightStatusBar>
     </View>
   );

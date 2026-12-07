@@ -2,6 +2,7 @@ import { type GateInput, resolveGate, sessionReach, sessionRejectedByServer, she
 
 const base: GateInput = {
   hasCachedSession: true,
+  hasSavedTrips: false,
   isAuthenticated: false,
   isLoading: true,
   online: true,
@@ -57,6 +58,45 @@ describe('customer gate', () => {
   it('signs out only when the server rejects the session', () => {
     expect(resolveGate({ ...base, isLoading: false, sessionRejected: true })).toEqual({ kind: 'signedOut' });
     expect(resolveGate({ ...base, online: false, sessionRejected: true })).toEqual({ kind: 'signedIn', offline: true });
+  });
+});
+
+describe('cache-first launch', () => {
+  // A cold start: Convex has not answered yet, and the server has said nothing about the session.
+  const coldStart: GateInput = { ...base, hasSavedTrips: true, isAuthenticated: false, isLoading: true };
+
+  it('opens signed in on saved trips before the server answers, without running live queries', () => {
+    const gate = resolveGate(coldStart);
+    expect(gate).toEqual({ kind: 'signedIn', offline: false });
+    // Screens show the saved trips and say "Updated …" until Convex holds the token.
+    expect(sessionReach(gate, false)).toEqual({ live: false, offline: false });
+    expect(resolveGate({ ...coldStart, isLoading: false })).toEqual({ kind: 'signedIn', offline: false });
+  });
+
+  it('goes live once Convex takes the token', () => {
+    const gate = resolveGate({ ...coldStart, isAuthenticated: true, isLoading: false, wasSignedIn: true });
+    expect(sessionReach(gate, true)).toEqual({ live: true, offline: false });
+  });
+
+  it('shows sign-in at once when no cookie is stored, without waiting on the session check', () => {
+    expect(resolveGate({ ...base, hasCachedSession: false, isLoading: true })).toEqual({ kind: 'signedOut' });
+    expect(resolveGate({ ...coldStart, hasCachedSession: false })).toEqual({ kind: 'signedOut' });
+  });
+
+  it('signs out once the server rejects the session, from the saved-trips view too', () => {
+    const opened = resolveGate(coldStart);
+    expect(opened.kind).toBe('signedIn');
+    expect(resolveGate({ ...coldStart, isLoading: false, sessionRejected: true, wasSignedIn: true })).toEqual({ kind: 'signedOut' });
+  });
+
+  it('keeps saved trips on a network failure: only a rejection signs out', () => {
+    // `sessionRejected` is false for a network error or a 5xx (see sessionRejectedByServer).
+    expect(resolveGate({ ...coldStart, isLoading: false, wasSignedIn: true })).toEqual({ kind: 'signedIn', offline: false });
+    expect(resolveGate({ ...coldStart, stalled: true, wasSignedIn: true })).toEqual({ kind: 'signedIn', offline: true });
+  });
+
+  it('still waits for the server when a cookie is stored but no trips are saved', () => {
+    expect(resolveGate({ ...coldStart, hasSavedTrips: false })).toEqual({ kind: 'loading' });
   });
 });
 

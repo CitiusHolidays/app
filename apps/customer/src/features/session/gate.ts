@@ -24,6 +24,8 @@ export type Gate = { kind: 'loading' } | { kind: 'signedOut' } | { kind: 'signed
 export interface GateInput {
   /** The session cookie is on this phone (SecureStore); null while it is being read. */
   hasCachedSession: boolean | null;
+  /** The traveller's trips, as the server last answered them, are saved on this phone. */
+  hasSavedTrips: boolean;
   isAuthenticated: boolean;
   isLoading: boolean;
   online: boolean;
@@ -36,11 +38,17 @@ export interface GateInput {
 }
 
 /**
- * The customer app is open to anyone signed in. A phone that holds a session opens its saved
- * trips at once when the server is slow or out of reach (on a bus, abroad without data); only a
- * server that says the session is gone signs it out. `offline` is the phone's connection, or a
- * server that has not taken the session's token for SERVER_STALL_MS, so screens show saved data
- * and say so whenever either drops, signed in or not.
+ * The customer app is open to anyone signed in. It opens from what the phone holds, without
+ * waiting on the network:
+ * - No session cookie: sign-in at once. Without a cookie the server cannot know the phone, so
+ *   there is nothing to ask it.
+ * - A cookie and saved trips: signed in at once, on the saved trips. Convex checks the session in
+ *   the background; screens say "Updated …" until it is in (`sessionReach`).
+ * - A cookie but nothing saved: there is nothing to show, so it waits for the server (or, after
+ *   SERVER_STALL_MS, opens the empty saved view and says the server cannot be reached).
+ * Only a server that says the session is gone signs it out. `offline` is the phone's connection,
+ * or a server that has not taken the session's token for SERVER_STALL_MS, so screens show saved
+ * data and say so whenever either drops, signed in or not.
  */
 export function resolveGate(input: GateInput): Gate {
   const rejected = input.online && input.sessionRejected && !input.isLoading && !input.isAuthenticated;
@@ -49,10 +57,10 @@ export function resolveGate(input: GateInput): Gate {
   const savedOnly: Gate = { kind: 'signedIn', offline: !input.online || input.stalled };
   if (input.wasSignedIn && !rejected && input.hasCachedSession !== false) return savedOnly;
   if (input.hasCachedSession === null) return { kind: 'loading' };
-  if (!input.hasCachedSession) return input.isLoading ? { kind: 'loading' } : { kind: 'signedOut' };
+  if (!input.hasCachedSession) return { kind: 'signedOut' };
   if (!input.online) return savedOnly;
   if (rejected) return { kind: 'signedOut' };
-  return input.stalled ? savedOnly : { kind: 'loading' };
+  return input.hasSavedTrips || input.stalled ? savedOnly : { kind: 'loading' };
 }
 
 export interface SessionReach {

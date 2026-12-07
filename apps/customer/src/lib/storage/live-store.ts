@@ -46,6 +46,33 @@ export class LiveStore {
       .finally(() => this.loading.delete(key));
   }
 
+  /**
+   * Reads several keys in one go, before anything subscribes (the first screen's keys, at start-up),
+   * so they are loaded on the first render instead of each one rendering, reading and rendering
+   * again. If the batch fails, each key falls back to its own read.
+   */
+  async preload(keys: readonly string[]) {
+    const wanted = keys.filter((key) => !this.entries.has(key) && !this.loading.has(key));
+    if (!wanted.length) return;
+    for (const key of wanted) this.loading.add(key);
+    const epoch = this.epoch;
+    let values: Map<string, unknown> | null = null;
+    try {
+      values = await this.store.getMany(wanted);
+    } catch (error) {
+      logEvent('store.read-failed', error);
+    } finally {
+      for (const key of wanted) this.loading.delete(key);
+    }
+    for (const key of wanted) {
+      if (this.entries.has(key)) continue;
+      // A wipe since the read started means the values belong to data that was deleted.
+      if (epoch !== this.epoch) this.write(key, null);
+      else if (values) this.write(key, values.get(key) ?? null);
+      else this.ensureLoaded(key);
+    }
+  }
+
   /** Updates the key at once; the returned promise settles when the value is on disk. */
   set(key: string, value: unknown): Promise<void> {
     this.write(key, value);
