@@ -1,10 +1,10 @@
 import { useNow } from '@citius/core/clock';
+import type { KeyValueStore } from '@citius/data';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { Profiler, useEffect } from 'react';
 import { Text } from 'react-native';
 
 import { AppStoreProvider } from '@/lib/app-store';
-import type { KeyValueStore } from '@/lib/storage/kv';
 
 import { SERVER_STALL_MS } from './gate-machine';
 import { StaffSessionProvider, useStaffSession } from './session';
@@ -67,7 +67,7 @@ async function renderSession() {
 }
 
 beforeEach(async () => {
-  mockStore = jest.requireActual('@/lib/storage/memory-store').createMemoryStore();
+  mockStore = jest.requireActual('@citius/data').createMemoryStore();
   mockAuth.access = undefined;
   mockAuth.isAuthenticated = true;
   mockSession.data = { session: { id: 's' } };

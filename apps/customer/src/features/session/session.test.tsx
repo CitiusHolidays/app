@@ -1,9 +1,8 @@
+import { createMemoryStore, LiveStore } from '@citius/data';
 import { act, render } from '@testing-library/react-native';
 
 import { AppStoreProvider } from '@/lib/app-store';
 import { startAppStore } from '@/lib/app-store-boot';
-import { LiveStore } from '@/lib/storage/live-store';
-import { createMemoryStore } from '@/lib/storage/memory-store';
 import { logEvent } from '@/lib/safe-log';
 import { BOOT_KEYS, LANGUAGE_KEY, PENDING_INVITE_KEY, TRIPS_KEY } from '@/lib/store-keys';
 
