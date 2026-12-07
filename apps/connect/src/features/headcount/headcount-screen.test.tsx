@@ -30,6 +30,9 @@ jest.mock('@/features/trips/trips-context', () => ({
 }));
 const mockSync = { discard: jest.fn(), enqueue: jest.fn(), items: [] as SyncItem[], retry: jest.fn() };
 jest.mock('@/features/field-sync/field-sync-context', () => ({ useFieldSync: () => mockSync }));
+// The status island and orb read the connection and the expense outbox.
+jest.mock('@/features/gate/session', () => ({ useStaffSession: () => ({ gate: { kind: 'staff', offline: false }, online: true }) }));
+jest.mock('@/features/expenses/outbox-context', () => ({ useOutbox: () => ({ items: [] }) }));
 
 const lastPush = () => mockSync.enqueue.mock.calls.at(-1)?.[0] as FieldPush;
 

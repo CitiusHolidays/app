@@ -44,7 +44,7 @@ export type VariantOf<S extends Surface> = keyof (typeof SURFACES)[S]['options']
  */
 export const FAKES = {
   connection: { label: 'Connection', options: ['real', 'offline', 'connecting'] },
-  island: { label: 'Island', options: ['real', 'sending', 'upload', 'synced', 'refused'] },
+  island: { label: 'Island', options: ['real', 'sending', 'upload', 'synced'] },
   headcount: { label: 'Headcount', options: ['real', 'allClear', 'half'] },
   refusedStop: { label: 'Refused stop', options: ['real', 'refused'] },
 } as const;

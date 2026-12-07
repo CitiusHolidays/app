@@ -1,7 +1,7 @@
 import type { OutboxItem } from '@/features/expenses/outbox';
 
 import type { SyncItem } from './queue';
-import { type Waiting, waitingLabel, waitingWork, type WaitingPlace } from './waiting';
+import { type Waiting, waitingWork } from './waiting';
 
 /**
  * One trip's link to the office, for the status surfaces (board picks 05 and 06): whether the phone
@@ -45,16 +45,18 @@ export function fieldStatus(input: {
   };
 }
 
-/** What the morphing island (pick 05) shows, from the most to the least urgent; null hides it. */
+/**
+ * What the morphing island (pick 05) shows: work on its way to the office, then the landing; null
+ * hides it. Refusals are not the island's: they stay where the work is (the trip's waiting pill on
+ * Today, the refused banner on Headcount), each with its own way to retry.
+ */
 export type IslandState =
-  | { kind: 'refused'; label: string; place: WaitingPlace | null }
   | { kind: 'upload'; label: string; step: number; steps: number }
   | { kind: 'sending'; label: string }
   | { kind: 'synced'; at: number };
 
 export function islandState(status: FieldStatus): IslandState | null {
   const { connection, syncedAt, upload, waiting } = status;
-  if (waiting.stuck > 0) return { kind: 'refused', label: waitingLabel(waiting) ?? 'Needs a look', place: waiting.place };
   // Offline or still connecting, nothing moves: the orb says so, not the island.
   if (connection !== 'online') return null;
   if (upload) return { kind: 'upload', label: 'Sending receipt', step: upload.step, steps: upload.steps };

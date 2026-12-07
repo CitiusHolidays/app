@@ -149,7 +149,7 @@ describe('today screen', () => {
     mockTrips = { ...readyTrips(), canRefresh: false };
     await renderWithTheme(<Today />);
     await act(async () => pullToRefresh());
-    expect(mockToast).toHaveBeenCalledWith('Offline. Showing what is saved on this phone.', 'saved');
+    expect(mockToast).toHaveBeenCalledWith('Offline. Showing what is saved on this phone.', 'saved', expect.objectContaining({ graphic: expect.objectContaining({ stalled: true }) }));
     expect(mockRefreshTrips).not.toHaveBeenCalled();
   });
 

@@ -37,9 +37,8 @@ describe('fieldStatus', () => {
 });
 
 describe('islandState', () => {
-  it('puts a refusal first, wherever the phone is', () => {
-    const island = islandState(status({ online: false, reachable: false, sync: [stop('needsAttention')], expenses: [expense('pending', 'queued')] }));
-    expect(island).toEqual({ kind: 'refused', label: '1 headcount needs a look', place: 'headcount' });
+  it('leaves refusals to the screens where the work is', () => {
+    expect(islandState(status({ sync: [stop('needsAttention')] }))).toBeNull();
   });
 
   it('shows an upload, then sending, then the last sync, and nothing while offline', () => {

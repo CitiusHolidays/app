@@ -1,16 +1,18 @@
-import { Avatar, Banner, Chip, ChipRow, face, Icon, ListCardCell, PressableScale, QuietState, Segmented, space, StatusPill, Surface, Text, useAppTheme } from '@citius/ui';
-import { memo, useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { Banner, Chip, ChipRow, QuietState, Segmented, space, Surface, Text } from '@citius/ui';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { EveryoneSeal, Screen, ScreenList, StepNumber, TickStrip } from '@/components/kit';
+import { Screen, ScreenList } from '@/components/kit';
 import { useFieldSync } from '@/features/field-sync/field-sync-context';
 import { headcountStopPush } from '@/features/field-sync/pushes';
 import { type SyncItem, syncKey } from '@/features/field-sync/queue';
+import { StatusLayer } from '@/features/field-sync/status-layer';
 import { SyncLine } from '@/features/field-sync/sync-line';
+import { CountBlock, CountLabel } from '@/features/headcount/count-block';
 import {
   earlierStops,
   type HeadcountState,
-  type HeadcountSummary,
   headcountAnswer,
   nobodyTravelling,
   PARTIAL_ROSTER_NOTICE,
@@ -19,11 +21,15 @@ import {
 import { EVERYONE, type HeadcountFilter, type Show, viewRoster } from '@/features/headcount/headcount-filter';
 import { HeroSkeleton, RowsSkeleton } from '@/features/headcount/headcount-skeleton';
 import { EarlierStops, NextStop } from '@/features/headcount/next-stop';
+import { busTallies, type BusTally, type RosterItem, rosterItems, stopTrail } from '@/features/headcount/roster-groups';
+import { BusCaption, TravellerCell } from '@/features/headcount/roster-variants';
 import { useHeadcount } from '@/features/headcount/use-headcount';
+import { useFake, useVariant } from '@/features/specimens/variants';
 import type { RosterEntry, TripPack } from '@/features/trip-pack/trip-pack';
 import { useTrips } from '@/features/trips/trips-context';
 import { DAY_MONTH, parseDay } from '@/lib/dates';
 import { haptic, tick } from '@/lib/haptics';
+import { useToast } from '@/lib/toast';
 import { useAnnounce } from '@/lib/use-announce';
 import { useLingering } from '@/lib/use-lingering';
 
@@ -43,85 +49,19 @@ function earlierRefusedTitle(items: SyncItem[]) {
   return day ? `${first.args.label}, ${DAY_MONTH.format(day)}` : first.args.label;
 }
 
-/** The answer at the top: how many are here at this stop, out of how many. */
-function HeadcountHero({ answer, summary }: { answer: string; summary: HeadcountSummary }) {
-  const theme = useAppTheme();
-  const everyone = answer.startsWith('All');
+/** The answer at the top: the count at this stop on the tick bar, split by bus. */
+function HeadcountHero({ answer, stopLabel, tallies, updatedAt }: { answer: string; stopLabel: string; tallies: readonly BusTally[]; updatedAt?: number }) {
   return (
     <Surface style={{ gap: space.lg }} variant="hero">
-      <View style={{ alignItems: 'center', flexDirection: 'row', gap: space.sm, justifyContent: 'space-between' }}>
-        <Text numberOfLines={1} style={{ flexShrink: 1 }} variant="label">
-          Headcount · {summary.stopLabel}
-        </Text>
-        <Icon color={theme.color.muted} ios="person.3" md="groups" size={18} />
-      </View>
-      <View accessibilityLabel={answer} accessibilityLiveRegion="polite" accessible style={{ gap: space.md }}>
-        <View style={{ alignItems: 'baseline', flexDirection: 'row', gap: 6 }}>
-          <StepNumber value={everyone ? 'All' : String(summary.present)} />
-          <Text style={face(theme, 'medium')} tabular tone="muted" variant="section">
-            {everyone ? `${summary.expected} here` : `/ ${summary.expected} here`}
-          </Text>
-          <EveryoneSeal shown={everyone} />
-        </View>
-        <TickStrip marked={summary.present} total={summary.expected} />
-      </View>
-      <Text tabular tone="muted" variant="secondary">
-        {summary.missing.length === 0 ? 'Nobody left to mark' : `${summary.missing.length} not marked yet`}
-      </Text>
+      <CountLabel text={`Headcount · ${stopLabel}`} />
+      <CountBlock answer={answer} live tallies={tallies} updatedAt={updatedAt} />
     </Surface>
   );
 }
 
-/** One traveller to tap: here, or not marked yet. */
-function TravellerRow({ entry, here, last, onPress }: { entry: RosterEntry; here: boolean; last: boolean; onPress: () => void }) {
-  const theme = useAppTheme();
-  const meta = [entry.batchLabel, entry.guestType].filter(Boolean).join(' · ');
-  return (
-    <PressableScale accessibilityLabel={entry.name} accessibilityRole="checkbox" accessibilityState={{ checked: here }} onPress={onPress}>
-      <View style={[styles.row, { borderBottomColor: theme.color.rule, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth }]}>
-        <Avatar checked={here} name={entry.name} />
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text numberOfLines={2} variant="rowTitle">
-            {entry.name}
-          </Text>
-          {meta ? (
-            <Text numberOfLines={1} tone="muted" variant="secondary">
-              {meta}
-            </Text>
-          ) : null}
-        </View>
-        <StatusPill kind={here ? 'good' : 'neutral'} label={here ? 'Here' : 'Not marked'} />
-      </View>
-    </PressableScale>
-  );
-}
-
-/**
- * One row of the list, in its slice of the card. Memoized: a tap changes `here` for the tapped
- * traveller only, so only that row draws again, however long the list.
- */
-const TravellerCell = memo(function TravellerCell({
-  entry,
-  first,
-  here,
-  last,
-  onToggle,
-}: {
-  entry: RosterEntry;
-  first: boolean;
-  here: boolean;
-  last: boolean;
-  onToggle: (entry: RosterEntry) => void;
-}) {
-  return (
-    <ListCardCell first={first} last={last}>
-      <TravellerRow entry={entry} here={here} last={last} onPress={() => onToggle(entry)} />
-    </ListCardCell>
-  );
-});
-
-const NOBODY: RosterEntry[] = [];
-const travellerKey = (entry: RosterEntry) => entry.id;
+const NOBODY: RosterItem[] = [];
+const itemKey = (item: RosterItem) => item.key;
+const itemType = (item: RosterItem) => item.kind;
 
 /**
  * Tap each traveller who is here. Works offline: marks stay on this phone for today, and each
@@ -165,6 +105,26 @@ function PartialNotice() {
   );
 }
 
+/**
+ * Marks as the specimen screen fakes them (everyone, or half), for screenshots of states that are
+ * hard to reach. Display only: taps still change the real record.
+ */
+function useShownPresent(pack: TripPack, present: ReadonlySet<string>): ReadonlySet<string> {
+  const fake = useFake('headcount');
+  if (fake === 'real') return present;
+  const travelling = pack.roster.filter((entry) => entry.travelling).map((entry) => entry.id);
+  return new Set(fake === 'allClear' ? travelling : travelling.filter((_, index) => index % 2 === 0));
+}
+
+/** A refused stop, faked from the specimen screen; its buttons do nothing. */
+function useFakeRefused(pack: TripPack, state: HeadcountState): SyncItem[] {
+  const fake = useFake('refusedStop');
+  const stop = state.stops.at(-1);
+  if (fake === 'real' || !stop) return [];
+  const push = headcountStopPush(state, stop);
+  return [{ ...push, key: `specimen:${syncKey(push)}`, problem: 'This trip is no longer assigned to you.', staffId: 'specimen', status: 'needsAttention', updatedAt: stop.updatedAt ?? stop.startedAt }];
+}
+
 /** The count for a trip with travellers: the answer, the filters, and the list to mark. */
 function Count({
   headcount: { loaded, newStop, toggle },
@@ -176,6 +136,9 @@ function Count({
   state: HeadcountState;
 }) {
   const sync = useFieldSync();
+  const toast = useToast();
+  const insets = useSafeAreaInsets();
+  const variant = useVariant('roster');
   /** Queues the stop that just changed (always the current one) for the office. */
   const send = (next: HeadcountState | null) => {
     const stop = next?.stops.at(-1);
@@ -186,12 +149,17 @@ function Count({
   // It leaves at once, without a fade or the rows below sliding up: this list is tapped hundreds
   // of times a day, so it does not animate.
   const { hold, held } = useLingering();
-  const present = new Set(current.stops.at(-1)?.present ?? []);
+  const stop = current.stops.at(-1);
+  const realPresent = new Set(stop?.present ?? []);
+  const present = useShownPresent(pack, realPresent);
   const view = viewRoster(pack, filter, present, held);
   const summary = summarize(current, pack.roster, view.batch?.id);
-  const answer = loaded ? headcountAnswer(summary, pack) : null;
+  const tallies = busTallies(pack, present, view.batch?.id);
+  const here = tallies.reduce((sum, tally) => sum + tally.here, 0);
+  const answer = loaded ? headcountAnswer({ expected: summary.expected, present: here }, pack) : null;
   useAnnounce(answer);
-  const todaysKeys = new Set(current.stops.map((stop) => syncKey(headcountStopPush(current, stop))));
+  const todaysKeys = new Set(current.stops.map((item) => syncKey(headcountStopPush(current, item))));
+  const fakeRefused = useFakeRefused(pack, current);
   // A stop the office refused on an earlier day is not on this screen any more, but still waits
   // for the tour manager (the Today pill counts it), so it is offered here too.
   const earlierRefused = sync.items.filter(
@@ -200,11 +168,17 @@ function Count({
   const whole = summarize(current, pack.roster);
 
   const mark = (entry: RosterEntry) => {
-    const wasLast = !present.has(entry.id) && summary.missing.length === 1 && summary.missing[0]?.id === entry.id;
+    const wasLast = !realPresent.has(entry.id) && summary.missing.length === 1 && summary.missing[0]?.id === entry.id;
     send(toggle(entry.id));
     if (filter.show === 'missing') hold(entry.id);
-    if (wasLast) haptic('success');
-    else tick();
+    if (wasLast) {
+      haptic('success');
+      // The last tap of a stop: a tick grid of everyone (board pick 18), near the finger.
+      toast("Everyone's here", 'done', {
+        detail: `${view.batch ? `${view.batch.label} · ` : ''}${summary.expected} of ${summary.expected} at ${summary.stopLabel}`,
+        graphic: { kind: 'ticks', on: summary.expected, total: summary.expected },
+      });
+    } else tick();
   };
   // Every row gets the same handler for the life of the screen, so a tap re-renders only the row
   // it changed; the handler reads this render's state through the ref.
@@ -215,55 +189,72 @@ function Count({
   const onToggle = useCallback((entry: RosterEntry) => latestMark.current(entry), []);
 
   // Rows are drawn only near the screen (a virtualized list), so a 300-person group opens at once.
-  const people = loaded && !view.empty ? view.people : NOBODY;
+  const items = loaded && !view.empty ? rosterItems(view.people, tallies, true) : NOBODY;
+  const trailStops = variant === 'B' ? current.stops : null;
   return (
-    <ScreenList
-      data={people}
-      footer={
-        loaded ? (
-          <>
-            <NextStop current={{ answer: headcountAnswer(whole, pack), label: whole.stopLabel }} onStart={(name) => send(newStop(name))} />
-            <EarlierStops stops={earlierStops(current, pack.roster, pack.complete)} />
-          </>
-        ) : null
-      }
-      keyExtractor={travellerKey}
-      renderItem={({ index, item }) => (
-        <TravellerCell entry={item} first={index === 0} here={present.has(item.id)} last={index === people.length - 1} onToggle={onToggle} />
-      )}
-      tabBar={false}
-    >
-      {answer ? <HeadcountHero answer={answer} summary={summary} /> : <HeroSkeleton />}
-      {loaded ? (
-        <SyncLine
-          ignoredNote={ignoredNote}
-          items={sync.items.filter((item) => todaysKeys.has(item.key))}
-          onDiscard={sync.discard}
-          onRetry={sync.retry}
+    <View style={styles.fill}>
+      <ScreenList
+        data={items}
+        footer={
+          loaded ? (
+            <>
+              <NextStop current={{ answer: headcountAnswer(whole, pack), label: whole.stopLabel }} onStart={(name) => send(newStop(name))} />
+              <EarlierStops stops={earlierStops(current, pack.roster, pack.complete)} />
+            </>
+          ) : null
+        }
+        getItemType={itemType}
+        keyExtractor={itemKey}
+        renderItem={({ index, item }) =>
+          item.kind === 'bus' ? (
+            <BusCaption first={index === 0} meter={item.meter} tally={item.tally} variant={variant} />
+          ) : (
+            <TravellerCell
+              entry={item.entry}
+              first={item.first}
+              here={present.has(item.entry.id)}
+              last={item.last}
+              onToggle={onToggle}
+              trail={trailStops ? stopTrail(trailStops, item.entry.id) : ''}
+              variant={variant}
+            />
+          )
+        }
+        tabBar={false}
+      >
+        {answer ? <HeadcountHero answer={answer} stopLabel={summary.stopLabel} tallies={tallies} updatedAt={stop?.updatedAt} /> : <HeroSkeleton />}
+        {loaded ? (
+          <SyncLine
+            ignoredNote={ignoredNote}
+            items={[...sync.items.filter((item) => todaysKeys.has(item.key)), ...fakeRefused]}
+            onDiscard={sync.discard}
+            onRetry={sync.retry}
+          />
+        ) : null}
+        {earlierRefused.length > 0 ? (
+          <View style={{ gap: space.xs + 2 }}>
+            <Text tone="muted" variant="label">
+              {earlierRefusedTitle(earlierRefused)}
+            </Text>
+            <SyncLine ignoredNote={ignoredNote} items={earlierRefused} onDiscard={sync.discard} onRetry={sync.retry} />
+          </View>
+        ) : null}
+        {pack.complete ? null : <PartialNotice />}
+        <BatchChips
+          batches={pack.batches}
+          chosen={view.batch?.id ?? null}
+          onChoose={(batchId) => setFilter((previous) => ({ ...previous, batchId }))}
         />
-      ) : null}
-      {earlierRefused.length > 0 ? (
-        <View style={{ gap: space.xs + 2 }}>
-          <Text tone="muted" variant="label">
-            {earlierRefusedTitle(earlierRefused)}
-          </Text>
-          <SyncLine ignoredNote={ignoredNote} items={earlierRefused} onDiscard={sync.discard} onRetry={sync.retry} />
-        </View>
-      ) : null}
-      {pack.complete ? null : <PartialNotice />}
-      <BatchChips
-        batches={pack.batches}
-        chosen={view.batch?.id ?? null}
-        onChoose={(batchId) => setFilter((previous) => ({ ...previous, batchId }))}
-      />
-      <Segmented label="Show" onChange={(show) => setFilter((previous) => ({ ...previous, show }))} options={SHOW_OPTIONS} value={filter.show} />
-      {loaded ? null : <RowsSkeleton rows={view.people.length} />}
-      {loaded && view.empty ? (
-        <Surface>
-          <QuietState good={view.empty.good} text={view.empty.text} />
-        </Surface>
-      ) : null}
-    </ScreenList>
+        <Segmented label="Show" onChange={(show) => setFilter((previous) => ({ ...previous, show }))} options={SHOW_OPTIONS} value={filter.show} />
+        {loaded ? null : <RowsSkeleton rows={view.people.length} />}
+        {loaded && view.empty ? (
+          <Surface>
+            <QuietState good={view.empty.good} text={view.empty.text} />
+          </Surface>
+        ) : null}
+      </ScreenList>
+      <StatusLayer bottom={insets.bottom + space.lg} top={space.sm} />
+    </View>
   );
 }
 
@@ -289,5 +280,5 @@ function BatchChips({
 }
 
 const styles = StyleSheet.create({
-  row: { alignItems: 'center', flexDirection: 'row', gap: space.md, minHeight: 64, paddingVertical: space.md },
+  fill: { flex: 1 },
 });
