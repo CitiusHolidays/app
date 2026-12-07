@@ -33,6 +33,13 @@ jest.mock('@/lib/app-store', () => ({
   useStoredValue: (key: string, initial: unknown) => [mockStored[key] ?? initial, jest.fn(async () => undefined), true],
 }));
 jest.mock('@/i18n/i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
+// The tab accessory's trip: none here, so the layout's invite logic is all that runs.
+jest.mock('@/lib/env', () => ({ WEBSITE_URL: 'https://www.citiusholidays.com' }));
+jest.mock('@/specimens/use-seeded-data', () => ({
+  useJourneysData: () => ({ offline: false, pendingInvite: null, trips: { data: [], savedAt: null, status: 'live' } }),
+  useTripData: () => ({ offline: false, summary: undefined, trip: { data: undefined, savedAt: null, status: 'loading' } }),
+}));
+jest.mock('@/specimens/use-specimen', () => ({ useVariants: () => jest.requireActual('@/specimens/variants').RECOMMENDED }));
 
 const routes = {
   '(tabs)/_layout': () => themed(<CustomerTabs />),
