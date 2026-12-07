@@ -190,7 +190,9 @@
         }
       ],
       "expo-image",
-      "expo-observe"
+      "expo-observe",
+      "expo-font",
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true,
