@@ -1,5 +1,5 @@
 import { perfMark } from '@citius/core/perf';
-import { customerTheme, face } from '@citius/ui';
+import { customerThemes, face, useAppTheme, useSchemeTheme } from '@citius/ui';
 import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, View } from 'react-native';
@@ -9,13 +9,15 @@ import { shellView } from '@/features/session/gate';
 import { useCustomerSession } from '@/features/session/session';
 import { useI18n } from '@/i18n/i18n';
 
+/** Also the store's fallback, above the theme provider, so it reads the theme pair itself. */
 export function Waiting() {
+  const theme = useSchemeTheme(customerThemes);
   return (
     <View
       accessibilityLabel="Citius"
-      style={{ alignItems: 'center', backgroundColor: customerTheme.color.ground, flex: 1, justifyContent: 'center' }}
+      style={{ alignItems: 'center', backgroundColor: theme.color.ground, flex: 1, justifyContent: 'center' }}
     >
-      <ActivityIndicator color={customerTheme.color.primary} />
+      <ActivityIndicator color={theme.color.primary} />
     </View>
   );
 }
@@ -24,6 +26,7 @@ export function Waiting() {
 export function AppShell() {
   const { gate, signingOut } = useCustomerSession();
   const { t } = useI18n();
+  const theme = useAppTheme();
   const launchDone = useLaunchDone();
   const [shownBefore, setShownBefore] = useState(false);
   // Remembered from the last render (React's "previous value" pattern), not from an effect.
@@ -41,15 +44,15 @@ export function AppShell() {
   return (
     <Stack
       screenOptions={{
-        contentStyle: { backgroundColor: customerTheme.color.ground },
+        contentStyle: { backgroundColor: theme.color.ground },
         headerBackButtonDisplayMode: 'minimal',
         headerShadowVisible: false,
-        headerStyle: { backgroundColor: customerTheme.color.ground },
-        headerTintColor: customerTheme.color.ink,
-        headerTitleStyle: { ...face(customerTheme, 'semibold'), fontSize: 17 },
-        // Dark icons on the cream ground. Every screen states its style: one left unset falls
-        // back to whatever the last screen used (or light on Android), so 'light' would stick.
-        statusBarStyle: 'dark',
+        headerStyle: { backgroundColor: theme.color.ground },
+        headerTintColor: theme.color.ink,
+        headerTitleStyle: { ...face(theme, 'semibold'), fontSize: 17 },
+        // Dark icons on the cream ground, light ones in dark mode. Every screen states its style:
+        // one left unset falls back to whatever the last screen used (or light on Android).
+        statusBarStyle: theme.scheme === 'dark' ? 'light' : 'dark',
       }}
     >
       {/* Open whether signed in or not: email links and invite links land here. */}
