@@ -32,6 +32,68 @@ export function localDay(now: number) {
 
 export const headcountKey = (jobCardId: string, day: string) => `headcount:${jobCardId}:${day}`;
 
+/**
+ * One traveller's latest mark at one stop. Each is its own row in the store, so a tap writes that
+ * row alone instead of the whole day's record. `here: false` is kept (not deleted), so the stop's
+ * version (its latest change) only ever moves forward.
+ */
+export interface HeadcountMark {
+  at: number;
+  here: boolean;
+  stopId: string;
+  travellerId: string;
+}
+
+/** Every mark of one trip's day sits under this prefix. */
+export const headcountMarksPrefix = (jobCardId: string, day: string) => `headcount-mark:${jobCardId}:${day}:`;
+
+export const headcountMarkKey = (jobCardId: string, day: string, mark: Pick<HeadcountMark, 'stopId' | 'travellerId'>) =>
+  `${headcountMarksPrefix(jobCardId, day)}${mark.stopId}:${mark.travellerId}`;
+
+const byTime = (left: HeadcountMark, right: HeadcountMark) =>
+  left.at - right.at || (left.travellerId < right.travellerId ? -1 : left.travellerId > right.travellerId ? 1 : 0);
+
+/**
+ * The day's record with the marks applied: a mark puts its traveller in or out of that stop, in
+ * the order they were tapped, and moves the stop's `updatedAt` to its time. Unchanged stops (and
+ * the record itself, when no mark applies) keep their identity.
+ */
+export function withMarks(state: HeadcountState, marks: Iterable<HeadcountMark>): HeadcountState {
+  const byStop = new Map<string, HeadcountMark[]>();
+  for (const mark of marks) {
+    const list = byStop.get(mark.stopId);
+    if (list) list.push(mark);
+    else byStop.set(mark.stopId, [mark]);
+  }
+  if (byStop.size === 0) return state;
+  let changed = false;
+  const stops = state.stops.map((stop) => {
+    const mine = byStop.get(stop.id);
+    if (!mine) return stop;
+    changed = true;
+    const present = new Set(stop.present);
+    let updatedAt = stop.updatedAt ?? stop.startedAt;
+    for (const mark of mine.sort(byTime)) {
+      if (mark.here) {
+        // Re-added at the end, as a tap on the record itself would.
+        present.delete(mark.travellerId);
+        present.add(mark.travellerId);
+      } else {
+        present.delete(mark.travellerId);
+      }
+      updatedAt = Math.max(updatedAt, mark.at);
+    }
+    return { ...stop, present: [...present], updatedAt };
+  });
+  return changed ? { ...state, stops } : state;
+}
+
+/** The mark a tap on this traveller writes: the opposite of what the current stop says now. */
+export function toggleMark(state: HeadcountState, travellerId: string, now: number): HeadcountMark {
+  const stop = currentStop(state);
+  return { at: now, here: !stop.present.includes(travellerId), stopId: stop.id, travellerId };
+}
+
 export function startHeadcount(jobCardId: string, now: number): HeadcountState {
   return {
     day: localDay(now),

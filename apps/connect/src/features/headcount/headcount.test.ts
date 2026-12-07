@@ -1,6 +1,17 @@
 import type { RosterEntry } from '@/features/trip-pack/trip-pack';
 
-import { earlierStops, headcountAnswer, localDay, newStop, nobodyTravelling, startHeadcount, summarize, togglePresent } from './headcount';
+import {
+  earlierStops,
+  headcountAnswer,
+  localDay,
+  newStop,
+  nobodyTravelling,
+  startHeadcount,
+  summarize,
+  toggleMark,
+  togglePresent,
+  withMarks,
+} from './headcount';
 
 function entry(id: string, batchId: string, travelling = true): RosterEntry {
   return { batchId, batchLabel: batchId, callingStatus: '', guestType: 'Client', id, name: `Name ${id}`, passportStatus: '', phone: '', travelling, visaStatus: '' };
@@ -80,5 +91,36 @@ describe('headcount', () => {
 
   it('keys local days by the device calendar', () => {
     expect(localDay(new Date(2026, 0, 5, 23, 59).getTime())).toBe('2026-01-05');
+  });
+
+  it('applies one mark per traveller over the record, as tapping the record would', () => {
+    const start = startHeadcount('jc1', MORNING);
+    const stopId = start.stops[0]?.id ?? '';
+    // Each tap writes a mark; replaying them gives what togglePresent gives, order included.
+    const taps = ['a', 'c', 'b', 'a', 'a'];
+    let byRecord = start;
+    const marks = new Map<string, ReturnType<typeof toggleMark>>();
+    taps.forEach((id, index) => {
+      const now = MORNING + index + 1;
+      const mark = toggleMark(withMarks(start, marks.values()), id, now);
+      marks.set(id, mark);
+      byRecord = togglePresent(byRecord, id, now);
+    });
+    const folded = withMarks(start, marks.values());
+    expect(folded.stops[0]).toEqual({ ...byRecord.stops[0], id: stopId });
+    expect(folded.stops[0]?.present).toEqual(['c', 'b', 'a']);
+    expect(folded.stops[0]?.updatedAt).toBe(MORNING + taps.length);
+  });
+
+  it('keeps a mark on top of an earlier record, and leaves other stops and an unmarked record as they were', () => {
+    const lunch = newStop(togglePresent(startHeadcount('jc1', MORNING), 'a', MORNING + 1), 'Lunch', MORNING + 2);
+    const [morning, current] = lunch.stops;
+    expect(withMarks(lunch, [])).toBe(lunch);
+    const unmarked = withMarks(lunch, [{ at: MORNING + 3, here: false, stopId: morning?.id ?? '', travellerId: 'a' }]);
+    expect(unmarked.stops[0]?.present).toEqual([]);
+    expect(unmarked.stops[1]).toBe(current);
+    // A mark older than the stop's last change never moves its version back.
+    const late = withMarks(lunch, [{ at: MORNING, here: true, stopId: current?.id ?? '', travellerId: 'b' }]);
+    expect(late.stops[1]).toMatchObject({ present: ['b'], updatedAt: MORNING + 2 });
   });
 });

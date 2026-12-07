@@ -2,6 +2,7 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import { AccessibilityInfo, Alert, type AlertButton } from 'react-native';
 
 import Headcount from '@/app/headcount';
+import { Avatar } from '@/components/kit';
 import { refusedWith, syncedAt } from '@/features/field-sync/fixtures';
 import type { FieldPush, SyncItem } from '@/features/field-sync/queue';
 import { enqueuePush, syncKey } from '@/features/field-sync/queue';
@@ -11,7 +12,13 @@ import { AppStoreProvider } from '@/lib/app-store';
 import type { KeyValueStore } from '@/lib/storage/kv';
 import { renderWithTheme } from '@/test/render';
 
-import { headcountKey, localDay, startHeadcount, togglePresent } from './headcount';
+import { headcountKey, headcountMarkKey, localDay, startHeadcount, togglePresent } from './headcount';
+
+// Every traveller row draws one Avatar, so its calls count the rows that rendered.
+jest.mock('@/components/kit', () => {
+  const actual = jest.requireActual('@/components/kit');
+  return { ...actual, Avatar: jest.fn(actual.Avatar) };
+});
 
 let mockStore: KeyValueStore;
 jest.mock('@/lib/storage/device-store', () => ({ openDeviceStore: async () => mockStore }));
@@ -219,5 +226,51 @@ describe('headcount screen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Stop sending' }));
     await answerAlert(alert, 'Stop sending');
     expect(mockSync.discard).toHaveBeenCalledWith([refused.key]);
+  });
+
+  it('redraws only the tapped row of a 300-person list, and writes only that traveller', async () => {
+    const [someone] = fullPack.roster;
+    if (!someone) throw new Error('no traveller');
+    const roster = Array.from({ length: 300 }, (_, index) => ({ ...someone, id: `t_big_${index}`, name: `Traveller ${index + 1}` }));
+    mockTrips.pack = { ...fullPack, roster };
+    await renderHeadcount();
+    expect(await screen.findByLabelText('0 of 300 here')).toBeOnTheScreen();
+    // FlashList fills the space near the screen over a few frames; wait until it has.
+    const mounted = () => screen.getAllByRole('checkbox').map((row) => row.props.accessibilityLabel as string);
+    let before: string[] = [];
+    while (before.length !== mounted().length) {
+      before = mounted();
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
+    }
+    // Virtualized: only the rows near the screen are mounted, not all 300.
+    expect(before.length).toBeGreaterThan(5);
+    expect(before.length).toBeLessThan(30);
+    /** The rows already on screen that drew again since the last clear. */
+    const drawn = jest.mocked(Avatar);
+    const redrawn = () => new Set(drawn.mock.calls.map(([props]) => props.name).filter((name) => before.includes(name)));
+
+    drawn.mockClear();
+    const writes = jest.spyOn(mockStore, 'setJSON');
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Traveller 2' }));
+    expect(await screen.findByLabelText('1 of 300 here')).toBeOnTheScreen();
+    expect(screen.getByRole('checkbox', { name: 'Traveller 2' })).toBeChecked();
+    expect(redrawn()).toEqual(new Set(['Traveller 2']));
+
+    // The day's record is saved with the first tap only; after that a tap writes one row.
+    const day = localDay(Date.now());
+    const pushed = lastPush();
+    const stop = pushed.kind === 'headcountStop' ? pushed.args.clientStopId : '';
+    expect(writes.mock.calls.map(([key]) => key)).toEqual([
+      headcountKey(fullPack.jobCardId, day),
+      headcountMarkKey(fullPack.jobCardId, day, { stopId: stop, travellerId: 't_big_1' }),
+    ]);
+    drawn.mockClear();
+    writes.mockClear();
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Traveller 5' }));
+    expect(await screen.findByLabelText('2 of 300 here')).toBeOnTheScreen();
+    expect(redrawn()).toEqual(new Set(['Traveller 5']));
+    expect(writes.mock.calls.map(([key]) => key)).toEqual([
+      headcountMarkKey(fullPack.jobCardId, day, { stopId: stop, travellerId: 't_big_4' }),
+    ]);
   });
 });

@@ -1,9 +1,21 @@
 import { Banner, face, PressableScale, space, StatusPill, Surface, Text, useAppTheme } from '@citius/ui';
-import { useState } from 'react';
+import { memo, useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { useReducedMotion } from 'react-native-reanimated';
 
-import { Avatar, Chip, ChipRow, EveryoneSeal, Icon, ListCard, QuietState, Screen, Segmented, StepNumber, TickStrip } from '@/components/kit';
+import {
+  Avatar,
+  Chip,
+  ChipRow,
+  EveryoneSeal,
+  Icon,
+  ListCardCell,
+  QuietState,
+  Screen,
+  ScreenList,
+  Segmented,
+  StepNumber,
+  TickStrip,
+} from '@/components/kit';
 import { useFieldSync } from '@/features/field-sync/field-sync-context';
 import { headcountStopPush } from '@/features/field-sync/pushes';
 import { type SyncItem, syncKey } from '@/features/field-sync/queue';
@@ -17,7 +29,7 @@ import {
   PARTIAL_ROSTER_NOTICE,
   summarize,
 } from '@/features/headcount/headcount';
-import { EVERYONE, type HeadcountFilter, type HeadcountView, type Show, viewRoster } from '@/features/headcount/headcount-filter';
+import { EVERYONE, type HeadcountFilter, type Show, viewRoster } from '@/features/headcount/headcount-filter';
 import { HeroSkeleton, RowsSkeleton } from '@/features/headcount/headcount-skeleton';
 import { EarlierStops, NextStop } from '@/features/headcount/next-stop';
 import { useHeadcount } from '@/features/headcount/use-headcount';
@@ -27,8 +39,6 @@ import { DAY_MONTH, parseDay } from '@/lib/dates';
 import { haptic, tick } from '@/lib/haptics';
 import { useAnnounce } from '@/lib/use-announce';
 import { useLingering } from '@/lib/use-lingering';
-import { useProgressiveCount } from '@/lib/use-progressive-count';
-import { CLOSE_UP, ROW_OUT } from '@/lib/motion';
 
 const SHOW_OPTIONS: { label: string; value: Show }[] = [
   { label: 'All', value: 'all' },
@@ -100,6 +110,33 @@ function TravellerRow({ entry, here, last, onPress }: { entry: RosterEntry; here
 }
 
 /**
+ * One row of the list, in its slice of the card. Memoized: a tap changes `here` for the tapped
+ * traveller only, so only that row draws again, however long the list.
+ */
+const TravellerCell = memo(function TravellerCell({
+  entry,
+  first,
+  here,
+  last,
+  onToggle,
+}: {
+  entry: RosterEntry;
+  first: boolean;
+  here: boolean;
+  last: boolean;
+  onToggle: (entry: RosterEntry) => void;
+}) {
+  return (
+    <ListCardCell first={first} last={last}>
+      <TravellerRow entry={entry} here={here} last={last} onPress={() => onToggle(entry)} />
+    </ListCardCell>
+  );
+});
+
+const NOBODY: RosterEntry[] = [];
+const travellerKey = (entry: RosterEntry) => entry.id;
+
+/**
  * Tap each traveller who is here. Works offline: marks stay on this phone for today, and each
  * stop is sent to the office whenever there is a connection.
  */
@@ -159,14 +196,14 @@ function Count({
   };
   const [filter, setFilter] = useState<HeadcountFilter>(EVERYONE);
   // In "Not marked", a row someone just marked stays put for a moment showing "Here", then leaves.
+  // It leaves at once, without a fade or the rows below sliding up: this list is tapped hundreds
+  // of times a day, so it does not animate.
   const { hold, held } = useLingering();
   const present = new Set(current.stops.at(-1)?.present ?? []);
   const view = viewRoster(pack, filter, present, held);
   const summary = summarize(current, pack.roster, view.batch?.id);
   const answer = loaded ? headcountAnswer(summary, pack) : null;
   useAnnounce(answer);
-  // A large group draws its first screens at once and fills in over the next few frames.
-  const shown = useProgressiveCount(pack.roster.length);
   const todaysKeys = new Set(current.stops.map((stop) => syncKey(headcountStopPush(current, stop))));
   // A stop the office refused on an earlier day is not on this screen any more, but still waits
   // for the tour manager (the Today pill counts it), so it is offered here too.
@@ -182,9 +219,33 @@ function Count({
     if (wasLast) haptic('success');
     else tick();
   };
+  // Every row gets the same handler for the life of the screen, so a tap re-renders only the row
+  // it changed; the handler reads this render's state through the ref.
+  const latestMark = useRef(mark);
+  useLayoutEffect(() => {
+    latestMark.current = mark;
+  });
+  const onToggle = useCallback((entry: RosterEntry) => latestMark.current(entry), []);
 
+  // Rows are drawn only near the screen (a virtualized list), so a 300-person group opens at once.
+  const people = loaded && !view.empty ? view.people : NOBODY;
   return (
-    <Screen tabBar={false}>
+    <ScreenList
+      data={people}
+      footer={
+        loaded ? (
+          <>
+            <NextStop current={{ answer: headcountAnswer(whole, pack), label: whole.stopLabel }} onStart={(name) => send(newStop(name))} />
+            <EarlierStops stops={earlierStops(current, pack.roster, pack.complete)} />
+          </>
+        ) : null
+      }
+      keyExtractor={travellerKey}
+      renderItem={({ index, item }) => (
+        <TravellerCell entry={item} first={index === 0} here={present.has(item.id)} last={index === people.length - 1} onToggle={onToggle} />
+      )}
+      tabBar={false}
+    >
       {answer ? <HeadcountHero answer={answer} summary={summary} /> : <HeroSkeleton />}
       {loaded ? (
         <SyncLine
@@ -209,16 +270,13 @@ function Count({
         onChoose={(batchId) => setFilter((previous) => ({ ...previous, batchId }))}
       />
       <Segmented label="Show" onChange={(show) => setFilter((previous) => ({ ...previous, show }))} options={SHOW_OPTIONS} value={filter.show} />
-      {loaded ? (
-        <>
-          <TravellerList onToggle={mark} present={present} show={filter.show} shown={shown} view={view} />
-          <NextStop current={{ answer: headcountAnswer(whole, pack), label: whole.stopLabel }} onStart={(name) => send(newStop(name))} />
-          <EarlierStops stops={earlierStops(current, pack.roster, pack.complete)} />
-        </>
-      ) : (
-        <RowsSkeleton rows={view.people.length} />
-      )}
-    </Screen>
+      {loaded ? null : <RowsSkeleton rows={view.people.length} />}
+      {loaded && view.empty ? (
+        <Surface>
+          <QuietState good={view.empty.good} text={view.empty.text} />
+        </Surface>
+      ) : null}
+    </ScreenList>
   );
 }
 
@@ -240,43 +298,6 @@ function BatchChips({
         <Chip key={batch.id} label={batch.label} onPress={() => onChoose(batch.id)} selected={chosen === batch.id} />
       ))}
     </ChipRow>
-  );
-}
-
-/** The travellers to mark (the first `shown` of them while a large group draws), or why there are none. */
-function TravellerList({
-  onToggle,
-  present,
-  show,
-  shown,
-  view,
-}: {
-  onToggle: (entry: RosterEntry) => void;
-  present: ReadonlySet<string>;
-  show: Show;
-  shown: number;
-  view: HeadcountView;
-}) {
-  const reduced = useReducedMotion();
-  if (view.empty) {
-    return (
-      <Surface>
-        <QuietState good={view.empty.good} text={view.empty.text} />
-      </Surface>
-    );
-  }
-  const rows = view.people.slice(0, shown);
-  // Only "Not marked" removes rows; there, a leaving row fades and the rows below close the gap.
-  // The full list never animates its rows: it is read, not changed. Reduced motion: no movement.
-  const animated = show === 'missing' && !reduced;
-  return (
-    <ListCard>
-      {rows.map((entry, index) => (
-        <Animated.View exiting={animated ? ROW_OUT : undefined} key={entry.id} layout={animated ? CLOSE_UP : undefined}>
-          <TravellerRow entry={entry} here={present.has(entry.id)} last={index === rows.length - 1} onPress={() => onToggle(entry)} />
-        </Animated.View>
-      ))}
-    </ListCard>
   );
 }
 
