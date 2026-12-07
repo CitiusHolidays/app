@@ -1,4 +1,5 @@
 import type { TripSummary } from '@citius/backend/customer';
+import { useToday } from '@citius/core/clock';
 import { space, Text, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
 import { FlatList, Platform, RefreshControl, View } from 'react-native';
@@ -14,7 +15,6 @@ import { useCustomerSession } from '@/features/session/session';
 import { splitTrips } from '@/features/trips/model';
 import { useTrip, useTrips } from '@/features/trips/use-trips';
 import { useI18n } from '@/i18n/i18n';
-import { useNow } from '@/lib/use-now';
 import { usePullRefresh } from '@/lib/use-pull-refresh';
 
 /** At most this many trips feed the tab: the ones under way or coming up. */
@@ -22,7 +22,7 @@ const MAX_TRIPS = 4;
 /** The latest messages shown per trip; "See all" opens the rest. */
 const SHOWN_PER_TRIP = 5;
 
-function TripUpdates({ now, trip }: { now: number; trip: TripSummary }) {
+function TripUpdates({ trip }: { trip: TripSummary }) {
   const i18n = useI18n();
   const detail = useTrip(trip.tripId);
   const all = detail.data?.announcements ?? [];
@@ -50,7 +50,7 @@ function TripUpdates({ now, trip }: { now: number; trip: TripSummary }) {
           </Text>
         ) : null}
         {items.map((item, index) => (
-          <AnnouncementItem announcement={item} key={item.id} last={index === items.length - 1} now={now} />
+          <AnnouncementItem announcement={item} key={item.id} last={index === items.length - 1} />
         ))}
       </ListCard>
     </View>
@@ -64,8 +64,9 @@ export default function Updates() {
   const { t } = useI18n();
   const trips = useTrips();
   const { offline } = useCustomerSession();
-  const now = useNow();
-  const { active } = splitTrips(trips.data ?? [], now);
+  // Which trips are past follows the calendar day.
+  const today = useToday();
+  const { active } = splitTrips(trips.data ?? [], today);
   const shown = active.slice(0, MAX_TRIPS);
   const refresh = usePullRefresh(trips.status === 'live');
   return (
@@ -96,7 +97,7 @@ export default function Updates() {
       refreshControl={<RefreshControl onRefresh={refresh.onRefresh} refreshing={refresh.refreshing} tintColor={theme.color.muted} />}
       initialNumToRender={2}
       keyExtractor={(trip) => trip.tripId}
-      renderItem={({ item }) => <TripUpdates now={now} trip={item} />}
+      renderItem={({ item }) => <TripUpdates trip={item} />}
       style={{ backgroundColor: theme.color.ground }}
     />
   );

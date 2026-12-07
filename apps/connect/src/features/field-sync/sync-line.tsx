@@ -1,8 +1,7 @@
+import { useToday } from '@citius/core/clock';
 import { Banner, Button, space, StatusPill, Text } from '@citius/ui';
 import { Alert, View } from 'react-native';
 import Animated, { FadeIn, LayoutAnimationConfig } from 'react-native-reanimated';
-
-import { useNow } from '@/lib/use-now';
 
 import { syncedLabel, type SyncItem, syncSummary } from './queue';
 
@@ -36,7 +35,8 @@ export function SyncLine({
   onDiscard: (keys: string[]) => void;
   onRetry: (keys: string[]) => void;
 }) {
-  const now = useNow();
+  // "Synced to office 07:12" adds the date once the sync is from an earlier day.
+  const today = useToday();
   const summary = syncSummary(items);
   if (summary.kind === 'none') {
     return null;
@@ -62,7 +62,7 @@ export function SyncLine({
           "Waiting to sync" to "Synced" fades the new pill in. */}
       <LayoutAnimationConfig skipEntering>
         <Animated.View entering={SETTLE} key={waiting ? 'waiting' : 'synced'} style={{ alignSelf: 'flex-start' }}>
-          {waiting ? <StatusPill kind="neutral" label="Waiting to sync" /> : <StatusPill kind="good" label={syncedLabel(summary.at, now)} />}
+          {waiting ? <StatusPill kind="neutral" label="Waiting to sync" /> : <StatusPill kind="good" label={syncedLabel(summary.at, today)} />}
         </Animated.View>
       </LayoutAnimationConfig>
       {!waiting && summary.newerOnServer ? (

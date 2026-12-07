@@ -69,3 +69,21 @@ export function afterSignIn(input: AfterSignInInput): AfterSignIn {
   if (input.pendingInvite) return { kind: 'invite', token: input.pendingInvite };
   return input.link.kind === 'opened' && input.canGoBack ? { kind: 'back' } : { kind: 'home' };
 }
+
+export interface ResumeInviteInput {
+  /** From `PENDING_INVITE_KEY`. */
+  pendingInvite: string | null;
+  /** The invite this screen already sent the traveller to. */
+  resumed: string | null;
+  signedIn: boolean;
+}
+
+/**
+ * A traveller who reaches Journeys signed in, with an invite still waiting, goes to that invite.
+ * The sign-in screen normally does this; this catches any way past it. Once per invite: the invite
+ * screen clears the key, and a key that could not be cleared must not send them back again.
+ */
+export function inviteToResume(input: ResumeInviteInput): string | null {
+  if (!input.signedIn || !input.pendingInvite || input.pendingInvite === input.resumed) return null;
+  return input.pendingInvite;
+}

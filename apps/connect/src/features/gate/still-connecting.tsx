@@ -7,7 +7,7 @@ import { SignOutButton } from './sign-out-button';
 
 /** Shown instead of an endless spinner when the server has not answered after a sign-in. */
 export function StillConnecting() {
-  const { retry, signOut } = useStaffSession();
+  const { retry, signOut } = useStaffSession('retry', 'signOut');
   return (
     <MessageScreen
       actions={

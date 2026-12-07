@@ -2,12 +2,12 @@ import { getLocales } from 'expo-localization';
 import { createContext, type ReactNode, useCallback, useContext, useMemo } from 'react';
 
 import { useStoredValue } from '@/lib/app-store';
+import { LANGUAGE_KEY } from '@/lib/store-keys';
 
 import { createI18n, type I18n } from './create-i18n';
 import { type Language, type LanguageCode, languageFor, LANGUAGES, pickDeviceLanguage } from './languages';
 
-/** Kept through sign-out: the language belongs to the phone, not the account. */
-export const LANGUAGE_KEY = 'prefs:language';
+export { LANGUAGE_KEY } from '@/lib/store-keys';
 
 export type { I18n };
 

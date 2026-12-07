@@ -178,10 +178,12 @@ function InviteForAccount({ token }: { token: string }) {
   const insets = useSafeAreaInsets();
   const { t } = useI18n();
   const referenceNow = useReferenceNow();
-  const preview = useQuery(customerApi.previewInvite.ref, { referenceNow, token });
+  const { live, offline, signOut } = useCustomerSession();
+  // Both answers depend on who is asking ("claimed by you", the account's email), so they wait for
+  // the traveller's token: asked anonymously, a claimed invite would read as used.
+  const preview = useQuery(customerApi.previewInvite.ref, live ? { referenceNow, token } : 'skip');
   const claim = useMutation(customerApi.claimInvite.ref);
-  const profile = useQuery(customerApi.getMyProfile.ref, {});
-  const { offline, signOut } = useCustomerSession();
+  const profile = useQuery(customerApi.getMyProfile.ref, live ? {} : 'skip');
   const [, setPending] = useStoredValue<string | null>(PENDING_INVITE_KEY, null);
   const [consents, setConsents] = useState<Set<string>>(() => new Set());
   const [accept, setAccept] = useState<AcceptState>(READY);

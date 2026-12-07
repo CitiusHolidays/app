@@ -12,6 +12,6 @@ export function canReachServer(gate: Gate, online: boolean) {
 
 /** `canReachServer` for the signed-in session. */
 export function useCanReachServer() {
-  const { gate, online } = useStaffSession();
+  const { gate, online } = useStaffSession('gate', 'online');
   return canReachServer(gate, online);
 }

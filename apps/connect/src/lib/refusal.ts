@@ -9,6 +9,18 @@ export function isServerRefusal(error: unknown): error is { data: unknown } {
   return typeof error === 'object' && error !== null && 'data' in error;
 }
 
+/**
+ * Convex's words when its WebSocket reconnects under an action in flight. It never sends an
+ * action twice, so it fails the action instead, whether or not the server ran it (see
+ * `restart()` in convex/src/browser/sync/request_manager.ts; a test pins the words).
+ */
+export const CONNECTION_LOST_MESSAGE = 'Connection lost while action was in flight';
+
+/** An action the client failed because the connection dropped under it: not a server answer. */
+export function isConnectionLost(error: unknown) {
+  return !isServerRefusal(error) && error instanceof Error && error.message.includes(CONNECTION_LOST_MESSAGE);
+}
+
 /** The `data` a server refusal carries, or undefined for any other failure: a dropped connection, a timeout. */
 export function refusalData(error: unknown): unknown {
   return isServerRefusal(error) ? error.data : undefined;

@@ -1,0 +1,129 @@
+import { act, render } from '@testing-library/react-native';
+
+import { AppStoreProvider } from '@/lib/app-store';
+import { startAppStore } from '@/lib/app-store-boot';
+import { LiveStore } from '@/lib/storage/live-store';
+import { createMemoryStore } from '@/lib/storage/memory-store';
+import { logEvent } from '@/lib/safe-log';
+import { BOOT_KEYS, LANGUAGE_KEY, TRIPS_KEY } from '@/lib/store-keys';
+
+import type { AuthSessionState, Gate } from './gate';
+import { CustomerSessionProvider, useCustomerSession } from './session';
+
+/** What the auth server and Convex have said so far; a test moves it along. */
+const mockServer = {
+  convex: { isAuthenticated: false, isLoading: true },
+  listeners: new Set<() => void>(),
+  session: { data: null, error: null, isPending: true } as AuthSessionState,
+  set(next: Partial<{ convex: { isAuthenticated: boolean; isLoading: boolean }; session: AuthSessionState }>) {
+    Object.assign(mockServer, next);
+    mockServer.listeners.forEach((listener) => listener());
+  },
+  subscribe(listener: () => void) {
+    mockServer.listeners.add(listener);
+    return () => mockServer.listeners.delete(listener);
+  },
+};
+/** The session cookie in SecureStore, and whether the start-up read has finished. */
+const mockCookie = { readAtBoot: true, stored: true };
+
+jest.mock('@citius/backend/customer', () => ({ customerApi: { ensureMyProfile: { ref: 'ensureMyProfile' } } }));
+jest.mock('convex/react', () => ({
+  useConvexAuth: () => jest.requireActual('react').useSyncExternalStore(mockServer.subscribe, () => mockServer.convex),
+  useMutation: () => mockEnsureProfile,
+}));
+const mockEnsureProfile = jest.fn(async () => undefined);
+jest.mock('@/lib/clients', () => ({
+  clients: { auth: { signOut: jest.fn(async () => undefined), useSession: () => jest.requireActual('react').useSyncExternalStore(mockServer.subscribe, () => mockServer.session) } },
+}));
+jest.mock('@/lib/network', () => ({ useOnline: () => true }));
+jest.mock('@/lib/safe-log', () => ({ logEvent: jest.fn() }));
+jest.mock('@/lib/auth-storage', () => ({
+  clearLocalAuthSession: jest.fn(async () => {
+    mockCookie.stored = false;
+  }),
+}));
+jest.mock('@/lib/stored-session', () => ({
+  hasStoredSession: async () => mockCookie.stored,
+  lastKnownStoredSession: () => (mockCookie.readAtBoot ? mockCookie.stored : null),
+}));
+
+const SAVED_TRIPS = { savedAt: 1, shape: 1, value: [{ id: 'bali' }] };
+
+/** Every session the screens saw, in order. */
+const seen: { gate: Gate; live: boolean }[] = [];
+
+function Probe() {
+  const { gate, live } = useCustomerSession();
+  seen.push({ gate, live });
+  return null;
+}
+
+async function openApp(saved: Record<string, unknown>) {
+  const disk = createMemoryStore();
+  for (const [key, value] of Object.entries(saved)) await disk.setJSON(key, value);
+  const live = new LiveStore(disk);
+  const store = startAppStore([], async () => {
+    await live.preload(BOOT_KEYS);
+    return live;
+  });
+  await act(async () => {
+    await store;
+  });
+  await render(
+    <AppStoreProvider fallback={null} store={store}>
+      <CustomerSessionProvider>
+        <Probe />
+      </CustomerSessionProvider>
+    </AppStoreProvider>
+  );
+  return { disk, live };
+}
+
+describe('customer session at launch', () => {
+  beforeEach(() => {
+    seen.length = 0;
+    Object.assign(mockCookie, { readAtBoot: true, stored: true });
+    mockServer.convex = { isAuthenticated: false, isLoading: true };
+    mockServer.session = { data: null, error: null, isPending: true };
+  });
+
+  it('opens signed in on saved trips on the first render, before the server answers, and goes live once Convex has the token', async () => {
+    await openApp({ [TRIPS_KEY]: SAVED_TRIPS });
+    expect(seen[0]).toEqual({ gate: { kind: 'signedIn', offline: false }, live: false });
+    expect(seen.some(({ gate }) => gate.kind === 'loading')).toBe(false);
+
+    await act(async () => mockServer.set({ convex: { isAuthenticated: true, isLoading: false }, session: { data: { session: {} }, error: null, isPending: false } }));
+    expect(seen.at(-1)).toEqual({ gate: { kind: 'signedIn', offline: false }, live: true });
+  });
+
+  it('shows sign-in on the first render when no cookie is stored, without waiting on the session check', async () => {
+    mockCookie.stored = false;
+    await openApp({});
+    expect(seen[0]?.gate).toEqual({ kind: 'signedOut' });
+  });
+
+  it('signs out and wipes the phone when the server rejects the saved session, keeping the language', async () => {
+    const { disk, live } = await openApp({ [LANGUAGE_KEY]: 'hi', [TRIPS_KEY]: SAVED_TRIPS });
+    expect(seen[0]?.gate.kind).toBe('signedIn');
+
+    await act(async () => mockServer.set({ convex: { isAuthenticated: false, isLoading: false }, session: { data: null, error: { status: 401 }, isPending: false } }));
+    expect(seen.at(-1)?.gate).toEqual({ kind: 'signedOut' });
+    expect(logEvent).toHaveBeenCalledWith('session.rejected');
+    expect(live.snapshot(TRIPS_KEY)).toEqual({ value: null });
+    expect(await disk.getJSON(TRIPS_KEY)).toBeNull();
+    expect(await disk.getJSON(LANGUAGE_KEY)).toBe('hi');
+  });
+
+  it('keeps the saved trips when the session check fails for want of a connection', async () => {
+    const { live } = await openApp({ [TRIPS_KEY]: SAVED_TRIPS });
+    await act(async () => mockServer.set({ convex: { isAuthenticated: false, isLoading: false }, session: { data: null, error: new TypeError('Network request failed'), isPending: false } }));
+    expect(seen.at(-1)).toEqual({ gate: { kind: 'signedIn', offline: false }, live: false });
+    expect(live.snapshot(TRIPS_KEY)).toEqual({ value: SAVED_TRIPS });
+  });
+
+  it('waits for the server when a cookie is stored but nothing is saved', async () => {
+    await openApp({});
+    expect(seen[0]?.gate).toEqual({ kind: 'loading' });
+  });
+});

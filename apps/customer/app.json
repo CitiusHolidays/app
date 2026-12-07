@@ -191,7 +191,20 @@
       ],
       "expo-image",
       "expo-observe",
-      "expo-font",
+      [
+        "expo-font",
+        {
+          "android": {
+            "fonts": [
+              "../../node_modules/@expo-google-fonts/instrument-serif/400Regular/InstrumentSerif_400Regular.ttf",
+              "../../node_modules/@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf",
+              "../../node_modules/@expo-google-fonts/inter/500Medium/Inter_500Medium.ttf",
+              "../../node_modules/@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf",
+              "../../node_modules/@expo-google-fonts/jetbrains-mono/500Medium/JetBrainsMono_500Medium.ttf"
+            ]
+          }
+        }
+      ],
       "expo-status-bar"
     ],
     "experiments": {

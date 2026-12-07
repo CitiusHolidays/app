@@ -41,7 +41,7 @@ const FieldSyncContext = createContext<FieldSyncValue | null>(null);
  */
 export function FieldSyncProvider({ children }: { children: ReactNode }) {
   const convex = useConvex();
-  const { gate, online } = useStaffSession();
+  const { gate, online } = useStaffSession('gate', 'online');
   const { live } = useAppStore();
   const canSend = canReachServer(gate, online);
   const staffId = gate.kind === 'staff' ? gate.staff.staffId : null;
