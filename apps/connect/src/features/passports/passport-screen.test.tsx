@@ -86,11 +86,19 @@ async function renderViewer() {
 /** A read that answers only when the test says so. */
 function deferred<T>() {
   let resolve: (value: T) => void = () => undefined;
-  const promise = new Promise<T>((settle) => {
+  let reject: (error: unknown) => void = () => undefined;
+  const promise = new Promise<T>((settle, fail) => {
     resolve = settle;
+    reject = fail;
   });
-  return { promise, resolve };
+  return { promise, reject, resolve };
 }
+
+/** What ConvexClient.action throws when its WebSocket reconnects under the action. */
+const connectionLost = () =>
+  new Error('[CONVEX A(crm/fieldPassportActions:getFieldPassportFile)] Connection lost while action was in flight\n  Called by client');
+
+const openIds = () => mockAction.mock.calls.map(([, args]) => (args as { openId: string }).openId);
 
 describe('passport viewer', () => {
   let appStateListener: ((state: AppStateStatus) => void) | null;
@@ -219,6 +227,74 @@ describe('passport viewer', () => {
     expect(mockAction).toHaveBeenCalledTimes(1);
   });
 
+  it('reads again in the same open once the connection is back, when the connection was lost under the read', async () => {
+    const read = deferred<unknown>();
+    mockAction.mockReturnValueOnce(read.promise);
+    const view = await renderViewer();
+    await waitFor(() => expect(mockAction).toHaveBeenCalledTimes(1));
+    mockSession.online = false;
+    await view.rerender(withTheme(viewer()));
+    await act(async () => read.reject(connectionLost()));
+    // Offline: it says so, and asks the server for nothing more.
+    expect(screen.getByText(/Passports open only online/)).toBeOnTheScreen();
+    expect(screen.queryByText(/Could not load the passport/)).not.toBeOnTheScreen();
+    expect(mockAction).toHaveBeenCalledTimes(1);
+    mockSession.online = true;
+    await view.rerender(withTheme(viewer()));
+    expect(await screen.findByLabelText('Passport scan of Asha Example')).toBeOnTheScreen();
+    // One more read, with the same openId: the server joins it to the open's one audit row.
+    expect(mockAction).toHaveBeenCalledTimes(2);
+    expect(openIds()[1]).toBe(openIds()[0]);
+  });
+
+  it('reads again at once when Convex fails the read as it reconnects, with the phone online', async () => {
+    mockAction.mockRejectedValueOnce(connectionLost());
+    await renderViewer();
+    expect(await screen.findByLabelText('Passport scan of Asha Example')).toBeOnTheScreen();
+    expect(mockAction).toHaveBeenCalledTimes(2);
+    expect(openIds()[1]).toBe(openIds()[0]);
+  });
+
+  it('stops reading again when the connection keeps dropping, and "Try again" opens afresh', async () => {
+    mockAction.mockRejectedValue(connectionLost());
+    await renderViewer();
+    expect(await screen.findByText('Could not load the passport. Check the connection and try again.')).toBeOnTheScreen();
+    // The first read and three more, all in one open.
+    expect(mockAction).toHaveBeenCalledTimes(4);
+    expect(new Set(openIds()).size).toBe(1);
+    mockAction.mockResolvedValue({ bytes: SCAN.buffer, fileName: 'passport.jpg', mimeType: 'image/jpeg' });
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByLabelText('Passport scan of Asha Example')).toBeOnTheScreen();
+    expect(mockAction).toHaveBeenCalledTimes(5);
+    expect(openIds()[4]).not.toBe(openIds()[0]);
+  });
+
+  it('keeps a passport that was waiting to be read again hidden after the app leaves, until "Show again"', async () => {
+    const read = deferred<unknown>();
+    mockAction.mockReturnValueOnce(read.promise);
+    const view = await renderViewer();
+    await waitFor(() => expect(mockAction).toHaveBeenCalledTimes(1));
+    mockSession.online = false;
+    await view.rerender(withTheme(viewer()));
+    await act(async () => read.reject(connectionLost()));
+    await moveApp('background');
+    await moveApp('active');
+    mockSession.online = true;
+    await view.rerender(withTheme(viewer()));
+    expect(screen.getByText(/hidden when you left the app/)).toBeOnTheScreen();
+    expect(mockAction).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByRole('button', { name: 'Show again' }));
+    expect(await screen.findByLabelText('Passport scan of Asha Example')).toBeOnTheScreen();
+    expect(openIds()[1]).not.toBe(openIds()[0]);
+  });
+
+  it('shows a failure that is not a lost connection at once, without reading again', async () => {
+    mockAction.mockRejectedValueOnce(new Error('[CONVEX A(crm/fieldPassportActions:getFieldPassportFile)] Server Error'));
+    await renderViewer();
+    expect(await screen.findByText(/Could not load the passport/)).toBeOnTheScreen();
+    expect(mockAction).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the scan hidden when a read that was in flight answers after the app comes back', async () => {
     const read = deferred<unknown>();
     mockAction.mockReturnValue(read.promise);
@@ -263,6 +339,8 @@ describe('passport viewer', () => {
     mockAction.mockRejectedValue(new ConvexError('Passports open in the app from the day before the trip starts until the day after it ends'));
     await renderViewer();
     expect(await screen.findByText(/from the day before the trip starts/)).toBeOnTheScreen();
+    // A refusal is the server's answer: it is not read again.
+    expect(mockAction).toHaveBeenCalledTimes(1);
   });
 
   it('shows a PDF from one private cache file, with no library cache or network trust', async () => {
