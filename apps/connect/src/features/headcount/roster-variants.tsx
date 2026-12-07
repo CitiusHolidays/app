@@ -86,9 +86,9 @@ function SignalRow({ entry, here, last, onPress, trail }: RowProps) {
       <View style={[styles.signalOuter, { borderBottomColor: theme.color.rule, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth }]}>
         <View style={[styles.row, styles.signalRow, { backgroundColor: here ? theme.color.successSoft : 'transparent', borderRadius: theme.radius.control }]}>
           <View>
-            <Avatar name={entry.name} />
-            <View style={[styles.avatarShape, { backgroundColor: theme.color.card, borderRadius: 12 }]}>
-              <MarkShape here={here} size={20} />
+            <Avatar name={entry.name} size={AVATAR} />
+            <View style={[styles.avatarShape, { backgroundColor: theme.color.card }]}>
+              <MarkShape here={here} size={BADGE - 4} />
             </View>
           </View>
           <View style={styles.text}>
@@ -161,8 +161,26 @@ export const TravellerCell = memo(function TravellerCell({
   );
 });
 
+/**
+ * The signal row's badge sits on the avatar's rim at the bottom right: its centre on the diagonal,
+ * a third of it over the circle, so the initials stay clear.
+ */
+const AVATAR = 40;
+const BADGE = 18;
+/** How far the badge reaches past the avatar's box: its centre is (R + r − overlap) out along the diagonal. */
+const BADGE_OUT = (AVATAR / 2 + BADGE / 2 - BADGE / 3) / Math.SQRT2 + BADGE / 2 - AVATAR / 2;
+
 const styles = StyleSheet.create({
-  avatarShape: { bottom: -4, padding: 2, position: 'absolute', right: -4 },
+  avatarShape: {
+    alignItems: 'center',
+    borderRadius: BADGE / 2,
+    bottom: -BADGE_OUT,
+    height: BADGE,
+    justifyContent: 'center',
+    position: 'absolute',
+    right: -BADGE_OUT,
+    width: BADGE,
+  },
   caption: { alignItems: 'center', flexDirection: 'row', gap: space.md, justifyContent: 'space-between', paddingBottom: space.sm, paddingHorizontal: space.xs },
   captionCount: { alignItems: 'center', flexDirection: 'row', gap: space.sm },
   compactMeta: { flexShrink: 0, maxWidth: '35%' },
