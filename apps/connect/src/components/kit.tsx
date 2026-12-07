@@ -1,7 +1,7 @@
 import { type AppTheme, Banner, face, motion, PressableScale, space, Surface, Text, useAppTheme } from '@citius/ui';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { type AndroidSymbol, type SFSymbol, SymbolView } from 'expo-symbols';
-import { type ComponentRef, type ReactNode, type Ref, useState } from 'react';
+import { type ComponentRef, type ReactNode, type Ref, useEffect, useState } from 'react';
 import {
   type DimensionValue,
   Linking,
@@ -16,7 +16,15 @@ import {
   View,
 } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
-import Animated, { cubicBezier, Easing, LayoutAnimationConfig, useReducedMotion, ZoomIn } from 'react-native-reanimated';
+import Animated, {
+  Easing,
+  LayoutAnimationConfig,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+  ZoomIn,
+} from 'react-native-reanimated';
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -25,7 +33,7 @@ import { ARRIVE, ROLL_DOWN, ROLL_UP, rollsUp } from '@/lib/motion';
 import { logEvent } from '@/lib/safe-log';
 
 /** Strong ease-in-out for things that move across the screen. */
-const EASE_IN_OUT = cubicBezier(...motion.easeInOut);
+const EASE_IN_OUT = Easing.bezier(...motion.easeInOut);
 const SEAL_IN = ZoomIn.duration(320).easing(Easing.bezier(0.34, 1.56, 0.64, 1)).withInitialValues({ transform: [{ scale: 0.6 }] });
 
 /**
@@ -456,7 +464,11 @@ export function ChipRow({ children, label, showLabel }: { children: ReactNode; l
 /**
  * A segmented control: a stone track with a white thumb under the chosen option. The thumb slides
  * to a new choice (220 ms ease-in-out, like iOS's own control) as one absolute view with no
- * children, so nothing else re-lays-out; the content below swaps at once. Reduced motion: it jumps.
+ * children, so nothing else re-lays-out. Reduced motion: it jumps.
+ *
+ * The tap sets the thumb's shared value before it tells the screen, so the slide starts on the UI
+ * thread at once and the section swap (a heavy render on Trip) follows behind it. A value the
+ * screen sets itself moves the thumb too.
  */
 export function Segmented<T extends string>({
   label,
@@ -474,6 +486,13 @@ export function Segmented<T extends string>({
   const [trackWidth, setTrackWidth] = useState(0);
   const index = Math.max(0, options.findIndex((option) => option.value === value));
   const segment = trackWidth > 0 ? (trackWidth - 8) / options.length : 0;
+  const thumb = useSharedValue(index);
+  useEffect(() => {
+    thumb.set(index);
+  }, [index, thumb]);
+  const slide = useAnimatedStyle(() => ({
+    transform: [{ translateX: withTiming(thumb.get() * segment, { duration: reduced ? 0 : 220, easing: EASE_IN_OUT }) }],
+  }));
   return (
     <View
       accessibilityLabel={label}
@@ -484,24 +503,24 @@ export function Segmented<T extends string>({
       {segment > 0 ? (
         <Animated.View
           pointerEvents="none"
-          style={{
-            backgroundColor: theme.color.surface,
-            borderRadius: theme.radius.chip,
-            // The selected tab lifts off the track, on iOS and Android alike.
-            boxShadow: SELECTED_TAB_SHADOW,
-            bottom: 4,
-            left: 4,
-            position: 'absolute',
-            top: 4,
-            transform: [{ translateX: index * segment }],
-            transitionDuration: reduced ? 0 : 220,
-            transitionProperty: 'transform',
-            transitionTimingFunction: EASE_IN_OUT,
-            width: segment,
-          }}
+          style={[
+            {
+              backgroundColor: theme.color.surface,
+              borderRadius: theme.radius.chip,
+              // The selected tab lifts off the track, on iOS and Android alike.
+              boxShadow: SELECTED_TAB_SHADOW,
+              bottom: 4,
+              left: 4,
+              position: 'absolute',
+              top: 4,
+              width: segment,
+            },
+            slide,
+          ]}
+          testID="segmented-thumb"
         />
       ) : null}
-      {options.map((option) => {
+      {options.map((option, optionIndex) => {
         const selected = option.value === value;
         return (
           <PressableScale
@@ -512,6 +531,7 @@ export function Segmented<T extends string>({
             outerStyle={{ flex: 1 }}
             onPress={() => {
               if (selected) return;
+              thumb.set(optionIndex);
               tick();
               onChange(option.value);
             }}
