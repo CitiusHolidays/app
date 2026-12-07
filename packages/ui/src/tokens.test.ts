@@ -24,7 +24,7 @@ const TEXT: [Key, Key][] = [
   ['success', 'card'], ['success', 'successSoft'],
   ['warning', 'card'], ['warning', 'warningSoft'],
   ['danger', 'card'], ['danger', 'dangerSoft'],
-  ['onDark', 'dark'], ['onDarkMuted', 'dark'],
+  ['onDark', 'dark'], ['onDarkMuted', 'dark'], ['onDark', 'darkRaised'],
 ];
 /** Marks and outlines a person must see (control edges, pending rings, filled ticks): 3:1. */
 const MARKS: [Key, Key][] = [['controlBorder', 'card'], ['pending', 'card'], ['accent', 'tickOff'], ['primary', 'ground']];
