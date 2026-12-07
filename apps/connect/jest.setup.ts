@@ -1,3 +1,6 @@
+// Gesture Handler's own Jest setup: a mocked native module, so gestures can be fired from tests.
+import 'react-native-gesture-handler/jestSetup';
+
 // Reanimated 4.7's own mock initialises the native CSS runtime and throws under Jest, so the app
 // tests use a minimal stand-in for the exports the UI package uses. Motion is checked on
 // device, not in unit tests.
@@ -9,10 +12,11 @@ jest.mock('react-native-reanimated', () => {
   return {
     __esModule: true,
     cubicBezier: () => 'ease-out',
-    default: { View },
     cancelAnimation: () => undefined,
+    default: { createAnimatedComponent: (component: unknown) => component, View },
     Easing: { bezier: () => () => 0, ease: () => 0, inOut: () => () => 0 },
     FadeIn: builder,
+    isSharedValue: () => false,
     FadeInDown: builder,
     FadeInUp: builder,
     FadeOut: builder,
@@ -27,14 +31,21 @@ jest.mock('react-native-reanimated', () => {
     LayoutAnimationConfig: Fragment,
     useAnimatedStyle: (factory: () => object) => factory(),
     useReducedMotion: () => false,
+    // One value per component, kept across renders, as Reanimated does.
     useSharedValue: (initial: number) => {
-      let value = initial;
-      return { get: () => value, set: (next: number) => (value = typeof next === 'number' ? next : value) };
+      const { useState } = jest.requireActual('react');
+      const [shared] = useState(() => {
+        let value = initial;
+        return { get: () => value, set: (next: number) => (value = typeof next === 'number' ? next : value) };
+      });
+      return shared;
     },
-    withRepeat: () => 0,
+    // Animations jump to their end, so a shared value set with one reads as its target.
+    withDelay: (_delay: number, animation: unknown) => animation,
+    withRepeat: (animation: unknown) => animation,
     withSequence: () => 0,
-    withSpring: () => 0,
-    withTiming: () => 0,
+    withSpring: (to: unknown) => to,
+    withTiming: (to: unknown) => to,
   };
 });
 // FlashList's own Jest setup: a 400×900 window and 100pt rows, so the first screens of a list render.
