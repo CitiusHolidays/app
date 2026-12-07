@@ -1,4 +1,4 @@
-import { type GateInput, resolveGate, sessionRejectedByServer } from './gate';
+import { type GateInput, resolveGate, sessionReach, sessionRejectedByServer } from './gate';
 
 const base: GateInput = {
   hasCachedSession: true,
@@ -43,6 +43,12 @@ describe('customer gate', () => {
     expect(resolveGate({ ...swapping, isLoading: true })).toEqual({ kind: 'signedIn', offline: false });
   });
 
+  it('says offline once the server stalls on a signed-in session without a token (back online, token not yet in)', () => {
+    const reconnecting = { ...base, isLoading: false, wasSignedIn: true };
+    expect(resolveGate({ ...reconnecting, stalled: true })).toEqual({ kind: 'signedIn', offline: true });
+    expect(resolveGate({ ...reconnecting, isAuthenticated: true, stalled: true })).toEqual({ kind: 'signedIn', offline: false });
+  });
+
   it('still signs out a signed-in traveller the server rejects, or whose session is gone from the phone', () => {
     expect(resolveGate({ ...base, isLoading: false, sessionRejected: true, wasSignedIn: true })).toEqual({ kind: 'signedOut' });
     expect(resolveGate({ ...base, hasCachedSession: false, isLoading: false, wasSignedIn: true })).toEqual({ kind: 'signedOut' });
@@ -51,6 +57,27 @@ describe('customer gate', () => {
   it('signs out only when the server rejects the session', () => {
     expect(resolveGate({ ...base, isLoading: false, sessionRejected: true })).toEqual({ kind: 'signedOut' });
     expect(resolveGate({ ...base, online: false, sessionRejected: true })).toEqual({ kind: 'signedIn', offline: true });
+  });
+});
+
+describe('session reach', () => {
+  it('runs live queries only when Convex holds the token', () => {
+    const online = resolveGate({ ...base, isAuthenticated: true, isLoading: false });
+    expect(sessionReach(online, true)).toEqual({ live: true, offline: false });
+  });
+
+  it('keeps showing saved trips while signed in and online without a token, so no anonymous answer replaces them', () => {
+    // Back online after an offline launch: the gate stays signed in, Convex is not authenticated yet.
+    const reconnecting = resolveGate({ ...base, isLoading: false, wasSignedIn: true });
+    expect(reconnecting).toEqual({ kind: 'signedIn', offline: false });
+    expect(sessionReach(reconnecting, false)).toEqual({ live: false, offline: false });
+    expect(sessionReach(resolveGate({ ...base, isLoading: true, wasSignedIn: true }), false).live).toBe(false);
+  });
+
+  it('is offline, not live, without a connection, and neither when signed out', () => {
+    expect(sessionReach({ kind: 'signedIn', offline: true }, true)).toEqual({ live: false, offline: true });
+    expect(sessionReach({ kind: 'signedOut' }, false)).toEqual({ live: false, offline: false });
+    expect(sessionReach({ kind: 'loading' }, true)).toEqual({ live: false, offline: false });
   });
 });
 

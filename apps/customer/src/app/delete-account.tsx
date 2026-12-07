@@ -145,9 +145,10 @@ function ConfirmItsYou({ busy, email, linkSent, onSendLink }: Pick<StepProps, 'b
 export default function DeleteAccount() {
   const { t } = useI18n();
   const convex = useConvex();
-  const { forget, offline } = useCustomerSession();
+  const { forget, live, offline } = useCustomerSession();
   const { isAuthenticated } = useConvexAuth();
-  const profile = useQuery(customerApi.getMyProfile.ref, {});
+  // Asked only with the token in place: an anonymous answer is "no profile", so no email to confirm with.
+  const profile = useQuery(customerApi.getMyProfile.ref, live ? {} : 'skip');
   const deleteAccount = useMutation(customerApi.deleteMyAccount.ref);
   const [, setReturnTo] = useStoredValue<unknown>(RETURN_TO_KEY, null);
   const [check, setCheck] = useState<DeletionCheck>({ kind: 'loading' });

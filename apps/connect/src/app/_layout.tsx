@@ -1,7 +1,7 @@
-import { ConvexBetterAuthProvider } from '@convex-dev/better-auth/react';
 import { InstrumentSerif_400Regular } from '@expo-google-fonts/instrument-serif';
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
 import { JetBrainsMono_500Medium } from '@expo-google-fonts/jetbrains-mono';
+import { ConvexAuthProvider } from '@citius/core/convex-auth';
 import { perfMark } from '@citius/core/perf';
 import { useFonts } from 'expo-font';
 import { Observe, ObserveRoot } from 'expo-observe';
@@ -21,6 +21,7 @@ import { StillConnecting } from '@/features/gate/still-connecting';
 import { TripsProvider } from '@/features/trips/trips-context';
 import { AppStoreProvider } from '@/lib/app-store';
 import { clients } from '@/lib/clients';
+import { useOnline } from '@/lib/network';
 import { publicConfig } from '@/lib/env';
 import { ToastProvider } from '@/lib/toast';
 
@@ -146,6 +147,16 @@ function GuardedShell() {
   );
 }
 
+/** Convex signed in with Better Auth; it signs in again when the phone reconnects. */
+function ConvexAuth({ children, clients: app }: { children: ReactNode; clients: NonNullable<typeof clients> }) {
+  const online = useOnline();
+  return (
+    <ConvexAuthProvider authClient={app.auth} client={app.convex} online={online}>
+      {children}
+    </ConvexAuthProvider>
+  );
+}
+
 function RootLayout() {
   // iOS uses Apple's system faces. Elsewhere the splash stays up until the bundled faces are
   // ready; a font error falls back to system type.
@@ -165,13 +176,13 @@ function RootLayout() {
       <StatusBar style="dark" />
       {/* The keyboard's real position, frame by frame, for every form (sign-in, expenses, headcount). */}
       <KeyboardProvider>
-        <ConvexBetterAuthProvider authClient={clients.auth} client={clients.convex}>
+        <ConvexAuth clients={clients}>
           <AppStoreProvider fallback={<Waiting />}>
             <StaffSessionProvider>
               <GuardedShell />
             </StaffSessionProvider>
           </AppStoreProvider>
-        </ConvexBetterAuthProvider>
+        </ConvexAuth>
       </KeyboardProvider>
     </ThemeProvider>
   );

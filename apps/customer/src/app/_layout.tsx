@@ -1,7 +1,7 @@
-import { ConvexBetterAuthProvider } from '@convex-dev/better-auth/react';
 import { InstrumentSerif_400Regular } from '@expo-google-fonts/instrument-serif';
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
 import { JetBrainsMono_500Medium } from '@expo-google-fonts/jetbrains-mono';
+import { ConvexAuthProvider } from '@citius/core/convex-auth';
 import { perfMark } from '@citius/core/perf';
 import { customerTheme, face, Text, ThemeProvider, themeForScript } from '@citius/ui';
 import { useFonts } from 'expo-font';
@@ -18,6 +18,7 @@ import { CustomerSessionProvider, useCustomerSession } from '@/features/session/
 import { I18nProvider, useI18n } from '@/i18n/i18n';
 import { AppStoreProvider } from '@/lib/app-store';
 import { clients } from '@/lib/clients';
+import { useOnline } from '@/lib/network';
 import { publicConfig } from '@/lib/env';
 
 // A known React Native dev-only warning from native scroll animations; it has no effect in release.
@@ -135,6 +136,16 @@ function GuardedShell() {
   );
 }
 
+/** Convex signed in with Better Auth; it signs in again when the phone reconnects. */
+function ConvexAuth({ children, clients: app }: { children: ReactNode; clients: NonNullable<typeof clients> }) {
+  const online = useOnline();
+  return (
+    <ConvexAuthProvider authClient={app.auth} client={app.convex} online={online}>
+      {children}
+    </ConvexAuthProvider>
+  );
+}
+
 function RootLayout() {
   // iOS uses Apple's system faces. Elsewhere the splash stays up until the bundled faces are
   // ready; a font error falls back to system type.
@@ -150,11 +161,11 @@ function RootLayout() {
         <I18nProvider>
           <ScriptTheme>
             {clients ? (
-              <ConvexBetterAuthProvider authClient={clients.auth} client={clients.convex}>
+              <ConvexAuth clients={clients}>
                 <CustomerSessionProvider>
                   <GuardedShell />
                 </CustomerSessionProvider>
-              </ConvexBetterAuthProvider>
+              </ConvexAuth>
             ) : (
               <MissingConfiguration />
             )}
