@@ -1,4 +1,4 @@
-import { Button, space, Surface, Text, useAppTheme } from '@citius/ui';
+import { Button, Icon, PageTitle, Pop, SectionTitle, space, Surface, TAB_BAR_CLEARANCE, Text, useAppTheme } from '@citius/ui';
 import { useToday } from '@citius/core/clock';
 import { usePerfMark } from '@citius/core/perf';
 import { router } from 'expo-router';
@@ -7,8 +7,6 @@ import { useEffect, useMemo } from 'react';
 import { FlatList, Platform, RefreshControl, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Icon, PageTitle, SectionTitle, TAB_BAR_CLEARANCE } from '@/components/kit';
-import { Pop } from '@/components/motion-views';
 import { JourneysSkeleton } from '@/components/skeletons';
 import { Freshness, TripCard } from '@/components/trip-cards';
 import { NotSaved } from '@/components/trip-states';

@@ -1,6 +1,5 @@
-import { Banner, Surface, Text } from '@citius/ui';
+import { Banner, QuietState, Surface, Text } from '@citius/ui';
 
-import { QuietState } from '@/components/kit';
 
 import { NO_TRIPS, NO_TRIPS_OFFLINE, TRIPS_LOAD_FAILED } from './trips-list';
 import { useTrips } from './trips-context';

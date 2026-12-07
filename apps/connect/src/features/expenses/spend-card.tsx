@@ -1,8 +1,7 @@
-import { Button, citius, face, space, Surface, Text, useAppTheme } from '@citius/ui';
+import { Button, citius, face, Icon, space, Surface, Text, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
-import { Icon } from '@/components/kit';
 
 import { formatMoney } from './format';
 import { SERVER_PAGE_SIZE } from './server-expenses';

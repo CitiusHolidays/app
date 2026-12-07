@@ -1,4 +1,4 @@
-import { space, Text, useAppTheme } from '@citius/ui';
+import { Icon, space, Text, useAppTheme } from '@citius/ui';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect } from 'react';
@@ -6,7 +6,6 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Icon } from '@/components/kit';
 import { EASE_OUT } from '@/components/motion';
 import { useI18n } from '@/i18n/i18n';
 import { type Artwork, HALLSTATT, SHEET_OVERLAP, SIGN_IN_ARTWORK } from '@/features/auth/sign-in-artwork';

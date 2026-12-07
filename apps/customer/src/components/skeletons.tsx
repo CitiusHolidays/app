@@ -1,114 +1,28 @@
-import { space, Surface, Text, useAppTheme } from '@citius/ui';
-import { createContext, type ReactNode, useContext, useEffect } from 'react';
-import { type DimensionValue, StyleSheet, type TextStyle, View, type ViewStyle } from 'react-native';
-import Animated, {
-  cancelAnimation,
-  Easing,
-  type SharedValue,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from 'react-native-reanimated';
+import {
+  ListCard,
+  SkeletonBlock as Block,
+  SkeletonButton as ButtonBlock,
+  SkeletonCircle as Circle,
+  SkeletonLine as Line,
+  SkeletonParagraph as Paragraph,
+  SkeletonPill as Pill,
+  SkeletonPulse as Pulse,
+  SkeletonSection as SectionLine,
+  space,
+  Surface,
+  useAppTheme,
+} from '@citius/ui';
+import type { ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DESTINATION_TYPE } from '@/components/destination-type';
-import { ListCard } from '@/components/kit';
 
 /**
- * Loading states drawn as the screen they stand in for, so nothing moves when the data lands.
- * Every line of text is an invisible line of the same type with a bar drawn across it: Dynamic
- * Type and the taller Indic line heights size the placeholder exactly as they size the real text.
- * While they wait the bars breathe slowly (opacity only, one loop for the whole screen; still
- * under reduced motion), so a slow 3G answer reads as on its way rather than stuck. Bars on the
- * night ground are faint white; on paper they are the neutral tick grey. No shimmer sweep.
+ * The customer app's loading states, each drawn as the screen it stands in for from the shared
+ * placeholder shapes (`@citius/ui` skeleton): nothing moves when the data lands, and the bars
+ * breathe slowly while a 3G answer is on its way.
  */
-
-type Variant = NonNullable<Parameters<typeof Text>[0]['variant']>;
-
-const PulseContext = createContext<SharedValue<number> | null>(null);
-
-/** One breath shared by every bar under it. */
-function Pulse({ children }: { children: ReactNode }) {
-  const reduced = useReducedMotion();
-  const opacity = useSharedValue(1);
-  useEffect(() => {
-    if (reduced) return;
-    opacity.set(withRepeat(withTiming(0.55, { duration: 1000, easing: Easing.inOut(Easing.ease) }), -1, true));
-    return () => cancelAnimation(opacity);
-  }, [opacity, reduced]);
-  return <PulseContext.Provider value={opacity}>{children}</PulseContext.Provider>;
-}
-
-/** A placeholder fill. Its size comes from `style`, or from an invisible line inside it. */
-function Block({ children, dark, style }: { children?: ReactNode; dark?: boolean; style?: ViewStyle }) {
-  const theme = useAppTheme();
-  const pulse = useContext(PulseContext);
-  const breath = useAnimatedStyle(() => ({ opacity: (pulse ? pulse.get() : 1) * (dark ? 1 : 0.55) }));
-  return (
-    <Animated.View style={[{ backgroundColor: dark ? 'rgba(255,255,255,0.14)' : theme.color.tickOff, borderRadius: 6 }, style, breath]}>
-      {children}
-    </Animated.View>
-  );
-}
-
-/** Holds exactly one line of `variant` (with `style`), drawing nothing. */
-function Ghost({ style, variant }: { style?: TextStyle; variant?: Variant }) {
-  return (
-    <Text accessibilityElementsHidden importantForAccessibility="no" style={[style, { color: 'transparent' }]} variant={variant}>
-      {' '}
-    </Text>
-  );
-}
-
-/** One line of text at its real height, with the bar across the middle of it. */
-function Line({ dark, style, variant, width }: { dark?: boolean; style?: TextStyle; variant?: Variant; width: DimensionValue }) {
-  return (
-    <View style={{ width }}>
-      <Ghost style={style} variant={variant} />
-      <Block dark={dark} style={{ bottom: '18%', left: 0, position: 'absolute', right: 0, top: '18%' }} />
-    </View>
-  );
-}
-
-/** A paragraph: full lines, then a shorter last one. */
-function Paragraph({ last = '70%', lines = 2, variant }: { last?: DimensionValue; lines?: number; variant?: Variant }) {
-  return (
-    <View>
-      {Array.from({ length: lines }, (_, index) => (
-        <Line key={index} variant={variant} width={index === lines - 1 ? last : '95%'} />
-      ))}
-    </View>
-  );
-}
-
-/** A pill holding one label line (the timing pill, a chip). */
-function Pill({ dark, paddingVertical = 6, width }: { dark?: boolean; paddingVertical?: number; width: number }) {
-  return (
-    <Block dark={dark} style={{ alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 12, paddingVertical, width }}>
-      <Ghost variant="label" />
-    </Block>
-  );
-}
-
-/** A full-width button: at least 48pt, taller when its label grows with Dynamic Type. */
-function ButtonBlock() {
-  return (
-    <Block style={{ borderRadius: 999, justifyContent: 'center', minHeight: 48, paddingVertical: space.sm }}>
-      <Ghost variant="bodyStrong" />
-    </Block>
-  );
-}
-
-function Circle({ dark, size }: { dark?: boolean; size: number }) {
-  return <Block dark={dark} style={{ borderRadius: size / 2, height: size, width: size }} />;
-}
-
-/** A section heading line (`SectionTitle`). */
-function SectionLine({ width = '40%' }: { width?: DimensionValue }) {
-  return <Line variant="section" width={width} />;
-}
 
 /** A trip photo card while it loads: the pill, group line, destination, dates and the people row. */
 function TripCardSkeleton({ lead }: { lead?: boolean }) {

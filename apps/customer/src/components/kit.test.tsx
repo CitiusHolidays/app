@@ -5,11 +5,6 @@ import { renderWithTheme } from '@/test/render';
 
 import { CallButton } from './kit';
 
-jest.mock('@/components/motion-views', () => {
-  const { View } = jest.requireActual('react-native');
-  return { Pop: View, Rise: View };
-});
-
 describe('CallButton', () => {
   it('dials only the digits and + of a number typed with spaces, dashes and notes', async () => {
     const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);

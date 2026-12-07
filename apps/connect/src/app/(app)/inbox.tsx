@@ -1,12 +1,12 @@
 import type { NotificationRow } from '@citius/backend';
 import { useNow } from '@citius/core/clock';
-import { space, Surface, Text, useAppTheme } from '@citius/ui';
+import { ListCardCell, PlaceholderBar, PlaceholderRows, QuietState, Row, SectionTitle, space, Surface, Text, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
 import { memo } from 'react';
 import { View } from 'react-native';
 
 import { FreshnessStamp } from '@/components/freshness';
-import { ListCardCell, PlaceholderBar, PlaceholderRows, QuietState, Row, ScreenList, SectionTitle } from '@/components/kit';
+import { ScreenList } from '@/components/kit';
 import { notificationHref } from '@/features/inbox/notification-href';
 import { fullTime, relativeTime } from '@/features/inbox/relative-time';
 import { useInbox } from '@/features/inbox/use-inbox';

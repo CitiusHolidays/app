@@ -1,4 +1,4 @@
-import { MessageScreen } from '@/components/kit';
+import { MessageScreen } from '@citius/ui';
 import { useStaffSession } from '@/features/gate/session';
 import { SignOutButton } from '@/features/gate/sign-out-button';
 

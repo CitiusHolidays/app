@@ -1,4 +1,4 @@
-import { PressableScale, space, Text, useAppTheme } from '@citius/ui';
+import { Icon, PressableScale, ProblemBanner, space, Text, TextField, useAppTheme } from '@citius/ui';
 import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -18,7 +18,6 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Icon, ProblemBanner, TextField } from '@/components/kit';
 import { canSignIn, signInWithEmail } from '@/features/gate/sign-in';
 import { OPEN_TIMEOUT_MS, type SignInState } from '@/features/gate/sign-in-state';
 import { haptic } from '@/lib/haptics';

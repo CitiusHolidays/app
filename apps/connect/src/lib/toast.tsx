@@ -1,10 +1,9 @@
-import { space, Text, useAppTheme } from '@citius/ui';
+import { Icon, space, Text, useAppTheme } from '@citius/ui';
 import { createContext, type ReactNode, use, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Icon } from '@/components/kit';
 import { EASE_OUT } from '@/lib/motion';
 
 const SHOWN_MS = 2800;

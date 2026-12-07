@@ -72,14 +72,28 @@ export interface AppTheme {
     dangerSoft: string;
     /** Floating dark layer: the action tray and the profile card. */
     dark: string;
+    /** Edge of a raised element on the dark layer (an avatar on the profile card). */
+    darkEdge: string;
+    /** A raised element on the dark layer (an avatar on the profile card). */
+    darkRaised: string;
+    /** Frosted round control over a photo (the Back button on a trip's hero). */
+    glass: string;
+    /** Edge of a glass control over a photo. */
+    glassEdge: string;
     ground: string;
     ink: string;
     /** Inset panel inside a card. */
     inset: string;
+    /** Soft drop shadow under a lifted thumb (the selected segment). */
+    lift: string;
     muted: string;
     onDark: string;
     onDarkMuted: string;
+    /** Glyphs on a glass control over a photo. */
+    onGlass: string;
     onPrimary: string;
+    /** Placeholder bars on the dark layer (a trip card loading). */
+    placeholderOnDark: string;
     /** Dashed ring for pending states (non-text, 3:1). */
     pending: string;
     /** Primary action fill: near-black. */
@@ -101,6 +115,8 @@ export interface AppTheme {
   /** Faces for figures (`tabular` text): Allo with tabular numbers in every script. */
   figures: FigureSet;
   radius: { chip: number; control: number; hero: number; inset: number; surface: number };
+  /** Resting heights in points: a text field and a list row. */
+  density: { field: number; row: number };
   /** Minimum touch target in points (staff 44, customer 48). */
   minTarget: number;
   /** Side margin of the phone frame. */
@@ -249,6 +265,19 @@ export const figureFonts: FigureSet = {
 };
 
 /**
+ * Colours on the night layer and over photos. They sit on night or on a picture in either
+ * appearance, so light and dark share them.
+ */
+const overDark = {
+  darkEdge: "#2b3352",
+  darkRaised: "#1a2035",
+  glass: "rgba(11, 16, 38, 0.45)",
+  glassEdge: "rgba(255, 255, 255, 0.35)",
+  onGlass: "#ffffff",
+  placeholderOnDark: "rgba(255, 255, 255, 0.14)",
+} as const;
+
+/**
  * Dark grounds (board pick 44: a dark blueprint of near-black ground, light grey text, a subtle
  * grey, small steps between layers). Each app keeps its own temperature: Connect's dark is navy,
  * from Citius night, for night transfers; the customer app's is warm, from stone. Layers step up in
@@ -259,6 +288,8 @@ const darkNavy = {
   card: "#161a26",
   controlBorder: "#7a808f",
   dark: "#202531",
+  darkEdge: "#3b4254",
+  darkRaised: "#2b3140",
   ground: "#0c101b",
   ink: "#e6edfe",
   inset: "#1e232f",
@@ -273,6 +304,8 @@ const darkWarm = {
   card: "#1d1a16",
   controlBorder: "#847f7b",
   dark: "#282521",
+  darkEdge: "#46413b",
+  darkRaised: "#35312c",
   ground: "#13100c",
   ink: "#f1ece6",
   inset: "#26221e",
@@ -288,6 +321,7 @@ const darkStatus = {
   accentSoft: "#18274b",
   danger: palette.coral[300],
   dangerSoft: "#451914",
+  lift: "rgba(0, 0, 0, 0.32)",
   onDark: "#ffffff",
   onDarkMuted: palette.slate[300],
   /** In the dark the primary action is a light Citius blue with night text. */
@@ -314,10 +348,12 @@ export const staffTheme: AppTheme = {
     controlBorder: palette.slate[500],
     danger: palette.coral[700],
     dangerSoft: palette.coral[50],
+    ...overDark,
     dark: palette.night[950],
     ground: "#f0f2f4",
     ink: palette.slate[900],
     inset: palette.slate[50],
+    lift: "rgba(0, 0, 0, 0.08)",
     muted: citius.muted,
     onDark: "#ffffff",
     onDarkMuted: palette.slate[300],
@@ -333,6 +369,7 @@ export const staffTheme: AppTheme = {
     warning: palette.amber[700],
     warningSoft: "#ffeee4",
   },
+  density: { field: 52, row: 60 },
   figures: figureFonts,
   font: latinFonts,
   frame: 20,
@@ -379,10 +416,12 @@ export const customerTheme: AppTheme = {
     controlBorder: palette.stone[600],
     danger: palette.coral[700],
     dangerSoft: palette.coral[50],
+    ...overDark,
     dark: palette.night[950],
     ground: palette.stone[50],
     ink: palette.slate[900],
     inset: "#f7f4ee",
+    lift: "rgba(0, 0, 0, 0.08)",
     muted: palette.stone[700],
     onDark: "#ffffff",
     onDarkMuted: palette.slate[300],
@@ -398,6 +437,7 @@ export const customerTheme: AppTheme = {
     warning: palette.amber[700],
     warningSoft: "#ffeee4",
   },
+  density: { field: 50, row: 60 },
   figures: figureFonts,
   font: latinFonts,
   frame: 20,

@@ -1,10 +1,10 @@
-import { citius, space, StatusPill, Text, useAppTheme } from '@citius/ui';
+import { citius, PageTitle, space, StatusPill, Text, useAppTheme } from '@citius/ui';
 import { tripSchedule } from '@citius/core';
 import { useToday } from '@citius/core/clock';
 import { useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { PageTitle, Screen } from '@/components/kit';
+import { Screen } from '@/components/kit';
 import { PlanSkeleton } from '@/components/skeletons';
 import { NotSaved, TripUnavailable } from '@/components/trip-states';
 import { Freshness } from '@/components/trip-cards';

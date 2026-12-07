@@ -1,13 +1,12 @@
 import type { TripSummary } from '@citius/backend/customer';
 import { useNow } from '@citius/core/clock';
 import { perfMark } from '@citius/core/perf';
-import { citius, PressableScale, space, Text, useAppTheme } from '@citius/ui';
+import { citius, Icon, PressableScale, space, Text, useAppTheme } from '@citius/ui';
 import { View } from 'react-native';
 import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { DestinationCover } from '@/components/destination-cover';
 import { DESTINATION_TYPE } from '@/components/destination-type';
-import { Icon } from '@/components/kit';
 import { TEXT_SWAP_IN } from '@/components/motion';
 import { datesAndNights, timingText } from '@/features/trips/labels';
 import { tripStage } from '@/features/trips/model';

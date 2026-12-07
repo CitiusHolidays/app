@@ -1,4 +1,4 @@
-import { Banner, Button, space, Surface, Text, useAppTheme } from '@citius/ui';
+import { ActionPill, Banner, Button, PageTitle, QuietState, space, Surface, Text, useAppTheme } from '@citius/ui';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { usePreventScreenCapture } from 'expo-screen-capture';
@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ActionPill, PageTitle, QuietState, Screen } from '@/components/kit';
+import { Screen } from '@/components/kit';
 import { useCanReachServer } from '@/features/gate/reach';
 import { PassportPdf } from '@/features/passports/passport-pdf';
 import { PassportSkeleton } from '@/features/passports/passport-skeleton';

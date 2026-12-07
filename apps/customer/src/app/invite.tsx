@@ -1,5 +1,5 @@
 import { customerApi, PARENTAL_CONSENT_TEXT_VERSION } from '@citius/backend/customer';
-import { Banner, Button, PressableScale, space, Surface, Text, useAppTheme } from '@citius/ui';
+import { Banner, Button, Icon, MessageScreen, PressableScale, QuietState, space, Surface, Text, TopTint, useAppTheme } from '@citius/ui';
 import { useMutation, useQuery } from 'convex/react';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -11,7 +11,6 @@ import { DestinationCover } from '@/components/destination-cover';
 import { DESTINATION_TYPE } from '@/components/destination-type';
 import { AddedMoment } from '@/components/invite-added';
 import { MOTION } from '@/components/motion';
-import { Icon, MessageScreen, QuietState, TopTint } from '@/components/kit';
 import { RoundBackButton } from '@/components/round-button';
 import { InviteSkeleton } from '@/components/skeletons';
 import { PENDING_INVITE_KEY, useCustomerSession } from '@/features/session/session';

@@ -1,11 +1,9 @@
-import { Button, space, Surface, Text, useAppTheme } from '@citius/ui';
+import { Button, Icon, Pop, Rise, space, Surface, Text, TopTint, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Icon, TopTint } from '@/components/kit';
-import { Pop, Rise } from '@/components/motion-views';
 import { useI18n } from '@/i18n/i18n';
 import type { MessageKey } from '@/i18n/locales/en';
 import { haptic } from '@/lib/haptic';

@@ -1,5 +1,5 @@
 // Reanimated 4.7's own mock initialises the native CSS runtime and throws under Jest, so the app
-// tests use a minimal stand-in for the three exports the UI package uses. Motion is checked on
+// tests use a minimal stand-in for the exports the UI package uses. Motion is checked on
 // device, not in unit tests.
 jest.mock('react-native-reanimated', () => {
   const { Fragment } = jest.requireActual('react');
@@ -10,7 +10,8 @@ jest.mock('react-native-reanimated', () => {
     __esModule: true,
     cubicBezier: () => 'ease-out',
     default: { View },
-    Easing: { bezier: () => () => 0 },
+    cancelAnimation: () => undefined,
+    Easing: { bezier: () => () => 0, ease: () => 0, inOut: () => () => 0 },
     FadeIn: builder,
     FadeInDown: builder,
     FadeInUp: builder,
@@ -30,7 +31,9 @@ jest.mock('react-native-reanimated', () => {
       let value = initial;
       return { get: () => value, set: (next: number) => (value = typeof next === 'number' ? next : value) };
     },
+    withRepeat: () => 0,
     withSequence: () => 0,
+    withSpring: () => 0,
     withTiming: () => 0,
   };
 });

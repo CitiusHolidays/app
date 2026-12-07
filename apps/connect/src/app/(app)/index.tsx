@@ -1,10 +1,10 @@
-import { Button, space, Surface, Text, useAppTheme } from '@citius/ui';
+import { Button, Icon, ListCard, Row, SectionTitle, space, Surface, Text, useAppTheme } from '@citius/ui';
 import { usePerfMark } from '@citius/core/perf';
 import { router } from 'expo-router';
 import { ObserveInteractiveMarker } from 'expo-observe';
 import { View } from 'react-native';
 
-import { Icon, ListCard, Row, Screen, SectionTitle } from '@/components/kit';
+import { Screen } from '@/components/kit';
 import { notificationHref } from '@/features/inbox/notification-href';
 import { useInbox } from '@/features/inbox/use-inbox';
 import { HeadcountCard } from '@/features/trips/today-headcount';

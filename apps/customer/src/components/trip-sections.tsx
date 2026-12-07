@@ -1,9 +1,9 @@
 import type { TripDetail } from '@citius/backend/customer';
 import { useClock } from '@citius/core/clock';
-import { citius, space, StatusPill, Surface, Text, useAppTheme } from '@citius/ui';
+import { Avatar, citius, space, StatusPill, Surface, Text, useAppTheme } from '@citius/ui';
 import { StyleSheet, View } from 'react-native';
 
-import { Avatar, CallButton } from '@/components/kit';
+import { CallButton } from '@/components/kit';
 import { documentProgress, shownVisaStatus, statusKind } from '@/features/trips/model';
 import { useI18n } from '@/i18n/i18n';
 

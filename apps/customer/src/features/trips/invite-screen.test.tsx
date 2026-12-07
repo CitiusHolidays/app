@@ -39,9 +39,9 @@ jest.mock('@/components/invite-added', () => {
 jest.mock('@/components/destination-cover', () => ({ DestinationCover: () => null }));
 jest.mock('@/components/round-button', () => ({ RoundBackButton: () => null }));
 jest.mock('@/components/skeletons', () => ({ InviteSkeleton: () => null }));
-jest.mock('@/components/motion-views', () => {
+jest.mock('@citius/ui', () => {
   const { View } = jest.requireActual('react-native');
-  return { Pop: View, Rise: View };
+  return { ...jest.requireActual('@citius/ui'), Pop: View, Rise: View };
 });
 jest.mock('@/lib/haptic', () => ({ haptic: jest.fn() }));
 jest.mock('@/lib/safe-log', () => ({ logEvent: jest.fn() }));

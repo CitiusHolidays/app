@@ -1,7 +1,6 @@
-import { Button } from '@citius/ui';
+import { Button, MessageScreen } from '@citius/ui';
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 
-import { MessageScreen } from '@/components/kit';
 import { isAccessRevokedError } from '@/features/gate/access-revoked';
 import { SignOutButton } from '@/features/gate/sign-out-button';
 import { logEvent } from '@/lib/safe-log';

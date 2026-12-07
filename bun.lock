@@ -154,9 +154,12 @@
       },
       "peerDependencies": {
         "expo-font": "*",
+        "expo-haptics": "*",
+        "expo-symbols": "*",
         "react": "*",
         "react-native": "*",
         "react-native-reanimated": "*",
+        "react-native-safe-area-context": "*",
       },
     },
   },
