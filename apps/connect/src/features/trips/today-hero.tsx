@@ -1,12 +1,11 @@
 import { useToday } from '@citius/core/clock';
-import { PressableScale, space, Text, useAppTheme } from '@citius/ui';
+import { Icon, PressableScale, space, Text, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { DestinationCover } from '@/components/destination-cover';
 import { FreshnessStamp } from '@/components/freshness';
-import { Icon } from '@/components/kit';
 import { useOutbox } from '@/features/expenses/outbox-context';
 import { useFieldSync } from '@/features/field-sync/field-sync-context';
 import { type WaitingPlace, waitingLabel, waitingWork } from '@/features/field-sync/waiting';

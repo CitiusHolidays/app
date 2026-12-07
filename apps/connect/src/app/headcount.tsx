@@ -1,21 +1,8 @@
-import { Banner, face, PressableScale, space, StatusPill, Surface, Text, useAppTheme } from '@citius/ui';
+import { Avatar, Banner, Chip, ChipRow, face, Icon, ListCardCell, PressableScale, QuietState, Segmented, space, StatusPill, Surface, Text, useAppTheme } from '@citius/ui';
 import { memo, useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import {
-  Avatar,
-  Chip,
-  ChipRow,
-  EveryoneSeal,
-  Icon,
-  ListCardCell,
-  QuietState,
-  Screen,
-  ScreenList,
-  Segmented,
-  StepNumber,
-  TickStrip,
-} from '@/components/kit';
+import { EveryoneSeal, Screen, ScreenList, StepNumber, TickStrip } from '@/components/kit';
 import { useFieldSync } from '@/features/field-sync/field-sync-context';
 import { headcountStopPush } from '@/features/field-sync/pushes';
 import { type SyncItem, syncKey } from '@/features/field-sync/queue';

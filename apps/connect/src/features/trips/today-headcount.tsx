@@ -1,8 +1,8 @@
-import { Button, face, space, Surface, Text, useAppTheme } from '@citius/ui';
+import { Arrive, Avatar, Button, face, Icon, QuietState, space, Surface, Text, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
-import { Arrive, Avatar, EveryoneSeal, Icon, QuietState, StepNumber, TickStrip } from '@/components/kit';
+import { EveryoneSeal, StepNumber, TickStrip } from '@/components/kit';
 import { headcountAnswer, nobodyTravelling, PARTIAL_ROSTER_NOTICE, summarize } from '@/features/headcount/headcount';
 import { useHeadcount } from '@/features/headcount/use-headcount';
 import { PackMissing } from '@/features/trip-pack/pack-missing';

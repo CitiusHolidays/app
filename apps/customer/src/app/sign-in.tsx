@@ -1,13 +1,12 @@
 import { useClock } from '@citius/core/clock';
 import { usePerfMark } from '@citius/core/perf';
-import { Banner, Button, PressableScale, space, Surface, Text, useAppTheme } from '@citius/ui';
+import { Banner, Button, Icon, type IconNames, PressableScale, space, Surface, Text, TextField, useAppTheme } from '@citius/ui';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, ScrollView, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Icon, type IconPair, TextField } from '@/components/kit';
 import { EASE_OUT } from '@/components/motion';
 import { SignInHero } from '@/components/sign-in-hero';
 import { SHEET_OVERLAP } from '@/features/auth/sign-in-artwork';
@@ -40,7 +39,7 @@ function MethodPill({
   soon,
 }: {
   hint: string;
-  icon: IconPair;
+  icon: IconNames;
   label: string;
   onPress: () => void;
   selected: boolean;

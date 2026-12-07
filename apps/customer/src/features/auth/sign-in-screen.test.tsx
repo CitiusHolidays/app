@@ -33,9 +33,9 @@ jest.mock('@/components/sign-in-hero', () => ({
     return null;
   },
 }));
-jest.mock('@/components/motion-views', () => {
+jest.mock('@citius/ui', () => {
   const { View } = jest.requireActual('react-native');
-  return { Pop: View, Rise: View };
+  return { ...jest.requireActual('@citius/ui'), Pop: View, Rise: View };
 });
 jest.mock('@/lib/haptic', () => ({ haptic: jest.fn() }));
 jest.mock('@/i18n/i18n', () => {

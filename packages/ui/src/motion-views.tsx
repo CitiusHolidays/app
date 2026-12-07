@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react';
-import type { StyleProp, ViewStyle } from 'react-native';
-import Animated from 'react-native-reanimated';
+import type { ReactNode } from "react";
+import type { StyleProp, ViewStyle } from "react-native";
+import Animated from "react-native-reanimated";
 
-import { usePop, useRiseIn } from '@/components/motion';
+import { ARRIVE, usePop, useRiseIn } from "./entrances";
 
 /** One line of a short group arriving together, `index` places it in the stagger. */
 export function Rise({ children, delay, index = 0, style }: { children: ReactNode; delay?: number; index?: number; style?: StyleProp<ViewStyle> }) {
@@ -18,4 +18,17 @@ export function Rise({ children, delay, index = 0, style }: { children: ReactNod
 export function Pop({ children, delay, duration, style }: { children: ReactNode; delay?: number; duration?: number; style?: StyleProp<ViewStyle> }) {
   const pop = usePop(delay, duration);
   return <Animated.View style={[style, pop]}>{children}</Animated.View>;
+}
+
+/**
+ * Wraps content that replaces a placeholder inside a screen: it fades in (220 ms ease-out) when it
+ * arrives after loading, and shows at once when it was already there as the screen opened (the
+ * screen wraps its blocks in `LayoutAnimationConfig skipEntering`).
+ */
+export function Arrive({ children, gap }: { children: ReactNode; gap?: number }) {
+  return (
+    <Animated.View entering={ARRIVE} style={gap === undefined ? undefined : { gap }}>
+      {children}
+    </Animated.View>
+  );
 }

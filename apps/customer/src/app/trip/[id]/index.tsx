@@ -1,5 +1,5 @@
 import type { TripDetail, TripSummary } from '@citius/backend/customer';
-import { Banner, citius, space, Surface, Text, useAppTheme } from '@citius/ui';
+import { Banner, citius, Icon, ListCard, Row, SectionTitle, space, Surface, Text, useAppTheme } from '@citius/ui';
 import { tripSchedule } from '@citius/core';
 import { useToday } from '@citius/core/clock';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
@@ -19,7 +19,6 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FamilyCard } from '@/components/family-card';
-import { Icon, ListCard, Row, SectionTitle } from '@/components/kit';
 import { TripHeroSkeleton, TripSheetSkeleton } from '@/components/skeletons';
 import { DESTINATION_TYPE } from '@/components/destination-type';
 import { DestinationCover } from '@/components/destination-cover';

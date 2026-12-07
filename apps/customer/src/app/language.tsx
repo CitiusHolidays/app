@@ -1,11 +1,10 @@
-import { PressableScale, space, Text, useAppTheme } from '@citius/ui';
+import { Icon, ListCard, Pop, PressableScale, space, Text, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Icon, ListCard, Screen } from '@/components/kit';
+import { Screen } from '@/components/kit';
 import { MOTION } from '@/components/motion';
-import { Pop } from '@/components/motion-views';
 import { useI18n } from '@/i18n/i18n';
 import { LANGUAGES } from '@/i18n/languages';
 import { haptic } from '@/lib/haptic';

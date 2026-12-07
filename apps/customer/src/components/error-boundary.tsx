@@ -1,9 +1,8 @@
-import { Button } from '@citius/ui';
+import { Button, MessageScreen } from '@citius/ui';
 import { Stack, type ErrorBoundaryProps } from 'expo-router';
 import { Component, type ErrorInfo, type ReactNode, useEffect, useState } from 'react';
 import { Alert } from 'react-native';
 
-import { MessageScreen } from '@/components/kit';
 import { useLaunchDone } from '@/components/launch-curtain';
 import { useI18n } from '@/i18n/i18n';
 import { closeScreen } from '@/lib/navigation';

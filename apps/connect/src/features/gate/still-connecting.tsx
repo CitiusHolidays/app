@@ -1,6 +1,5 @@
-import { Button } from '@citius/ui';
+import { Button, MessageScreen } from '@citius/ui';
 
-import { MessageScreen } from '@/components/kit';
 
 import { useStaffSession } from './session';
 import { SignOutButton } from './sign-out-button';

@@ -1,9 +1,9 @@
-import { Banner, Button, StatusPill, space, Text, useAppTheme } from '@citius/ui';
+import { Avatar, Banner, Button, ListCard, Row, SectionTitle, space, StatusPill, Tag, Text, useAppTheme } from '@citius/ui';
 import Constants from 'expo-constants';
 import { useState } from 'react';
 import { Alert, Platform, View } from 'react-native';
 
-import { Avatar, ListCard, Row, Screen, SectionTitle, Tag } from '@/components/kit';
+import { Screen } from '@/components/kit';
 import { useOutbox } from '@/features/expenses/outbox-context';
 import { useFieldSync } from '@/features/field-sync/field-sync-context';
 import { useCanReachServer } from '@/features/gate/reach';

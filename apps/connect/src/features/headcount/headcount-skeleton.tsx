@@ -1,8 +1,7 @@
-import { space, Surface, useAppTheme } from '@citius/ui';
+import { ListCard, space, Surface, useAppTheme } from '@citius/ui';
 import type { DimensionValue } from 'react-native';
 import { StyleSheet, View } from 'react-native';
 
-import { ListCard } from '@/components/kit';
 
 /**
  * Stand-ins for the headcount hero and the traveller list while today's record is read from the
