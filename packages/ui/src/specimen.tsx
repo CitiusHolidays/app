@@ -1,0 +1,336 @@
+import { type ReactNode, useState } from "react";
+import { ScrollView, StyleSheet, View } from "react-native";
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { ActionPill, Chip, ChipRow, RoundButton, Segmented, Tag, TextField } from "./controls";
+import { Icon } from "./icon";
+import { MessageScreen, PageTitle, SectionTitle, Spacer } from "./layout";
+import { Rise } from "./motion-views";
+import { Banner, Button, PressableScale, StatusPill, Surface, Text, ThemeProvider, useAppTheme } from "./primitives";
+import { Avatar, IconTile, ListCard, Row } from "./rows";
+import { PlaceholderRows, SkeletonLine, SkeletonParagraph, SkeletonPill, SkeletonPulse } from "./skeleton";
+import { ProblemBanner, QuietState } from "./states";
+import { type AppTheme, motion, palette, type RampStep, space, type ThemePair, themeForScript, type TypeScale } from "./tokens";
+
+/**
+ * The design system on one screen, for review on a device: every ramp, the app's semantic colours
+ * in light and dark side by side, each type role (and its Indic line heights where the app has
+ * them), the motion tokens as live demos, and every shared component in its states in both
+ * schemes. Dev builds only, or a build made with EXPO_PUBLIC_SPECIMEN=1; each app gates its route.
+ */
+export function Specimen({ hindi, themes }: { hindi?: string; themes: ThemePair }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <ThemeProvider theme={themes.light}>
+      <ScrollView contentContainerStyle={styles.page} style={{ backgroundColor: themes.light.color.ground }}>
+        <Block>
+          <PageTitle kicker={themes.light.name} meta="Ramps, colours, type, motion and every shared component." title="Specimen" />
+        </Block>
+        <Block>
+          <Ramps />
+        </Block>
+        <Block>
+          <SemanticColours themes={themes} />
+        </Block>
+        <Block>
+          <TypeRoles hindi={hindi} />
+        </Block>
+        <Block>
+          <MotionDemos />
+        </Block>
+        <Kit theme={themes.light} />
+        <Kit theme={themes.dark} />
+        <Spacer height={insets.bottom} />
+      </ScrollView>
+    </ThemeProvider>
+  );
+}
+
+/** The screen's side margin around a block. */
+function Block({ children }: { children: ReactNode }) {
+  const theme = useAppTheme();
+  return <View style={{ gap: space.md, paddingHorizontal: theme.frame }}>{children}</View>;
+}
+
+const STEPS: RampStep[] = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
+const RAMPS = Object.keys(palette) as (keyof typeof palette)[];
+
+/** Each ramp as a strip of swatches, 50 to 950, with its step under each one. */
+function Ramps() {
+  return (
+    <>
+      <SectionTitle>Ramps</SectionTitle>
+      {RAMPS.map((name) => (
+        <View key={name} style={styles.ramp}>
+          <Text variant="label">{name}</Text>
+          <View style={styles.rampRow}>
+            {STEPS.map((step) => (
+              <View key={step} style={styles.rampStep}>
+                <View style={[styles.rampSwatch, { backgroundColor: palette[name][step] }]} />
+                <Text style={styles.stepLabel} tone="muted" variant="meta">
+                  {step}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      ))}
+    </>
+  );
+}
+
+/** The theme's semantic colours, light and dark side by side, each on its own ground. */
+function SemanticColours({ themes }: { themes: ThemePair }) {
+  return (
+    <>
+      <SectionTitle>Semantic colours</SectionTitle>
+      <View style={styles.columns}>
+        <ColourColumn theme={themes.light} />
+        <ColourColumn theme={themes.dark} />
+      </View>
+    </>
+  );
+}
+
+function ColourColumn({ theme }: { theme: AppTheme }) {
+  const keys = Object.keys(theme.color).sort() as (keyof AppTheme["color"])[];
+  return (
+    <ThemeProvider theme={theme}>
+      <View style={[styles.column, { backgroundColor: theme.color.ground, borderColor: theme.color.border, borderRadius: theme.radius.inset }]}>
+        <Text variant="bodyStrong">{theme.scheme === "dark" ? "Dark" : "Light"}</Text>
+        {keys.map((key) => (
+          <View key={key} style={styles.colour}>
+            <View style={[styles.colourDot, { backgroundColor: theme.color[key], borderColor: theme.color.border }]} />
+            <View style={styles.colourText}>
+              <Text numberOfLines={1} variant="label">
+                {key}
+              </Text>
+              <Text numberOfLines={1} tone="muted" variant="meta">
+                {theme.color[key]}
+              </Text>
+            </View>
+          </View>
+        ))}
+      </View>
+    </ThemeProvider>
+  );
+}
+
+const ROLES: (keyof TypeScale)[] = ["display", "title", "answer", "section", "rowTitle", "bodyStrong", "body", "secondary", "meta", "label", "mono"];
+
+/** Each type role with its name, size and line height, in Latin and (when given) in Hindi. */
+function TypeRoles({ hindi }: { hindi?: string }) {
+  const theme = useAppTheme();
+  const indic = themeForScript(theme, "indic");
+  return (
+    <>
+      <SectionTitle>Type</SectionTitle>
+      {ROLES.map((role) => (
+        <View key={role} style={[styles.role, { borderBottomColor: theme.color.rule }]}>
+          <Text tone="muted" variant="mono">
+            {`${role} · ${theme.type[role].fontSize}/${theme.type[role].lineHeight}`}
+          </Text>
+          <Text variant={role}>Bus 07:30 · 9 of 14 here</Text>
+          {hindi ? (
+            <ThemeProvider theme={indic}>
+              <Text tone="muted" variant="meta">
+                {`${role} · ${indic.type[role].fontSize}/${indic.type[role].lineHeight}`}
+              </Text>
+              <Text variant={role}>{hindi}</Text>
+            </ThemeProvider>
+          ) : null}
+        </View>
+      ))}
+    </>
+  );
+}
+
+const SPRINGS = Object.keys(motion.spring) as (keyof typeof motion.spring)[];
+const STAGGER = ["Passport", "Visa", "Tickets", "Hotel", "Insurance"];
+const DOT = 20;
+
+/** The motion tokens, live: a press, each spring moving a dot, and the stagger. */
+function MotionDemos() {
+  const theme = useAppTheme();
+  const [replay, setReplay] = useState(0);
+  return (
+    <>
+      <SectionTitle>Motion</SectionTitle>
+      <Text tone="muted" variant="secondary">
+        {`Press ${motion.pressIn}ms in, ${motion.pressRelease}ms out, scale ${motion.pressScale}. Quick ${motion.quick}, state ${motion.stateChange}, insert ${motion.contentInsert}, emphasis ${motion.emphasis}ms.`}
+      </Text>
+      <PressableScale accessibilityRole="button" style={[styles.pressDemo, { backgroundColor: theme.color.card, borderColor: theme.color.border, borderRadius: theme.radius.surface }]}>
+        <Text variant="bodyStrong">Press and hold</Text>
+      </PressableScale>
+      {SPRINGS.map((name) => (
+        <SpringDemo key={name} name={name} />
+      ))}
+      <SectionTitle action={{ label: "Replay", onPress: () => setReplay((count) => count + 1) }}>{`Stagger · ${motion.stagger}ms`}</SectionTitle>
+      <View key={replay} style={styles.stagger}>
+        {STAGGER.map((label, index) => (
+          <Rise index={index} key={label}>
+            <Surface variant="inset">
+              <Text variant="body">{label}</Text>
+            </Surface>
+          </Rise>
+        ))}
+      </View>
+    </>
+  );
+}
+
+/** One spring moving a dot across its track and back, each tap. */
+function SpringDemo({ name }: { name: keyof typeof motion.spring }) {
+  const theme = useAppTheme();
+  const track = useSharedValue(0);
+  const at = useSharedValue(0);
+  const target = useSharedValue(0);
+  const dot = useAnimatedStyle(() => ({ transform: [{ translateX: at.get() * Math.max(0, track.get() - DOT) }] }));
+  const spring = motion.spring[name];
+  return (
+    <PressableScale
+      accessibilityLabel={`Play the ${name} spring`}
+      accessibilityRole="button"
+      onPress={() => {
+        const next = target.get() === 1 ? 0 : 1;
+        target.set(next);
+        at.set(withSpring(next, spring));
+      }}
+      style={styles.spring}
+    >
+      <Text variant="label">{`${name} · ${spring.duration}ms, damping ${spring.dampingRatio}`}</Text>
+      <View onLayout={(event) => track.set(event.nativeEvent.layout.width)} style={[styles.track, { backgroundColor: theme.color.track }]}>
+        <Animated.View style={[styles.dot, { backgroundColor: theme.color.accent }, dot]} />
+      </View>
+    </PressableScale>
+  );
+}
+
+const SEGMENTS = [
+  { label: "Today", value: "today" },
+  { label: "Roster", value: "roster" },
+  { label: "Bus 2", value: "bus" },
+];
+
+/** Every shared component in its states, on one scheme's ground. */
+function Kit({ theme }: { theme: AppTheme }) {
+  const [segment, setSegment] = useState("today");
+  const [chip, setChip] = useState("INR");
+  return (
+    <ThemeProvider theme={theme}>
+      <View style={[styles.kit, { backgroundColor: theme.color.ground, paddingHorizontal: theme.frame }]}>
+        <PageTitle kicker={theme.name} meta="Every shared component in its states." title={`Kit · ${theme.scheme}`} />
+        <SectionTitle>Buttons</SectionTitle>
+        <Button label="Primary" />
+        <Button label="Secondary" variant="secondary" />
+        <Button label="Danger" variant="danger" />
+        <Button busy label="Busy" />
+        <Button disabled label="Disabled" />
+        <View style={styles.wrap}>
+          <RoundButton accessibilityLabel="Call" icon={{ ios: "phone.fill", md: "call" }} tint="primary" />
+          <RoundButton accessibilityLabel="Close" icon={{ ios: "xmark", md: "close" }} />
+          <RoundButton accessibilityLabel="Disabled" disabled icon={{ ios: "xmark", md: "close" }} />
+          <ActionPill icon={{ ios: "doc.text", md: "description" }} label="View" onPress={() => undefined} />
+        </View>
+        <OnDark>
+          <RoundButton accessibilityLabel="Back" glass icon={{ ios: "chevron.left", md: "arrow_back" }} />
+          <Avatar name="Asha Example" tone="dark" />
+          <Tag label="Tour manager" tone="dark" />
+        </OnDark>
+        <SectionTitle>Status</SectionTitle>
+        <View style={styles.wrap}>
+          <StatusPill kind="good" label="Here" />
+          <StatusPill kind="attention" label="No response" />
+          <StatusPill kind="danger" label="Missed" />
+          <StatusPill kind="neutral" label="Pending" />
+          <StatusPill kind="live" label="Live" />
+          <Tag label="8 nights" />
+        </View>
+        <Banner>
+          <Text variant="secondary">Neutral banner.</Text>
+        </Banner>
+        <Banner tone="good">
+          <Text variant="secondary">Everything is sent.</Text>
+        </Banner>
+        <Banner tone="attention">
+          <Text variant="secondary">Two expenses wait for a connection.</Text>
+        </Banner>
+        <ProblemBanner text="The amount needs a number." />
+        <SectionTitle>Choices</SectionTitle>
+        <Segmented label="View" onChange={setSegment} options={SEGMENTS} value={segment} />
+        <ChipRow label="Currency" showLabel>
+          {["INR", "USD", "EUR"].map((code) => (
+            <Chip key={code} label={code} onPress={() => setChip(code)} selected={chip === code} />
+          ))}
+        </ChipRow>
+        <SectionTitle>Fields</SectionTitle>
+        <TextField label="Description" placeholder="Taxi from the airport" />
+        <TextField hint="As written on the passport." icon={{ ios: "person", md: "person" }} label="Full name" placeholder="Asha Example" />
+        <SectionTitle action={{ label: "See all", onPress: () => undefined }}>Rows</SectionTitle>
+        <ListCard>
+          <Row chevron leading={<Avatar checked name="Asha Example" />} onPress={() => undefined} subtitle="Bus 1 · Seat 12" title="Asha Example" />
+          <Row detail={<StatusPill kind="attention" label="No response" />} leading={<Avatar checked={false} name="Ravi Kumar" />} subtitle="Bus 2" title="Ravi Kumar" />
+          <Row leading={<IconTile icon={{ ios: "car", md: "directions_car" }} />} subtitle="₹ 640 · Today" title="Taxi" trailing={<Icon color={theme.color.muted} ios="clock" md="schedule" size={16} />} />
+          <Row last subtitle="A long explanation that shows in full, line after line, without being cut." subtitleLines={0} title="Settings row" />
+        </ListCard>
+        <SectionTitle>States</SectionTitle>
+        <Surface>
+          <QuietState text="No announcements yet." />
+          <QuietState good text="Everyone is here." />
+        </Surface>
+        <SectionTitle>Loading</SectionTitle>
+        <PlaceholderRows rows={2} />
+        <SkeletonPulse>
+          <Surface style={styles.skeleton}>
+            <SkeletonPill width={110} />
+            <SkeletonLine variant="section" width="50%" />
+            <SkeletonParagraph />
+          </Surface>
+        </SkeletonPulse>
+        <SectionTitle>Message screen</SectionTitle>
+        <View style={[styles.message, { borderColor: theme.color.border, borderRadius: theme.radius.surface }]}>
+          <MessageScreen
+            actions={<Button label="Try again" />}
+            detail="If it keeps happening, call the office."
+            icon={{ ios: "wifi.slash", md: "wifi_off" }}
+            kicker="Offline"
+            text="The phone is not connected."
+            title="Still connecting"
+          />
+        </View>
+      </View>
+    </ThemeProvider>
+  );
+}
+
+/** A strip of the dark layer, for components made to sit on it. */
+function OnDark({ children }: { children: ReactNode }) {
+  const theme = useAppTheme();
+  return <View style={[styles.onDark, { backgroundColor: theme.color.dark, borderRadius: theme.radius.surface }]}>{children}</View>;
+}
+
+const styles = StyleSheet.create({
+  colour: { alignItems: "center", flexDirection: "row", gap: space.sm },
+  colourDot: { borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, height: 20, width: 20 },
+  colourText: { flex: 1 },
+  column: { borderWidth: StyleSheet.hairlineWidth, flex: 1, gap: space.sm, padding: space.sm },
+  columns: { flexDirection: "row", gap: space.sm },
+  dot: { borderRadius: DOT / 2, height: DOT, width: DOT },
+  kit: { gap: space.md, paddingVertical: space.xl },
+  message: { borderWidth: StyleSheet.hairlineWidth, height: 520, overflow: "hidden" },
+  onDark: { alignItems: "center", flexDirection: "row", gap: space.md, padding: space.md },
+  page: { gap: space.xxl, paddingBottom: space.xxl, paddingTop: space.lg },
+  pressDemo: { alignItems: "center", borderWidth: StyleSheet.hairlineWidth, padding: space.xl },
+  ramp: { gap: space.xs },
+  rampRow: { flexDirection: "row", gap: 2 },
+  rampStep: { alignItems: "center", flex: 1, gap: 2 },
+  rampSwatch: { alignSelf: "stretch", borderRadius: 4, height: 32 },
+  role: { borderBottomWidth: StyleSheet.hairlineWidth, gap: space.xs, paddingBottom: space.md },
+  skeleton: { gap: space.sm },
+  spring: { gap: space.xs },
+  stagger: { gap: space.sm },
+  stepLabel: { fontSize: 10, lineHeight: 12 },
+  track: { borderRadius: DOT / 2, height: DOT },
+  wrap: { alignItems: "center", flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+});

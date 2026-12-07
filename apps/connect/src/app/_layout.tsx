@@ -23,6 +23,7 @@ import { AppStoreProvider } from '@/lib/app-store';
 import { clients } from '@/lib/clients';
 import { useOnline } from '@/lib/network';
 import { publicConfig } from '@/lib/env';
+import { SPECIMEN } from '@/lib/specimen';
 import { ToastProvider } from '@/lib/toast';
 
 // A known React Native dev-only warning from native scroll animations; it has no effect in release.
@@ -134,6 +135,10 @@ function Shell() {
           <Stack.Screen name="expense-new" options={{ presentation: 'modal', title: 'New expense' }} />
           <Stack.Screen name="passport/[id]" options={{ headerShown: false, presentation: 'fullScreenModal', title: 'Passport' }} />
           <Stack.Screen name="notification/[id]" options={{ title: 'Notification' }} />
+        </Stack.Protected>
+        {/* The design-system specimen, signed in or not: dev builds and EXPO_PUBLIC_SPECIMEN=1 only. */}
+        <Stack.Protected guard={SPECIMEN}>
+          <Stack.Screen name="dev/specimen" options={{ title: 'Specimen' }} />
         </Stack.Protected>
       </Stack>
     </StaffData>

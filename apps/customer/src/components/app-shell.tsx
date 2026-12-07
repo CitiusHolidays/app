@@ -8,6 +8,7 @@ import { useLaunchDone } from '@/components/launch-curtain';
 import { shellView } from '@/features/session/gate';
 import { useCustomerSession } from '@/features/session/session';
 import { useI18n } from '@/i18n/i18n';
+import { SPECIMEN } from '@/lib/specimen';
 
 /** Also the store's fallback, above the theme provider, so it reads the theme pair itself. */
 export function Waiting() {
@@ -78,6 +79,10 @@ export function AppShell() {
         />
         <Stack.Screen name="language" options={{ title: t('language.title') }} />
         <Stack.Screen name="delete-account" options={{ title: t('delete.title') }} />
+      </Stack.Protected>
+      {/* The design-system specimen, signed in or not: dev builds and EXPO_PUBLIC_SPECIMEN=1 only. */}
+      <Stack.Protected guard={SPECIMEN}>
+        <Stack.Screen name="dev/specimen" options={{ title: 'Specimen' }} />
       </Stack.Protected>
     </Stack>
   );
