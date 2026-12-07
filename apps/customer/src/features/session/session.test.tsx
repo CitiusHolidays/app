@@ -5,7 +5,7 @@ import { startAppStore } from '@/lib/app-store-boot';
 import { LiveStore } from '@/lib/storage/live-store';
 import { createMemoryStore } from '@/lib/storage/memory-store';
 import { logEvent } from '@/lib/safe-log';
-import { BOOT_KEYS, LANGUAGE_KEY, TRIPS_KEY } from '@/lib/store-keys';
+import { BOOT_KEYS, LANGUAGE_KEY, PENDING_INVITE_KEY, TRIPS_KEY } from '@/lib/store-keys';
 
 import type { AuthSessionState, Gate } from './gate';
 import { CustomerSessionProvider, useCustomerSession } from './session';
@@ -83,6 +83,7 @@ async function openApp(saved: Record<string, unknown>) {
 describe('customer session at launch', () => {
   beforeEach(() => {
     seen.length = 0;
+    jest.mocked(logEvent).mockClear();
     Object.assign(mockCookie, { readAtBoot: true, stored: true });
     mockServer.convex = { isAuthenticated: false, isLoading: true };
     mockServer.session = { data: null, error: null, isPending: true };
@@ -113,6 +114,20 @@ describe('customer session at launch', () => {
     expect(live.snapshot(TRIPS_KEY)).toEqual({ value: null });
     expect(await disk.getJSON(TRIPS_KEY)).toBeNull();
     expect(await disk.getJSON(LANGUAGE_KEY)).toBe('hi');
+  });
+
+  it('clears trips left on the phone without a cookie (it expired), so whoever signs in next never sees them', async () => {
+    mockCookie.stored = false;
+    const { disk, live } = await openApp({ [LANGUAGE_KEY]: 'hi', [PENDING_INVITE_KEY]: 'invite-token', [TRIPS_KEY]: SAVED_TRIPS });
+    expect(seen[0]?.gate).toEqual({ kind: 'signedOut' });
+
+    await act(async () => {});
+    expect(logEvent).toHaveBeenCalledWith('session.leftover-data');
+    expect(live.snapshot(TRIPS_KEY)).toEqual({ value: null });
+    expect(await disk.getJSON(TRIPS_KEY)).toBeNull();
+    expect(await disk.getJSON(LANGUAGE_KEY)).toBe('hi');
+    expect(await disk.getJSON(PENDING_INVITE_KEY)).toBe('invite-token');
+    expect(seen.every(({ gate }) => gate.kind === 'signedOut')).toBe(true);
   });
 
   it('keeps the saved trips when the session check fails for want of a connection', async () => {
