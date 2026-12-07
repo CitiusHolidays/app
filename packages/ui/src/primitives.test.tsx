@@ -1,9 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
-import { Button, StatusPill, Text, ThemeProvider } from './primitives';
-import { staffTheme } from './tokens';
+import { Platform, StyleSheet } from 'react-native';
 
-const themed = async (node: React.ReactElement) => render(<ThemeProvider theme={staffTheme}>{node}</ThemeProvider>);
+import { Button, faceStyle, StatusPill, Text, ThemeProvider } from './primitives';
+import { type AppTheme, customerTheme, faces, staffTheme, themeForScript } from './tokens';
+
+const themed = async (node: React.ReactElement, theme: AppTheme = staffTheme) =>
+  render(<ThemeProvider theme={theme}>{node}</ThemeProvider>);
+const styleOf = (text: string) => StyleSheet.flatten(screen.getByText(text).props.style);
 
 describe('ui primitives', () => {
   it('exposes a labelled button and treats busy as disabled', async () => {
@@ -36,5 +40,59 @@ describe('ui primitives', () => {
     );
     expect(screen.getByText('12 of 14 here').props.maxFontSizeMultiplier).toBe(1.5);
     expect(screen.getByText('Body').props.maxFontSizeMultiplier).toBeUndefined();
+  });
+
+  it('gives display-face text the full width of its column, so Android cannot cut its last word', async () => {
+    await themed(
+      <>
+        <Text variant="display">You’re all set</Text>
+        <Text variant="title">Trip</Text>
+        <Text>Body</Text>
+        <Text style={{ alignSelf: 'center' }} variant="display">
+          Chosen
+        </Text>
+      </>
+    );
+    expect(styleOf('You’re all set').alignSelf).toBe('stretch');
+    expect(styleOf('Trip').alignSelf).toBe('stretch');
+    expect(styleOf('Body').alignSelf).toBeUndefined();
+    expect(styleOf('Chosen').alignSelf).toBe('center');
+  });
+
+  it('draws the role\'s face by PostScript name on iOS', async () => {
+    await themed(
+      <>
+        <Text variant="display">Bali</Text>
+        <Text>Body</Text>
+      </>
+    );
+    expect(styleOf('Bali').fontFamily).toBe('Halant-SemiBold');
+    expect(styleOf('Body').fontFamily).toBe('Allo-Regular');
+  });
+
+  it('keeps figures in Allo with tabular numbers when the script is Indic', async () => {
+    await themed(
+      <>
+        <Text tabular variant="bodyStrong">
+          3/5
+        </Text>
+        <Text variant="bodyStrong">दस्तावेज़</Text>
+      </>,
+      themeForScript(customerTheme, 'indic')
+    );
+    expect(styleOf('3/5')).toMatchObject({ fontFamily: 'Allo-SemiBold', fontVariant: ['tabular-nums'] });
+    expect(styleOf('दस्तावेज़').fontFamily).toBe('NotoSansDevanagari-SemiBold');
+  });
+
+  it('names Android faces by family and weight, iOS faces by PostScript name', () => {
+    const os = Platform.OS;
+    try {
+      Platform.OS = 'android';
+      expect(faceStyle(faces.alloSemiBold)).toEqual({ fontFamily: 'Allo', fontWeight: '600' });
+      Platform.OS = 'ios';
+      expect(faceStyle(faces.alloSemiBold)).toEqual({ fontFamily: 'Allo-SemiBold' });
+    } finally {
+      Platform.OS = os;
+    }
   });
 });
