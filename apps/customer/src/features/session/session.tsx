@@ -11,7 +11,7 @@ import { useOnline } from '@/lib/network';
 import { runThen } from '@/lib/run-then';
 import { logEvent } from '@/lib/safe-log';
 
-import { type AuthSessionState, type Gate, resolveGate, sessionRejectedByServer } from './gate';
+import { type AuthSessionState, type Gate, resolveGate, sessionReach, sessionRejectedByServer } from './gate';
 import { signOutDevice } from './sign-out';
 
 /** An invite link that arrived before sign-in; accepted right after. */
@@ -24,9 +24,9 @@ const KEPT_THROUGH_WIPE = [LANGUAGE_KEY, PENDING_INVITE_KEY];
 interface CustomerSession {
   gate: Gate;
   online: boolean;
-  /** Signed in, and the server can be reached: live queries run. */
+  /** Signed in, the server can be reached, and Convex holds the token: live queries run. */
   live: boolean;
-  /** Signed in without a connection: screens show what was saved, and say so. */
+  /** Signed in without a connection (or a stalled server): screens show what was saved, and say so. */
   offline: boolean;
   /** Ends the session here and on the server, and deletes everything saved on this phone. */
   signOut: () => Promise<void>;
@@ -155,7 +155,7 @@ export function CustomerSessionProvider({ children }: { children: ReactNode }) {
   }, [clearPhone, rejectedWithData]);
 
   return (
-    <SessionContext.Provider value={{ forget: () => end(false), gate, live: gate.kind === 'signedIn' && !gate.offline, offline: gate.kind === 'signedIn' && gate.offline, online, signOut: () => end(true) }}>
+    <SessionContext.Provider value={{ ...sessionReach(gate, isAuthenticated), forget: () => end(false), gate, online, signOut: () => end(true) }}>
       {children}
     </SessionContext.Provider>
   );
