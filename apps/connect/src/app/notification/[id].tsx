@@ -110,7 +110,7 @@ export default function NotificationDetail() {
   const theme = useAppTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { rows } = useInbox();
-  const { selectTrip, trips } = useTrips();
+  const { selectTrip, trips } = useTrips('selectTrip', 'trips');
   const notification = rows.find((row) => row.id === id);
   const canReachServer = useCanReachServer();
   useMarkRead(notification, canReachServer);

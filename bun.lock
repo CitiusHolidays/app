@@ -143,6 +143,7 @@
       },
       "peerDependencies": {
         "react": "*",
+        "react-native": "*",
       },
     },
     "packages/ui": {

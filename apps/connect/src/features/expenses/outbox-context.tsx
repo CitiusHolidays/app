@@ -31,7 +31,7 @@ function replace(items: OutboxItem[], next: OutboxItem) {
 
 export function OutboxProvider({ children }: { children: ReactNode }) {
   const convex = useConvex();
-  const { gate, online } = useStaffSession();
+  const { gate, online } = useStaffSession('gate', 'online');
   const { live } = useAppStore();
   const canSend = canReachServer(gate, online);
   const staffId = gate.kind === 'staff' ? gate.staff.staffId : null;

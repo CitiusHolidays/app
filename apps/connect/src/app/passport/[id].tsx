@@ -145,7 +145,7 @@ export default function PassportViewer() {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const canReachServer = useCanReachServer();
-  const { pack } = useTrips();
+  const { pack } = useTrips('pack');
   const name = pack?.roster.find((entry) => entry.id === id)?.name ?? 'Traveller';
   const { again, pdfFailed, view } = usePassportScan(id, canReachServer);
   // The scan's own shape once it has loaded, so a landscape data page is not boxed as portrait.

@@ -1,4 +1,4 @@
-import { useNow } from '@/lib/use-now';
+import { useClock } from '@citius/core/clock';
 
 const HOUR = 60 * 60 * 1000;
 
@@ -7,6 +7,5 @@ const HOUR = 60 * 60 * 1000;
  * arguments, and with them the live subscription, change once an hour rather than every minute.
  */
 export function useReferenceNow() {
-  const now = useNow(5 * 60 * 1000);
-  return Math.floor(now / HOUR) * HOUR;
+  return useClock('minute', (now) => Math.floor(now / HOUR) * HOUR);
 }

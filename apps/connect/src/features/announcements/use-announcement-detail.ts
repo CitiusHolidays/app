@@ -46,7 +46,7 @@ async function findAnnouncementTrip(store: KeyValueStore, live: LiveStore, id: s
  */
 export function useAnnouncementDetail(id: string, tripHint: string | null): AnnouncementDetail {
   const { live, store } = useAppStore();
-  const { pack, selected, trips } = useTrips();
+  const { pack, selected, trips } = useTrips('pack', 'selected', 'trips');
   /** The result of searching every trip's log for this id: the trip that has it, or null for none. */
   const [search, setSearch] = useState<{ id: string; jobCardId: string | null } | null>(null);
   const searched = search?.id === id ? search : null;

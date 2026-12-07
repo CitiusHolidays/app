@@ -12,7 +12,6 @@ import { TripHero } from '@/features/trips/today-hero';
 import { YourTrips } from '@/features/trips/today-trips';
 import { useTrips } from '@/features/trips/trips-context';
 import { TripsStatus } from '@/features/trips/trips-status';
-import { useNow } from '@/lib/use-now';
 import { useToast } from '@/lib/toast';
 
 const INBOX_SHOWN = 2;
@@ -67,13 +66,12 @@ function InboxPreview() {
 
 /** "Is everyone here, and what's next?" for the trip on tour, then the tour manager's trips. */
 export default function Today() {
-  const { canRefresh, pack, refreshPack, refreshTrips, refreshing } = useTrips();
+  const { canRefresh, pack, refreshPack, refreshTrips, refreshing } = useTrips('canRefresh', 'pack', 'refreshPack', 'refreshTrips', 'refreshing');
   const toast = useToast();
-  const now = useNow();
   usePerfMark('connect', 'today-ready', pack != null);
   return (
     <Screen
-      header={<TripHero now={now} />}
+      header={<TripHero />}
       onRefresh={() => {
         if (!canRefresh) {
           // Nothing can be fetched; say so rather than let the pull snap back silently.
@@ -91,7 +89,7 @@ export default function Today() {
       ) : null}
       <InboxPreview />
       <TripsStatus />
-      <YourTrips now={now} />
+      <YourTrips />
       {pack != null ? <ObserveInteractiveMarker /> : null}
     </Screen>
   );

@@ -32,7 +32,7 @@ const MAX_ANNOUNCEMENT_LENGTH = 4000;
 export default function Announce() {
   const theme = useAppTheme();
   const staff = useStaff();
-  const { pack, selected } = useTrips();
+  const { pack, selected } = useTrips('pack', 'selected');
   const { add, log } = useAnnouncements(selected?.id ?? null);
   const sync = useFieldSync();
   // Announcements the office refused: each row says so, so the one to open is easy to find.

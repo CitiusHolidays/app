@@ -1,6 +1,7 @@
 import type { TripDetail, TripSummary } from '@citius/backend/customer';
 import { Banner, citius, space, Surface, Text, useAppTheme } from '@citius/ui';
 import { tripSchedule } from '@citius/core';
+import { useToday } from '@citius/core/clock';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { RefreshControl, StyleSheet, View } from 'react-native';
@@ -34,7 +35,6 @@ import { useTrip, useTrips } from '@/features/trips/use-trips';
 import { useI18n } from '@/i18n/i18n';
 import { EASE_OUT } from '@/components/motion';
 import { openUrl } from '@/lib/open-url';
-import { useNow } from '@/lib/use-now';
 import { usePullRefresh } from '@/lib/use-pull-refresh';
 
 export { ScreenError as ErrorBoundary } from '@/components/error-boundary';
@@ -342,7 +342,7 @@ function TripSheet({ detail, now, offline, savedAt, tripId }: { detail: TripDeta
             </Text>
           ) : null}
           {latest.map((announcement, index) => (
-            <AnnouncementItem announcement={announcement} key={announcement.id} last={index === latest.length - 1} now={now} />
+            <AnnouncementItem announcement={announcement} key={announcement.id} last={index === latest.length - 1} />
           ))}
         </ListCard>
       </View>
@@ -369,7 +369,9 @@ export default function TripScreen() {
   const trip = useTrip(id);
   const trips = useTrips();
   const refresh = usePullRefresh(trip.status === 'live');
-  const now = useNow();
+  // The trip's stage, timing and today's stop follow the calendar day alone (the `now` the parts
+  // below take is today's local midnight), so the screen re-renders at midnight, not every minute.
+  const today = useToday();
   const detail = trip.data;
   const summary = detail?.trip ?? trips.data?.find((item) => item.tripId === id);
   // Light status bar icons over the dark photo; dark once the cream sheet slides under them.
@@ -405,7 +407,7 @@ export default function TripScreen() {
           }}
         >
           {summary ? (
-            <TripHeader chips={yourChips(i18n, summary, detail)} now={now} scrollY={scrollY} trip={summary} />
+            <TripHeader chips={yourChips(i18n, summary, detail)} now={today} scrollY={scrollY} trip={summary} />
           ) : (
             <TripHeroSkeleton back={<RoundBackButton />} />
           )}
@@ -422,11 +424,11 @@ export default function TripScreen() {
           }}
         >
           {detail ? (
-            <TripSheet detail={detail} now={now} offline={offline} savedAt={trip.status === 'live' ? null : trip.savedAt} tripId={id ?? ''} />
+            <TripSheet detail={detail} now={today} offline={offline} savedAt={trip.status === 'live' ? null : trip.savedAt} tripId={id ?? ''} />
           ) : trip.status === 'unavailable' ? (
             <NotSaved />
           ) : (
-            <TripSheetSkeleton label={t('common.loading')} ongoing={summary ? tripStage(summary, now).phase === 'ongoing' : false} />
+            <TripSheetSkeleton label={t('common.loading')} ongoing={summary ? tripStage(summary, today).phase === 'ongoing' : false} />
           )}
         </View>
       </Animated.ScrollView>

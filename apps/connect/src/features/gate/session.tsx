@@ -1,6 +1,7 @@
 import { type PortalAccess, staffApi } from '@citius/backend';
+import { useClock } from '@citius/core/clock';
 import { useConvexAuth, useQuery } from 'convex/react';
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useReducer, useRef } from 'react';
+import { type ReactNode, useCallback, useEffect, useReducer, useRef } from 'react';
 import { Platform } from 'react-native';
 
 import { useAppStore, useStoredValue } from '@/lib/app-store';
@@ -8,7 +9,7 @@ import { clearLocalAuthSession } from '@/lib/auth-storage';
 import { clients } from '@/lib/clients';
 import { useOnline } from '@/lib/network';
 import { logEvent } from '@/lib/safe-log';
-import { useNow } from '@/lib/use-now';
+import { createSliceContext } from '@/lib/slice-context';
 import { deleteAllReceipts } from '@/features/expenses/receipt-files';
 import { deleteAllPassportPdfs } from '@/features/passports/passport-pdf-file';
 
@@ -20,6 +21,7 @@ import {
   sessionRejectedByServer,
   type VerifiedStaff,
   verificationStep,
+  withinOfflineWindow,
 } from './resolve-gate';
 import { signOutDevice } from './sign-out';
 
@@ -37,7 +39,11 @@ interface StaffSession {
   signOut: () => Promise<void>;
 }
 
-const SessionContext = createContext<StaffSession | null>(null);
+/**
+ * Each consumer names the fields it reads (`useStaffSession('online')`) and re-renders only when
+ * those change: going offline does not re-render a screen that only needs `signOut`.
+ */
+const Session = createSliceContext<StaffSession>('useStaffSession needs StaffSessionProvider');
 
 /** The empty task queue, shared: a settled promise never changes. */
 const SETTLED: Promise<void> = Promise.resolve();
@@ -73,7 +79,6 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
   const [storedVerified, , verifiedLoaded] = useStoredValue<VerifiedStaff | null>(VERIFIED_KEY, null);
   const [storedServerCheck, , checkLoaded] = useStoredValue<boolean>(SERVER_CHECK_KEY, false);
   const [machine, dispatch] = useReducer(gateMachine, isAuthenticated, initialGateMachine);
-  const now = useNow();
   // Wipes and verification writes run one at a time, in order.
   const queue = useRef<Promise<void>>(SETTLED);
 
@@ -199,6 +204,9 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer);
   }, [wait]);
 
+  // The clock re-renders this provider only when the saved verification leaves the offline window,
+  // not every minute.
+  const offlineWindowOpen = useClock('minute', (now) => withinOfflineWindow(storedVerified, now));
   const gate: Gate =
     machine.kind === 'signingOut'
       ? { kind: 'loading' }
@@ -209,7 +217,7 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
           isAuthenticated,
           lastVerified: storedVerified,
           needsServerCheck: serverCheck === 'required',
-          now,
+          offlineWindowOpen,
           sessionRejected: sessionRejectedByServer(authSession),
           stalled: wait === 'stalled',
         });
@@ -219,20 +227,15 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
     if (gate.kind === 'signedOut') dispatch({ type: 'signInShown' });
   }, [gate.kind]);
 
-  return <SessionContext.Provider value={{ gate, online, retry, revoke, signOut }}>{children}</SessionContext.Provider>;
+  return <Session.Provider value={{ gate, online, retry, revoke, signOut }}>{children}</Session.Provider>;
 }
 
-export function useStaffSession() {
-  const value = useContext(SessionContext);
-  if (!value) {
-    throw new Error('useStaffSession needs StaffSessionProvider');
-  }
-  return value;
-}
+/** The staff session, or only the named fields of it (re-rendering only when those change). */
+export const useStaffSession = Session.useSlice;
 
 /** The signed-in tour manager; only valid inside the staff part of the app. */
 export function useStaff() {
-  const { gate } = useStaffSession();
+  const { gate } = useStaffSession('gate');
   if (gate.kind !== 'staff') {
     throw new Error('useStaff used outside the staff area');
   }

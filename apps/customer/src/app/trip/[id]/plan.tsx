@@ -1,5 +1,6 @@
 import { citius, space, StatusPill, Text, useAppTheme } from '@citius/ui';
 import { tripSchedule } from '@citius/core';
+import { useToday } from '@citius/core/clock';
 import { useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
@@ -12,7 +13,6 @@ import { tripDates } from '@/features/trips/labels';
 import { dayNumber } from '@/features/trips/model';
 import { useTrip } from '@/features/trips/use-trips';
 import { useI18n } from '@/i18n/i18n';
-import { useNow } from '@/lib/use-now';
 
 export { ScreenError as ErrorBoundary } from '@/components/error-boundary';
 
@@ -26,7 +26,8 @@ export default function PlanScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const trip = useTrip(id);
   const { offline } = useCustomerSession();
-  const now = useNow();
+  // Today's stop is marked by the calendar day: this re-renders at midnight, not every minute.
+  const today = useToday();
   const detail = trip.data;
   if (detail === null) return <TripUnavailable />;
   if (!detail) {
@@ -36,7 +37,7 @@ export default function PlanScreen() {
       </Screen>
     );
   }
-  const { steps, summary } = tripSchedule(detail.plan?.content ?? '', detail.trip.travelStartDate ?? '', detail.trip.travelEndDate ?? '', now);
+  const { steps, summary } = tripSchedule(detail.plan?.content ?? '', detail.trip.travelStartDate ?? '', detail.trip.travelEndDate ?? '', today);
   return (
     <Screen contentInsetAdjustmentBehavior="automatic" tabBar={false}>
       <PageTitle kicker={detail.trip.groupName} meta={tripDates(i18n, detail.trip)} title={detail.plan?.title || detail.trip.destination} />

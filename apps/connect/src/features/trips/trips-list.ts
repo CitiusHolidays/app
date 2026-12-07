@@ -15,6 +15,16 @@ export type TripsListStatus =
   | { kind: 'empty' }
   | { kind: 'ready' };
 
+/** One object per status, so a status that did not change keeps its identity between renders. */
+const STATUS: { [Kind in TripsListStatus['kind']]: { kind: Kind } } = {
+  empty: { kind: 'empty' },
+  failed: { kind: 'failed' },
+  loading: { kind: 'loading' },
+  offline: { kind: 'offline' },
+  ready: { kind: 'ready' },
+  reading: { kind: 'reading' },
+};
+
 export const NO_TRIPS = 'No trips yet. A trip shows here once Operations assigns you to it and starts the app for that trip.';
 export const NO_TRIPS_OFFLINE = 'Your trips are not on this phone yet. Connect to the internet to load them.';
 export const TRIPS_LOAD_FAILED = 'Could not load your trips. Pull down to try again.';
@@ -29,13 +39,13 @@ export function tripsListStatus(input: {
   /** The phone's saved list has been read. */
   read: boolean;
 }): TripsListStatus {
-  if (!input.read) return { kind: 'reading' };
-  if (input.count > 0) return { kind: 'ready' };
-  if (input.fetch.kind === 'loading') return { kind: 'loading' };
-  if (input.fetch.kind === 'failed') return { kind: 'failed' };
-  if (input.hasSavedList) return { kind: 'empty' };
+  if (!input.read) return STATUS.reading;
+  if (input.count > 0) return STATUS.ready;
+  if (input.fetch.kind === 'loading') return STATUS.loading;
+  if (input.fetch.kind === 'failed') return STATUS.failed;
+  if (input.hasSavedList) return STATUS.empty;
   // Never fetched: the provider starts the download as soon as the server can be reached.
-  return input.canReachServer ? { kind: 'loading' } : { kind: 'offline' };
+  return input.canReachServer ? STATUS.loading : STATUS.offline;
 }
 
 /** Still finding out whether there are trips, so the screen holds their place. */
