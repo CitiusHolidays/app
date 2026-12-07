@@ -1,5 +1,7 @@
 import { Button, space, Surface, Text, useAppTheme } from '@citius/ui';
+import { usePerfMark } from '@citius/core/perf';
 import { router } from 'expo-router';
+import { ObserveInteractiveMarker } from 'expo-observe';
 import { View } from 'react-native';
 
 import { Icon, ListCard, Row, Screen, SectionTitle } from '@/components/kit';
@@ -68,6 +70,7 @@ export default function Today() {
   const { canRefresh, pack, refreshPack, refreshTrips, refreshing } = useTrips();
   const toast = useToast();
   const now = useNow();
+  usePerfMark('connect', 'today-ready', pack != null);
   return (
     <Screen
       header={<TripHero now={now} />}
@@ -89,6 +92,7 @@ export default function Today() {
       <InboxPreview />
       <TripsStatus />
       <YourTrips now={now} />
+      {pack != null ? <ObserveInteractiveMarker /> : null}
     </Screen>
   );
 }

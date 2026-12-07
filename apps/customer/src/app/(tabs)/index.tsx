@@ -1,5 +1,7 @@
 import { Button, space, Surface, Text, useAppTheme } from '@citius/ui';
+import { usePerfMark } from '@citius/core/perf';
 import { router } from 'expo-router';
+import { ObserveInteractiveMarker } from 'expo-observe';
 import { useEffect, useMemo } from 'react';
 import { FlatList, Platform, RefreshControl, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -73,6 +75,8 @@ export default function Journeys() {
   const list = useMemo(() => trips.data ?? [], [trips.data]);
   const rows = useMemo(() => journeyRows(list, now), [list, now]);
   const refresh = usePullRefresh(trips.status === 'live');
+  const tripsShown = (trips.status === 'live' || trips.status === 'saved') && list.length > 0;
+  usePerfMark('customer', 'trips-visible', tripsShown);
 
   // The trip most likely to be opened next: start its header photo now.
   const leadCover = featuredTrip(list, now)?.cover ?? null;
@@ -87,6 +91,7 @@ export default function Journeys() {
       {trips.status === 'unavailable' ? <NotSaved /> : <Freshness offline={offline} savedAt={trips.status === 'live' ? null : trips.savedAt} />}
       {trips.status === 'loading' ? <JourneysSkeleton label={i18n.t('common.loading')} /> : null}
       {(trips.status === 'live' || trips.status === 'saved') && list.length === 0 ? <NoTrips /> : null}
+      {trips.status === 'live' || trips.status === 'saved' ? <ObserveInteractiveMarker params={{ saved: trips.status === 'saved', trips: list.length }} /> : null}
     </View>
   );
 

@@ -141,11 +141,23 @@
           "microphonePermission": false
         }
       ],
-      "react-native-blob-util"
+      "react-native-blob-util",
+      "expo-observe"
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "b9283be2-a2fd-44da-9891-b76eb78d25f6"
+      }
+    },
+    "owner": "citius-holidays"
   }
 }

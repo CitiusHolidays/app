@@ -2,7 +2,9 @@ import { ConvexBetterAuthProvider } from '@convex-dev/better-auth/react';
 import { InstrumentSerif_400Regular } from '@expo-google-fonts/instrument-serif';
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
 import { JetBrainsMono_500Medium } from '@expo-google-fonts/jetbrains-mono';
+import { perfMark } from '@citius/core/perf';
 import { useFonts } from 'expo-font';
+import { Observe, ObserveRoot } from 'expo-observe';
 import { face, staffTheme, Text, ThemeProvider } from '@citius/ui';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -34,6 +36,11 @@ const ANDROID_FACES = {
 };
 
 void SplashScreen.preventAutoHideAsync();
+perfMark('connect', 'root-module');
+
+// Launch and navigation timings go to EAS Observe. Route params can carry traveller and trip ids,
+// so they are stripped from exported navigation metrics.
+Observe.configure({ integrations: { 'expo-router': { filteredParams: ['token', 'id', 'code'] } } });
 
 function Waiting() {
   return (
@@ -83,6 +90,7 @@ function Shell() {
   const { gate } = useStaffSession();
   useEffect(() => {
     if (gate.kind !== 'loading') {
+      perfMark('connect', 'gate-resolved');
       void SplashScreen.hideAsync();
     }
   }, [gate.kind]);
@@ -138,7 +146,7 @@ function GuardedShell() {
   );
 }
 
-export default function RootLayout() {
+function RootLayout() {
   // iOS uses Apple's system faces. Elsewhere the splash stays up until the bundled faces are
   // ready; a font error falls back to system type.
   const [fontsLoaded, fontError] = useFonts(Platform.OS === 'ios' ? {} : ANDROID_FACES);
@@ -168,3 +176,5 @@ export default function RootLayout() {
     </ThemeProvider>
   );
 }
+
+export default ObserveRoot.wrap(RootLayout);

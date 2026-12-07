@@ -1,4 +1,5 @@
 import type { TripSummary } from '@citius/backend/customer';
+import { perfMark } from '@citius/core/perf';
 import { citius, PressableScale, space, Text, useAppTheme } from '@citius/ui';
 import { View } from 'react-native';
 import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
@@ -42,6 +43,10 @@ function GlassPill({ label, tone = 'light' }: { label: string; tone?: 'light' | 
  * A trip as its destination: the photo edge to edge, the timing in a pill at the top, and the
  * destination, dates and party over the darkened foot of the photo. The lead card is taller.
  */
+function markLeadCoverSharp() {
+  perfMark('customer', 'lead-cover-sharp');
+}
+
 export function TripCard({ lead, now, onPress, trip }: { lead?: boolean; now: number; onPress: () => void; trip: TripSummary }) {
   const theme = useAppTheme();
   const i18n = useI18n();
@@ -65,7 +70,7 @@ export function TripCard({ lead, now, onPress, trip }: { lead?: boolean; now: nu
         overflow: 'hidden',
       }}
     >
-      <DestinationCover photo={trip.cover} priority={lead ? 'high' : 'low'} />
+      <DestinationCover onSharp={lead ? markLeadCoverSharp : undefined} photo={trip.cover} priority={lead ? 'high' : 'low'} />
       <View style={{ flex: 1, justifyContent: 'space-between', padding: lead ? space.xl : space.lg + 4 }}>
         <GlassPill label={pill} tone={phase === 'ongoing' ? 'live' : 'light'} />
         <View style={{ gap: space.sm }}>

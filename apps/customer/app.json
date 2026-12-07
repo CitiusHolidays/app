@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Citius",
-    "slug": "citius",
+    "slug": "citius-customer",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -15,7 +15,22 @@
         "tinted": "./assets/images/icon-ios-tinted.png"
       },
       "infoPlist": {
-        "CFBundleAllowMixedLocalizations": true
+        "CFBundleAllowMixedLocalizations": true,
+        "CFBundleLocalizations": [
+          "en",
+          "hi",
+          "bn",
+          "mr",
+          "te",
+          "ta",
+          "gu",
+          "kn",
+          "ml",
+          "pa",
+          "or",
+          "as",
+          "ur"
+        ]
       },
       "privacyManifests": {
         "NSPrivacyTracking": false,
@@ -174,11 +189,23 @@
           }
         }
       ],
-      "expo-image"
+      "expo-image",
+      "expo-observe"
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "bb56d827-9426-4f63-938c-feb333816730"
+      }
+    },
+    "owner": "citius-holidays"
   }
 }
