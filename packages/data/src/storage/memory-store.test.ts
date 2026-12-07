@@ -13,4 +13,19 @@ describe('memory key-value store', () => {
     await store.clear();
     expect(await store.keys('')).toEqual([]);
   });
+
+  it('stores, reads and clears JSON values', async () => {
+    const store = createMemoryStore();
+    await store.setJSON('trips:list', { a: 1 });
+    expect(await store.getJSON('trips:list')).toEqual({ a: 1 });
+    expect(await store.getJSON('missing')).toBeNull();
+    await store.clear();
+    expect(await store.getJSON('trips:list')).toBeNull();
+  });
+
+  it('reads several keys at once, leaving out the missing ones', async () => {
+    const store = createMemoryStore();
+    await store.setJSON('a', 1);
+    await expect(store.getMany(['a', 'b'])).resolves.toEqual(new Map([['a', 1]]));
+  });
 });

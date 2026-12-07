@@ -15,6 +15,14 @@ export function createMemoryStore(): KeyValueStore {
       const raw = data.get(key);
       return raw === undefined ? null : (JSON.parse(raw) as T);
     },
+    getMany: async (keys) => {
+      const found = new Map<string, unknown>();
+      for (const key of keys) {
+        const raw = data.get(key);
+        if (raw !== undefined) found.set(key, JSON.parse(raw));
+      }
+      return found;
+    },
     keys: async (prefix) => [...data.keys()].filter((key) => key.startsWith(prefix)),
     setJSON: async (key, value) => {
       data.set(key, JSON.stringify(value));

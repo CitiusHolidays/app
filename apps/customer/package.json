@@ -6,6 +6,7 @@
     "@better-auth/expo": "1.7.18",
     "@citius/backend": "workspace:*",
     "@citius/core": "workspace:*",
+    "@citius/data": "workspace:*",
     "@citius/ui": "workspace:*",
     "@convex-dev/better-auth": "^0.13.0",
     "better-auth": "1.7.18",

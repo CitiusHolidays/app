@@ -1,4 +1,4 @@
-import type { KeyValueStore } from '@/lib/storage/kv';
+import type { KeyValueStore } from '@citius/data';
 
 import { isPackExpired, TRIP_PACK_VERSION, type TripPack } from './trip-pack';
 

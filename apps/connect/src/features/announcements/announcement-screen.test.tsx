@@ -1,3 +1,4 @@
+import type { KeyValueStore } from '@citius/data';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { Share } from 'react-native';
 
@@ -9,7 +10,6 @@ import { savePack } from '@/features/trip-pack/pack-store';
 import { batches, commandCenter, tourManagers, travellers } from '@/features/trip-pack/fixtures';
 import { buildTripPack } from '@/features/trip-pack/trip-pack';
 import { AppStoreProvider } from '@/lib/app-store';
-import type { KeyValueStore } from '@/lib/storage/kv';
 import { renderWithTheme } from '@/test/render';
 
 import { announcementsKey, createAnnouncement } from './announcements';
@@ -42,7 +42,7 @@ async function renderDetail() {
 
 describe('announcement detail', () => {
   beforeEach(async () => {
-    mockStore = jest.requireActual('@/lib/storage/memory-store').createMemoryStore();
+    mockStore = jest.requireActual('@citius/data').createMemoryStore();
     await mockStore.setJSON(announcementsKey(mockPack.jobCardId), [announcement]);
     await mockStore.setJSON(announcementsKey(otherPack.jobCardId), [otherAnnouncement]);
     mockSync.enqueue.mockReset();

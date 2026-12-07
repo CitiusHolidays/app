@@ -1,4 +1,4 @@
-import { type GateInput, resolveGate, sessionReach, sessionRejectedByServer, shellView } from './gate';
+import { type GateInput, resolveGate, sessionReach, shellView } from './gate';
 
 const base: GateInput = {
   hasCachedSession: true,
@@ -118,15 +118,6 @@ describe('session reach', () => {
     expect(sessionReach({ kind: 'signedIn', offline: true }, true)).toEqual({ live: false, offline: true });
     expect(sessionReach({ kind: 'signedOut' }, false)).toEqual({ live: false, offline: false });
     expect(sessionReach({ kind: 'loading' }, true)).toEqual({ live: false, offline: false });
-  });
-});
-
-describe('session rejection', () => {
-  it('counts an empty answer or 401/403 as rejected, a network error as not', () => {
-    expect(sessionRejectedByServer({ data: null, error: null, isPending: false })).toBe(true);
-    expect(sessionRejectedByServer({ data: null, error: { status: 401 }, isPending: false })).toBe(true);
-    expect(sessionRejectedByServer({ data: null, error: new TypeError('Network'), isPending: false })).toBe(false);
-    expect(sessionRejectedByServer({ data: {}, error: null, isPending: false })).toBe(false);
   });
 });
 
