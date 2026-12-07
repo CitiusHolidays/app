@@ -48,9 +48,9 @@ export function AddedMoment({ destination, tripId }: { destination: string | nul
         >
           <Icon color={theme.color.success} ios="checkmark" md="check" size={34} />
         </Pop>
-        {/* Full width: shrink-wrapped and centred, Android measured the serif title narrower than
-            it draws and cut "You're all set" to "You're all". */}
-        <Rise index={1} style={{ alignItems: 'center', alignSelf: 'stretch', gap: space.xs }}>
+        {/* Full-width lines centred by textAlign: shrink-wrapped, Android measured the serif title
+            narrower than it draws and cut "You're all set" to "You're all". */}
+        <Rise index={1} style={{ alignSelf: 'stretch', gap: space.xs }}>
           <Text accessibilityRole="header" style={{ textAlign: 'center' }} variant="display">
             {t('invite.addedTitle')}
           </Text>
