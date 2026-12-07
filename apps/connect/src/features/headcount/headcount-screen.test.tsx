@@ -258,10 +258,11 @@ describe('headcount screen', () => {
 
     // The day's record is saved with the first tap only; after that a tap writes one row.
     const day = localDay(Date.now());
-    const [stop] = lastPush().kind === 'headcountStop' ? [lastPush().args.clientStopId] : [];
+    const pushed = lastPush();
+    const stop = pushed.kind === 'headcountStop' ? pushed.args.clientStopId : '';
     expect(writes.mock.calls.map(([key]) => key)).toEqual([
       headcountKey(fullPack.jobCardId, day),
-      headcountMarkKey(fullPack.jobCardId, day, { stopId: stop ?? '', travellerId: 't_big_1' }),
+      headcountMarkKey(fullPack.jobCardId, day, { stopId: stop, travellerId: 't_big_1' }),
     ]);
     drawn.mockClear();
     writes.mockClear();
@@ -269,7 +270,7 @@ describe('headcount screen', () => {
     expect(await screen.findByLabelText('2 of 300 here')).toBeOnTheScreen();
     expect(redrawn()).toEqual(new Set(['Traveller 5']));
     expect(writes.mock.calls.map(([key]) => key)).toEqual([
-      headcountMarkKey(fullPack.jobCardId, day, { stopId: stop ?? '', travellerId: 't_big_4' }),
+      headcountMarkKey(fullPack.jobCardId, day, { stopId: stop, travellerId: 't_big_4' }),
     ]);
   });
 });

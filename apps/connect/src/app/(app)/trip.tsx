@@ -1,8 +1,8 @@
-import type { FieldPassportRow, FieldPassports } from '@citius/backend';
+import type { FieldPassportRow } from '@citius/backend';
 import { type ScheduleStep, tripSchedule } from '@citius/core/src/schedule';
 import { Banner, StatusPill, space, Surface, Text, useAppTheme } from '@citius/ui';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { memo, type ReactNode, useState } from 'react';
 import { View } from 'react-native';
 
 import { FreshnessStamp } from '@/components/freshness';
@@ -14,17 +14,20 @@ import {
   CallButton,
   Icon,
   ListCard,
+  ListCardCell,
   QuietState,
   Row,
   Screen,
+  ScreenList,
   Segmented,
 } from '@/components/kit';
 import { useAnnouncements } from '@/features/announcements/use-announcements';
 import { canOpenPassportInApp, passportWindowLine } from '@/features/passports/passport-window';
 import { useFieldPassports } from '@/features/passports/use-field-passports';
 import { PackMissing } from '@/features/trip-pack/pack-missing';
-import { callingPill, groupRoster, rosterMeta } from '@/features/trip-pack/roster';
-import { contactKey, type TripPack } from '@/features/trip-pack/trip-pack';
+import { packOf, type PackStatus } from '@/features/trip-pack/pack-status';
+import { callingPill, groupRoster, type RosterGroup, rosterMeta } from '@/features/trip-pack/roster';
+import { contactKey, type RosterEntry, type TripPack } from '@/features/trip-pack/trip-pack';
 import { resolveTripView, type TripView } from '@/features/trips/trip-view';
 import { useStaff } from '@/features/gate/session';
 import { TripSectionSkeleton } from '@/features/trips/skeletons';
@@ -33,7 +36,6 @@ import { useTrips } from '@/features/trips/trips-context';
 import { TripsStatus } from '@/features/trips/trips-status';
 import { useNow } from '@/lib/use-now';
 import { useToast } from '@/lib/toast';
-import { useProgressiveCount } from '@/lib/use-progressive-count';
 import { formatDateRange, WEEKDAY_DATE } from '@/lib/dates';
 
 const VIEWS: { label: string; value: TripView }[] = [
@@ -42,26 +44,34 @@ const VIEWS: { label: string; value: TripView }[] = [
   { label: 'Contacts', value: 'contacts' },
 ];
 
-/** The groups and rows to draw when only the first `shown` rows of the roster are on screen. */
-function visibleGroups<Group extends { entries: readonly unknown[] }>(groups: readonly Group[], shown: number) {
-  const visible: { entries: Group['entries']; group: Group }[] = [];
-  let left = shown;
+/** What the roster list draws: the lines above the groups, each group's heading, and its travellers. */
+type RosterItem =
+  | { kind: 'intro' }
+  | { group: RosterGroup; kind: 'group'; window: string | null }
+  | { entry: RosterEntry; first: boolean; kind: 'traveller'; last: boolean };
+
+/**
+ * The roster as one flat list, so it can be virtualized: each batch is a heading item followed by
+ * its travellers, and the lines above the groups are the first item.
+ */
+function rosterItems(groups: readonly RosterGroup[], windowLine: (group: RosterGroup) => string | null): RosterItem[] {
+  const items: RosterItem[] = [{ kind: 'intro' }];
   for (const group of groups) {
-    if (left <= 0) break;
-    const entries = group.entries.slice(0, left);
-    visible.push({ entries, group });
-    left -= entries.length;
+    items.push({ group, kind: 'group', window: windowLine(group) });
+    group.entries.forEach((entry, index) => {
+      items.push({ entry, first: index === 0, kind: 'traveller', last: index === group.entries.length - 1 });
+    });
   }
-  return visible;
+  return items;
 }
 
-function Roster({ now, online, pack, passports }: { now: number; online: boolean; pack: TripPack; passports: FieldPassports | null }) {
-  const groups = groupRoster(pack);
+const rosterKey = (item: RosterItem) =>
+  item.kind === 'intro' ? 'intro' : item.kind === 'group' ? `group:${item.group.id}` : `traveller:${item.entry.id}`;
+const rosterItemType = (item: RosterItem) => item.kind;
+
+/** How many are travelling, and anything the tour manager should know before reading the list. */
+function RosterIntro({ groups, online, pack }: { groups: readonly RosterGroup[]; online: boolean; pack: TripPack }) {
   const travelling = pack.roster.filter((entry) => entry.travelling).length;
-  const passportById = new Map<string, FieldPassportRow>((passports?.travellers ?? []).map((row) => [row.travellerId, row]));
-  // A large roster draws its first screens at once and fills in over the next few frames.
-  const shown = useProgressiveCount(groups.reduce((sum, group) => sum + group.entries.length, 0));
-  const visible = visibleGroups(groups, shown);
   return (
     <View style={{ gap: space.lg }}>
       <Text tabular tone="muted" variant="secondary">
@@ -82,83 +92,84 @@ function Roster({ now, online, pack, passports }: { now: number; online: boolean
           <QuietState text="No travellers are on this trip's roster yet." />
         </Surface>
       ) : null}
-      {visible.map(({ entries, group }) => {
-        // A batch shares one trip window; the first traveller with a scan speaks for the group.
-        const window = group.entries.map((entry) => passportById.get(entry.id)).find((row) => row?.hasPassportScan);
-        return (
-          <View key={group.id} style={{ gap: space.sm }}>
-            <View
-              accessible
-              accessibilityLabel={`${group.label}, ${group.travelling} travelling`}
-              accessibilityRole="header"
-              style={{ alignItems: 'baseline', flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: space.xs }}
-            >
-              <Text style={{ flexShrink: 1 }} numberOfLines={1} variant="bodyStrong">
-                {group.label}
-              </Text>
-              <Text tabular tone="muted" variant="label">
-                {group.travelling} travelling
-              </Text>
-            </View>
-            {window && passports ? (
-              <Text style={{ paddingHorizontal: space.xs }} tone="muted" variant="secondary">
-                {passportWindowLine(window, now, passports.timeZone)}
-              </Text>
-            ) : null}
-            <ListCard>
-              {entries.map((entry, index) => {
-                const pill = callingPill(entry.callingStatus);
-                const meta = rosterMeta(entry);
-                const passport = online ? passportById.get(entry.id) : undefined;
-                return (
-                  <Row
-                    accessibilityLabel={[entry.name, meta, `calling: ${pill.label}`].filter(Boolean).join(', ')}
-                    detail={
-                      entry.phone || passport?.available ? (
-                        <>
-                          {entry.phone ? <StatusPill kind={pill.kind} label={pill.label} /> : null}
-                          {passport?.available && canOpenPassportInApp(passport.mimeType) ? (
-                            <ActionPill
-                              accessibilityLabel={`Passport, ${entry.name}`}
-                              icon={{ ios: 'person.text.rectangle', md: 'badge' }}
-                              label="Passport"
-                              onPress={() => router.push({ params: { id: entry.id }, pathname: '/passport/[id]' })}
-                            />
-                          ) : passport?.available ? (
-                            // Opening it would be an audited read of a file nobody could see here.
-                            <Text
-                              accessibilityLabel={`Passport for ${entry.name} can't be opened in the app`}
-                              tone="muted"
-                              variant="label"
-                            >
-                              {"Passport can't be opened in the app"}
-                            </Text>
-                          ) : null}
-                        </>
-                      ) : undefined
-                    }
-                    key={entry.id}
-                    last={index === entries.length - 1}
-                    leading={<Avatar name={entry.name} />}
-                    subtitle={meta || undefined}
-                    title={entry.name}
-                    trailing={
-                      entry.phone ? (
-                        <CallButton name={entry.name} phone={entry.phone} />
-                      ) : (
-                        <StatusPill kind={pill.kind} label={pill.label} />
-                      )
-                    }
-                  />
-                );
-              })}
-            </ListCard>
-          </View>
-        );
-      })}
     </View>
   );
 }
+
+/** A batch's heading over its card: its name, how many travel, and its passport window. */
+const RosterGroupHeading = memo(function RosterGroupHeading({ group, window }: { group: RosterGroup; window: string | null }) {
+  return (
+    <View style={{ gap: space.sm, paddingBottom: space.sm, paddingTop: space.lg }}>
+      <View
+        accessible
+        accessibilityLabel={`${group.label}, ${group.travelling} travelling`}
+        accessibilityRole="header"
+        style={{ alignItems: 'baseline', flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: space.xs }}
+      >
+        <Text style={{ flexShrink: 1 }} numberOfLines={1} variant="bodyStrong">
+          {group.label}
+        </Text>
+        <Text tabular tone="muted" variant="label">
+          {group.travelling} travelling
+        </Text>
+      </View>
+      {window ? (
+        <Text style={{ paddingHorizontal: space.xs }} tone="muted" variant="secondary">
+          {window}
+        </Text>
+      ) : null}
+    </View>
+  );
+});
+
+/** One traveller, in its slice of the batch's card. Memoized: a re-render of the list skips it. */
+const RosterCell = memo(function RosterCell({
+  entry,
+  first,
+  last,
+  passport,
+}: {
+  entry: RosterEntry;
+  first: boolean;
+  last: boolean;
+  /** Only while online: offline, no passport is offered. */
+  passport: FieldPassportRow | undefined;
+}) {
+  const pill = callingPill(entry.callingStatus);
+  const meta = rosterMeta(entry);
+  return (
+    <ListCardCell first={first} last={last}>
+      <Row
+        accessibilityLabel={[entry.name, meta, `calling: ${pill.label}`].filter(Boolean).join(', ')}
+        detail={
+          entry.phone || passport?.available ? (
+            <>
+              {entry.phone ? <StatusPill kind={pill.kind} label={pill.label} /> : null}
+              {passport?.available && canOpenPassportInApp(passport.mimeType) ? (
+                <ActionPill
+                  accessibilityLabel={`Passport, ${entry.name}`}
+                  icon={{ ios: 'person.text.rectangle', md: 'badge' }}
+                  label="Passport"
+                  onPress={() => router.push({ params: { id: entry.id }, pathname: '/passport/[id]' })}
+                />
+              ) : passport?.available ? (
+                // Opening it would be an audited read of a file nobody could see here.
+                <Text accessibilityLabel={`Passport for ${entry.name} can't be opened in the app`} tone="muted" variant="label">
+                  {"Passport can't be opened in the app"}
+                </Text>
+              ) : null}
+            </>
+          ) : undefined
+        }
+        last={last}
+        leading={<Avatar name={entry.name} />}
+        subtitle={meta || undefined}
+        title={entry.name}
+        trailing={entry.phone ? <CallButton name={entry.name} phone={entry.phone} /> : <StatusPill kind={pill.kind} label={pill.label} />}
+      />
+    </ListCardCell>
+  );
+});
 
 const STATE_WORDS = { current: 'today', done: 'done', undated: '', upcoming: 'coming up' } as const;
 
@@ -308,11 +319,11 @@ function AnnouncementsEntry({ jobCardId }: { jobCardId: string }) {
   );
 }
 
-/** The chosen section of the saved pack, or why there is none to show yet. */
-function TripPackSection({ section }: { section: TripView }) {
-  const { packStatus, selected } = useTrips();
-  const now = useNow();
-  const { online, passports } = useFieldPassports(selected?.id ?? null);
+/**
+ * The chosen section of the saved pack, or why there is none to show yet. The roster is a long list
+ * and is drawn by the screen's virtualized list; this draws everything else.
+ */
+function TripPackSection({ now, pack, packStatus, section }: { now: number; pack: TripPack | null; packStatus: PackStatus; section: TripView }) {
   switch (packStatus.kind) {
     case 'loading':
     case 'fetching':
@@ -322,23 +333,16 @@ function TripPackSection({ section }: { section: TripView }) {
     case 'off':
       return <PackMissing kind={packStatus.kind} />;
     case 'ready':
-    case 'stale': {
-      const { pack } = packStatus;
+    case 'stale':
+      if (!pack || section === 'roster') return null;
       // Fades in only when the pack arrives after the placeholder; switching sections swaps at once.
-      return (
-        <Arrive>
-          {section === 'roster' ? <Roster now={now} online={online} pack={pack} passports={passports} /> : null}
-          {section === 'schedule' ? <Schedule now={now} pack={pack} /> : null}
-          {section === 'contacts' ? <Contacts pack={pack} /> : null}
-        </Arrive>
-      );
-    }
+      return <Arrive>{section === 'schedule' ? <Schedule now={now} pack={pack} /> : <Contacts pack={pack} />}</Arrive>;
   }
 }
 
 /** "Who is on this trip and how do I reach them?" The offline trip pack, read-only. */
 export default function TripPackScreen() {
-  const { canRefresh, pack, packProblem, refreshPack, selected, tripsStatus } = useTrips();
+  const { canRefresh, pack, refreshPack, selected, tripsStatus } = useTrips();
   const { choose, section } = useTripSection();
   const [refreshing, setRefreshing] = useState(false);
   const toast = useToast();
@@ -360,15 +364,71 @@ export default function TripPackScreen() {
 
   const destination = [selected.destination || 'Destination not set', formatDateRange(selected.travelStartDate, selected.travelEndDate)].join(' · ');
   return (
-    <Screen
+    <TripPackList
       header={<TripBand cover={pack?.cover ?? null} kicker={selected.jobCode} meta={destination} title={selected.clientName || selected.jobCode} />}
+      jobCardId={selected.id}
       onRefresh={refresh}
       refreshing={refreshing}
+      section={section}
+      setSection={choose}
+    />
+  );
+}
+
+/** The trip's screen with a pack chosen: the band, the section switch, and the section itself. */
+function TripPackList({
+  header,
+  jobCardId,
+  onRefresh,
+  refreshing,
+  section,
+  setSection,
+}: {
+  header: ReactNode;
+  jobCardId: string;
+  onRefresh: () => void;
+  refreshing: boolean;
+  section: TripView;
+  setSection: (next: TripView) => void;
+}) {
+  const { pack, packProblem, packStatus } = useTrips();
+  const now = useNow();
+  const { online, passports } = useFieldPassports(jobCardId);
+  const ready = packOf(packStatus);
+  const groups = ready && section === 'roster' ? groupRoster(ready) : [];
+  const passportById = new Map<string, FieldPassportRow>((passports?.travellers ?? []).map((row) => [row.travellerId, row]));
+  // A batch shares one trip window; the first traveller with a scan speaks for the group.
+  const windowLine = (group: RosterGroup) => {
+    const window = group.entries.map((entry) => passportById.get(entry.id)).find((row) => row?.hasPassportScan);
+    return window && passports ? passportWindowLine(window, now, passports.timeZone) : null;
+  };
+  // Rows are drawn only near the screen (a virtualized list), so a 300-person roster opens at once.
+  const items = ready && section === 'roster' ? rosterItems(groups, windowLine) : [];
+  return (
+    <ScreenList
+      data={items}
+      getItemType={rosterItemType}
+      header={header}
+      keyExtractor={rosterKey}
+      onRefresh={onRefresh}
+      refreshing={refreshing}
+      renderItem={({ item }) => {
+        switch (item.kind) {
+          case 'intro':
+            return ready ? <RosterIntro groups={groups} online={online} pack={ready} /> : null;
+          case 'group':
+            return <RosterGroupHeading group={item.group} window={item.window} />;
+          case 'traveller':
+            return (
+              <RosterCell entry={item.entry} first={item.first} last={item.last} passport={online ? passportById.get(item.entry.id) : undefined} />
+            );
+        }
+      }}
     >
       <FreshnessStamp problem={packProblem} savedAt={pack?.savedAt ?? null} />
-      {pack ? <AnnouncementsEntry jobCardId={selected.id} /> : null}
-      <Segmented label="Trip pack section" onChange={choose} options={VIEWS} value={section} />
-      <TripPackSection section={section} />
-    </Screen>
+      {pack ? <AnnouncementsEntry jobCardId={jobCardId} /> : null}
+      <Segmented label="Trip pack section" onChange={setSection} options={VIEWS} value={section} />
+      <TripPackSection now={now} pack={ready} packStatus={packStatus} section={section} />
+    </ScreenList>
   );
 }

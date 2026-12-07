@@ -146,7 +146,6 @@ function KeyboardListScroll(props: ScrollViewProps & { ref?: Ref<ComponentRef<ty
 export function ScreenList<T>({
   children,
   data,
-  extraData,
   footer,
   getItemType,
   header,
@@ -160,7 +159,6 @@ export function ScreenList<T>({
 }: ScreenChrome & {
   children?: ReactNode;
   data: readonly T[];
-  extraData?: unknown;
   footer?: ReactNode;
   getItemType?: (item: T) => string;
   keyExtractor: (item: T) => string;
@@ -192,7 +190,6 @@ export function ScreenList<T>({
         </>
       }
       data={data}
-      extraData={extraData}
       getItemType={getItemType}
       keyExtractor={keyExtractor}
       renderItem={renderItem}

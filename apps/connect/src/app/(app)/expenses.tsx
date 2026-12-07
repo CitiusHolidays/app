@@ -1,13 +1,22 @@
 import { space } from '@citius/ui';
 import { View } from 'react-native';
 
-import { Screen, SectionTitle } from '@/components/kit';
-import { OnThisPhone, type PhoneExpense, SubmittedList } from '@/features/expenses/expense-lists';
+import type { ExpenseRow } from '@citius/backend';
+
+import { ScreenList, SectionTitle } from '@/components/kit';
+import { OnThisPhone, PartialServerList, type PhoneExpense, SubmittedCell, SubmittedList } from '@/features/expenses/expense-lists';
 import { useOutbox } from '@/features/expenses/outbox-context';
 import { useServerExpenses } from '@/features/expenses/server-expenses';
 import { SpendCard } from '@/features/expenses/spend-card';
 import { spendEntries, submittedRows } from '@/features/expenses/totals';
 import { useTrips } from '@/features/trips/trips-context';
+
+const SUBMITTED_TITLE = 'Submitted for this trip';
+
+/** What the submitted list draws: its title, then each expense the server holds. */
+type SubmittedItem = { kind: 'title' } | { first: boolean; kind: 'expense'; last: boolean; row: ExpenseRow };
+const submittedKey = (item: SubmittedItem) => (item.kind === 'title' ? 'title' : item.row.id);
+const submittedItemType = (item: SubmittedItem) => item.kind;
 
 /** "What have I spent and has it been sent?" */
 export default function Expenses() {
@@ -26,8 +35,30 @@ export default function Expenses() {
   const serverRows = server.kind === 'loaded' ? server.rows : null;
   const entries = spendEntries(tripItems, serverRows);
   const submitted = serverRows ? submittedRows(tripItems, serverRows) : [];
+  const hasLocal = tripItems.some((item) => item.status !== 'done');
+  // The submitted expenses are drawn only near the screen (a virtualized list), however many.
+  const listed = server.kind === 'loaded' && submitted.length > 0;
+  const listItems: SubmittedItem[] = listed
+    ? [{ kind: 'title' }, ...submitted.map((row, index): SubmittedItem => ({ first: index === 0, kind: 'expense', last: index === submitted.length - 1, row }))]
+    : [];
   return (
-    <Screen kicker={selected?.jobCode} title="Expenses">
+    <ScreenList
+      data={listItems}
+      footer={listed && !server.complete ? <PartialServerList /> : null}
+      getItemType={submittedItemType}
+      keyExtractor={submittedKey}
+      kicker={selected?.jobCode}
+      renderItem={({ item }) =>
+        item.kind === 'title' ? (
+          <View style={{ paddingBottom: space.md }}>
+            <SectionTitle>{SUBMITTED_TITLE}</SectionTitle>
+          </View>
+        ) : (
+          <SubmittedCell first={item.first} last={item.last} row={item.row} />
+        )
+      }
+      title="Expenses"
+    >
       <SpendCard
         entries={entries}
         label={serverRows ? 'Spent on this trip' : 'Saved on this phone'}
@@ -35,10 +66,12 @@ export default function Expenses() {
         partial={server.kind === 'loaded' && !server.complete}
       />
       <OnThisPhone entries={onPhone} onDiscard={discard} onRetry={retry} />
-      <View style={{ gap: space.md }}>
-        <SectionTitle>Submitted for this trip</SectionTitle>
-        <SubmittedList hasLocal={tripItems.some((item) => item.status !== 'done')} server={server} submitted={submitted} />
-      </View>
-    </Screen>
+      {listed ? null : (
+        <View style={{ gap: space.md }}>
+          <SectionTitle>{SUBMITTED_TITLE}</SectionTitle>
+          <SubmittedList hasLocal={hasLocal} server={server} submitted={submitted} />
+        </View>
+      )}
+    </ScreenList>
   );
 }
