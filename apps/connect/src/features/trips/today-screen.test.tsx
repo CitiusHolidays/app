@@ -1,6 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
 
 import Today from '@/app/(app)/index';
+import { DEFAULTS, setChoices } from '@/features/specimens/variants';
 import { batches, commandCenter, jobCard, tourManagers, travellers } from '@/features/trip-pack/fixtures';
 import { buildTripPack } from '@/features/trip-pack/trip-pack';
 import { renderWithTheme } from '@/test/render';
@@ -54,6 +55,7 @@ jest.mock('@/features/headcount/use-headcount', () => ({
   }),
 }));
 jest.mock('@/lib/toast', () => ({ useToast: () => mockToast }));
+jest.mock('expo-sqlite/kv-store', () => ({ __esModule: true, default: { getItemSync: () => null, setItemSync: () => undefined } }));
 
 type Node = { children?: readonly (Node | string)[]; props: Record<string, unknown> };
 /** The scroll view's pull-to-refresh handler, as a pull would call it. */
@@ -161,5 +163,35 @@ describe('today screen', () => {
     await fireEvent.press(screen.getByRole('button', { name: /^Other Client, .*Confirmed$/ }));
     expect(mockSelectTrip).toHaveBeenCalledWith('jc_other');
     expect(mockToast).toHaveBeenCalledWith('Showing Other Client');
+  });
+  it('shows what is next today and the count docked over the tab bar, one tap from Headcount', async () => {
+    await renderWithTheme(<Today />);
+    expect(screen.getByText('Up next')).toBeOnTheScreen();
+    expect(screen.getByLabelText('0 of 3 here')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: /^Start of day\. 0\/3 here/ }));
+    expect(mockPush).toHaveBeenCalledWith('/headcount');
+  });
+
+  it('draws the other takes: the departure widget and the bus checklist', async () => {
+    setChoices((previous) => ({ ...previous, variants: { ...previous.variants, accessory: 'B', todayCount: 'B', todayNext: 'B' } }));
+    try {
+      await renderWithTheme(<Today />);
+      expect(screen.getByLabelText(/^Next departure/)).toBeOnTheScreen();
+      expect(screen.getByLabelText('Bus 1: 0 of 2 here')).toBeOnTheScreen();
+      expect(screen.queryByRole('button', { name: /^Start of day\./ })).toBeNull();
+    } finally {
+      setChoices(() => DEFAULTS);
+    }
+  });
+
+  it('shows the all-clear state when everyone is marked', async () => {
+    setChoices((previous) => ({ ...previous, fakes: { ...previous.fakes, headcount: 'allClear' } }));
+    try {
+      await renderWithTheme(<Today />);
+      expect(screen.getByLabelText('All 3 here')).toBeOnTheScreen();
+      expect(screen.getByText('Everyone is marked here at Start of day.')).toBeOnTheScreen();
+    } finally {
+      setChoices(() => DEFAULTS);
+    }
   });
 });

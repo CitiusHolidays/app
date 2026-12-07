@@ -4,6 +4,7 @@ import { AccessibilityInfo, Alert, type AlertButton } from 'react-native';
 
 import Headcount from '@/app/headcount';
 import { refusedWith, syncedAt } from '@/features/field-sync/fixtures';
+import { DEFAULTS, setChoices } from '@/features/specimens/variants';
 import type { FieldPush, SyncItem } from '@/features/field-sync/queue';
 import { enqueuePush, syncKey } from '@/features/field-sync/queue';
 import { batches, commandCenter, tourManagers, travellers } from '@/features/trip-pack/fixtures';
@@ -19,6 +20,9 @@ jest.mock('@citius/ui', () => {
   const actual = jest.requireActual('@citius/ui');
   return { ...actual, Avatar: jest.fn(actual.Avatar) };
 });
+
+// The specimen takes are a dev setting kept on the phone; here, in memory only.
+jest.mock('expo-sqlite/kv-store', () => ({ __esModule: true, default: { getItemSync: () => null, setItemSync: () => undefined } }));
 
 let mockStore: KeyValueStore;
 jest.mock('@/lib/storage/device-store', () => ({ openDeviceStore: async () => mockStore }));
@@ -275,5 +279,31 @@ describe('headcount screen', () => {
     expect(writes.mock.calls.map(([key]) => key)).toEqual([
       headcountMarkKey(fullPack.jobCardId, day, { stopId: stop, travellerId: 't_big_4' }),
     ]);
+  });
+  describe.each(['B', 'C'] as const)('roster take %s', (take) => {
+    afterEach(() => setChoices(() => DEFAULTS));
+
+    it('marks one traveller per tap, under its bus and its count', async () => {
+      setChoices((previous) => ({ ...previous, variants: { ...previous.variants, roster: take } }));
+      await renderHeadcount();
+      expect(await screen.findByLabelText('Bus 1, 0 of 2 here')).toBeOnTheScreen();
+      await fireEvent.press(screen.getByRole('checkbox', { name: 'Asha Example' }));
+      expect(await screen.findByLabelText('1 of 3 here')).toBeOnTheScreen();
+      expect(screen.getByRole('checkbox', { name: 'Asha Example' })).toBeChecked();
+      expect(screen.getByLabelText('Bus 1, 1 of 2 here')).toBeOnTheScreen();
+      expect(mockSync.enqueue).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('shows the states the specimen screen fakes, without saving or sending them', async () => {
+    setChoices((previous) => ({ ...previous, fakes: { ...previous.fakes, headcount: 'allClear', refusedStop: 'refused' } }));
+    try {
+      await renderHeadcount();
+      expect(await screen.findByLabelText('All 3 here')).toBeOnTheScreen();
+      expect(screen.getByText('Not synced to the office')).toBeOnTheScreen();
+      expect(mockSync.enqueue).not.toHaveBeenCalled();
+    } finally {
+      setChoices(() => DEFAULTS);
+    }
   });
 });

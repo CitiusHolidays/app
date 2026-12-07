@@ -1,7 +1,7 @@
 import { useToday } from '@citius/core/clock';
 import { Icon, PressableScale, space, Text, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
-import { Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
 import { Meter } from '@/components/shapes';
@@ -10,6 +10,7 @@ import { nobodyTravelling } from '@/features/headcount/headcount';
 import { busMeter } from '@/features/headcount/roster-groups';
 import { useDockedHeight } from '@/lib/bottom-chrome';
 
+import { ACCESSORY_HEIGHT } from './accessory-metrics';
 import { dayPlan } from './day-plan';
 import { useTrips } from './trips-context';
 import { useTodayCount } from './use-today-count';
@@ -21,14 +22,6 @@ import { useTodayCount } from './use-today-count';
  * reach the office, its glyph becomes the orb (pick 06) and it says so.
  */
 
-/** iOS 26 and later draw the accessory natively, in liquid glass. */
-export const NATIVE_ACCESSORY = Platform.OS === 'ios' && Number.parseInt(String(Platform.Version), 10) >= 26;
-export const ACCESSORY_HEIGHT = 56;
-/**
- * From the bottom inset to the top of the tab bar, for the floating capsule. iOS before 26 has the
- * 49pt bar; Android's bar is 80dp. Check on devices: the Phase 3 device run confirms both.
- */
-export const TAB_BAR_TOP = Platform.OS === 'ios' ? 49 : 80;
 
 export interface AccessoryWords {
   answer: string;

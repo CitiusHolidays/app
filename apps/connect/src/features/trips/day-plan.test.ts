@@ -33,7 +33,7 @@ describe('dayPlan', () => {
 
   it('has no line when the programme does not name today, and no day when the trip is not on', () => {
     expect(dayPlan(pack('Arrive and rest.'), on(1))).toMatchObject({ day: 1, time: null, title: null });
-    expect(dayPlan(pack(ITINERARY), on(-2))).toMatchObject({ day: null, title: null, totalDays: null });
+    expect(dayPlan(pack(ITINERARY, 'Lobby at 07:15'), on(-2))).toMatchObject({ day: null, time: null, title: null, totalDays: null });
   });
 });
 

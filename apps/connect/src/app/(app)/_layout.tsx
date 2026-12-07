@@ -3,7 +3,8 @@ import { NativeTabs } from 'expo-router/native-tabs';
 
 import { useVariant } from '@/features/specimens/variants';
 import { NativeAccessoryContent } from '@/features/trips/native-accessory';
-import { NATIVE_ACCESSORY, useAccessoryWords } from '@/features/trips/today-accessory';
+import { NATIVE_ACCESSORY } from '@/features/trips/accessory-metrics';
+import { useAccessoryWords } from '@/features/trips/today-accessory';
 
 /**
  * Tour manager tabs. Tabs never animate between each other. On iOS 26 the tab accessory (board

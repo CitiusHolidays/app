@@ -87,13 +87,18 @@ export function Meter({ meter, size = 'regular' }: { meter: MeterValue; size?: '
  * marked at, an unlit one for each they were not, and a short stub for a stop the day has not had.
  * `trail` is `stopTrail`'s string, oldest first.
  */
+/** The meter's places, oldest stop first. */
+const TRAIL_SLOTS = ['earlier', 'before', 'latest'] as const;
+
 export function TrailMeter({ trail }: { trail: string }) {
   const theme = useAppTheme();
   return (
     <View importantForAccessibility="no-hide-descendants" style={styles.meter}>
-      {trail.split('').map((mark, index) => (
+      {TRAIL_SLOTS.slice(0, trail.length).map((slot, index) => {
+        const mark = trail[index];
+        return (
         <View
-          key={index}
+          key={slot}
           style={{
             backgroundColor: mark === '1' ? theme.color.success : theme.color.tickOff,
             borderRadius: 2,
@@ -101,7 +106,8 @@ export function TrailMeter({ trail }: { trail: string }) {
             width: 5,
           }}
         />
-      ))}
+        );
+      })}
     </View>
   );
 }

@@ -12,7 +12,7 @@ export interface DayPlan {
   day: number | null;
   /** Today's programme line without its "Day 3:" prefix; null when the programme has none. */
   title: string | null;
-  /** "07:30" in the app's 24-hour clock, or null. */
+  /** "07:30" in the app's 24-hour clock, or null (always null when the trip is not on today). */
   time: string | null;
   totalDays: number | null;
   /** The tour manager's reporting instructions ("Lobby at 07:30"), or null. */
@@ -65,7 +65,8 @@ export function dayPlan(pack: Pick<TripPack, 'contacts' | 'schedule' | 'travelEn
   return {
     day: position?.day ?? null,
     note,
-    time: (title ? firstTime(title) : null) ?? (note ? firstTime(note) : null),
+    // A time is today's only while the trip is on: a finished trip has no departure next.
+    time: position ? ((title ? firstTime(title) : null) ?? (note ? firstTime(note) : null)) : null,
     title,
     totalDays: position?.total ?? null,
   };

@@ -8,14 +8,24 @@ import { layoutTicks, TICK_LINE_GAP, type TickGroup, type TickRun } from '@/feat
 const SWEEP_EASE = cubicBezier(...motion.easeInOut);
 const SWEEP_WIDTH = 48;
 
-/** One run of ticks: plain views, nothing animated, so 300 ticks cost 300 still views. */
-function Run({ color, gap, run, tick }: { color: string; gap: number; run: TickRun; tick: number }) {
-  return Array.from({ length: run.count }, (_, index) => (
-    <View
-      key={index}
-      style={{ backgroundColor: color, borderRadius: Math.min(2, tick / 2), marginLeft: index === 0 ? run.lead : gap, width: tick }}
-    />
-  ));
+/**
+ * Every tick of each line, keyed by its place in the whole bar, so a tap that marks one traveller
+ * changes one tick's colour and nothing remounts. Plain views, nothing animated: 300 ticks cost 300
+ * still views.
+ */
+function placed(lines: readonly TickRun[][]) {
+  let place = 0;
+  return lines.map((line) => {
+    const start = place;
+    const ticks = line.flatMap((run) =>
+      Array.from({ length: run.count }, (_, offset) => {
+        const tick = { lead: offset === 0 ? run.lead : null, on: run.on, place };
+        place += 1;
+        return tick;
+      })
+    );
+    return { start, ticks };
+  });
 }
 
 /**
@@ -49,10 +59,18 @@ export function TickBar({ groups, height = 34 }: { groups: readonly TickGroup[];
       onLayout={(event) => setWidth(Math.floor(event.nativeEvent.layout.width))}
       style={[styles.bar, { height: barHeight }]}
     >
-      {layout.lines.map((line, index) => (
-        <View key={index} style={[styles.line, { height: layout.lineHeight, marginTop: index === 0 ? 0 : TICK_LINE_GAP }]}>
-          {line.map((run, runIndex) => (
-            <Run color={run.on ? on : theme.color.tickOff} gap={layout.gap} key={runIndex} run={run} tick={layout.tick} />
+      {placed(layout.lines).map(({ start, ticks }) => (
+        <View key={start} style={[styles.line, { height: layout.lineHeight, marginTop: start === 0 ? 0 : TICK_LINE_GAP }]}>
+          {ticks.map((tick) => (
+            <View
+              key={tick.place}
+              style={{
+                backgroundColor: tick.on ? on : theme.color.tickOff,
+                borderRadius: Math.min(2, layout.tick / 2),
+                marginLeft: tick.lead ?? layout.gap,
+                width: layout.tick,
+              }}
+            />
           ))}
         </View>
       ))}
