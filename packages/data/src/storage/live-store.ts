@@ -1,4 +1,4 @@
-import { logEvent } from '../safe-log';
+import type { DataLog } from '../log';
 
 import type { KeyValueStore } from './kv';
 
@@ -29,7 +29,11 @@ export class LiveStore {
   /** Bumped by every wipe, so work that started before it can tell it is stale. */
   private epoch = 0;
 
-  constructor(private readonly store: KeyValueStore) {}
+  /** `log` is the app's `logEvent`; failed reads and writes are reported there. */
+  constructor(
+    private readonly store: KeyValueStore,
+    private readonly log: DataLog = () => undefined
+  ) {}
 
   subscribe(key: string, listener: () => void) {
     const set = this.listeners.get(key) ?? new Set();
@@ -55,22 +59,49 @@ export class LiveStore {
         if (!this.entries.has(key)) this.write(key, epoch === this.epoch ? value : null);
       })
       .catch((error: unknown) => {
-        logEvent('store.read-failed', error);
+        this.log('store.read-failed', error);
         if (!this.entries.has(key)) this.write(key, null);
       })
       .finally(() => this.loading.delete(key));
   }
 
+  /**
+   * Reads several keys in one go, before anything subscribes (the first screen's keys, at start-up),
+   * so they are loaded on the first render instead of each one rendering, reading and rendering
+   * again. If the batch fails, each key falls back to its own read.
+   */
+  async preload(keys: readonly string[]) {
+    const wanted = keys.filter((key) => !this.entries.has(key) && !this.loading.has(key));
+    if (!wanted.length) return;
+    for (const key of wanted) this.loading.add(key);
+    const epoch = this.epoch;
+    let values: Map<string, unknown> | null = null;
+    try {
+      values = await this.store.getMany(wanted);
+    } catch (error) {
+      this.log('store.read-failed', error);
+    } finally {
+      for (const key of wanted) this.loading.delete(key);
+    }
+    for (const key of wanted) {
+      if (this.entries.has(key)) continue;
+      // A wipe since the read started means the values belong to data that was deleted.
+      if (epoch !== this.epoch) this.write(key, null);
+      else if (values) this.write(key, values.get(key) ?? null);
+      else this.ensureLoaded(key);
+    }
+  }
+
   /** Updates the key at once; the returned promise settles when the value is on disk. */
   set(key: string, value: unknown): Promise<void> {
     this.write(key, value);
-    return this.store.setJSON(key, value).catch((error: unknown) => logEvent('store.write-failed', error));
+    return this.store.setJSON(key, value).catch((error: unknown) => this.log('store.write-failed', error));
   }
 
   /** Removes the key at once (it reads as empty); the promise settles when it is gone from disk. */
   remove(key: string): Promise<void> {
     this.write(key, null);
-    return this.store.delete(key).catch((error: unknown) => logEvent('store.write-failed', error));
+    return this.store.delete(key).catch((error: unknown) => this.log('store.write-failed', error));
   }
 
   subscribeCollection(prefix: string, listener: () => void) {
@@ -114,7 +145,7 @@ export class LiveStore {
           if (!this.entries.has(key)) this.write(key, value, { quiet: true });
         }
       })
-      .catch((error: unknown) => logEvent('store.read-failed', error))
+      .catch((error: unknown) => this.log('store.read-failed', error))
       .finally(() => {
         collection.loading = false;
         collection.loaded = true;
@@ -132,12 +163,33 @@ export class LiveStore {
     return () => epoch === this.epoch;
   }
 
-  /** Deletes everything on disk; every key then reads as empty, and stays loaded. */
-  async wipe() {
+  /**
+   * Deletes everything on disk; every key then reads as empty, and stays loaded. Keys in `keep`
+   * (read from disk if no screen has loaded them) are written back afterwards. With nothing to
+   * keep, the wipe takes effect at once: a fence taken before the call is stale straight away.
+   */
+  async wipe(keep: readonly string[] = []) {
+    const kept = keep.length
+      ? await Promise.all(
+          keep.map(async (key) => [key, this.entries.has(key) ? this.entries.get(key)?.value : await this.readKept(key)] as const)
+        )
+      : [];
     this.epoch += 1;
     this.clearEntries();
     await this.store.clear();
     this.clearEntries();
+    if (kept.length) {
+      await Promise.all(kept.map(([key, value]) => (value === null || value === undefined ? undefined : this.set(key, value))));
+    }
+  }
+
+  private async readKept(key: string) {
+    try {
+      return await this.store.getJSON(key);
+    } catch (error) {
+      this.log('store.read-failed', error);
+      return null;
+    }
   }
 
   private clearEntries() {

@@ -14,6 +14,7 @@
       "dependencies": {
         "@citius/backend": "workspace:*",
         "@citius/core": "workspace:*",
+        "@citius/data": "workspace:*",
         "@citius/ui": "workspace:*",
         "@convex-dev/better-auth": "^0.13.0",
         "@expo/ui": "~58.0.27",
@@ -73,6 +74,7 @@
         "@better-auth/expo": "1.7.18",
         "@citius/backend": "workspace:*",
         "@citius/core": "workspace:*",
+        "@citius/data": "workspace:*",
         "@citius/ui": "workspace:*",
         "@convex-dev/better-auth": "^0.13.0",
         "@shopify/flash-list": "~2.3.2",
@@ -138,6 +140,17 @@
         "convex": "^1.49.0",
       },
       "peerDependencies": {
+        "react": "*",
+        "react-native": "*",
+      },
+    },
+    "packages/data": {
+      "name": "@citius/data",
+      "version": "0.0.0",
+      "peerDependencies": {
+        "expo-crypto": "*",
+        "expo-secure-store": "*",
+        "expo-sqlite": "*",
         "react": "*",
         "react-native": "*",
       },
@@ -370,6 +383,8 @@
     "@citius/core": ["@citius/core@workspace:packages/core"],
 
     "@citius/customer": ["@citius/customer@workspace:apps/customer"],
+
+    "@citius/data": ["@citius/data@workspace:packages/data"],
 
     "@citius/ui": ["@citius/ui@workspace:packages/ui"],
 

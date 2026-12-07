@@ -1,8 +1,8 @@
+import type { KeyValueStore } from '@citius/data';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
 import { AppStoreProvider } from '@/lib/app-store';
-import type { KeyValueStore } from '@/lib/storage/kv';
 
 import { headcountKey, headcountMarkKey, startHeadcount, togglePresent } from './headcount';
 import { useHeadcount } from './use-headcount';
@@ -14,7 +14,7 @@ const wrapper = ({ children }: { children: ReactNode }) => <AppStoreProvider fal
 
 describe('useHeadcount', () => {
   beforeEach(() => {
-    mockStore = jest.requireActual('@/lib/storage/memory-store').createMemoryStore();
+    mockStore = jest.requireActual('@citius/data').createMemoryStore();
   });
   afterEach(() => jest.useRealTimers());
 

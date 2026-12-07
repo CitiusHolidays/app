@@ -1,10 +1,9 @@
+import { createMemoryStore, type KeyValueStore } from '@citius/data';
 import { act, render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 
 import { AppStoreProvider, useStoredValue } from './app-store';
 import { openAppStore, startAppStore } from './app-store-boot';
-import type { KeyValueStore } from './storage/kv';
-import { createMemoryStore } from './storage/memory-store';
 import { BOOT_KEYS, LANGUAGE_KEY, PENDING_INVITE_KEY, RETURN_TO_KEY, TRIPS_KEY } from './store-keys';
 
 const mockDisk: { store: KeyValueStore | null } = { store: null };

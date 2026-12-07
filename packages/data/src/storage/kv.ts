@@ -10,6 +10,8 @@ export interface KeyValueStore {
   /** Every key under the prefix with its value, in one read (a collection of per-row records). */
   entries: <T>(prefix: string) => Promise<[string, T][]>;
   getJSON: <T>(key: string) => Promise<T | null>;
+  /** Several keys in one read; a key with nothing stored is missing from the map. */
+  getMany: (keys: readonly string[]) => Promise<Map<string, unknown>>;
   keys: (prefix: string) => Promise<string[]>;
   setJSON: (key: string, value: unknown) => Promise<void>;
 }

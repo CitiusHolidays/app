@@ -1,3 +1,4 @@
+import type { KeyValueStore } from '@citius/data';
 import { Avatar } from '@citius/ui';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { AccessibilityInfo, Alert, type AlertButton } from 'react-native';
@@ -9,7 +10,6 @@ import { enqueuePush, syncKey } from '@/features/field-sync/queue';
 import { batches, commandCenter, tourManagers, travellers } from '@/features/trip-pack/fixtures';
 import { buildTripPack, type TripPack } from '@/features/trip-pack/trip-pack';
 import { AppStoreProvider } from '@/lib/app-store';
-import type { KeyValueStore } from '@/lib/storage/kv';
 import { renderWithTheme } from '@/test/render';
 
 import { headcountKey, headcountMarkKey, localDay, startHeadcount, togglePresent } from './headcount';
@@ -53,7 +53,7 @@ describe('headcount screen', () => {
   let announce: jest.SpyInstance;
   let alert: jest.SpyInstance;
   beforeEach(() => {
-    mockStore = jest.requireActual('@/lib/storage/memory-store').createMemoryStore();
+    mockStore = jest.requireActual('@citius/data').createMemoryStore();
     mockTrips.pack = fullPack;
     mockSync.discard.mockReset();
     mockSync.enqueue.mockReset();

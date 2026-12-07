@@ -1,3 +1,4 @@
+import type { KeyValueStore } from '@citius/data';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { getFunctionName } from 'convex/server';
 import { ConvexError } from 'convex/values';
@@ -5,7 +6,6 @@ import { AppState, type AppStateStatus } from 'react-native';
 
 import PassportViewer from '@/app/passport/[id]';
 import { AppStoreProvider } from '@/lib/app-store';
-import type { KeyValueStore } from '@/lib/storage/kv';
 import { fakeFileSystem } from '@/test/fake-file-system';
 import { renderWithTheme, withTheme } from '@/test/render';
 
@@ -61,7 +61,7 @@ function lastPdfProps() {
 }
 
 function spiedStore() {
-  const inner: KeyValueStore = jest.requireActual('@/lib/storage/memory-store').createMemoryStore();
+  const inner: KeyValueStore = jest.requireActual('@citius/data').createMemoryStore();
   const writes: string[] = [];
   return {
     ...inner,
