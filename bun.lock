@@ -75,6 +75,7 @@
         "@citius/core": "workspace:*",
         "@citius/ui": "workspace:*",
         "@convex-dev/better-auth": "^0.13.0",
+        "@shopify/flash-list": "~2.3.2",
         "better-auth": "1.7.18",
         "convex": "^1.49.0",
         "expo": "~58.0.23",

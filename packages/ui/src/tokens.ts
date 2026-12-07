@@ -100,8 +100,15 @@ export interface AppTheme {
     onPhotoFaint: string;
     /** The ground a photo sits on before any pixel of it arrives. */
     photoBase: string;
+    /** The drawn cover for a destination with no photo: a night sky and a low orange glow. */
+    posterSky: string;
+    posterGlow: string;
+    posterGlowClear: string;
     /** Darkening over a photo: the top edge, clear in the middle, the foot that carries type. */
     scrimTop: string;
+    /** A light darkening at the top of a card, and a trace of it mid-photo. */
+    scrimSoft: string;
+    scrimFaint: string;
     scrimClear: string;
     scrimFoot: string;
     /** A trip under way: the live dot, today's day. Citius orange in both appearances. */
@@ -169,6 +176,8 @@ export interface TypeScale {
   label: TypeRole;
   meta: TypeRole;
   mono: TypeRole;
+  /** A destination's name where it is the subject of the view: over a trip's photo. */
+  poster: TypeRole;
   rowTitle: TypeRole;
   secondary: TypeRole;
   section: TypeRole;
@@ -304,7 +313,12 @@ const overDark = {
   onPhotoMuted: "rgba(255, 255, 255, 0.82)",
   onPhotoFaint: "rgba(255, 255, 255, 0.7)",
   photoBase: palette.night[950],
+  posterSky: "#1a2a6c",
+  posterGlow: "rgba(245, 130, 32, 0.28)",
+  posterGlowClear: "rgba(245, 130, 32, 0)",
   scrimTop: "rgba(11, 16, 38, 0.55)",
+  scrimSoft: "rgba(11, 16, 38, 0.25)",
+  scrimFaint: "rgba(11, 16, 38, 0.05)",
   scrimClear: "rgba(11, 16, 38, 0)",
   scrimFoot: "rgba(11, 16, 38, 0.94)",
   live: palette.amber[400],
@@ -439,6 +453,7 @@ export const staffTheme: AppTheme = {
     label: { fontFamily: "medium", fontSize: 13, fontWeight: "500", lineHeight: 16 },
     meta: { fontFamily: "medium", fontSize: 13, fontWeight: "500", lineHeight: 18 },
     mono: { fontFamily: "mono", fontSize: 12, fontWeight: "500", letterSpacing: 0.6, lineHeight: 16, uppercase: true },
+    poster: { fontFamily: "display", fontSize: 44, fontWeight: "600", letterSpacing: -0.6, lineHeight: 48, maxFontSizeMultiplier: 1.4 },
     rowTitle: { fontFamily: "semibold", fontSize: 17, fontWeight: "600", lineHeight: 22 },
     secondary: { fontFamily: "regular", fontSize: 15, fontWeight: "400", lineHeight: 20 },
     section: { fontFamily: "semibold", fontSize: 20, fontWeight: "600", lineHeight: 24 },
@@ -508,6 +523,7 @@ export const customerTheme: AppTheme = {
     label: { fontFamily: "medium", fontSize: 13, fontWeight: "500", lineHeight: 18 },
     meta: { fontFamily: "medium", fontSize: 13, fontWeight: "500", lineHeight: 18 },
     mono: { fontFamily: "mono", fontSize: 12, fontWeight: "500", letterSpacing: 0.6, lineHeight: 16, uppercase: true },
+    poster: { fontFamily: "display", fontSize: 46, fontWeight: "600", letterSpacing: -0.6, lineHeight: 50, maxFontSizeMultiplier: 1.4 },
     rowTitle: { fontFamily: "semibold", fontSize: 17, fontWeight: "600", lineHeight: 24 },
     secondary: { fontFamily: "regular", fontSize: 15, fontWeight: "400", lineHeight: 21 },
     section: { fontFamily: "semibold", fontSize: 20, fontWeight: "600", lineHeight: 26 },
@@ -560,6 +576,7 @@ export function themeForScript(theme: AppTheme, script: "latin" | "indic"): AppT
       label: indic(type.label),
       meta: indic(type.meta),
       mono: indic(type.mono),
+      poster: indic(type.poster),
       rowTitle: indic(type.rowTitle),
       secondary: indic(type.secondary),
       section: indic(type.section),

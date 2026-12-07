@@ -102,7 +102,7 @@ describe.each(THEMES)('$name type roles', (theme) => {
 
   it('caps Dynamic Type only for the display figures', () => {
     const capped = roles.filter(([, role]) => role.maxFontSizeMultiplier !== undefined).map(([name]) => name);
-    expect(capped.sort()).toEqual(['answer', 'display']);
+    expect(capped.sort()).toEqual(['answer', 'display', 'poster']);
   });
 
   it('tightens Halant by 1-2% from 28pt up', () => {
