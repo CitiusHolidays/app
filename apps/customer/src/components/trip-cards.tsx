@@ -1,4 +1,5 @@
 import type { TripSummary } from '@citius/backend/customer';
+import { useNow } from '@citius/core/clock';
 import { perfMark } from '@citius/core/perf';
 import { citius, PressableScale, space, Text, useAppTheme } from '@citius/ui';
 import { View } from 'react-native';
@@ -11,7 +12,6 @@ import { TEXT_SWAP_IN } from '@/components/motion';
 import { datesAndNights, timingText } from '@/features/trips/labels';
 import { tripStage } from '@/features/trips/model';
 import { useI18n } from '@/i18n/i18n';
-import { useNow } from '@/lib/use-now';
 
 function GlassPill({ label, tone = 'light' }: { label: string; tone?: 'light' | 'live' }) {
   const theme = useAppTheme();
