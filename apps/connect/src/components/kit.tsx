@@ -1,4 +1,4 @@
-import { type AppTheme, Banner, face, PressableScale, space, Surface, Text, useAppTheme } from '@citius/ui';
+import { type AppTheme, Banner, face, motion, PressableScale, space, Surface, Text, useAppTheme } from '@citius/ui';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { type AndroidSymbol, type SFSymbol, SymbolView } from 'expo-symbols';
 import { type ComponentRef, type ReactNode, type Ref, useState } from 'react';
@@ -25,7 +25,7 @@ import { ARRIVE, ROLL_DOWN, ROLL_UP, rollsUp } from '@/lib/motion';
 import { logEvent } from '@/lib/safe-log';
 
 /** Strong ease-in-out for things that move across the screen. */
-const EASE_IN_OUT = cubicBezier(0.77, 0, 0.175, 1);
+const EASE_IN_OUT = cubicBezier(...motion.easeInOut);
 const SEAL_IN = ZoomIn.duration(320).easing(Easing.bezier(0.34, 1.56, 0.64, 1)).withInitialValues({ transform: [{ scale: 0.6 }] });
 
 /**

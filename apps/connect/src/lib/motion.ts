@@ -1,3 +1,4 @@
+import { motion } from '@citius/ui';
 import { Easing, FadeIn, FadeInDown, FadeInUp, FadeOut, LinearTransition } from 'react-native-reanimated';
 
 /**
@@ -6,7 +7,7 @@ import { Easing, FadeIn, FadeInDown, FadeInUp, FadeOut, LinearTransition } from 
  */
 
 /** Strong ease-out for entrances and state changes. */
-export const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
+export const EASE_OUT = Easing.bezier(...motion.easeOut);
 /** A count rolling to a higher value rises 6pt into place; to a lower one it drops 6pt (160 ms). */
 export const ROLL_UP = FadeInUp.duration(160).easing(EASE_OUT).withInitialValues({ transform: [{ translateY: 6 }] });
 export const ROLL_DOWN = FadeInDown.duration(160).easing(EASE_OUT).withInitialValues({ transform: [{ translateY: -6 }] });

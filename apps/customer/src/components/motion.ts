@@ -1,3 +1,4 @@
+import { motion } from '@citius/ui';
 import { useEffect, useMemo } from 'react';
 import {
   Easing,
@@ -16,20 +17,20 @@ import {
  * the travel.
  */
 /** Strong ease-out: anything arriving or leaving. */
-export const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
+export const EASE_OUT = Easing.bezier(...motion.easeOut);
 /** A small overshoot, for entrances of rare moments only (a success badge). Never on a close. */
-const EASE_POP = Easing.bezier(0.34, 1.36, 0.64, 1);
+const EASE_POP = Easing.bezier(...motion.easePop);
 export const MOTION = {
   /** Per-item stagger; keep the total under ~300ms. */
-  stagger: 40,
+  stagger: motion.stagger,
   /** Text and small surface swaps. */
-  quick: 150,
+  quick: motion.quick,
   /** Content arriving, steps changing. */
-  fast: 250,
+  fast: motion.fast,
   /** Rare moments: a success badge, a reveal. */
-  emphasis: 500,
+  emphasis: motion.emphasis,
   /** Travel for content rising into place. */
-  rise: 8,
+  rise: motion.rise,
 } as const;
 
 /** A mark or a small surface appearing in place: opacity only. */

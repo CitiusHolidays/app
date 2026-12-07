@@ -15,14 +15,48 @@ export const space = {
   xxl: 32,
 } as const;
 
-/** Motion is feedback, not performance. Values are in milliseconds. */
+/**
+ * Motion is feedback, not performance (emil-design-eng, animate-expo). One vocabulary for both
+ * apps: durations in milliseconds, curves as cubic-bezier control points, springs as Reanimated 4
+ * `withSpring` configs (duration + damping ratio, so a spring reads like a timed curve). Movement is
+ * transform and opacity on the UI thread; reduced motion keeps fades and drops travel and scale.
+ */
 export const motion = {
-  contentInsert: 200,
-  easeOut: [0.23, 1, 0.32, 1] as const,
+  /** Press feedback: in fast, out a touch slower, never below 0.97 scale. */
   pressIn: 120,
   pressRelease: 160,
   pressScale: 0.97,
+  /** Text and small surface swaps. */
+  quick: 150,
+  /** A state flipping in place (a pill, a count). */
   stateChange: 160,
+  /** Content arriving in place of a placeholder, a step changing. */
+  contentInsert: 200,
+  fast: 250,
+  /** Rare, earned moments: a success badge, a reveal. */
+  emphasis: 500,
+  /** Per-item stagger; keep a whole sequence under ~300ms. */
+  stagger: 40,
+  /** Travel for content rising into place, in points. */
+  rise: 8,
+  /** Strong ease-out: anything arriving or responding to a touch. */
+  easeOut: [0.23, 1, 0.32, 1] as const,
+  /** Something already on screen moving to a new place. */
+  easeInOut: [0.77, 0, 0.175, 1] as const,
+  /** Sheets and drawers (the iOS sheet curve). */
+  easeDrawer: [0.32, 0.72, 0, 1] as const,
+  /** A small overshoot for rare entrances only (a success badge); never on a close. */
+  easePop: [0.34, 1.36, 0.64, 1] as const,
+  spring: {
+    /** UI responding to a touch (a toggle, a segment thumb): fast, no bounce. */
+    snappy: { dampingRatio: 1, duration: 300 },
+    /** Larger surfaces settling (a card growing, a sheet resting): no bounce. */
+    smooth: { dampingRatio: 1, duration: 450 },
+    /** A gesture let go: carries the finger's speed, a trace of overshoot. */
+    release: { dampingRatio: 0.85, duration: 400 },
+    /** Earned moments only (a badge popping in). */
+    bouncy: { dampingRatio: 0.7, duration: 500 },
+  },
 } as const;
 
 export interface AppTheme {
@@ -30,6 +64,8 @@ export interface AppTheme {
   color: {
     /** Citius blue: data and the one active state (filled ticks, selected segment, links). */
     accent: string;
+    /** A tint behind accent text or marks (a selected row, an info note). */
+    accentSoft: string;
     border: string;
     /** Resting card fill, one step lighter than the ground. */
     card: string;
@@ -68,6 +104,8 @@ export interface AppTheme {
   minTarget: number;
   /** Side margin of the phone frame. */
   frame: number;
+  /** Which appearance the colours are for: status bars, native chrome and images follow it. */
+  scheme: "light" | "dark";
   type: TypeScale;
 }
 
@@ -97,12 +135,9 @@ export interface TypeScale {
 }
 
 /**
- * Citius Connect in the Citius palette (website `src/app/globals.css`): Citius blue for primary
- * actions and data, night for the dark tray and profile card, public ink and muted for text,
- * paper and brand-border for grounds and lines, and the account-shell success and gold mixes for
- * status. The ground is paper mixed half with brand-border so white cards read on it.
- * Every text pair is at least 4.5:1 (muted on ground 5.3:1, on white 6.0:1).
- * Type: see `platformFonts`.
+ * The Citius brand colours (website `src/app/globals.css`). Every ramp below is built around them,
+ * and each one sits in its ramp exactly: blue at blue-900, orange at amber-400, green at sage-400,
+ * lime at lime-300, night at night-950, paper at stone-50.
  */
 export const citius = {
   blue: "#102a83",
@@ -118,6 +153,29 @@ export const citius = {
   orangeInk: "#8a3500",
   paper: "#fdfbf7",
 } as const;
+
+export type RampStep = 50 | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900 | 950;
+export type Ramp = Readonly<Record<RampStep, string>>;
+
+/**
+ * Colour ramps, 50 (lightest) to 950, made in OKLCH so each step is an even perceptual step, with
+ * the Citius colours pinned in place (board pick 45: named ramps). Slate is the website's own
+ * (Tailwind slate). Stone is the warm neutral of the customer app, night the navy neutral of
+ * Connect's dark mode, amber the Citius orange, sage the Citius green, coral the error red
+ * (#b42318 at 700, as on the website). On white, step 600 and darker pass 4.5:1 for text (amber
+ * from 600, sage from 700), and 500 passes 3:1 for marks and outlines.
+ * Screens use the semantic colours in `AppTheme`, never a ramp step directly.
+ */
+export const palette = {
+  amber: { 50: "#fff5ee", 100: "#ffe8d9", 200: "#ffd2b6", 300: "#ffb485", 400: "#f58220", 500: "#df6b10", 600: "#b95404", 700: "#8a3500", 800: "#783000", 900: "#5c2200", 950: "#331406" },
+  blue: { 50: "#f3f7fe", 100: "#e5edfe", 200: "#cdddfe", 300: "#aec7fe", 400: "#85aafe", 500: "#5a89ff", 600: "#3c6ae8", 700: "#2b53c6", 800: "#1f3e9d", 900: "#102a83", 950: "#0f1c3d" },
+  coral: { 50: "#fef4f3", 100: "#fee7e3", 200: "#ffcfc8", 300: "#feb1a5", 400: "#ff8372", 500: "#ee5748", 600: "#cd382c", 700: "#b42318", 800: "#88140e", 900: "#65150f", 950: "#36100c" },
+  lime: { 50: "#f5f9e9", 100: "#e9f3c6", 200: "#d6e794", 300: "#b5d439", 400: "#a4b91c", 500: "#899c00", 600: "#707f03", 700: "#5a6701", 800: "#454f02", 900: "#333c01", 950: "#1c2101" },
+  night: { 50: "#f4f7fe", 100: "#e8edf8", 200: "#d7dcea", 300: "#c1c7d6", 400: "#a6acbc", 500: "#8990a2", 600: "#6e7688", 700: "#575f72", 800: "#41495c", 900: "#2e364a", 950: "#0b1026" },
+  sage: { 50: "#ebffd8", 100: "#d4fcaf", 200: "#baf08a", 300: "#9edd67", 400: "#8dc63f", 500: "#64a52f", 600: "#4f8725", 700: "#4e7242", 800: "#39512f", 900: "#2a3d22", 950: "#11240a" },
+  slate: { 50: "#f8fafc", 100: "#f1f5f9", 200: "#e2e8f0", 300: "#cbd5e1", 400: "#94a3b8", 500: "#64748b", 600: "#475569", 700: "#334155", 800: "#1e293b", 900: "#0f172a", 950: "#020617" },
+  stone: { 50: "#fdfbf7", 100: "#f1ece5", 200: "#e1dbd3", 300: "#cdc6bd", 400: "#b3aba1", 500: "#978f85", 600: "#7c756c", 700: "#645e56", 800: "#4d4842", 900: "#3a3631", 950: "#211e19" },
+} as const satisfies Record<string, Ramp>;
 
 /**
  * Type faces. On iOS the app uses Apple's own system faces, which ship with the OS and need no
@@ -145,34 +203,89 @@ export const faceWeights: Record<keyof AppTheme["font"], "400" | "500" | "600"> 
   semibold: "600",
 };
 
+/**
+ * Dark grounds (board pick 44: a dark blueprint of near-black ground, light grey text, a subtle
+ * grey, small steps between layers). Each app keeps its own temperature: Connect's dark is navy,
+ * from Citius night, for night transfers; the customer app's is warm, from stone. Layers step up in
+ * lightness (ground < card < inset) instead of using shadows.
+ */
+const darkNavy = {
+  border: "#2b303d",
+  card: "#161a26",
+  controlBorder: "#7a808f",
+  dark: "#202531",
+  ground: "#0c101b",
+  ink: "#e6edfe",
+  inset: "#1e232f",
+  muted: "#a7aebe",
+  pending: "#7a808f",
+  rule: "#212632",
+  tickOff: "#454a58",
+} as const;
+
+const darkWarm = {
+  border: "#33302b",
+  card: "#1d1a16",
+  controlBorder: "#847f7b",
+  dark: "#282521",
+  ground: "#13100c",
+  ink: "#f1ece6",
+  inset: "#26221e",
+  muted: "#b2ada8",
+  pending: "#847f7b",
+  rule: "#292622",
+  tickOff: "#4e4a45",
+} as const;
+
+/** Status and brand colours in the dark: light steps on dark tints, so text keeps 4.5:1. */
+const darkStatus = {
+  accent: palette.blue[300],
+  accentSoft: "#18274b",
+  danger: palette.coral[300],
+  dangerSoft: "#451914",
+  onDark: "#ffffff",
+  onDarkMuted: palette.slate[300],
+  /** In the dark the primary action is a light Citius blue with night text. */
+  onPrimary: palette.night[950],
+  primary: palette.blue[300],
+  success: palette.sage[300],
+  successSoft: "#1e2e14",
+  warning: palette.amber[300],
+  warningSoft: "#401f0a",
+} as const;
+
+/**
+ * Citius Connect, light: the website's slate on a cool ground, white cards, Citius blue for
+ * primary actions and data, night for the dark tray and profile card, and the website's
+ * account-shell success and gold for status. Every text pair is at least 4.5:1 and every mark 3:1
+ * (`tokens.test.ts` measures them). Type: see `platformFonts`.
+ */
 export const staffTheme: AppTheme = {
   color: {
-    accent: citius.blue,
-    border: citius.border,
+    accent: palette.blue[900],
+    accentSoft: palette.blue[50],
+    border: palette.slate[200],
     card: "#ffffff",
-    controlBorder: "#8a94a6",
-    /** Errors only: a brick red that sits beside Citius orange (6.6:1 on white, 6.1:1 on its tint). */
-    danger: "#b42318",
-    dangerSoft: "#fef3f2",
-    dark: citius.night,
+    controlBorder: palette.slate[500],
+    danger: palette.coral[700],
+    dangerSoft: palette.coral[50],
+    dark: palette.night[950],
     ground: "#f0f2f4",
-    ink: citius.ink,
-    inset: citius.light,
+    ink: palette.slate[900],
+    inset: palette.slate[50],
     muted: citius.muted,
     onDark: "#ffffff",
-    onDarkMuted: citius.mutedOnDark,
+    onDarkMuted: palette.slate[300],
     onPrimary: "#ffffff",
-    pending: "#8a94a6",
-    primary: citius.blue,
+    pending: palette.slate[500],
+    primary: palette.blue[900],
     rule: "#edf0f4",
-    /** account-shell success: green 55% into ink, on green 16% into white. */
-    success: "#4e7242",
+    success: palette.sage[700],
     successSoft: "#ecf6e3",
     surface: "#ffffff",
-    tickOff: "#ccd1d9",
-    track: citius.border,
-    /** account-shell gold: orange-ink on orange 14% into white. */
-    warning: citius.orangeInk,
+    tickOff: palette.slate[300],
+    track: palette.slate[200],
+    warning: palette.amber[700],
     warningSoft: "#ffeee4",
   },
   font: platformFonts,
@@ -180,6 +293,7 @@ export const staffTheme: AppTheme = {
   minTarget: 44,
   name: "citius-connect",
   radius: { chip: 999, control: 14, hero: 24, inset: 16, surface: 20 },
+  scheme: "light",
   type: {
     answer: { fontFamily: "semibold", fontSize: 44, fontWeight: "600", letterSpacing: -1, lineHeight: 48, maxFontSizeMultiplier: 1.5 },
     body: { fontFamily: "regular", fontSize: 16, fontWeight: "400", lineHeight: 22 },
@@ -195,38 +309,47 @@ export const staffTheme: AppTheme = {
   },
 };
 
+/** Citius Connect at night: navy grounds from Citius night, light Citius blue for actions. */
+export const staffDarkTheme: AppTheme = {
+  ...staffTheme,
+  color: { ...staffTheme.color, ...darkNavy, ...darkStatus, surface: darkNavy.card, card: darkNavy.card, track: darkNavy.inset },
+  name: "citius-connect-dark",
+  scheme: "dark",
+};
+
 /**
- * The Citius customer app, from the website's Customer Travel Account tokens (`globals.css`
- * `.account-shell`): warm paper ground, white cards, public ink and muted, Citius blue for the
- * primary action, night for the trip hero, orange-ink for attention and the account success mix
- * for confirmed states. Targets are 48pt; body type is a step larger than the staff app's because
- * travellers include older readers. Every text pair is at least 4.5:1 (muted on paper 5.8:1).
+ * The Citius customer app, light, from the website's Customer Travel Account (`.account-shell`):
+ * warm paper ground (stone-50), white cards, public ink, warm muted, Citius blue for the primary
+ * action, night for the trip hero, orange-ink for attention and the account success for confirmed
+ * states. Targets are 48pt; body type is a step larger than the staff app's because travellers
+ * include older readers.
  */
 export const customerTheme: AppTheme = {
   color: {
-    accent: citius.blue,
-    border: citius.border,
+    accent: palette.blue[900],
+    accentSoft: palette.blue[50],
+    border: palette.stone[200],
     card: "#ffffff",
-    controlBorder: "#8a94a6",
-    danger: "#b42318",
-    dangerSoft: "#fef3f2",
-    dark: citius.night,
-    ground: citius.paper,
-    ink: citius.ink,
+    controlBorder: palette.stone[600],
+    danger: palette.coral[700],
+    dangerSoft: palette.coral[50],
+    dark: palette.night[950],
+    ground: palette.stone[50],
+    ink: palette.slate[900],
     inset: "#f7f4ee",
-    muted: citius.muted,
+    muted: palette.stone[700],
     onDark: "#ffffff",
-    onDarkMuted: citius.mutedOnDark,
+    onDarkMuted: palette.slate[300],
     onPrimary: "#ffffff",
-    pending: "#8a94a6",
-    primary: citius.blue,
+    pending: palette.stone[500],
+    primary: palette.blue[900],
     rule: "#efeae1",
-    success: "#4e7242",
+    success: palette.sage[700],
     successSoft: "#ecf6e3",
     surface: "#ffffff",
-    tickOff: "#ccd1d9",
+    tickOff: palette.stone[300],
     track: "#efeae1",
-    warning: citius.orangeInk,
+    warning: palette.amber[700],
     warningSoft: "#ffeee4",
   },
   font: platformFonts,
@@ -234,6 +357,7 @@ export const customerTheme: AppTheme = {
   minTarget: 48,
   name: "citius",
   radius: { chip: 999, control: 999, hero: 28, inset: 14, surface: 20 },
+  scheme: "light",
   type: {
     answer: { fontFamily: "semibold", fontSize: 34, fontWeight: "600", letterSpacing: -0.6, lineHeight: 40, maxFontSizeMultiplier: 1.5 },
     body: { fontFamily: "regular", fontSize: 17, fontWeight: "400", lineHeight: 24 },
@@ -248,6 +372,22 @@ export const customerTheme: AppTheme = {
     title: { fontFamily: "display", fontSize: 28, fontWeight: "400", letterSpacing: -0.4, lineHeight: 34 },
   },
 };
+
+/** The customer app at night: warm near-black grounds from stone, light Citius blue for actions. */
+export const customerDarkTheme: AppTheme = {
+  ...customerTheme,
+  color: { ...customerTheme.color, ...darkWarm, ...darkStatus, surface: darkWarm.card, card: darkWarm.card, track: darkWarm.inset },
+  name: "citius-dark",
+  scheme: "dark",
+};
+
+/** Each app's light and dark theme; `ThemeProvider` picks one from the phone's appearance. */
+export interface ThemePair {
+  dark: AppTheme;
+  light: AppTheme;
+}
+export const staffThemes: ThemePair = { dark: staffDarkTheme, light: staffTheme };
+export const customerThemes: ThemePair = { dark: customerDarkTheme, light: customerTheme };
 
 /**
  * Devanagari, Bengali, Tamil and the other Indic scripts need about a quarter more line height
