@@ -197,7 +197,7 @@ function Island({ island, top }: { island: IslandState | null; top: number }) {
       entering={reduced ? FadeIn : ISLAND_IN}
       exiting={ISLAND_OUT}
       layout={reduced ? undefined : MORPH}
-      style={[styles.island, { backgroundColor: theme.color.dark, borderRadius: island.kind === 'upload' ? 26 : 20 }]}
+      style={[styles.island, { backgroundColor: theme.color.dark, borderColor: theme.color.darkEdge, borderRadius: island.kind === 'upload' ? 26 : 20 }]}
     >
       <Animated.View entering={CONTENT_IN} exiting={CONTENT_OUT} key={island.kind}>
         <IslandContent island={island} />
@@ -227,12 +227,13 @@ function pillContent(orb: ReturnType<typeof orbState>, island: IslandState | nul
   }
 }
 
-const PILL_HEIGHT = 44;
+/** The orb pill's height; screens leave this much room under their last block. */
+export const PILL_HEIGHT = 44;
 
 /** The orb pill, docked at the bottom. */
 function OrbPill({ bottom, content }: { bottom: number; content: NonNullable<ReturnType<typeof pillContent>> }) {
   const theme = useAppTheme();
-  useDockedHeight('orb-pill', PILL_HEIGHT + space.sm, true);
+  useDockedHeight(PILL_HEIGHT + space.sm, true);
   const pill = (
     <Animated.View
       entering={FadeIn.duration(200)}
@@ -292,7 +293,7 @@ const styles = StyleSheet.create({
   dotPair: { alignItems: 'center', flexDirection: 'row' },
   dots: { alignItems: 'center', flexDirection: 'row' },
   expanded: { alignItems: 'center', flexDirection: 'row', gap: space.md, minHeight: 60, minWidth: 300, paddingHorizontal: space.lg },
-  island: { overflow: 'hidden' },
+  island: { borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   link: { height: 1.5, width: 10 },
   pill: { alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, flexDirection: 'row', gap: space.sm, maxWidth: 340, minHeight: PILL_HEIGHT, paddingHorizontal: space.lg },
   top: { alignItems: 'center', left: 0, paddingHorizontal: space.lg, position: 'absolute', right: 0 },

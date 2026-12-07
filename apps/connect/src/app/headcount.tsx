@@ -1,4 +1,4 @@
-import { Banner, Chip, ChipRow, QuietState, Segmented, space, Surface, Text } from '@citius/ui';
+import { Banner, Chip, ChipRow, QuietState, Segmented, space, Spacer, Surface, Text } from '@citius/ui';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,7 +7,7 @@ import { Screen, ScreenList } from '@/components/kit';
 import { useFieldSync } from '@/features/field-sync/field-sync-context';
 import { headcountStopPush } from '@/features/field-sync/pushes';
 import { type SyncItem, syncKey } from '@/features/field-sync/queue';
-import { StatusLayer } from '@/features/field-sync/status-layer';
+import { PILL_HEIGHT, StatusLayer } from '@/features/field-sync/status-layer';
 import { SyncLine } from '@/features/field-sync/sync-line';
 import { CountBlock, CountLabel } from '@/features/headcount/count-block';
 import {
@@ -200,6 +200,8 @@ function Count({
             <>
               <NextStop current={{ answer: headcountAnswer(whole, pack), label: whole.stopLabel }} onStart={(name) => send(newStop(name))} />
               <EarlierStops stops={earlierStops(current, pack.roster, pack.complete)} />
+              {/* Room for the orb pill, so it never covers the last button. */}
+              <Spacer height={PILL_HEIGHT} />
             </>
           ) : null
         }

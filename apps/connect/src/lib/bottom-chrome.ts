@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useId, useSyncExternalStore } from 'react';
 
 /**
  * Floating things docked at the bottom of a screen (the tab accessory, the orb pill) say how tall
@@ -13,8 +13,9 @@ function publish() {
   for (const listener of listeners) listener();
 }
 
-/** Reserves `height` points at the bottom while `shown`. */
-export function useDockedHeight(id: string, height: number, shown: boolean) {
+/** Reserves `height` points at the bottom while `shown`; each caller holds its own reservation. */
+export function useDockedHeight(height: number, shown: boolean) {
+  const id = useId();
   useEffect(() => {
     if (!shown) return;
     heights.set(id, height);

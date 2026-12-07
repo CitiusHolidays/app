@@ -44,7 +44,8 @@ export function useAccessoryWords(): AccessoryWords | null {
     answer: count.answer,
     meter: busMeter(count.present, count.expected),
     orb: orb?.kind ?? null,
-    subtitle: orb ? `${orb.label} · ${figure}` : `${figure} · ${count.stopLabel}`,
+    // Without a time the title is the stop, so the line under it does not repeat it.
+    subtitle: orb ? `${orb.label} · ${figure}` : plan.time ? `${figure} · ${count.stopLabel}` : figure,
     title: plan.time ? `${pack.batches.length > 0 ? 'Bus' : 'Next'} ${plan.time}` : count.stopLabel,
   };
 }
@@ -94,7 +95,7 @@ export function AccessoryContent({ compact, words }: { compact: boolean; words: 
 /** Everywhere else: the same capsule floating over Today's tab bar. */
 export function FloatingAccessory({ bottom, words }: { bottom: number; words: AccessoryWords }) {
   const theme = useAppTheme();
-  useDockedHeight('tab-accessory', ACCESSORY_HEIGHT + space.sm, true);
+  useDockedHeight(ACCESSORY_HEIGHT + space.sm, true);
   return (
     <View pointerEvents="box-none" style={[styles.dock, { bottom, paddingHorizontal: theme.frame }]}>
       <Animated.View
