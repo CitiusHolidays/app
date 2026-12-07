@@ -1,6 +1,6 @@
 import { ConvexAuthProvider } from '@citius/core/convex-auth';
 import { perfMark } from '@citius/core/perf';
-import { customerThemes, Text, ThemeProvider, themeForScript, useAppTheme, useSchemeTheme } from '@citius/ui';
+import { customerThemes, Text, ThemeProvider, themeForScript, useAppFonts, useAppTheme, useSchemeTheme } from '@citius/ui';
 import { Observe, ObserveRoot } from 'expo-observe';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -15,7 +15,6 @@ import { I18nProvider, useI18n } from '@/i18n/i18n';
 import { AppStoreProvider } from '@/lib/app-store';
 import { startAppStore } from '@/lib/app-store-boot';
 import { clients } from '@/lib/clients';
-import { useAppFonts } from '@/lib/fonts';
 import { useOnline } from '@/lib/network';
 import { publicConfig } from '@/lib/env';
 import { readStoredSessionAtBoot } from '@/lib/stored-session';

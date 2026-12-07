@@ -194,13 +194,72 @@
       [
         "expo-font",
         {
+          "ios": {
+            "fonts": [
+              "../../packages/ui/fonts/allo/Allo-Regular.otf",
+              "../../packages/ui/fonts/allo/Allo-Medium.otf",
+              "../../packages/ui/fonts/allo/Allo-SemiBold.otf",
+              "../../node_modules/@expo-google-fonts/halant/600SemiBold/Halant_600SemiBold.ttf",
+              "../../node_modules/@expo-google-fonts/noto-sans-devanagari/400Regular/NotoSansDevanagari_400Regular.ttf",
+              "../../node_modules/@expo-google-fonts/noto-sans-devanagari/500Medium/NotoSansDevanagari_500Medium.ttf",
+              "../../node_modules/@expo-google-fonts/noto-sans-devanagari/600SemiBold/NotoSansDevanagari_600SemiBold.ttf",
+              "../../node_modules/@expo-google-fonts/jetbrains-mono/500Medium/JetBrainsMono_500Medium.ttf"
+            ]
+          },
           "android": {
             "fonts": [
-              "../../node_modules/@expo-google-fonts/instrument-serif/400Regular/InstrumentSerif_400Regular.ttf",
-              "../../node_modules/@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf",
-              "../../node_modules/@expo-google-fonts/inter/500Medium/Inter_500Medium.ttf",
-              "../../node_modules/@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf",
-              "../../node_modules/@expo-google-fonts/jetbrains-mono/500Medium/JetBrainsMono_500Medium.ttf"
+              {
+                "fontFamily": "Allo",
+                "fontDefinitions": [
+                  {
+                    "path": "../../packages/ui/fonts/allo/Allo-Regular.otf",
+                    "weight": 400
+                  },
+                  {
+                    "path": "../../packages/ui/fonts/allo/Allo-Medium.otf",
+                    "weight": 500
+                  },
+                  {
+                    "path": "../../packages/ui/fonts/allo/Allo-SemiBold.otf",
+                    "weight": 600
+                  }
+                ]
+              },
+              {
+                "fontFamily": "Halant",
+                "fontDefinitions": [
+                  {
+                    "path": "../../node_modules/@expo-google-fonts/halant/600SemiBold/Halant_600SemiBold.ttf",
+                    "weight": 600
+                  }
+                ]
+              },
+              {
+                "fontFamily": "NotoSansDevanagari",
+                "fontDefinitions": [
+                  {
+                    "path": "../../node_modules/@expo-google-fonts/noto-sans-devanagari/400Regular/NotoSansDevanagari_400Regular.ttf",
+                    "weight": 400
+                  },
+                  {
+                    "path": "../../node_modules/@expo-google-fonts/noto-sans-devanagari/500Medium/NotoSansDevanagari_500Medium.ttf",
+                    "weight": 500
+                  },
+                  {
+                    "path": "../../node_modules/@expo-google-fonts/noto-sans-devanagari/600SemiBold/NotoSansDevanagari_600SemiBold.ttf",
+                    "weight": 600
+                  }
+                ]
+              },
+              {
+                "fontFamily": "JetBrainsMono",
+                "fontDefinitions": [
+                  {
+                    "path": "../../node_modules/@expo-google-fonts/jetbrains-mono/500Medium/JetBrainsMono_500Medium.ttf",
+                    "weight": 500
+                  }
+                ]
+              }
             ]
           }
         }
