@@ -184,6 +184,48 @@ describe('today screen', () => {
     }
   });
 
+  describe("today's programme", () => {
+    // 7 Dec 2026, 06:00: Day 2 of a trip from 6 to 10 Dec.
+    const onTour = (itineraryText: string, note?: string) => {
+      const pack = {
+        ...mockPack,
+        contacts: note ? [{ name: 'TM', note, role: 'Tour manager · Bus 1' }] : [],
+        schedule: { itineraryText, proposalCode: 'P' },
+        travelEndDate: '2026-12-10',
+        travelStartDate: '2026-12-06',
+      };
+      mockTrips = { ...readyTrips(), pack, packStatus: { kind: 'ready', pack }, selected: { ...jobCard, travelEndDate: '2026-12-10', travelStartDate: '2026-12-06' } };
+    };
+    beforeEach(() => {
+      jest.spyOn(Date, 'now').mockReturnValue(new Date(2026, 11, 7, 6, 0).getTime());
+    });
+    afterEach(() => {
+      jest.restoreAllMocks();
+      setChoices(() => DEFAULTS);
+    });
+
+    it('counts down to the next time in a dated line, in the departure widget', async () => {
+      onTour('Day 1 (2026-12-06): Arrive.\nDay 2 (2026-12-07): 07:30 coaches leave for Amber Fort … 16:00 bazaar walk.');
+      setChoices((previous) => ({ ...previous, variants: { ...previous.variants, todayNext: 'B' } }));
+      await renderWithTheme(<Today />);
+      expect(screen.getByLabelText(/^Next departure, 07:30, in 1 h 30, 07:30 coaches leave/)).toBeOnTheScreen();
+      expect(screen.queryByText('Day 2')).toBeNull();
+    });
+
+    it('leads with the reporting note when today has no programme line', async () => {
+      onTour('Arrive and rest.', 'Lobby at 09:15 daily');
+      await renderWithTheme(<Today />);
+      expect(screen.getByText('Lobby at 09:15 daily')).toBeOnTheScreen();
+      expect(screen.queryByText(/No programme line/)).toBeNull();
+    });
+
+    it('says calmly that nothing is timed when there is no line and no note', async () => {
+      onTour('Arrive and rest.');
+      await renderWithTheme(<Today />);
+      expect(screen.getByText('No timed stops today')).toBeOnTheScreen();
+    });
+  });
+
   it('shows the all-clear state when everyone is marked', async () => {
     setChoices((previous) => ({ ...previous, fakes: { ...previous.fakes, headcount: 'allClear' } }));
     try {

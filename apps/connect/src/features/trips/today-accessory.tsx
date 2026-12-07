@@ -1,4 +1,4 @@
-import { useToday } from '@citius/core/clock';
+import { useClock, useToday } from '@citius/core/clock';
 import { Icon, PressableScale, space, Text, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
@@ -11,7 +11,7 @@ import { busMeter } from '@/features/headcount/roster-groups';
 import { useDockedHeight } from '@/lib/bottom-chrome';
 
 import { ACCESSORY_HEIGHT } from './accessory-metrics';
-import { dayPlan } from './day-plan';
+import { dayPlan, upcomingTime } from './day-plan';
 import { useTrips } from './trips-context';
 import { useTodayCount } from './use-today-count';
 
@@ -37,16 +37,18 @@ export function useAccessoryWords(): AccessoryWords | null {
   const today = useToday();
   const count = useTodayCount(pack, selected?.id ?? null);
   const { orb } = useFieldStatus();
+  const plan = pack ? dayPlan(pack, today) : null;
+  // The next departure still ahead; once the day's last has gone, the capsule names the stop.
+  const time = useClock('minute', (now) => (plan ? upcomingTime(plan.times, now) : null));
   if (!pack || !count || nobodyTravelling(pack.roster)) return null;
-  const plan = dayPlan(pack, today);
   const figure = count.everyone ? `All ${count.expected} here` : `${count.present}/${count.expected} here`;
   return {
     answer: count.answer,
     meter: busMeter(count.present, count.expected),
     orb: orb?.kind ?? null,
     // Without a time the title is the stop, so the line under it does not repeat it.
-    subtitle: orb ? `${orb.label} · ${figure}` : plan.time ? `${figure} · ${count.stopLabel}` : figure,
-    title: plan.time ? `${pack.batches.length > 0 ? 'Bus' : 'Next'} ${plan.time}` : count.stopLabel,
+    subtitle: orb ? `${orb.label} · ${figure}` : time ? `${figure} · ${count.stopLabel}` : figure,
+    title: time ? `${pack.batches.length > 0 ? 'Bus' : 'Next'} ${time}` : count.stopLabel,
   };
 }
 

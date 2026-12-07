@@ -7,7 +7,7 @@ import Animated from 'react-native-reanimated';
 import { useVariant } from '@/features/specimens/variants';
 import type { TripPack } from '@/features/trip-pack/trip-pack';
 
-import { countdownLabel, type DayPlan, dayPlan, minutesUntil } from './day-plan';
+import { countdownLabel, type DayPlan, dayPlan, minutesUntil, upcomingTime } from './day-plan';
 import { phaseLabel } from './trips';
 import { useTrips } from './trips-context';
 import { type TodayCount, useTodayCount } from './use-today-count';
@@ -22,19 +22,34 @@ import { type TodayCount, useTodayCount } from './use-today-count';
 
 const openSchedule = () => router.push({ params: { view: 'schedule' }, pathname: '/trip' });
 
-/** The hero line: the time when the programme or the tour manager's note gives one, else the day. */
-function heroOf(plan: DayPlan, phase: string) {
-  if (plan.time) return { big: plan.time, small: null };
+/** The hero line: today's next time when the programme or the note gives one, else the day. */
+function heroOf(plan: DayPlan, time: string | null, phase: string) {
+  if (time) return { big: time, small: null };
   if (plan.day && plan.totalDays) return { big: `Day ${plan.day}`, small: `of ${plan.totalDays}` };
   return { big: phase, small: null };
 }
 
-function useCountdown(time: string | null) {
-  // Re-renders once a minute, and only while the label changes.
-  return useClock('minute', (now) => {
-    const minutes = minutesUntil(time, now);
+/**
+ * Today's next time and its countdown ("in 24 min"), moving on as each one passes. Once every time
+ * has passed it is the last one, done. Re-renders once a minute, and only while the words change.
+ */
+function useNextTime(times: readonly string[]) {
+  const upcoming = useClock('minute', (now) => upcomingTime(times, now));
+  const time = upcoming ?? times.at(-1) ?? null;
+  const countdown = useClock('minute', (now) => {
+    if (!upcoming) return time ? 'done' : null;
+    const minutes = minutesUntil(upcoming, now);
     return minutes === null ? null : countdownLabel(minutes);
   });
+  return { countdown, time };
+}
+
+/**
+ * The line under the time. Without a programme line it leads with what the tour manager can use:
+ * the reporting note, else a calm word that nothing is timed (the hero already says which day).
+ */
+function headlineOf(plan: DayPlan, fallback: string) {
+  return plan.title ?? plan.note ?? (plan.day ? 'No timed stops today' : fallback);
 }
 
 /** Up to three faces of who is still to mark, overlapping, or the all-here chip. */
@@ -68,9 +83,10 @@ function FaceStack({ count }: { count: TodayCount }) {
 /** Take A: the up-next card. */
 function UpNextCard({ count, pack, phase, plan }: { count: TodayCount | null; pack: TripPack; phase: string; plan: DayPlan }) {
   const theme = useAppTheme();
-  const countdown = useCountdown(plan.time);
-  const hero = heroOf(plan, phase);
-  const meta = [plan.day && plan.totalDays && plan.time ? `Day ${plan.day} of ${plan.totalDays}` : null, plan.note && plan.note !== plan.title ? plan.note : null]
+  const { countdown, time } = useNextTime(plan.times);
+  const hero = heroOf(plan, time, phase);
+  const headline = headlineOf(plan, pack.destination || 'Programme');
+  const meta = [plan.day && plan.totalDays && time ? `Day ${plan.day} of ${plan.totalDays}` : null, plan.note && plan.note !== headline ? plan.note : null]
     .filter(Boolean)
     .join(' · ');
   return (
@@ -91,7 +107,7 @@ function UpNextCard({ count, pack, phase, plan }: { count: TodayCount | null; pa
       </View>
       <View style={styles.words}>
         <Text numberOfLines={2} variant="rowTitle">
-          {plan.title ?? (plan.day ? 'No programme line for today' : pack.destination || 'Programme')}
+          {headline}
         </Text>
         {meta ? (
           <Text numberOfLines={2} tone="muted" variant="secondary">
@@ -132,8 +148,10 @@ function Figure({ align, label, value }: { align: 'flex-start' | 'center' | 'fle
 /** Take B: the departure widget. */
 function DepartureWidget({ count, phase, plan }: { count: TodayCount | null; phase: string; plan: DayPlan }) {
   const theme = useAppTheme();
-  const countdown = useCountdown(plan.time);
-  const hero = heroOf(plan, phase);
+  const { countdown, time } = useNextTime(plan.times);
+  const hero = heroOf(plan, time, phase);
+  // The chip already names the day, so the line under the hero only says what the day holds.
+  const headline = plan.day ? headlineOf(plan, '') : plan.title;
   const chip = plan.day && plan.totalDays ? `Day ${plan.day} of ${plan.totalDays}` : phase;
   return (
     <View style={[styles.widget, { backgroundColor: theme.color.dark, borderColor: theme.color.darkEdge }]}>
@@ -163,7 +181,7 @@ function DepartureWidget({ count, phase, plan }: { count: TodayCount | null; pha
         </PressableScale>
       </View>
       <View style={[styles.panel, { backgroundColor: theme.color.darkRaised, borderColor: theme.color.darkEdge }]}>
-        <View accessibilityLabel={['Next departure', hero.big, hero.small, countdown, plan.title].filter(Boolean).join(', ')} accessible style={styles.panelHead}>
+        <View accessibilityLabel={['Next departure', hero.big, hero.small, countdown, headline].filter(Boolean).join(', ')} accessible style={styles.panelHead}>
           <Text tone="onDarkMuted" variant="mono">
             Next departure
           </Text>
@@ -175,9 +193,9 @@ function DepartureWidget({ count, phase, plan }: { count: TodayCount | null; pha
               {countdown ?? hero.small}
             </Text>
           ) : null}
-          {plan.title ? (
+          {headline ? (
             <Text numberOfLines={2} style={styles.centered} tone="onDarkMuted" variant="secondary">
-              {plan.title}
+              {headline}
             </Text>
           ) : null}
         </View>
