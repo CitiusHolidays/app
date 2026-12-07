@@ -9,3 +9,6 @@ export function heroHeight(variant: 'A' | 'B', screenHeight: number, topInset: n
 
 /** How much of the sheet shows under the poster hero, so the page reads as scrollable. */
 export const PEEK = 96;
+
+/** Room under the trip sheet's content so its last block clears either action layer. */
+export const ACTIONS_CLEARANCE = 120;
