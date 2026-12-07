@@ -1,6 +1,7 @@
 import { type JobCardRow, type PaginationOpts, staffApi } from '@citius/backend';
+import { useToday } from '@citius/core/clock';
 import { useConvex } from 'convex/react';
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useReducer, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useReducer, useState } from 'react';
 import { AppState, useWindowDimensions } from 'react-native';
 
 import { useCanReachServer } from '@/features/gate/reach';
@@ -11,7 +12,7 @@ import { useAppStore, useStoredValue } from '@/lib/app-store';
 import { refusalData } from '@/lib/refusal';
 import { logEvent } from '@/lib/safe-log';
 import { prefetchCover } from '@/features/trips/prefetch-cover';
-import { useNow } from '@/lib/use-now';
+import { createSliceContext } from '@/lib/slice-context';
 
 import { collectPages, pickDefaultTrip, sortTrips } from './trips';
 import { type TripsFetch, type TripsListStatus, tripsListStatus, tripsProblemText } from './trips-list';
@@ -60,7 +61,11 @@ interface TripsValue {
   tripsStatus: TripsListStatus;
 }
 
-const TripsContext = createContext<TripsValue | null>(null);
+/**
+ * Each consumer names the fields it reads (`useTrips('pack', 'selected')`) and re-renders only when
+ * those change: a pack refresh does not re-render the trip list, nor a list refresh the roster.
+ */
+const Trips = createSliceContext<TripsValue>('useTrips needs TripsProvider');
 const PAGE = 100;
 const MAX_PAGES = 10;
 /** Packs older than this are refreshed automatically when the device is online. */
@@ -105,10 +110,14 @@ export function TripsProvider({ children }: { children: ReactNode }) {
   // The trip card's photo is saved with the pack at the width the card will ask for.
   const { width: windowWidth } = useWindowDimensions();
 
-  const now = useNow();
-  const trips = sortTrips(cache?.trips ?? [], now);
+  // Trips sort by the calendar day alone, so the list changes at midnight, not every minute.
+  const today = useToday();
+  // Kept by hand rather than by the React Compiler, which skips this provider (the try/catch in
+  // `refreshPack`): a new array would re-render every `useTrips('trips')` reader on a pack change.
+  const savedTrips = cache?.trips;
+  const trips = useMemo(() => sortTrips(savedTrips ?? [], today), [savedTrips, today]);
   // The trip the tour manager picked, while it is still in their list; otherwise the best guess.
-  const selected = trips.find((trip) => trip.id === selectedId) ?? pickDefaultTrip(trips, now);
+  const selected = trips.find((trip) => trip.id === selectedId) ?? pickDefaultTrip(trips, today);
 
   const refreshTrips = useCallback(async () => {
     if (!canReachServer) {
@@ -229,6 +238,8 @@ export function TripsProvider({ children }: { children: ReactNode }) {
     }
   }, [canReachServer, refreshTrips]);
 
+  const selectTrip = useCallback((jobCardId: string) => setSelectedId(jobCardId), [setSelectedId]);
+
   const packStatus = (selectedTripId === null ? undefined : packs[selectedTripId]) ?? LOADING;
   const value: TripsValue = {
     canRefresh: canReachServer,
@@ -239,7 +250,7 @@ export function TripsProvider({ children }: { children: ReactNode }) {
     refreshPack,
     refreshTrips,
     refreshing: tripsFetch.kind === 'loading',
-    selectTrip: (jobCardId) => setSelectedId(jobCardId),
+    selectTrip,
     selected,
     trips,
     tripsComplete: cache?.complete ?? true,
@@ -248,13 +259,8 @@ export function TripsProvider({ children }: { children: ReactNode }) {
     tripsSavedAt: cache?.savedAt ?? null,
     tripsStatus: tripsListStatus({ canReachServer, count: trips.length, fetch: tripsFetch, hasSavedList: cache !== null, read: tripsLoaded }),
   };
-  return <TripsContext.Provider value={value}>{children}</TripsContext.Provider>;
+  return <Trips.Provider value={value}>{children}</Trips.Provider>;
 }
 
-export function useTrips() {
-  const value = useContext(TripsContext);
-  if (!value) {
-    throw new Error('useTrips needs TripsProvider');
-  }
-  return value;
-}
+/** The trips and the selected trip's pack, or only the named fields (re-rendering only when those change). */
+export const useTrips = Trips.useSlice;

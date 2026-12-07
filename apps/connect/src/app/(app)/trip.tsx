@@ -1,4 +1,5 @@
 import type { FieldPassportRow, FieldPassports } from '@citius/backend';
+import { useNow } from '@citius/core/clock';
 import { type ScheduleStep, tripSchedule } from '@citius/core/src/schedule';
 import { Banner, StatusPill, space, Surface, Text, useAppTheme } from '@citius/ui';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -31,7 +32,6 @@ import { TripSectionSkeleton } from '@/features/trips/skeletons';
 import { tripsPending } from '@/features/trips/trips-list';
 import { useTrips } from '@/features/trips/trips-context';
 import { TripsStatus } from '@/features/trips/trips-status';
-import { useNow } from '@/lib/use-now';
 import { useToast } from '@/lib/toast';
 import { useProgressiveCount } from '@/lib/use-progressive-count';
 import { formatDateRange, WEEKDAY_DATE } from '@/lib/dates';

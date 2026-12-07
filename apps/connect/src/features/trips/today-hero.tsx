@@ -1,3 +1,4 @@
+import { useToday } from '@citius/core/clock';
 import { PressableScale, space, Text, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
@@ -76,9 +77,11 @@ function WaitingTag({ jobCardId }: { jobCardId: string }) {
 }
 
 /** The trip's facts as pills on the photo: code, batches, work waiting to send, and freshness. */
-function HeroFacts({ jobCardId, jobCode, now }: { jobCardId: string; jobCode: string; now: number }) {
+function HeroFacts({ jobCardId, jobCode }: { jobCardId: string; jobCode: string }) {
   const canReachServer = useCanReachServer();
-  const { pack, packProblem, tripsProblem, tripsSavedAt } = useTrips();
+  // The label only names the day when the save was on an earlier one, so it changes at midnight.
+  const today = useToday();
+  const { pack, packProblem, tripsProblem, tripsSavedAt } = useTrips('pack', 'packProblem', 'tripsProblem', 'tripsSavedAt');
   const savedAt = pack?.savedAt ?? tripsSavedAt;
   const fresh = canReachServer && !(packProblem ?? tripsProblem) && savedAt;
   const batches = pack?.batches.length ?? 0;
@@ -89,7 +92,7 @@ function HeroFacts({ jobCardId, jobCode, now }: { jobCardId: string; jobCode: st
         <HeroTag icon={<Icon color="#ffffff" ios="bus" md="directions_bus" size={13} />} label={`${batches} ${batches === 1 ? 'batch' : 'batches'}`} />
       ) : null}
       <WaitingTag jobCardId={jobCardId} />
-      {fresh ? <HeroTag label={freshnessLabel(fresh, now).replace('Saved, updated', 'Updated')} tone="live" /> : null}
+      {fresh ? <HeroTag label={freshnessLabel(fresh, today).replace('Saved, updated', 'Updated')} tone="live" /> : null}
     </View>
   );
 }
@@ -100,21 +103,23 @@ function HeroFacts({ jobCardId, jobCode, now }: { jobCardId: string; jobCode: st
  * notice under the card says so in words. While the trip list is still coming, a card of the same
  * size holds its place.
  */
-export function TripHero({ now }: { now: number }) {
+export function TripHero() {
   const theme = useAppTheme();
-  const { pack, packProblem, selected, tripsProblem, tripsSavedAt, tripsStatus } = useTrips();
+  // The date and the trip day change at midnight, and only then does the clock re-render this.
+  const today = useToday();
+  const { pack, packProblem, selected, tripsProblem, tripsSavedAt, tripsStatus } = useTrips('pack', 'packProblem', 'selected', 'tripsProblem', 'tripsSavedAt', 'tripsStatus');
   if (!selected) {
     if (tripsPending(tripsStatus)) return <TripHeroSkeleton />;
     return (
       <View accessible accessibilityRole="header" style={{ gap: space.xs + 2 }}>
         <Text tone="muted" variant="mono">
-          {dateKicker(now)}
+          {dateKicker(today)}
         </Text>
         <Text variant="display">Today</Text>
       </View>
     );
   }
-  const kicker = [dateKicker(now), phaseLabel(selected, now)].join(' · ');
+  const kicker = [dateKicker(today), phaseLabel(selected, today)].join(' · ');
   const title = selected.clientName || selected.jobCode;
   const where = `${selected.destination || 'Destination not set'} · ${formatDateRange(selected.travelStartDate, selected.travelEndDate)}`;
   return (
@@ -136,7 +141,7 @@ export function TripHero({ now }: { now: number }) {
               </Text>
             </View>
           </View>
-          <HeroFacts jobCardId={selected.id} jobCode={selected.jobCode} now={now} />
+          <HeroFacts jobCardId={selected.id} jobCode={selected.jobCode} />
         </View>
       </View>
       <FreshnessStamp part="notice" problem={packProblem ?? tripsProblem} savedAt={pack?.savedAt ?? tripsSavedAt} />

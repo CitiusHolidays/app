@@ -11,7 +11,7 @@ import { useTrips } from './trips-context';
  * coming: the screens hold its place with skeletons instead.
  */
 export function TripsStatus() {
-  const { tripsComplete, tripsStatus } = useTrips();
+  const { tripsComplete, tripsStatus } = useTrips('tripsComplete', 'tripsStatus');
   switch (tripsStatus.kind) {
     case 'reading':
     case 'loading':

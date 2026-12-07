@@ -1,4 +1,4 @@
-import { type GateInput, resolveGate, sessionRejectedByServer, verificationStep } from './resolve-gate';
+import { type GateInput, resolveGate, sessionRejectedByServer, verificationStep, withinOfflineWindow } from './resolve-gate';
 
 const NOW = Date.parse('2026-11-06T09:00:00+05:30');
 const staffAccess = {
@@ -16,7 +16,7 @@ function gate(input: Partial<GateInput>) {
     authLoading: false,
     hasCachedSession: false,
     isAuthenticated: false,
-    now: NOW,
+    offlineWindowOpen: withinOfflineWindow(input.lastVerified, NOW),
     sessionRejected: false,
     ...input,
   });

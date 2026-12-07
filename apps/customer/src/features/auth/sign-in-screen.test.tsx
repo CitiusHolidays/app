@@ -26,7 +26,13 @@ jest.mock('@/features/auth/methods', () => ({
   ],
   verifyEmailLink: jest.fn(),
 }));
-jest.mock('@/components/sign-in-hero', () => ({ SignInHero: () => null }));
+const mockHeroRenders = jest.fn();
+jest.mock('@/components/sign-in-hero', () => ({
+  SignInHero: () => {
+    mockHeroRenders();
+    return null;
+  },
+}));
 jest.mock('@/components/motion-views', () => {
   const { View } = jest.requireActual('react-native');
   return { Pop: View, Rise: View };
@@ -63,6 +69,25 @@ describe('sign-in screen', () => {
     expect(requestEmailLink).toHaveBeenLastCalledWith('asha@example.com', null);
     expect(screen.getByText('Could not reach Citius Holidays. Check your connection and try again.')).toBeOnTheScreen();
     expect(screen.getByText('Check your email')).toBeOnTheScreen();
+  });
+
+  it('counts down to "Send it again" each second without re-rendering the rest of the screen', async () => {
+    // Sent on a whole second, as the shared clock ticks on whole seconds.
+    jest.setSystemTime(Date.UTC(2026, 10, 7, 9, 0, 0));
+    requestEmailLink.mockResolvedValueOnce({ ok: true });
+    await renderWithTheme(<SignIn />);
+    await sendTo('asha@example.com');
+    expect(screen.getByRole('button', { name: 'Send again in 30 s' })).toBeDisabled();
+    const heroRenders = mockHeroRenders.mock.calls.length;
+
+    await act(async () => jest.advanceTimersByTime(5_000));
+    expect(screen.getByRole('button', { name: 'Send again in 25 s' })).toBeDisabled();
+    // Only the button read the per-second clock: the screen around it (here, its hero) stayed put.
+    expect(mockHeroRenders.mock.calls.length).toBe(heroRenders);
+
+    await act(async () => jest.advanceTimersByTime(25_000));
+    expect(screen.getByRole('button', { name: 'Send it again' })).toBeEnabled();
+    expect(mockHeroRenders.mock.calls.length).toBe(heroRenders);
   });
 
   it('starts "Use a different email" on a clean form', async () => {

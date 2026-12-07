@@ -7,6 +7,7 @@
   "types": "src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./clock": "./src/clock.ts",
     "./convex-auth": "./src/convex-auth.tsx",
     "./perf": "./src/perf.ts",
     "./src/*": "./src/*.ts"
@@ -18,7 +19,8 @@
     "convex": "^1.49.0"
   },
   "peerDependencies": {
-    "react": "*"
+    "react": "*",
+    "react-native": "*"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p ."

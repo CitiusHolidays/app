@@ -30,7 +30,7 @@ const WORDS: Record<Missing, { body: { offline?: string; online: string }; title
  * doing nothing; the download itself shows as the screen's placeholder.
  */
 export function PackMissing({ kind }: { kind: Missing }) {
-  const { canRefresh, refreshPack } = useTrips();
+  const { canRefresh, refreshPack } = useTrips('canRefresh', 'refreshPack');
   const words = WORDS[kind];
   return (
     <Banner tone="attention">

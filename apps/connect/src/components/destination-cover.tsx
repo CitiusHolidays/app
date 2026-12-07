@@ -29,7 +29,7 @@ const NEXT: Record<CoverStep, CoverStep> = { none: 'none', optimized: 'original'
  * photo starts again from the top, and a reconnect retries a photo that failed offline.
  */
 function useCoverStep(path: string | null) {
-  const { online } = useStaffSession();
+  const { online } = useStaffSession('online');
   const [ladder, setLadder] = useState<{ online: boolean; path: string | null; step: CoverStep }>({ online, path, step: 'optimized' });
   let current = ladder;
   if (ladder.path !== path || ladder.online !== online) {

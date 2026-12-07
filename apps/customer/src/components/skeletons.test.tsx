@@ -27,7 +27,7 @@ jest.mock('@/features/trips/use-trips', () => ({
   useTrips: () => ({ data: undefined, savedAt: null, status: mockTripsStatus }),
 }));
 jest.mock('@/features/trips/prefetch-cover', () => ({ prefetchCover: jest.fn() }));
-jest.mock('@/lib/use-now', () => ({ useNow: () => Date.UTC(2026, 10, 9) }));
+jest.mock('@citius/core/clock', () => ({ ...jest.requireActual('@citius/core/clock'), useToday: () => Date.UTC(2026, 10, 9) }));
 jest.mock('@/lib/use-pull-refresh', () => ({ usePullRefresh: () => ({ onRefresh: jest.fn(), refreshing: false }) }));
 
 const withTheme = (node: React.ReactElement) => render(<ThemeProvider theme={customerTheme}>{node}</ThemeProvider>);

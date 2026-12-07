@@ -10,7 +10,6 @@ import { Freshness } from '@/components/trip-cards';
 import { useCustomerSession } from '@/features/session/session';
 import { useTrip } from '@/features/trips/use-trips';
 import { useI18n } from '@/i18n/i18n';
-import { useNow } from '@/lib/use-now';
 
 export { ScreenError as ErrorBoundary } from '@/components/error-boundary';
 
@@ -22,7 +21,6 @@ export default function TripUpdates() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const trip = useTrip(id);
   const { offline } = useCustomerSession();
-  const now = useNow();
   const items = trip.data?.announcements ?? [];
   if (trip.data === null) return <TripUnavailable />;
   const card = {
@@ -69,7 +67,7 @@ export default function TripUpdates() {
               last ? { borderBottomLeftRadius: theme.radius.surface, borderBottomRightRadius: theme.radius.surface, borderBottomWidth: StyleSheet.hairlineWidth } : null,
             ]}
           >
-            <AnnouncementItem announcement={item} last={last} now={now} />
+            <AnnouncementItem announcement={item} last={last} />
           </View>
         );
       }}

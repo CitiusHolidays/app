@@ -1,4 +1,5 @@
 import { Button, space, Surface, Text, useAppTheme } from '@citius/ui';
+import { useToday } from '@citius/core/clock';
 import { usePerfMark } from '@citius/core/perf';
 import { router } from 'expo-router';
 import { ObserveInteractiveMarker } from 'expo-observe';
@@ -18,7 +19,6 @@ import { useTrips } from '@/features/trips/use-trips';
 import { formatLongDate } from '@/i18n/format';
 import { useI18n } from '@/i18n/i18n';
 import type { MessageKey } from '@/i18n/locales/en';
-import { useNow } from '@/lib/use-now';
 import { usePullRefresh } from '@/lib/use-pull-refresh';
 
 const SECTION_TITLE: Record<JourneySection, MessageKey> = {
@@ -70,21 +70,23 @@ export default function Journeys() {
   const i18n = useI18n();
   const { offline } = useCustomerSession();
   const trips = useTrips();
-  const now = useNow();
+  // Every trip's phase, timing and the date above the title follow the calendar day alone, so the
+  // rows are rebuilt at midnight rather than every minute.
+  const today = useToday();
   const { width } = useWindowDimensions();
   const list = useMemo(() => trips.data ?? [], [trips.data]);
-  const rows = useMemo(() => journeyRows(list, now), [list, now]);
+  const rows = useMemo(() => journeyRows(list, today), [list, today]);
   const refresh = usePullRefresh(trips.status === 'live');
   const tripsShown = (trips.status === 'live' || trips.status === 'saved') && list.length > 0;
   usePerfMark('customer', 'trips-visible', tripsShown);
 
   // The trip most likely to be opened next: start its header photo now.
-  const leadCover = featuredTrip(list, now)?.cover ?? null;
+  const leadCover = featuredTrip(list, today)?.cover ?? null;
   useEffect(() => {
     prefetchCover(leadCover, width);
   }, [leadCover, width]);
 
-  const kicker = formatLongDate(i18n.language.intl, now);
+  const kicker = formatLongDate(i18n.language.intl, today);
   const header = (
     <View style={{ gap: space.lg + 4, paddingBottom: space.lg + 4 }}>
       <PageTitle kicker={kicker} title={i18n.t('journeys.title')} />
@@ -105,7 +107,7 @@ export default function Journeys() {
     }
     return (
       <View style={{ paddingBottom: space.md }}>
-        <TripCard lead={item.kind === 'lead'} now={now} onPress={() => openTrip(item.trip.tripId)} trip={item.trip} />
+        <TripCard lead={item.kind === 'lead'} now={today} onPress={() => openTrip(item.trip.tripId)} trip={item.trip} />
       </View>
     );
   };

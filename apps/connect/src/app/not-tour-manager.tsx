@@ -3,7 +3,7 @@ import { useStaffSession } from '@/features/gate/session';
 import { SignOutButton } from '@/features/gate/sign-out-button';
 
 export default function NotTourManager() {
-  const { signOut } = useStaffSession();
+  const { signOut } = useStaffSession('signOut');
   return (
     <MessageScreen
       actions={<SignOutButton onSignOut={signOut} />}

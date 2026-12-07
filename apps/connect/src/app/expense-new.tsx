@@ -32,7 +32,7 @@ const PHOTO_IN = new Keyframe({
 export default function NewExpense() {
   const theme = useAppTheme();
   const staff = useStaff();
-  const { selected, trips } = useTrips();
+  const { selected, trips } = useTrips('selected', 'trips');
   const { enqueue } = useOutbox();
   const canSend = useCanReachServer();
   const toast = useToast();

@@ -1,10 +1,10 @@
 import { type FieldPassports, staffApi } from '@citius/backend';
+import { useClock } from '@citius/core/clock';
 import { useConvex } from 'convex/react';
 import { useEffect, useState } from 'react';
 
 import { useCanReachServer } from '@/features/gate/reach';
 import { logEvent } from '@/lib/safe-log';
-import { useNow } from '@/lib/use-now';
 
 /** The window can open while the roster is on screen; look again this often. */
 const REFRESH_MS = 5 * 60 * 1000;
@@ -16,7 +16,8 @@ const REFRESH_MS = 5 * 60 * 1000;
 export function useFieldPassports(jobCardId: string | null) {
   const convex = useConvex();
   const canReachServer = useCanReachServer();
-  const tick = useNow(REFRESH_MS);
+  // Changes once every REFRESH_MS, on the shared minute clock.
+  const tick = useClock('minute', (now) => Math.floor(now / REFRESH_MS));
   const [answer, setAnswer] = useState<{ jobCardId: string; passports: FieldPassports } | null>(null);
 
   useEffect(() => {

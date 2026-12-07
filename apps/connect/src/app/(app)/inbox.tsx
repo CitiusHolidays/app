@@ -1,4 +1,5 @@
 import type { NotificationRow } from '@citius/backend';
+import { useNow } from '@citius/core/clock';
 import { space, Surface, Text, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
 import { View } from 'react-native';
@@ -8,7 +9,6 @@ import { Arrive, ListCard, PlaceholderBar, PlaceholderRows, QuietState, Row, Scr
 import { notificationHref } from '@/features/inbox/notification-href';
 import { fullTime, relativeTime } from '@/features/inbox/relative-time';
 import { useInbox } from '@/features/inbox/use-inbox';
-import { useNow } from '@/lib/use-now';
 
 /** Space between the inbox's sections (New, Earlier, the footer). */
 const SECTION_GAP = space.lg + 4;
