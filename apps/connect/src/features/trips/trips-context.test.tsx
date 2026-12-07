@@ -66,12 +66,21 @@ async function renderTrips() {
   );
 }
 
+// Mid-trip for the fixture (5–10 Nov 2026), so a saved pack isn't purged as an ended trip's
+// whatever day the suite runs.
+const DURING_TRIP = Date.parse('2026-11-07T06:00:00.000Z');
+
 beforeEach(() => {
+  jest.spyOn(Date, 'now').mockReturnValue(DURING_TRIP);
   mockStore = jest.requireActual('@/lib/storage/memory-store').createMemoryStore();
   mockHold = null;
   mockTravellerPagesDone = true;
   mockTripPagesDone = true;
   mockQuery.mockImplementation(serverQuery);
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
 });
 
 const calledNames = () => mockQuery.mock.calls.map(([ref]) => getFunctionName(ref as Parameters<typeof getFunctionName>[0]));

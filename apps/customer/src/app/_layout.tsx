@@ -2,8 +2,10 @@ import { ConvexBetterAuthProvider } from '@convex-dev/better-auth/react';
 import { InstrumentSerif_400Regular } from '@expo-google-fonts/instrument-serif';
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
 import { JetBrainsMono_500Medium } from '@expo-google-fonts/jetbrains-mono';
+import { perfMark } from '@citius/core/perf';
 import { customerTheme, face, Text, ThemeProvider, themeForScript } from '@citius/ui';
 import { useFonts } from 'expo-font';
+import { Observe, ObserveRoot } from 'expo-observe';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -30,6 +32,11 @@ const ANDROID_FACES = {
 };
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
+perfMark('customer', 'root-module');
+
+// Launch and navigation timings go to EAS Observe. Route params can carry invite and sign-in
+// tokens or trip ids, so they are stripped from exported navigation metrics.
+Observe.configure({ integrations: { 'expo-router': { filteredParams: ['token', 'id', 'code'] } } });
 
 function Waiting() {
   return (
@@ -68,7 +75,10 @@ function Shell() {
   const { t } = useI18n();
   const launchDone = useLaunchDone();
   useEffect(() => {
-    if (gate.kind !== 'loading') launchDone();
+    if (gate.kind !== 'loading') {
+      perfMark('customer', 'gate-resolved');
+      launchDone();
+    }
   }, [gate.kind, launchDone]);
   if (gate.kind === 'loading') {
     return <Waiting />;
@@ -125,7 +135,7 @@ function GuardedShell() {
   );
 }
 
-export default function RootLayout() {
+function RootLayout() {
   // iOS uses Apple's system faces. Elsewhere the splash stays up until the bundled faces are
   // ready; a font error falls back to system type.
   const [fontsLoaded, fontError] = useFonts(Platform.OS === 'ios' ? {} : ANDROID_FACES);
@@ -154,3 +164,5 @@ export default function RootLayout() {
     </LaunchCurtain>
   );
 }
+
+export default ObserveRoot.wrap(RootLayout);

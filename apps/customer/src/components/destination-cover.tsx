@@ -64,10 +64,13 @@ function useSharpSource(photo: DestinationPhoto | null, width: number | null) {
  */
 export function DestinationCover({
   photo,
+  onSharp,
   priority = 'normal',
   scrim = 'bottom',
   style,
 }: {
+  /** Called when the full-quality photo has loaded. */
+  onSharp?: () => void;
   photo: DestinationPhoto | null;
   priority?: 'low' | 'normal' | 'high';
   /** bottom: text sits low. full: text sits over the whole photo (the trip header). */
@@ -105,6 +108,7 @@ export function DestinationCover({
           cachePolicy="disk"
           contentFit="cover"
           onError={failed}
+          onLoad={onSharp}
           priority={priority}
           recyclingKey={source}
           source={{ uri: source }}

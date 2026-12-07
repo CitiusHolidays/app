@@ -1,3 +1,4 @@
+import { usePerfMark } from '@citius/core/perf';
 import { Banner, Button, PressableScale, space, Surface, Text, useAppTheme } from '@citius/ui';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
@@ -273,6 +274,7 @@ export default function SignIn() {
   /** The link arrived while the traveller was already in the app, on top of another screen. */
   const openedSignedIn = useRef(false);
   const { props: reveal } = useRevealEndOnKeyboard();
+  usePerfMark('customer', 'sign-in-visible', true);
   useAnnounce(request.problem ? t(request.problem) : null);
 
   const signedIn = gate.kind === 'signedIn';

@@ -7,6 +7,7 @@ dist/
 web-build/
 *.log
 .env*.local
+.env*.local.*
 
 # Local agent launch config stays local; the project's agent skills are shared.
 /.claude/*
