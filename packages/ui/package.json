@@ -5,7 +5,16 @@
   "description": "Shared craft layer (spacing, motion, type roles, primitives) with one palette per app.",
   "main": "src/index.ts",
   "types": "src/index.ts",
+  "dependencies": {
+    "@expo-google-fonts/halant": "0.4.1",
+    "@expo-google-fonts/jetbrains-mono": "^0.4.1",
+    "@expo-google-fonts/noto-sans-devanagari": "0.4.2"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6"
+  },
   "peerDependencies": {
+    "expo-font": "*",
     "react": "*",
     "react-native": "*",
     "react-native-reanimated": "*"

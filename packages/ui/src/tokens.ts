@@ -1,5 +1,3 @@
-import { Platform } from "react-native";
-
 /**
  * Shared craft layer: spacing, motion, haptic moments, type roles and the accessibility floor.
  * Palettes, radii and density are per app: `staffTheme` for Connect, `customerTheme` for the
@@ -98,7 +96,10 @@ export interface AppTheme {
     warning: string;
     warningSoft: string;
   };
-  font: { display: string; mono: string; regular: string; medium: string; semibold: string };
+  /** The face behind each font role, for the theme's script (see `themeForScript`). */
+  font: FontSet;
+  /** Faces for figures (`tabular` text): Allo with tabular numbers in every script. */
+  figures: FigureSet;
   radius: { chip: number; control: number; hero: number; inset: number; surface: number };
   /** Minimum touch target in points (staff 44, customer 48). */
   minTarget: number;
@@ -110,7 +111,7 @@ export interface AppTheme {
 }
 
 export interface TypeRole {
-  fontFamily?: keyof AppTheme["font"];
+  fontFamily?: FontRole;
   fontSize: number;
   fontWeight: "400" | "500" | "600";
   letterSpacing?: number;
@@ -177,30 +178,74 @@ export const palette = {
   stone: { 50: "#fdfbf7", 100: "#f1ece5", 200: "#e1dbd3", 300: "#cdc6bd", 400: "#b3aba1", 500: "#978f85", 600: "#7c756c", 700: "#645e56", 800: "#4d4842", 900: "#3a3631", 950: "#211e19" },
 } as const satisfies Record<string, Ramp>;
 
-/**
- * Type faces. On iOS the app uses Apple's own system faces, which ship with the OS and need no
- * bundling: SF Pro for the interface, New York for titles, SF Mono for codes. Apple's downloadable
- * copies are licensed for mockups only, so nothing of Apple's is bundled. Android uses bundled OFL
- * faces with the same roles: Inter, Instrument Serif and JetBrains Mono.
- */
-export const platformFonts: AppTheme["font"] =
-  Platform.OS === "ios"
-    ? { display: "ui-serif", medium: "System", mono: "ui-monospace", regular: "System", semibold: "System" }
-    : {
-        display: "InstrumentSerif_400Regular",
-        medium: "Inter_500Medium",
-        mono: "JetBrainsMono_500Medium",
-        regular: "Inter_400Regular",
-        semibold: "Inter_600SemiBold",
-      };
+/** One embedded face. */
+export interface Face {
+  /**
+   * Android: the family the expo-font plugin registers (object syntax in each app's app.json,
+   * copied to `res/font`); Android picks the face inside the family by `weight`.
+   */
+  family: string;
+  /** iOS and web: the PostScript name stored in the file. */
+  postScriptName: string;
+  weight: "400" | "500" | "600";
+}
 
-/** The weight each face role stands for; system faces need it, bundled faces carry it. */
-export const faceWeights: Record<keyof AppTheme["font"], "400" | "500" | "600"> = {
-  display: "400",
-  medium: "500",
-  mono: "500",
-  regular: "400",
-  semibold: "600",
+/**
+ * Every face the apps embed at build time (the expo-font plugin in each app's app.json; the web
+ * preview loads the same files in `fonts.web.ts`). All are OFL:
+ * - Allo 1.2.4 (Josh Puckett, from Inter): the interface. Static OTFs in `packages/ui/fonts/allo`.
+ * - Halant (Indian Type Foundry): titles, Latin and Devanagari in one file.
+ * - Noto Sans Devanagari: the interface in Hindi and the other Indic languages.
+ * - JetBrains Mono: codes.
+ * `fonts.test.ts` checks each one against both apps' plugin config and the files themselves.
+ */
+export const faces = {
+  alloMedium: { family: "Allo", postScriptName: "Allo-Medium", weight: "500" },
+  alloRegular: { family: "Allo", postScriptName: "Allo-Regular", weight: "400" },
+  alloSemiBold: { family: "Allo", postScriptName: "Allo-SemiBold", weight: "600" },
+  halantSemiBold: { family: "Halant", postScriptName: "Halant-SemiBold", weight: "600" },
+  monoMedium: { family: "JetBrainsMono", postScriptName: "JetBrainsMono-Medium", weight: "500" },
+  notoMedium: { family: "NotoSansDevanagari", postScriptName: "NotoSansDevanagari-Medium", weight: "500" },
+  notoRegular: { family: "NotoSansDevanagari", postScriptName: "NotoSansDevanagari-Regular", weight: "400" },
+  notoSemiBold: { family: "NotoSansDevanagari", postScriptName: "NotoSansDevanagari-SemiBold", weight: "600" },
+} as const satisfies Record<string, Face>;
+
+/** The font roles a type role draws from. */
+export type FontRole = "display" | "mono" | "regular" | "medium" | "semibold";
+export type FontSet = Readonly<Record<FontRole, Face>>;
+/** The sans roles, the ones that change with the script. */
+export type SansRole = "regular" | "medium" | "semibold";
+export type FigureSet = Readonly<Record<SansRole, Face>>;
+
+/**
+ * Latin: Allo for the interface, Halant SemiBold for titles, JetBrains Mono for codes. The same
+ * bundled faces on iOS and Android, so both platforms look like the board.
+ */
+export const latinFonts: FontSet = {
+  display: faces.halantSemiBold,
+  medium: faces.alloMedium,
+  mono: faces.monoMedium,
+  regular: faces.alloRegular,
+  semibold: faces.alloSemiBold,
+};
+
+/**
+ * Indic scripts: React Native has no font fallback list, so the interface face is picked per
+ * script. Noto Sans Devanagari matches Allo's stems weight for weight; Halant keeps the titles, as
+ * it has Devanagari of its own. Other Indic scripts fall back to the phone's own faces.
+ */
+export const indicFonts: FontSet = {
+  ...latinFonts,
+  medium: faces.notoMedium,
+  regular: faces.notoRegular,
+  semibold: faces.notoSemiBold,
+};
+
+/** Numbers and prices stay in Allo, with its tabular figures, in every language. */
+export const figureFonts: FigureSet = {
+  medium: faces.alloMedium,
+  regular: faces.alloRegular,
+  semibold: faces.alloSemiBold,
 };
 
 /**
@@ -258,7 +303,7 @@ const darkStatus = {
  * Citius Connect, light: the website's slate on a cool ground, white cards, Citius blue for
  * primary actions and data, night for the dark tray and profile card, and the website's
  * account-shell success and gold for status. Every text pair is at least 4.5:1 and every mark 3:1
- * (`tokens.test.ts` measures them). Type: see `platformFonts`.
+ * (`tokens.test.ts` measures them). Type: see `latinFonts`.
  */
 export const staffTheme: AppTheme = {
   color: {
@@ -288,24 +333,25 @@ export const staffTheme: AppTheme = {
     warning: palette.amber[700],
     warningSoft: "#ffeee4",
   },
-  font: platformFonts,
+  figures: figureFonts,
+  font: latinFonts,
   frame: 20,
   minTarget: 44,
   name: "citius-connect",
   radius: { chip: 999, control: 14, hero: 24, inset: 16, surface: 20 },
   scheme: "light",
   type: {
-    answer: { fontFamily: "semibold", fontSize: 44, fontWeight: "600", letterSpacing: -1, lineHeight: 48, maxFontSizeMultiplier: 1.5 },
+    answer: { fontFamily: "semibold", fontSize: 44, fontWeight: "600", letterSpacing: -0.9, lineHeight: 48, maxFontSizeMultiplier: 1.5 },
     body: { fontFamily: "regular", fontSize: 16, fontWeight: "400", lineHeight: 22 },
     bodyStrong: { fontFamily: "semibold", fontSize: 16, fontWeight: "600", lineHeight: 22 },
-    display: { fontFamily: "display", fontSize: 34, fontWeight: "400", letterSpacing: -0.5, lineHeight: 38, maxFontSizeMultiplier: 1.6 },
+    display: { fontFamily: "display", fontSize: 32, fontWeight: "600", letterSpacing: -0.5, lineHeight: 38, maxFontSizeMultiplier: 1.6 },
     label: { fontFamily: "medium", fontSize: 13, fontWeight: "500", lineHeight: 16 },
     meta: { fontFamily: "medium", fontSize: 13, fontWeight: "500", lineHeight: 18 },
     mono: { fontFamily: "mono", fontSize: 12, fontWeight: "500", letterSpacing: 0.6, lineHeight: 16, uppercase: true },
     rowTitle: { fontFamily: "semibold", fontSize: 17, fontWeight: "600", lineHeight: 22 },
     secondary: { fontFamily: "regular", fontSize: 15, fontWeight: "400", lineHeight: 20 },
     section: { fontFamily: "semibold", fontSize: 20, fontWeight: "600", lineHeight: 24 },
-    title: { fontFamily: "display", fontSize: 34, fontWeight: "400", letterSpacing: -0.5, lineHeight: 38 },
+    title: { fontFamily: "display", fontSize: 28, fontWeight: "600", letterSpacing: -0.4, lineHeight: 34 },
   },
 };
 
@@ -352,24 +398,25 @@ export const customerTheme: AppTheme = {
     warning: palette.amber[700],
     warningSoft: "#ffeee4",
   },
-  font: platformFonts,
+  figures: figureFonts,
+  font: latinFonts,
   frame: 20,
   minTarget: 48,
   name: "citius",
   radius: { chip: 999, control: 999, hero: 28, inset: 14, surface: 20 },
   scheme: "light",
   type: {
-    answer: { fontFamily: "semibold", fontSize: 34, fontWeight: "600", letterSpacing: -0.6, lineHeight: 40, maxFontSizeMultiplier: 1.5 },
+    answer: { fontFamily: "semibold", fontSize: 34, fontWeight: "600", letterSpacing: -0.7, lineHeight: 40, maxFontSizeMultiplier: 1.5 },
     body: { fontFamily: "regular", fontSize: 17, fontWeight: "400", lineHeight: 24 },
     bodyStrong: { fontFamily: "semibold", fontSize: 17, fontWeight: "600", lineHeight: 24 },
-    display: { fontFamily: "display", fontSize: 36, fontWeight: "400", letterSpacing: -0.5, lineHeight: 42, maxFontSizeMultiplier: 1.6 },
+    display: { fontFamily: "display", fontSize: 34, fontWeight: "600", letterSpacing: -0.5, lineHeight: 40, maxFontSizeMultiplier: 1.6 },
     label: { fontFamily: "medium", fontSize: 13, fontWeight: "500", lineHeight: 18 },
     meta: { fontFamily: "medium", fontSize: 13, fontWeight: "500", lineHeight: 18 },
     mono: { fontFamily: "mono", fontSize: 12, fontWeight: "500", letterSpacing: 0.6, lineHeight: 16, uppercase: true },
     rowTitle: { fontFamily: "semibold", fontSize: 17, fontWeight: "600", lineHeight: 24 },
     secondary: { fontFamily: "regular", fontSize: 15, fontWeight: "400", lineHeight: 21 },
     section: { fontFamily: "semibold", fontSize: 20, fontWeight: "600", lineHeight: 26 },
-    title: { fontFamily: "display", fontSize: 28, fontWeight: "400", letterSpacing: -0.4, lineHeight: 34 },
+    title: { fontFamily: "display", fontSize: 28, fontWeight: "600", letterSpacing: -0.4, lineHeight: 34 },
   },
 };
 
@@ -390,17 +437,25 @@ export const staffThemes: ThemePair = { dark: staffDarkTheme, light: staffTheme 
 export const customerThemes: ThemePair = { dark: customerDarkTheme, light: customerTheme };
 
 /**
- * Devanagari, Bengali, Tamil and the other Indic scripts need about a quarter more line height
- * than Latin, and no letter-spacing or forced capitals (they break conjuncts and matras).
+ * Indic scripts: the interface roles take Noto Sans Devanagari (`indicFonts`), titles keep Halant,
+ * and figures stay in Allo. Lines are at least 1.5 times the size (a quarter taller than Latin,
+ * whichever is more) so matras above and below are not clipped, and nothing is letter-spaced or
+ * forced to capitals: both break conjuncts and matras (Android turns ligatures off for spaced text).
  */
 export function themeForScript(theme: AppTheme, script: "latin" | "indic"): AppTheme {
   if (script === "latin") {
     return theme;
   }
-  const indic = (role: TypeRole): TypeRole => ({ ...role, letterSpacing: 0, lineHeight: Math.round(role.lineHeight * 1.25), uppercase: false });
+  const indic = (role: TypeRole): TypeRole => ({
+    ...role,
+    letterSpacing: 0,
+    lineHeight: Math.max(Math.round(role.lineHeight * 1.25), Math.ceil(role.fontSize * 1.5)),
+    uppercase: false,
+  });
   const { type } = theme;
   return {
     ...theme,
+    font: indicFonts,
     name: `${theme.name}-indic`,
     type: {
       answer: indic(type.answer),
