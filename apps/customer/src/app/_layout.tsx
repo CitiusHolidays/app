@@ -1,6 +1,6 @@
 import { ConvexAuthProvider } from '@citius/core/convex-auth';
 import { perfMark } from '@citius/core/perf';
-import { customerTheme, Text, ThemeProvider, themeForScript } from '@citius/ui';
+import { customerThemes, Text, ThemeProvider, themeForScript, useAppTheme, useSchemeTheme } from '@citius/ui';
 import { Observe, ObserveRoot } from 'expo-observe';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -38,9 +38,10 @@ Observe.configure({ integrations: { 'expo-router': { filteredParams: ['token', '
 function MissingConfiguration() {
   const { t } = useI18n();
   const launchDone = useLaunchDone();
+  const theme = useAppTheme();
   useEffect(launchDone, [launchDone]);
   return (
-    <View style={{ backgroundColor: customerTheme.color.ground, flex: 1, gap: 12, justifyContent: 'center', padding: 24 }}>
+    <View style={{ backgroundColor: theme.color.ground, flex: 1, gap: 12, justifyContent: 'center', padding: 24 }}>
       <Text accessibilityRole="header" variant="title">
         {t('config.missingTitle')}
       </Text>
@@ -49,10 +50,11 @@ function MissingConfiguration() {
   );
 }
 
-/** The theme follows the chosen language's script: Indic scripts get taller lines. */
+/** The theme follows the phone's appearance and the chosen language's script (Indic scripts get taller lines). */
 function ScriptTheme({ children }: { children: ReactNode }) {
   const { language } = useI18n();
-  const theme = useMemo(() => themeForScript(customerTheme, language.script), [language.script]);
+  const base = useSchemeTheme(customerThemes);
+  const theme = useMemo(() => themeForScript(base, language.script), [base, language.script]);
   return <ThemeProvider theme={theme}>{children}</ThemeProvider>;
 }
 
@@ -94,6 +96,11 @@ function StoredApp() {
   );
 }
 
+/** Dark text on light grounds, light text in dark mode. */
+function SchemeStatusBar() {
+  return <StatusBar style={useSchemeTheme(customerThemes).scheme === 'dark' ? 'light' : 'dark'} />;
+}
+
 function RootLayout() {
   // Native builds carry their faces from the first frame; only the web preview loads them.
   const fontsReady = useAppFonts();
@@ -103,7 +110,7 @@ function RootLayout() {
   return (
     <LaunchCurtain>
       {/* Mounted first, so the loading screen's light status bar wins while it is up. */}
-      <StatusBar style="dark" />
+      <SchemeStatusBar />
       {/* Auth sits above the store (as in Connect), so the session check starts while the store opens. */}
       {clients ? (
         <ConvexAuth clients={clients}>

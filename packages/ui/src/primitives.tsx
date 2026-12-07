@@ -9,6 +9,7 @@ import {
   StyleSheet,
   Text as RNText,
   type TextProps as RNTextProps,
+  useColorScheme,
   View,
   type ViewProps,
   type ViewStyle,
@@ -16,7 +17,7 @@ import {
 import { GestureHandlerRootView, GestureDetector, useLongPressGesture } from "react-native-gesture-handler";
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
 
-import { type AppTheme, citius, faceWeights, motion, space, type TypeScale } from "./tokens";
+import { type AppTheme, citius, faceWeights, motion, space, type ThemePair, type TypeScale } from "./tokens";
 
 /**
  * The style for one face role. iOS system faces take their weight from `fontWeight`; bundled
@@ -32,6 +33,14 @@ const ThemeContext = createContext<AppTheme | null>(null);
 
 export function ThemeProvider({ children, theme }: { children: ReactNode; theme: AppTheme }) {
   return <ThemeContext.Provider value={theme}>{children}</ThemeContext.Provider>;
+}
+
+/**
+ * The app's light or dark theme, following the phone's appearance. The app's `userInterfaceStyle`
+ * (app.json) decides whether the phone's setting reaches the app: "light" keeps it light.
+ */
+export function useSchemeTheme(themes: ThemePair): AppTheme {
+  return useColorScheme() === "dark" ? themes.dark : themes.light;
 }
 
 export function useAppTheme(): AppTheme {

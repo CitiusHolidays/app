@@ -5,7 +5,7 @@ import { ConvexAuthProvider } from '@citius/core/convex-auth';
 import { perfMark } from '@citius/core/perf';
 import { useFonts } from 'expo-font';
 import { Observe, ObserveRoot } from 'expo-observe';
-import { face, staffTheme, Text, ThemeProvider } from '@citius/ui';
+import { face, staffThemes, Text, ThemeProvider, useAppTheme, useSchemeTheme } from '@citius/ui';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -44,22 +44,24 @@ perfMark('connect', 'root-module');
 Observe.configure({ integrations: { 'expo-router': { filteredParams: ['token', 'id', 'code'] } } });
 
 function Waiting() {
+  const theme = useAppTheme();
   return (
     <View
       accessibilityLabel="Loading Citius Connect"
-      style={{ alignItems: 'center', backgroundColor: staffTheme.color.ground, flex: 1, justifyContent: 'center' }}
+      style={{ alignItems: 'center', backgroundColor: theme.color.ground, flex: 1, justifyContent: 'center' }}
     >
-      <ActivityIndicator color={staffTheme.color.primary} />
+      <ActivityIndicator color={theme.color.primary} />
     </View>
   );
 }
 
 function MissingConfiguration() {
+  const theme = useAppTheme();
   useEffect(() => {
     void SplashScreen.hideAsync();
   }, []);
   return (
-    <View style={{ backgroundColor: staffTheme.color.ground, flex: 1, gap: 12, justifyContent: 'center', padding: 24 }}>
+    <View style={{ backgroundColor: theme.color.ground, flex: 1, gap: 12, justifyContent: 'center', padding: 24 }}>
       <Text accessibilityRole="header" variant="title">
         Citius Connect is not configured
       </Text>
@@ -89,6 +91,7 @@ function StaffData({ children, enabled }: { children: ReactNode; enabled: boolea
 
 function Shell() {
   const { gate } = useStaffSession();
+  const theme = useAppTheme();
   useEffect(() => {
     if (gate.kind !== 'loading') {
       perfMark('connect', 'gate-resolved');
@@ -106,12 +109,12 @@ function Shell() {
     <StaffData enabled={staff}>
       <Stack
         screenOptions={{
-          contentStyle: { backgroundColor: staffTheme.color.ground },
+          contentStyle: { backgroundColor: theme.color.ground },
           headerBackButtonDisplayMode: 'minimal',
           headerShadowVisible: false,
-          headerStyle: { backgroundColor: staffTheme.color.ground },
-          headerTintColor: staffTheme.color.ink,
-          headerTitleStyle: { ...face(staffTheme, 'semibold'), fontSize: 17 },
+          headerStyle: { backgroundColor: theme.color.ground },
+          headerTintColor: theme.color.ink,
+          headerTitleStyle: { ...face(theme, 'semibold'), fontSize: 17 },
         }}
       >
         <Stack.Protected guard={gate.kind === 'signedOut'}>
@@ -161,19 +164,20 @@ function RootLayout() {
   // iOS uses Apple's system faces. Elsewhere the splash stays up until the bundled faces are
   // ready; a font error falls back to system type.
   const [fontsLoaded, fontError] = useFonts(Platform.OS === 'ios' ? {} : ANDROID_FACES);
+  const theme = useSchemeTheme(staffThemes);
   if (!fontsLoaded && !fontError) {
     return null;
   }
   if (!clients) {
     return (
-      <ThemeProvider theme={staffTheme}>
+      <ThemeProvider theme={theme}>
         <MissingConfiguration />
       </ThemeProvider>
     );
   }
   return (
-    <ThemeProvider theme={staffTheme}>
-      <StatusBar style="dark" />
+    <ThemeProvider theme={theme}>
+      <StatusBar style={theme.scheme === 'dark' ? 'light' : 'dark'} />
       {/* The keyboard's real position, frame by frame, for every form (sign-in, expenses, headcount). */}
       <KeyboardProvider>
         <ConvexAuth clients={clients}>
