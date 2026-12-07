@@ -9,6 +9,8 @@ export function createMemoryStore(): KeyValueStore {
       data.delete(key);
     },
     encrypted: false,
+    entries: async <T,>(prefix: string) =>
+      [...data.entries()].filter(([key]) => key.startsWith(prefix)).map(([key, raw]): [string, T] => [key, JSON.parse(raw) as T]),
     getJSON: async <T,>(key: string) => {
       const raw = data.get(key);
       return raw === undefined ? null : (JSON.parse(raw) as T);

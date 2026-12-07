@@ -4,7 +4,7 @@ import { createContext, type ReactNode, useCallback, useContext } from 'react';
 
 import { canReachServer } from '@/features/gate/reach';
 import { useStaffSession } from '@/features/gate/session';
-import { useAppStore, useStoredValue } from '@/lib/app-store';
+import { useAppStore, useStoredCollection, useStoredValue } from '@/lib/app-store';
 import { logEvent } from '@/lib/safe-log';
 import { useSerialRun } from '@/lib/serial-runner';
 import { useBackgroundRun } from '@/lib/use-background-run';
@@ -14,13 +14,15 @@ import {
   drainSyncQueue,
   enqueuePush,
   type FieldPush,
+  fieldItemsPrefix,
   fieldOutboxKey,
-  readSyncItems,
+  queueRowChanges,
   retrySyncNow,
   settleItem,
   type StoredSyncItem,
   type SyncDeps,
   type SyncItem,
+  storedQueue,
 } from './queue';
 
 interface FieldSyncValue {
@@ -45,12 +47,33 @@ export function FieldSyncProvider({ children }: { children: ReactNode }) {
   const { live } = useAppStore();
   const canSend = canReachServer(gate, online);
   const staffId = gate.kind === 'staff' ? gate.staff.staffId : null;
-  const [stored, setStored, loaded] = useStoredValue<StoredSyncItem[]>(fieldOutboxKey, []);
-  const items = readSyncItems(stored);
-  /** Every change reads through `readSyncItems`, so items saved by an earlier version are converted. */
+  // One row per queued item. An earlier version kept the whole queue in one array: it is read
+  // alongside, and its items move to rows (and the array is removed) with the next change.
+  const [legacy, , legacyLoaded] = useStoredValue<StoredSyncItem[] | null>(fieldOutboxKey, null);
+  const [rows, rowsLoaded] = useStoredCollection<StoredSyncItem>(fieldItemsPrefix);
+  const loaded = legacyLoaded && rowsLoaded;
+  const items = storedQueue(legacy, rows.values());
+  /** Read straight from the live store: it already holds every change made since the last render. */
+  const queued = useCallback(() => {
+    const stored = live.collectionSnapshot(fieldItemsPrefix) as ReadonlyMap<string, StoredSyncItem> | undefined;
+    return storedQueue(live.snapshot(fieldOutboxKey)?.value as StoredSyncItem[] | null | undefined, stored?.values() ?? []);
+  }, [live]);
+  /**
+   * Applies a change to the whole queue, then writes only the rows it changed. Every change reads
+   * through `readSyncItems`, so items saved by an earlier version are converted.
+   */
   const update = useCallback(
-    (change: (previous: SyncItem[]) => SyncItem[]) => setStored((previous) => change(readSyncItems(previous))),
-    [setStored]
+    async (change: (previous: SyncItem[]) => SyncItem[]) => {
+      const stored = live.collectionSnapshot(fieldItemsPrefix) ?? new Map<string, unknown>();
+      const legacyItems = live.snapshot(fieldOutboxKey)?.value;
+      const { remove, set } = queueRowChanges(stored, change(queued()));
+      await Promise.all([
+        ...set.map(([key, item]) => live.set(key, item)),
+        ...remove.map((key) => live.remove(key)),
+        ...(legacyItems ? [live.remove(fieldOutboxKey)] : []),
+      ]);
+    },
+    [live, queued]
   );
 
   const send = useCallback(async () => {
@@ -66,8 +89,6 @@ export function FieldSyncProvider({ children }: { children: ReactNode }) {
           ? convex.mutation(staffApi.pushHeadcountStop.ref, push.args)
           : convex.mutation(staffApi.recordAnnouncement.ref, push.args),
     };
-    // Read straight from the live store: it already holds every change made during this run.
-    const queued = () => readSyncItems(live.snapshot(fieldOutboxKey)?.value as StoredSyncItem[] | null | undefined);
     await drainSyncQueue({
       deps,
       isCurrent: current,
@@ -83,7 +104,7 @@ export function FieldSyncProvider({ children }: { children: ReactNode }) {
       },
       staffId,
     });
-  }, [canSend, convex, live, loaded, staffId, update]);
+  }, [canSend, convex, live, loaded, queued, staffId, update]);
   // One run at a time; a change made during a run gets one more run as soon as it ends.
   const run = useSerialRun(send, (error) => logEvent('field-sync.run-failed', error));
 

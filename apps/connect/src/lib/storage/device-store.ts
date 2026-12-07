@@ -92,6 +92,14 @@ export async function openDeviceStore(): Promise<KeyValueStore> {
       await db.runAsync('DELETE FROM kv WHERE key = ?', key);
     },
     encrypted: true,
+    entries: async <T,>(prefix: string) => {
+      const rows = await db.getAllAsync<{ key: string; value: string }>(
+        'SELECT key, value FROM kv WHERE substr(key, 1, length(?)) = ?',
+        prefix,
+        prefix
+      );
+      return rows.map((row): [string, T] => [row.key, JSON.parse(row.value) as T]);
+    },
     getJSON: async <T,>(key: string) => {
       const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM kv WHERE key = ?', key);
       return row ? (JSON.parse(row.value) as T) : null;

@@ -1,9 +1,10 @@
 import type { ExpenseRow } from '@citius/backend';
 import { Button, space, StatusPill, type StatusPillProps, Surface, Text, useAppTheme } from '@citius/ui';
+import { memo } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInUp, LayoutAnimationConfig } from 'react-native-reanimated';
 
-import { Arrive, type IconNames, IconTile, ListCard, QuietState, Row, SectionTitle } from '@/components/kit';
+import { Arrive, type IconNames, IconTile, ListCard, ListCardCell, QuietState, Row, SectionTitle } from '@/components/kit';
 import { formatDateRange } from '@/lib/dates';
 import { CLOSE_UP, EASE_OUT, ROW_OUT } from '@/lib/motion';
 
@@ -155,6 +156,15 @@ export function OnThisPhone({
   );
 }
 
+/** An expense the server holds, with where it is in approval, in its slice of the card. */
+export const SubmittedCell = memo(function SubmittedCell({ first, last, row }: { first: boolean; last: boolean; row: ExpenseRow }) {
+  return (
+    <ListCardCell first={first} last={last}>
+      <SubmittedRow last={last} row={row} />
+    </ListCardCell>
+  );
+});
+
 /** An expense the server holds, with where it is in approval. */
 function SubmittedRow({ last, row }: { last: boolean; row: ExpenseRow }) {
   const pill = approvalPill(row);
@@ -211,7 +221,10 @@ function SubmittedSkeleton() {
   );
 }
 
-/** What the server holds for this trip, or why it cannot be shown yet. */
+/**
+ * What the server holds for this trip, or why it cannot be shown yet. Its rows are not drawn here:
+ * the screen's virtualized list draws them (see `submittedListed`).
+ */
 export function SubmittedList({ hasLocal, server, submitted }: { hasLocal: boolean; server: ServerExpenses; submitted: ExpenseRow[] }) {
   switch (server.kind) {
     case 'noTrip':
@@ -229,28 +242,27 @@ export function SubmittedList({ hasLocal, server, submitted }: { hasLocal: boole
     case 'loading':
       return <SubmittedSkeleton />;
     case 'loaded':
+      if (submitted.length > 0) return null;
       return (
         <Arrive gap={space.lg + 4}>
-          {server.complete && submitted.length === 0 ? (
+          {server.complete ? (
             <Surface>
               <QuietState text={hasLocal ? 'Nothing else submitted for this trip yet.' : 'No expenses on this trip yet.'} />
             </Surface>
           ) : null}
-          {submitted.length > 0 ? (
-            <ListCard>
-              {submitted.map((row, index) => (
-                <SubmittedRow key={row.id} last={index === submitted.length - 1} row={row} />
-              ))}
-            </ListCard>
-          ) : null}
-          {server.complete ? null : (
-            <Text tone="muted" variant="secondary">
-              More expenses for this trip are on the server than are shown here. Check the full list on the Citius portal.
-            </Text>
-          )}
+          {server.complete ? null : <PartialServerList />}
         </Arrive>
       );
   }
+}
+
+/** Under a list the server cut short. */
+export function PartialServerList() {
+  return (
+    <Text tone="muted" variant="secondary">
+      More expenses for this trip are on the server than are shown here. Check the full list on the Citius portal.
+    </Text>
+  );
 }
 
 const styles = StyleSheet.create({

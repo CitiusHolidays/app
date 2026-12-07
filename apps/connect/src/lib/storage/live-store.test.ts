@@ -54,4 +54,55 @@ describe('LiveStore', () => {
     expect(stillCurrent()).toBe(false);
     expect(live.fence()()).toBe(true);
   });
+
+  it('reads a prefix in one query, shares it and keeps it live as rows are written and removed', async () => {
+    const store = createMemoryStore();
+    await store.setJSON('row:a', 1);
+    await store.setJSON('row:b', 2);
+    await store.setJSON('other', 3);
+    const entries = jest.spyOn(store, 'entries');
+    const live = new LiveStore(store);
+    let calls = 0;
+    live.subscribeCollection('row:', () => (calls += 1));
+    expect(live.collectionSnapshot('row:')).toBeUndefined();
+    live.ensureCollectionLoaded('row:');
+    live.ensureCollectionLoaded('row:');
+    await flush();
+    expect(entries).toHaveBeenCalledTimes(1);
+    const first = live.collectionSnapshot('row:');
+    expect(Object.fromEntries(first ?? [])).toEqual({ 'row:a': 1, 'row:b': 2 });
+    // The same map until something under the prefix changes.
+    expect(live.collectionSnapshot('row:')).toBe(first);
+    await live.set('other', 4);
+    expect(live.collectionSnapshot('row:')).toBe(first);
+
+    await live.set('row:c', 5);
+    await live.remove('row:a');
+    expect(Object.fromEntries(live.collectionSnapshot('row:') ?? [])).toEqual({ 'row:b': 2, 'row:c': 5 });
+    expect(await store.entries('row:')).toEqual([
+      ['row:b', 2],
+      ['row:c', 5],
+    ]);
+    expect(calls).toBe(3);
+  });
+
+  it('keeps a row written while the prefix was still being read', async () => {
+    const store = createMemoryStore();
+    await store.setJSON('row:a', 'old');
+    const live = new LiveStore(store);
+    live.ensureCollectionLoaded('row:');
+    await live.set('row:a', 'new');
+    await flush();
+    expect(Object.fromEntries(live.collectionSnapshot('row:') ?? [])).toEqual({ 'row:a': 'new' });
+  });
+
+  it('empties a prefix on wipe, including a read that started before it', async () => {
+    const store = createMemoryStore();
+    await store.setJSON('row:a', 'user A');
+    const live = new LiveStore(store);
+    live.ensureCollectionLoaded('row:');
+    await live.wipe();
+    await flush();
+    expect(live.collectionSnapshot('row:')?.size).toBe(0);
+  });
 });

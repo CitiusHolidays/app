@@ -152,15 +152,20 @@ export function CustomerSessionProvider({ children }: { children: ReactNode }) {
   // Remembered from the last render (React's "previous value" pattern), not from an effect.
   if (wasSignedIn !== (gate.kind === 'signedIn')) setWasSignedIn(gate.kind === 'signedIn');
 
-  // The server says this phone's session is gone (expired, revoked on the website, account
-  // deleted): its saved trips must not greet whoever signs in next.
-  const rejectedWithData = gate.kind === 'signedOut' && hasCachedSession === true;
+  // Signed out on screen, but the phone still holds a session's data: the server said the session
+  // is gone (expired, revoked on the website, account deleted), or its cookie expired on the phone
+  // without a wipe (the stored-cookie read skips expired cookies). Either way, those saved trips
+  // must not greet whoever signs in next.
+  const leftover: 'rejected' | 'leftover-data' | null =
+    gate.kind !== 'signedOut' ? null : hasCachedSession === true ? 'rejected' : savedTrips === null ? null : 'leftover-data';
   useEffect(() => {
-    if (!rejectedWithData) return;
-    logEvent('session.rejected');
-    // Already signed out on screen, so no "signing out" state: just clear the phone, then re-read.
-    void clearPhone(false);
-  }, [clearPhone, rejectedWithData]);
+    if (!leftover) return;
+    logEvent(`session.${leftover}`);
+    // Already signed out on screen, so no "signing out" state. A rejected session's cookie is
+    // cleared and read again; an expired one already reads as none, so only the data goes.
+    if (leftover === 'rejected') void clearPhone(false);
+    else void live.wipe(KEPT_THROUGH_WIPE).catch((error: unknown) => logEvent('session.leftover-wipe-failed', error));
+  }, [clearPhone, leftover, live]);
 
   return (
     <SessionContext.Provider value={{ ...sessionReach(gate, isAuthenticated), forget: () => end(false), gate, online, signingOut, signOut: () => end(true) }}>

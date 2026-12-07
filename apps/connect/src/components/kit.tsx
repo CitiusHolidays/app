@@ -1,4 +1,5 @@
 import { type AppTheme, Banner, face, PressableScale, space, Surface, Text, useAppTheme } from '@citius/ui';
+import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { type AndroidSymbol, type SFSymbol, SymbolView } from 'expo-symbols';
 import { type ComponentRef, type ReactNode, type Ref, useEffect, useState } from 'react';
 import {
@@ -56,6 +57,56 @@ function Spacer({ height }: { height: number }) {
   return <View importantForAccessibility="no-hide-descendants" pointerEvents="none" style={{ height }} />;
 }
 
+/** Space between the blocks of a screen. */
+const SCREEN_GAP = space.lg + 4;
+
+interface ScreenChrome {
+  header?: ReactNode;
+  kicker?: string;
+  onRefresh?: () => void;
+  refreshing?: boolean;
+  /** False for stack screens without the tab bar underneath. */
+  tabBar?: boolean;
+  title?: string;
+}
+
+/**
+ * What every scrolling screen shares, a plain one or a long list: the scroll view's props, the
+ * room above and below the content, and the opening (title or custom header).
+ */
+function useScreenChrome({ header, kicker, onRefresh, refreshing, tabBar = true, title }: ScreenChrome) {
+  const theme = useAppTheme();
+  const insets = useSafeAreaInsets();
+  const opens = Boolean(title || header);
+  // iOS tab screens let the system inset the content for the status bar ('automatic');
+  // Android tab screens and header-less stack screens make room for it themselves.
+  const top = !tabBar && opens ? insets.top + space.lg : tabBar && Platform.OS !== 'ios' ? insets.top + space.md : space.sm;
+  const scroll = {
+    contentContainerStyle: { paddingHorizontal: theme.frame },
+    contentInsetAdjustmentBehavior: tabBar ? 'automatic' : 'never',
+    // Dragging the page pulls the keyboard down with the finger (iOS); Android closes it on drag.
+    keyboardDismissMode: Platform.OS === 'ios' ? 'interactive' : 'on-drag',
+    keyboardShouldPersistTaps: 'handled',
+    refreshControl: onRefresh ? (
+      <RefreshControl
+        onRefresh={() => {
+          // A light tap as the pull commits, on the same frame the spinner starts.
+          pull();
+          onRefresh();
+        }}
+        refreshing={Boolean(refreshing)}
+      />
+    ) : undefined,
+    style: { backgroundColor: theme.color.ground },
+  } satisfies ScrollViewProps;
+  return {
+    bottom: insets.bottom + (tabBar ? TAB_BAR_CLEARANCE : space.xxl),
+    opening: header ?? (title ? <PageTitle kicker={kicker} title={title} /> : null),
+    scroll,
+    top,
+  };
+}
+
 /**
  * A scrolling screen on the stone ground. A titled screen opens with an optional mono kicker
  * (date line, Job Card code) over a serif title; `header` replaces both for custom openings.
@@ -69,58 +120,89 @@ export function Screen({
   tabBar = true,
   title,
   ...rest
-}: ScrollViewProps & {
-  children: ReactNode;
-  header?: ReactNode;
-  kicker?: string;
-  onRefresh?: () => void;
-  refreshing?: boolean;
-  /** False for stack screens without the tab bar underneath. */
-  tabBar?: boolean;
-  title?: string;
-}) {
-  const theme = useAppTheme();
-  const insets = useSafeAreaInsets();
-  const opens = Boolean(title || header);
-  // iOS tab screens let the system inset the content for the status bar ('automatic');
-  // Android tab screens and header-less stack screens make room for it themselves.
-  const top = !tabBar && opens ? insets.top + space.lg : tabBar && Platform.OS !== 'ios' ? insets.top + space.md : space.sm;
+}: ScrollViewProps & ScreenChrome & { children: ReactNode }) {
+  const { bottom, opening, scroll, top } = useScreenChrome({ header, kicker, onRefresh, refreshing, tabBar, title });
   // Keyboard-aware: a focused field (headcount's next stop, an expense's description) scrolls clear
   // of the keyboard with room for the row under it, in step with the keyboard itself.
   return (
-    <KeyboardAwareScrollView
-      bottomOffset={KEYBOARD_CLEARANCE}
-      contentContainerStyle={{ paddingHorizontal: theme.frame }}
-      contentInsetAdjustmentBehavior={tabBar ? 'automatic' : 'never'}
-      // Dragging the page pulls the keyboard down with the finger (iOS); Android closes it on drag.
-      keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
-      keyboardShouldPersistTaps="handled"
-      refreshControl={
-        onRefresh ? (
-          <RefreshControl
-            onRefresh={() => {
-              // A light tap as the pull commits, on the same frame the spinner starts.
-              pull();
-              onRefresh();
-            }}
-            refreshing={Boolean(refreshing)}
-          />
-        ) : undefined
-      }
-      style={{ backgroundColor: theme.color.ground }}
-      {...rest}
-    >
+    <KeyboardAwareScrollView bottomOffset={KEYBOARD_CLEARANCE} {...scroll} {...rest}>
       <Spacer height={top} />
       {/* Whatever is on screen as it opens shows at once; blocks that arrive later (an <Arrive>
           replacing a placeholder) fade in. */}
       <LayoutAnimationConfig skipEntering>
-        <View style={{ gap: space.lg + 4 }}>
-          {header ?? (title ? <PageTitle kicker={kicker} title={title} /> : null)}
+        <View style={{ gap: SCREEN_GAP }}>
+          {opening}
           {children}
         </View>
       </LayoutAnimationConfig>
-      <Spacer height={insets.bottom + (tabBar ? TAB_BAR_CLEARANCE : space.xxl)} />
+      <Spacer height={bottom} />
     </KeyboardAwareScrollView>
+  );
+}
+
+/** The keyboard-aware scroll view, as the scroll component of a list. */
+function KeyboardListScroll(props: ScrollViewProps & { ref?: Ref<ComponentRef<typeof KeyboardAwareScrollView>> }) {
+  return <KeyboardAwareScrollView bottomOffset={KEYBOARD_CLEARANCE} {...props} />;
+}
+
+/**
+ * A `Screen` whose long list is virtualized: only the rows near the screen are mounted, and rows
+ * scrolled away are recycled for the ones coming in. It looks and scrolls exactly like `Screen`:
+ * `children` are the blocks above the list and `footer` the blocks below it, laid out with the
+ * screen's gap; the list's own items set their spacing (see `ListCardCell`).
+ */
+export function ScreenList<T>({
+  children,
+  data,
+  footer,
+  getItemType,
+  header,
+  keyExtractor,
+  kicker,
+  onRefresh,
+  refreshing,
+  renderItem,
+  tabBar = true,
+  title,
+}: ScreenChrome & {
+  children?: ReactNode;
+  data: readonly T[];
+  footer?: ReactNode;
+  getItemType?: (item: T) => string;
+  keyExtractor: (item: T) => string;
+  renderItem: ListRenderItem<T>;
+}) {
+  const { bottom, opening, scroll, top } = useScreenChrome({ header, kicker, onRefresh, refreshing, tabBar, title });
+  return (
+    <FlashList
+      {...scroll}
+      ListFooterComponent={
+        <>
+          {footer ? (
+            <LayoutAnimationConfig skipEntering>
+              <View style={{ gap: SCREEN_GAP, paddingTop: SCREEN_GAP }}>{footer}</View>
+            </LayoutAnimationConfig>
+          ) : null}
+          <Spacer height={bottom} />
+        </>
+      }
+      ListHeaderComponent={
+        <>
+          <Spacer height={top} />
+          <LayoutAnimationConfig skipEntering>
+            <View style={{ gap: SCREEN_GAP, paddingBottom: data.length > 0 ? SCREEN_GAP : 0 }}>
+              {opening}
+              {children}
+            </View>
+          </LayoutAnimationConfig>
+        </>
+      }
+      data={data}
+      getItemType={getItemType}
+      keyExtractor={keyExtractor}
+      renderItem={renderItem}
+      renderScrollComponent={KeyboardListScroll}
+    />
   );
 }
 
@@ -654,7 +736,41 @@ export function TickStrip({ marked, total }: { marked: number; total: number }) 
 
 /** A card that holds a list of rows separated by inset rules. */
 export function ListCard({ children }: { children: ReactNode }) {
-  return <Surface style={{ paddingHorizontal: space.lg, paddingVertical: 2 }}>{children}</Surface>;
+  return <Surface style={{ paddingHorizontal: space.lg, paddingVertical: LIST_CARD_INSET }}>{children}</Surface>;
+}
+
+/** A ListCard's padding above its first row and below its last. */
+const LIST_CARD_INSET = 2;
+
+/**
+ * One row's slice of a `ListCard`, for a virtualized list where each row is its own item: the
+ * first slice draws the card's top edge and corners, the last its bottom, and stacked together
+ * they draw the same card as a `ListCard` of the same rows.
+ */
+export function ListCardCell({ children, first, last }: { children: ReactNode; first: boolean; last: boolean }) {
+  const theme = useAppTheme();
+  const radius = theme.radius.surface;
+  return (
+    <View
+      style={{
+        backgroundColor: theme.color.card,
+        borderBottomLeftRadius: last ? radius : 0,
+        borderBottomRightRadius: last ? radius : 0,
+        borderBottomWidth: last ? StyleSheet.hairlineWidth : 0,
+        borderColor: theme.color.border,
+        borderLeftWidth: StyleSheet.hairlineWidth,
+        borderRightWidth: StyleSheet.hairlineWidth,
+        borderTopLeftRadius: first ? radius : 0,
+        borderTopRightRadius: first ? radius : 0,
+        borderTopWidth: first ? StyleSheet.hairlineWidth : 0,
+        paddingBottom: last ? LIST_CARD_INSET : 0,
+        paddingHorizontal: space.lg,
+        paddingTop: first ? LIST_CARD_INSET : 0,
+      }}
+    >
+      {children}
+    </View>
+  );
 }
 
 /**
