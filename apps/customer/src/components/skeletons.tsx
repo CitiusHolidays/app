@@ -79,12 +79,12 @@ export function UpdatesSkeleton({ label }: { label: string }) {
  * The trip screen's photo header, for a trip the phone knows nothing about yet (opened from a link
  * before the trip list arrived). The back button is the real one, in its real place.
  */
-export function TripHeroSkeleton({ back }: { back: ReactNode }) {
+export function TripHeroSkeleton({ back, height }: { back: ReactNode; height?: number }) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   return (
     <Pulse>
-      <View style={{ backgroundColor: theme.color.dark, minHeight: insets.top + 470 }}>
+      <View style={{ backgroundColor: theme.color.photoBase, minHeight: height ?? insets.top + 470 }}>
         <View
           style={{
             flex: 1,
