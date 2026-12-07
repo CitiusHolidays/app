@@ -1,4 +1,4 @@
-import { afterSignIn, type AfterSignInInput, currentReturnTo, RETURN_TO_TTL_MS, returnToFor } from './after-sign-in';
+import { afterSignIn, type AfterSignInInput, currentReturnTo, inviteToResume, RETURN_TO_TTL_MS, returnToFor } from './after-sign-in';
 
 const NOW = Date.UTC(2026, 10, 9, 10);
 
@@ -48,5 +48,18 @@ describe('after sign-in', () => {
     expect(afterSignIn({ ...base, canGoBack: true })).toEqual({ kind: 'back' });
     expect(afterSignIn(base)).toEqual({ kind: 'home' });
     expect(afterSignIn({ ...base, canGoBack: true, link: { kind: 'none' } })).toEqual({ kind: 'home' });
+  });
+});
+
+describe('invite to resume on Journeys', () => {
+  it('opens an invite still waiting once the traveller is signed in', () => {
+    expect(inviteToResume({ pendingInvite: 'tok', resumed: null, signedIn: true })).toBe('tok');
+    expect(inviteToResume({ pendingInvite: 'tok', resumed: null, signedIn: false })).toBeNull();
+    expect(inviteToResume({ pendingInvite: null, resumed: null, signedIn: true })).toBeNull();
+  });
+
+  it('opens each invite once, so a key that was not cleared cannot loop', () => {
+    expect(inviteToResume({ pendingInvite: 'tok', resumed: 'tok', signedIn: true })).toBeNull();
+    expect(inviteToResume({ pendingInvite: 'other', resumed: 'tok', signedIn: true })).toBe('other');
   });
 });
