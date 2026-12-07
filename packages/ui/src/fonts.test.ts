@@ -10,6 +10,7 @@ import {
   staffDarkTheme,
   staffTheme,
   themeForScript,
+  type TypeRole,
 } from './tokens';
 
 /** What a font file says about itself: its PostScript name (name ID 6) and OS/2 weight class. */
@@ -82,7 +83,7 @@ describe.each(APPS)('$app embeds every face its themes name', ({ app, themes }) 
 
   it('every type role draws from a font role the theme has', () => {
     for (const theme of themes) {
-      for (const role of Object.values(theme.type)) expect(role.fontFamily && theme.font[role.fontFamily]).toBeTruthy();
+      for (const role of Object.values(theme.type) as TypeRole[]) expect(role.fontFamily && theme.font[role.fontFamily]).toBeTruthy();
     }
   });
 });

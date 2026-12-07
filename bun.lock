@@ -149,6 +149,9 @@
         "@expo-google-fonts/jetbrains-mono": "^0.4.1",
         "@expo-google-fonts/noto-sans-devanagari": "0.4.2",
       },
+      "devDependencies": {
+        "@types/node": "^26.6.6",
+      },
       "peerDependencies": {
         "expo-font": "*",
         "react": "*",
