@@ -114,7 +114,8 @@ function roll(direction: TickerDirection, travel: number, reduced: boolean, pres
  *
  * Each glyph is its own text, so letter-spacing and kerning never apply between two of them: a
  * single text of the same characters draws at a different width. Room held for a ticker is a ticker
- * too (with `style` making it clear, and `onLayout` reporting its size), never a plain text.
+ * too (`onLayout` reporting its size), never a plain text, hidden by a container at `opacity: 0`:
+ * a clear `color` in `style` is not hidden on Android, which draws `transparent` text in black.
  */
 export function Ticker({
   accessible = true,

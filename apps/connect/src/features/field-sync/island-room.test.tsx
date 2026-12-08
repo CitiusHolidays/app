@@ -1,9 +1,11 @@
+import { EASE_SLIDE, motion } from '@citius/ui';
 import { act, renderHook, screen } from '@testing-library/react-native';
 import { Dimensions, Platform, StyleSheet } from 'react-native';
+import { withTiming } from 'react-native-reanimated';
 
 import { renderWithTheme } from '@/test/render';
 
-import { compactRoom, islandIn } from './island-motion';
+import { compactRoom, islandIn, ROOM_TIMING } from './island-motion';
 import { IslandRoom, useIslandRoom } from './status-layer';
 
 // The status layer reads the session, the outbox, the sync queue and the trip; none matter here.
@@ -125,5 +127,43 @@ describe.each(['android', 'ios'] as const)('a kept island room on %s', (os) => {
     } finally {
       await textSize(window.fontScale);
     }
+  });
+});
+
+/** Where a cubic-bezier curve (CSS control points) stands at `x` of its time, 0 to 1. */
+function curveAt([x1, y1, x2, y2]: readonly [number, number, number, number], x: number) {
+  const along = (t: number, a: number, b: number) => 3 * (1 - t) ** 2 * t * a + 3 * (1 - t) * t * t * b + t ** 3;
+  let low = 0;
+  let high = 1;
+  for (let step = 0; step < 50; step += 1) {
+    const mid = (low + high) / 2;
+    if (along(mid, x1, x2) < x) low = mid;
+    else high = mid;
+  }
+  return along((low + high) / 2, y1, y2);
+}
+
+/** How far a slide of `distance` moves in each 60 Hz frame of `duration` ms on `curve`. */
+function frameSteps(curve: readonly [number, number, number, number], duration: number, distance: number) {
+  const frames = Math.ceil(duration / (1000 / 60));
+  const at = Array.from({ length: frames + 1 }, (_, frame) => distance * curveAt(curve, Math.min(1, (frame * 1000) / 60 / duration)));
+  return at.slice(1).map((place, frame) => place - at[frame]!);
+}
+
+describe('the island room slide', () => {
+  it('moves the content no further in any frame than twice its mean, so the room never lands in one step', async () => {
+    const room = compactRoom(1);
+    const { result } = await renderHook(() => useIslandRoom());
+    jest.mocked(withTiming).mockClear();
+    await act(async () => result.current.place(room));
+    expect(withTiming).toHaveBeenLastCalledWith(0, ROOM_TIMING);
+    expect(ROOM_TIMING).toEqual({ duration: motion.morph, easing: EASE_SLIDE });
+
+    // The whole room (49 pt) over the morph's 280 ms: about 2.9 pt a frame on average at 60 Hz. The
+    // morph's own curve put about 11 pt (30 px on a Pixel, twice that at 30 fps) into one frame mid-
+    // slide, between frames a third of that: it read as a jump.
+    const mean = room / Math.ceil(motion.morph / (1000 / 60));
+    expect(Math.max(...frameSteps(motion.easeSlide, motion.morph, room))).toBeLessThan(2 * mean);
+    expect(Math.max(...frameSteps(motion.easeInOut, motion.morph, room))).toBeGreaterThan(3 * mean);
   });
 });

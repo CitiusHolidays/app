@@ -2,6 +2,7 @@ import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
 import { renderWithTheme, withTheme } from '@/test/render';
+import { unseenBy } from '@/test/unseen';
 
 import { CountBlock } from './count-block';
 import type { BusTally } from './roster-groups';
@@ -37,7 +38,7 @@ const style = (node: { props: { style?: unknown } }) => StyleSheet.flatten(node.
  * its figures by their first glyph (the layout reaches the ticker that holds them).
  */
 async function lay(text: string, layout: { height: number; y: number }) {
-  const node = screen.getAllByText(text, hidden).find((each) => style(each).color === 'transparent');
+  const node = screen.getAllByText(text, hidden).find((each) => unseenBy(each));
   if (!node) throw new Error(`no held "${text}"`);
   // Layout does not bubble: fire it on the view that listens (the words, or the ticker round a glyph).
   let target: typeof node | null = node;
@@ -53,7 +54,7 @@ function glyphsIn(testID: string) {
     .map((node) => ({ char: textOf(node), style: style(node) }));
 }
 
-/** A text's look without its colour: the held copy is clear, the drawn one inked. */
+/** A text's look without its colour, which plays no part in the room it takes. */
 const shape = ({ color: _, ...rest }: Record<string, unknown>) => rest;
 
 const answerStyle = () => StyleSheet.flatten(screen.getByTestId('count-answer').props.style);
@@ -64,7 +65,7 @@ function metaLines() {
   const shown = screen.queryAllByTestId('count-meta', hidden);
   // Drawn over the room, so it takes none of its own.
   for (const line of shown) expect(style(line).position).toBe('absolute');
-  return { room: textOf(room), roomColor: style(room).color, shown: shown.map(textOf) };
+  return { room: textOf(room), roomUnseen: unseenBy(room) !== null, shown: shown.map(textOf) };
 }
 
 /**
@@ -99,7 +100,7 @@ describe('the count block', () => {
     // The room is the same before and after, unseen, and the line drawn at its widest (every bus
     // full, at a time) takes it all.
     expect(first.room).toBe(next.room);
-    expect(first.roomColor).toBe('transparent');
+    expect(first.roomUnseen).toBe(true);
     expect(`B01 160/160 · B02 140/140 · Updated 06:02`.replace(/\d/g, '0')).toBe(first.room.replace(/\d/g, '0'));
     // The line drawn over it never needs more room than it.
     for (const { room, shown } of [first, next]) {
@@ -153,10 +154,7 @@ describe('the count block', () => {
     // One text per glyph in both: tracking and kerning between glyphs apply to neither.
     expect(held.map((glyph) => glyph.char)).toEqual(['0', '0', '0', 'A', 'l', 'l']);
     expect(counted.map((glyph) => glyph.char)).toEqual(['2', '9', '9']);
-    for (const glyph of held) {
-      expect(glyph.style.color).toBe('transparent');
-      expect(shape(glyph.style)).toEqual(shape(counted[0]!.style));
-    }
+    for (const glyph of held) expect(shape(glyph.style)).toEqual(shape(counted[0]!.style));
     await act(async () => view.rerender(withTheme(headcount([{ here: 300, id: 'b1', label: 'B01', total: 300 }]))));
     expect(shape(glyphsIn('count-answer')[0]!.style)).toEqual(shape(held[3]!.style));
     expect(held[0]!.style.fontVariant).toEqual(['tabular-nums']);
@@ -177,6 +175,28 @@ describe('the count block', () => {
     // by glyph, "of 300 here", the bus line.
     expect(figures).toHaveLength(6 + 3 + 2 + 1 + 1 + 1);
     for (const each of figures) expect(each.fontVariant).toEqual(['tabular-nums']);
+  });
+
+  it.each([
+    ['at 0', [0, 0]],
+    ['part way', [10, 99]],
+    ['at All', [160, 140]],
+  ])('hides every held copy %s with its container at opacity 0, out of reach and unread, never with a clear text colour', async (_, [first, second]) => {
+    // Android takes a `transparent` text colour as no colour and draws the copy in black over the
+    // real count ("All" over "000 of 300 here"). Opacity on a view is drawn as set on both platforms.
+    await renderWithTheme(headcount(buses(first ?? 0, second ?? 0)));
+    const held = [screen.getByTestId('count-answer-room', hidden), screen.getByTestId('count-meta-room', hidden)];
+    for (const copy of held) {
+      const container = unseenBy(copy);
+      expect(container).not.toBeNull();
+      expect(container!.props).toMatchObject({ accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants', pointerEvents: 'none' });
+    }
+    // Nothing in the card relies on its colour to stay unseen, held or drawn.
+    const texts = screen.getAllByText(/[\s\S]*/, hidden);
+    expect(texts.length).toBeGreaterThan(0);
+    for (const text of texts) expect(style(text).color).not.toBe('transparent');
+    // What is drawn is not inside the held room.
+    for (const drawn of [screen.getByTestId('count-answer'), ...screen.queryAllByTestId('count-meta')]) expect(unseenBy(drawn)).toBeNull();
   });
 
   it('puts the words under the number when the widest answer would, and beside it when it would not', async () => {
