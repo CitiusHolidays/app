@@ -15,7 +15,7 @@ jest.mock('expo-image', () => {
   return { Image: (props: object) => <View {...props} /> };
 });
 jest.mock('expo-router', () => ({
-  router: { back: jest.fn(), push: jest.fn() },
+  router: { back: jest.fn(), canGoBack: () => true, push: jest.fn(), replace: jest.fn() },
   Stack: { Screen: () => null },
   useFocusEffect: jest.fn(),
   useLocalSearchParams: () => ({ id: 'seed-kashmir' }),
@@ -113,6 +113,18 @@ describe('the trip screen', () => {
     expect(scroll).toBeDefined();
     expect(scroll?.gesture).not.toBe(mockPan.gesture);
     expect(mockPan.config.block).toBe(scroll?.gesture);
+  });
+
+  it("leaves on VoiceOver's escape scrub, since the edge swipe is off here", async () => {
+    const { router } = jest.requireMock<{ router: { back: jest.Mock } }>('expo-router');
+    router.back.mockClear();
+    await show();
+    // The escape scrub goes from what VoiceOver is on up through what holds it: from a tray button up.
+    let at = screen.getByRole('button', { name: 'Call' }).parent;
+    while (at && typeof at.props.onAccessibilityEscape !== 'function') at = at.parent;
+    expect(at).not.toBeNull();
+    at?.props.onAccessibilityEscape();
+    expect(router.back).toHaveBeenCalledTimes(1);
   });
 
   it('listens for the way back on iOS, to fly the card home', async () => {

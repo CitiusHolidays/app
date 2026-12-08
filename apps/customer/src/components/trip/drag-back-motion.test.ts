@@ -88,6 +88,21 @@ describe('the drag-back gesture', () => {
     expect(ticks([[90, 140], [80, -60], [95, 200]])).toBe(1);
   });
 
+  it('re-arms after a pull that crossed early on its speed, once the page comes back', () => {
+    // Crossed at 14 on a brisk start, brought all the way back to the top, then dragged past the line.
+    expect(ticks([[14, 300], [0, 0], [LET_GO + 10, 0]])).toBe(2);
+    // Crossed at 45, dragged on past the line, brought back well above it, then across again.
+    expect(ticks([[45, 200], [170, 0], [80, -100], [150, 0]])).toBe(2);
+  });
+
+  it('counts a drag brought back to the start after an early crossing as short again', () => {
+    const samples: [number, number][] = [[14, 300], [0, 0], [LET_GO - 15, 0]];
+    let crossing = SHORT;
+    for (const [drag, velocity] of samples) crossing = crossLine(crossing, drag, velocity);
+    // Letting go here, 15 pt short of the line, must not send the trip home.
+    expect(crossing.past).toBe(false);
+  });
+
   it("takes the pull on Android before the page's ScrollView does (8 dp system slop)", () => {
     expect(slopFor('android')).toBeLessThan(8);
     expect(slopFor('ios')).toBe(12);

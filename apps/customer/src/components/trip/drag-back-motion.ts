@@ -92,7 +92,7 @@ export function pastLine(wasPast: boolean, drag: number, velocityY: number) {
 
 /**
  * Where the drag stands against the line, for the haptic that marks crossing it: `past`, and the
- * drag at the moment it crossed (`at`).
+ * furthest the drag has gone since it crossed, up to the line (`at`).
  */
 export interface Crossing {
   at: number;
@@ -105,15 +105,19 @@ export const SHORT: Crossing = { at: 0, past: false };
 /**
  * The crossing after a pan update (G3: one `selection` per crossing, re-armed when it crosses
  * back). It crosses when letting go would send the trip home (`pastLine`), and crosses back only
- * once the page itself has come `REARM_BY` back up from where it crossed (and from the line) with
- * the release short again. The finger's speed, which carries a flick past the line, comes in
+ * once the page itself has come `REARM_BY` back up from the furthest it went since crossing (capped
+ * at the line), or all the way back to the start, with the release short again. Measuring from the
+ * furthest point, not the crossing, keeps a flick that crossed early on its speed (at 14 pt, say)
+ * from never re-arming. The finger's speed, which carries a flick past the line, comes in
  * noisy: a pause, or one slow sample in a flick, drops the projection for a frame, and re-arming on
  * the projection alone ticked again as it came back (Android: 4 ticks for 2 crossings, 2 for one
  * flick). The page's own position does not jump about like that.
  */
 export function crossLine(was: Crossing, drag: number, velocityY: number): Crossing {
   'worklet';
-  if (!was.past) return pastLine(false, drag, velocityY) ? { at: drag, past: true } : was;
-  const back = drag < Math.min(was.at, LET_GO) - REARM_BY && !pastLine(true, drag, velocityY);
-  return back ? SHORT : was;
+  if (!was.past) return pastLine(false, drag, velocityY) ? { at: Math.min(drag, LET_GO), past: true } : was;
+  const furthest = Math.max(was.at, Math.min(drag, LET_GO));
+  const back = (drag <= 0 || drag < furthest - REARM_BY) && !pastLine(true, drag, velocityY);
+  if (back) return SHORT;
+  return furthest === was.at ? was : { at: furthest, past: true };
 }

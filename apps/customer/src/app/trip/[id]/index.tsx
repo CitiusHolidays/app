@@ -10,6 +10,7 @@ import { releaseFlight, type Rect, useFlight } from '@/components/journeys/fligh
 import { StatusBarBackdrop } from '@/components/journeys/top-backdrop';
 import { revealsOnLanding } from '@/components/journeys/grown-trip';
 import { RoundBackButton } from '@/components/round-button';
+import { closeScreen } from '@/lib/navigation';
 import { TripHeroSkeleton, TripSheetSkeleton } from '@/components/skeletons';
 import { statusBarStyleOver, statusVeilRange, veilIn } from '@/components/status-veil';
 import { ActionTray } from '@/components/trip/actions';
@@ -116,7 +117,8 @@ export default function TripScreen() {
       revealOnLanding={heldPixelWidth !== undefined && flight?.phase === 'open' && revealsOnLanding(Platform.OS)}
       scrollY={scrollY}
     >
-      <View style={{ backgroundColor: theme.color.ground, flex: 1 }}>
+      {/* The edge swipe is off here (drag-back is the way out), so VoiceOver's escape scrub leaves too. */}
+      <View onAccessibilityEscape={closeScreen} style={{ backgroundColor: theme.color.ground, flex: 1 }}>
         {/* On iOS its scrolling waits for the drag-back to decide (B2). */}
         <DragBackScroll>
           <Animated.ScrollView
