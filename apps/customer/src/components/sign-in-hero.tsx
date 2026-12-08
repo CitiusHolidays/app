@@ -3,9 +3,11 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useLaunchPainted, useLaunchShown } from '@/components/launch-curtain';
+import { useLaunchEntrance } from '@/components/launch-entrance';
 import { useI18n } from '@/i18n/i18n';
 import { type Artwork, HALLSTATT, SHEET_OVERLAP, SIGN_IN_ARTWORK } from '@/features/auth/sign-in-artwork';
 
@@ -13,15 +15,9 @@ import { type Artwork, HALLSTATT, SHEET_OVERLAP, SIGN_IN_ARTWORK } from '@/featu
 const artwork: Artwork = SIGN_IN_ARTWORK[Math.floor(Math.random() * SIGN_IN_ARTWORK.length)] ?? HALLSTATT;
 const planes = require('../../assets/images/splash-icon.png');
 
-/** The photograph's slow settle: it starts this much larger and eases to rest once. */
+/** The photograph's slow settle: it starts this much larger and eases to rest once (decoration). */
 const DRIFT_SCALE = 1.06;
 const DRIFT_MS = 9000;
-/**
- * The title leads the screen in: 12pt up over 250 ms from the first frame, with the sheet just
- * behind it (CH3). Reduced motion: a 150 ms fade, no rise.
- */
-const TITLE_IN = FadeInDown.duration(motion.fast).easing(EASE_OUT).withInitialValues({ transform: [{ translateY: motion.distance.medium }] });
-const TITLE_IN_REDUCED = FadeIn.duration(motion.quick).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
 
 /**
  * The sign-in's header, after the website's sign-in and the owner's "Places" reference: a
@@ -34,18 +30,24 @@ export function SignInHero({ intro }: { intro: string }) {
   const { height } = useWindowDimensions();
   const { t } = useI18n();
   const reduced = useReducedMotion();
+  const shown = useLaunchShown();
+  const painted = useLaunchPainted();
+  // CH3, from the moment the launch screen leaves (the photograph is already drawn under it, F14):
+  // the drift starts, and the title leads in, 12 pt over 250 ms; the sheet follows 40 ms behind.
+  // Reduced motion: no drift, and the title fades in over 150 ms.
   const drift = useSharedValue(reduced ? 1 : DRIFT_SCALE);
   useEffect(() => {
-    if (reduced) return;
+    if (reduced || !shown) return;
     drift.set(withTiming(1, { duration: DRIFT_MS, easing: EASE_OUT }));
-  }, [drift, reduced]);
+  }, [drift, reduced, shown]);
   const driftStyle = useAnimatedStyle(() => ({ transform: [{ scale: drift.get() }] }));
+  const titleStyle = useLaunchEntrance(0, motion.distance.medium);
   const heroHeight = Math.min(Math.max(height * 0.56, 400), 600);
 
   return (
     <View style={{ backgroundColor: theme.color.photoBase, height: heroHeight, overflow: 'hidden' }}>
       <Animated.View importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, driftStyle]}>
-        <Image accessible={false} contentFit="cover" priority="high" source={artwork.source} style={StyleSheet.absoluteFill} />
+        <Image accessible={false} contentFit="cover" onDisplay={painted} priority="high" source={artwork.source} style={StyleSheet.absoluteFill} />
       </Animated.View>
       <LinearGradient
         colors={[theme.color.scrimTop, theme.color.scrimClear, theme.color.scrimSoft, theme.color.scrimFoot]}
@@ -63,7 +65,7 @@ export function SignInHero({ intro }: { intro: string }) {
         }}
       >
         <Image accessible={false} contentFit="contain" source={planes} style={{ height: 64, marginLeft: -18, width: 100 }} />
-        <Animated.View entering={reduced ? TITLE_IN_REDUCED : TITLE_IN} style={{ gap: space.sm }}>
+        <Animated.View style={[styles.title, titleStyle]}>
           <Text tone="onDarkMuted" variant="mono">
             {t('signIn.kicker')}
           </Text>
@@ -82,3 +84,5 @@ export function SignInHero({ intro }: { intro: string }) {
     </View>
   );
 }
+
+const styles = StyleSheet.create({ title: { gap: space.sm } });

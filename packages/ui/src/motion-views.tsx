@@ -2,11 +2,21 @@ import type { ReactNode } from "react";
 import type { StyleProp, ViewStyle } from "react-native";
 import Animated from "react-native-reanimated";
 
-import { ARRIVE, usePop, useRiseIn } from "./entrances";
+import { ARRIVE, usePop, useRiseIn, useSurfaceIn } from "./entrances";
 
 /** One line of a short group arriving together; `index` places it in the stagger (past the fifth, it is simply there). */
 export function Rise({ children, delay, index = 0, style }: { children: ReactNode; delay?: number; index?: number; style?: StyleProp<ViewStyle> }) {
   const entering = useRiseIn(index, delay);
+  return (
+    <Animated.View entering={entering} style={style}>
+      {children}
+    </Animated.View>
+  );
+}
+
+/** A surface arriving whole, settling from 96%; `index` places it among others arriving with it. */
+export function SurfaceIn({ children, index = 0, style }: { children: ReactNode; index?: number; style?: StyleProp<ViewStyle> }) {
+  const entering = useSurfaceIn(index);
   return (
     <Animated.View entering={entering} style={style}>
       {children}

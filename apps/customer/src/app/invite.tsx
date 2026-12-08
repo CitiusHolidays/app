@@ -1,16 +1,15 @@
 import { customerApi, PARENTAL_CONSENT_TEXT_VERSION } from '@citius/backend/customer';
-import { Banner, Button, haptic, Icon, MessageScreen, motion, PressableScale, QuietState, space, Surface, Text, TopTint, useAppTheme } from '@citius/ui';
+import { Banner, Button, haptic, Icon, MessageScreen, motion, PressableScale, QuietState, space, Surface, SurfaceIn, Text, TopTint, useAppTheme, useProblemIn } from '@citius/ui';
 import { useMutation, useQuery } from 'convex/react';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { DestinationCover } from '@/components/destination-cover';
-import { DESTINATION_TYPE } from '@/components/destination-type';
 import { AddedMoment } from '@/components/invite-added';
 import { StatusBarBackdrop, useScrollY } from '@/components/journeys/top-backdrop';
+import { TripPass } from '@/components/journeys/trip-pass';
 import { RoundBackButton } from '@/components/round-button';
 import { InviteSkeleton } from '@/components/skeletons';
 import { statusVeilRange, veilIn } from '@/components/status-veil';
@@ -34,27 +33,23 @@ function Checkbox({ checked, label, onToggle }: { checked: boolean; label: strin
       accessibilityRole="checkbox"
       accessibilityState={{ checked }}
       onPress={onToggle}
-      style={{ alignItems: 'flex-start', flexDirection: 'row', gap: space.md, minHeight: theme.minTarget, paddingVertical: space.sm }}
+      style={[styles.check, { minHeight: theme.minTarget }]}
     >
       {/* The box fills (150ms) with the tick in it; unticking just clears (transitions.dev check). */}
       <Animated.View
-        style={{
-          alignItems: 'center',
-          backgroundColor: checked ? theme.color.primary : theme.color.surface,
-          borderColor: checked ? theme.color.primary : theme.color.controlBorder,
-          borderRadius: 8,
-          borderWidth: 2,
-          height: 26,
-          justifyContent: 'center',
-          marginTop: 1,
-          transitionDuration: motion.quick,
-          transitionProperty: ['backgroundColor', 'borderColor'],
-          width: 26,
-        }}
+        style={[
+          styles.box,
+          {
+            backgroundColor: checked ? theme.color.primary : theme.color.surface,
+            borderColor: checked ? theme.color.primary : theme.color.controlBorder,
+            transitionDuration: motion.quick,
+            transitionProperty: ['backgroundColor', 'borderColor'],
+          },
+        ]}
       >
         {checked ? <Icon color={theme.color.onPrimary} ios="checkmark" md="check" size={15} /> : null}
       </Animated.View>
-      <Text style={{ flex: 1 }}>{label}</Text>
+      <Text style={styles.fill}>{label}</Text>
     </PressableScale>
   );
 }
@@ -89,31 +84,8 @@ function CloseCorner() {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   return (
-    <View style={{ left: theme.frame, position: 'absolute', top: insets.top + space.sm, zIndex: 1 }}>
+    <View style={[styles.corner, { left: theme.frame, top: insets.top + space.sm }]}>
       <RoundBackButton close onPaper />
-    </View>
-  );
-}
-
-/** The trip's cover photo with its destination and dates, or a note that the trip opens later. */
-function InviteCover({ trip }: { trip: ValidInvite['trip'] }) {
-  const theme = useAppTheme();
-  const { dayRange, t } = useI18n();
-  return (
-    <View style={{ backgroundColor: theme.color.photoBase, borderRadius: theme.radius.hero, height: 300, overflow: 'hidden' }}>
-      <DestinationCover photo={trip?.cover ?? null} priority="high" />
-      <View style={{ flex: 1, gap: space.sm, justifyContent: 'flex-end', padding: space.xl }}>
-        {trip ? (
-          <>
-            <Text style={DESTINATION_TYPE.invite} tone="onDark" variant="display">
-              {trip.destination}
-            </Text>
-            <Text style={{ color: theme.color.onPhotoMuted }}>{dayRange(trip.travelStartDate, trip.travelEndDate) ?? ''}</Text>
-          </>
-        ) : (
-          <Text tone="onDark">{t('invite.tripHidden')}</Text>
-        )}
-      </View>
     </View>
   );
 }
@@ -130,7 +102,7 @@ function GuardianConsent({
 }) {
   const { t } = useI18n();
   return (
-    <Surface style={{ gap: space.sm }}>
+    <Surface style={styles.consent}>
       <Text accessibilityRole="header" variant="section">
         {t('invite.minorsTitle')}
       </Text>
@@ -187,6 +159,10 @@ function InviteForAccount({ token }: { token: string }) {
   const [consents, setConsents] = useState<Set<string>>(() => new Set());
   const [accept, setAccept] = useState<AcceptState>(READY);
   const { onScroll, scrollY } = useScrollY();
+  const problemIn = useProblemIn();
+  // The page starts under the round Close button, loading or not. The ground behind it is the
+  // stack's own (app-shell).
+  const pagePadding = { padding: theme.frame, paddingBottom: insets.bottom + space.xxl, paddingTop: insets.top + BELOW_CLOSE };
 
   useEffect(() => {
     // The invite is in hand now; a later sign-in should not reopen it.
@@ -199,7 +175,7 @@ function InviteForAccount({ token }: { token: string }) {
   }
   if (view.kind === 'loading') {
     return (
-      <View style={{ backgroundColor: theme.color.ground, flex: 1, padding: theme.frame, paddingTop: insets.top + BELOW_CLOSE }}>
+      <View style={[styles.fill, pagePadding]}>
         <TopTint />
         {offline ? <QuietState text={t('invite.offline')} /> : <InviteSkeleton label={t('common.loading')} />}
         <CloseCorner />
@@ -233,21 +209,24 @@ function InviteForAccount({ token }: { token: string }) {
   };
 
   return (
-    <View style={{ backgroundColor: theme.color.ground, flex: 1 }}>
+    <View style={styles.fill}>
       <TopTint />
       <Animated.ScrollView
-        contentContainerStyle={{ gap: space.xl, padding: theme.frame, paddingBottom: insets.bottom + space.xxl, paddingTop: insets.top + BELOW_CLOSE }}
+        contentContainerStyle={[styles.page, pagePadding]}
         onScroll={onScroll}
         scrollEventThrottle={16}
       >
-        <View accessible accessibilityRole="header" style={{ gap: space.sm }}>
+        <View accessible accessibilityRole="header" style={styles.header}>
           <Text tone="muted" variant="mono">
             {t('invite.kicker')}
           </Text>
           <Text variant="display">{t('invite.greeting', { name: invite.firstName })}</Text>
         </View>
-        <InviteCover trip={invite.trip} />
-        <Text>{t('invite.body')}</Text>
+        {/* The pass leads the screen in (CH12: settling from 96% over 250 ms); the consent and
+            the buttons are there from the first frame. */}
+        <SurfaceIn>
+          <TripPass trip={invite.trip} />
+        </SurfaceIn>
         {invite.minors.length > 0 ? (
           <GuardianConsent
             consents={consents}
@@ -263,11 +242,13 @@ function InviteForAccount({ token }: { token: string }) {
           />
         ) : null}
         {problem ? (
-          <Banner tone="danger">
-            <Text accessibilityLiveRegion="polite" variant="secondary">
-              {t(problem)}
-            </Text>
-          </Banner>
+          <Animated.View entering={problemIn} key={problem}>
+            <Banner tone="danger">
+              <Text accessibilityLiveRegion="polite" variant="secondary">
+                {t(problem)}
+              </Text>
+            </Banner>
+          </Animated.View>
         ) : null}
         <AcceptingAs email={profile === undefined ? undefined : (profile?.email ?? null)} offline={offline} />
         <Button busy={view.accepting} disabled={!profile?.email} label={t('invite.accept')} onPress={() => void acceptInvite()} />
@@ -320,3 +301,21 @@ export default function Invite() {
     />
   );
 }
+
+const styles = StyleSheet.create({
+  box: {
+    alignItems: 'center',
+    borderRadius: 8,
+    borderWidth: 2,
+    height: 26,
+    justifyContent: 'center',
+    marginTop: 1,
+    width: 26,
+  },
+  check: { alignItems: 'flex-start', flexDirection: 'row', gap: space.md, paddingVertical: space.sm },
+  consent: { gap: space.sm },
+  corner: { position: 'absolute', zIndex: 1 },
+  fill: { flex: 1 },
+  header: { gap: space.sm },
+  page: { gap: space.xl },
+});

@@ -12,3 +12,6 @@ export function cardSizes(column: number, screenHeight: number) {
     rail: 320,
   };
 }
+
+/** The height of the invite's trip pass photo window, and of its loading placeholder. */
+export const TRIP_PASS_WINDOW = 240;

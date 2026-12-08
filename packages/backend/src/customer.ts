@@ -69,6 +69,11 @@ export type InvitePreview =
       trip: {
         cover: DestinationPhoto | null;
         destination: string;
+        /**
+         * The invited traveller's Travel Batch code. Optional: the website's `previewInvite` does
+         * not send it yet, and the invite pass leaves the chip out until it does.
+         */
+        groupCode?: string | null;
         travelEndDate: string | null;
         travelStartDate: string | null;
       } | null;

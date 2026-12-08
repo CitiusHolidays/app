@@ -25,3 +25,18 @@ export function journeyRails(rows: readonly JourneyRow[]): Rail[] {
   }
   return rails.filter((rail) => rail.trips.length > 0);
 }
+
+/**
+ * Where each rail's first card sits among Journeys' cards, counting from the top: the lead cover
+ * (when there is one) is 0, then every card of every rail in order. The first-load experiment
+ * (CH7) animates the first few by this place.
+ */
+export function railOrdinals(rails: readonly Rail[], hasLead: boolean): ReadonlyMap<string, number> {
+  const ordinals = new Map<string, number>();
+  let next = hasLead ? 1 : 0;
+  for (const rail of rails) {
+    ordinals.set(rail.key, next);
+    next += rail.trips.length;
+  }
+  return ordinals;
+}

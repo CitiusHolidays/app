@@ -17,6 +17,7 @@ import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DESTINATION_TYPE } from '@/components/destination-type';
+import { TRIP_PASS_WINDOW } from '@/components/journeys/sizes';
 
 /**
  * The customer app's loading states, each drawn as the screen it stands in for from the shared
@@ -203,20 +204,19 @@ export function InviteSkeleton({ label }: { label: string }) {
           <Line variant="mono" width={90} />
           <Line variant="display" width="60%" />
         </View>
-        <View
-          style={{
-            backgroundColor: theme.color.dark,
-            borderRadius: theme.radius.hero,
-            gap: space.sm,
-            height: 300,
-            justifyContent: 'flex-end',
-            padding: space.xl,
-          }}
-        >
-          <Line dark style={DESTINATION_TYPE.invite} variant="display" width="45%" />
-          <Line dark width="60%" />
+        {/* The trip pass: its paper, the photo window with the destination, the chips and the rule. */}
+        <View style={[styles.pass, { borderColor: theme.color.border, borderRadius: theme.radius.hero }]}>
+          <View style={[styles.passSlot, { borderColor: theme.color.border }]} />
+          <View style={[styles.passWindow, { backgroundColor: theme.color.dark, borderRadius: theme.radius.inset }]}>
+            <Line dark style={DESTINATION_TYPE.invite} variant="display" width="45%" />
+          </View>
+          <Line variant="mono" width={90} />
+          <View style={styles.passChips}>
+            <Pill paddingVertical={5} width={170} />
+            <Pill paddingVertical={5} width={90} />
+          </View>
+          <Paragraph last="85%" />
         </View>
-        <Paragraph last="85%" />
       </View>
     </Pulse>
   );
@@ -234,3 +234,10 @@ export function DeletionStepSkeleton({ label }: { label: string }) {
     </Pulse>
   );
 }
+
+const styles = StyleSheet.create({
+  pass: { borderWidth: StyleSheet.hairlineWidth, gap: space.lg, padding: space.xl },
+  passSlot: { alignSelf: 'center', borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, height: 14, marginTop: -space.sm, width: 64 },
+  passChips: { flexDirection: 'row', gap: space.sm },
+  passWindow: { height: TRIP_PASS_WINDOW, justifyContent: 'flex-end', padding: space.lg },
+});

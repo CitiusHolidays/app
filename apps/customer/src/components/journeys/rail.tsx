@@ -18,11 +18,14 @@ import { cardSizes } from './sizes';
  * past-trips rail mounts only the cards near the screen.
  */
 export function JourneyRail({
+  firstOrdinal,
   now,
   onOpen,
   onPressIn,
   rail,
 }: {
+  /** The place of the rail's first card among Journeys' cards (the lead cover is 0). */
+  firstOrdinal: number;
   now: number;
   onOpen: (open: CardOpen) => void;
   onPressIn: (trip: TripSummary) => void;
@@ -43,7 +46,7 @@ export function JourneyRail({
       </View>
       {single ? (
         <View style={{ paddingHorizontal: theme.frame }}>
-          <PhotoCard height={cardHeight} now={now} onOpen={onOpen} onPressIn={onPressIn} trip={rail.trips[0]!} width={cardWidth} />
+          <PhotoCard height={cardHeight} now={now} onOpen={onOpen} onPressIn={onPressIn} ordinal={firstOrdinal} trip={rail.trips[0]!} width={cardWidth} />
         </View>
       ) : (
         <FlashList
@@ -54,8 +57,8 @@ export function JourneyRail({
           disableIntervalMomentum
           horizontal
           keyExtractor={(trip) => trip.tripId}
-          renderItem={({ item }) => (
-            <PhotoCard height={cardHeight} now={now} onOpen={onOpen} onPressIn={onPressIn} trip={item} width={cardWidth} />
+          renderItem={({ index, item }) => (
+            <PhotoCard height={cardHeight} now={now} onOpen={onOpen} onPressIn={onPressIn} ordinal={firstOrdinal + index} trip={item} width={cardWidth} />
           )}
           showsHorizontalScrollIndicator={false}
           snapToAlignment="start"

@@ -1,4 +1,5 @@
 import { Icon, PressableScale, space, Text, useAppTheme } from '@citius/ui';
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useI18n } from '@/i18n/i18n';
@@ -23,47 +24,74 @@ function Seal() {
   );
 }
 
-function PaperPass({ kind }: { kind: PassKind }) {
+/**
+ * The pass's paper: the card fill with a hairline at the hero radius, and the lanyard slot cut
+ * through its top (it shows the ground behind it). Shared by the Journeys pass and the invite's
+ * trip pass, so both read as the same object.
+ */
+export function PassPaper({ children }: { children: ReactNode }) {
   const theme = useAppTheme();
-  const { t } = useI18n();
   const edge = theme.color.border;
   return (
     <View style={[styles.pass, { backgroundColor: theme.color.card, borderColor: edge, borderRadius: theme.radius.hero }]}>
       <View style={styles.body}>
-        {/* The lanyard slot is cut through the pass: it shows the ground behind it. */}
         <View style={[styles.slot, { backgroundColor: theme.color.ground, borderColor: edge }]} />
-        <View style={styles.head}>
-          <View style={[styles.mark, { backgroundColor: theme.color.accentSoft }]}>
-            <Icon color={theme.color.accent} ios="suitcase.rolling" md="luggage" size={18} />
-          </View>
-          <Seal />
-        </View>
-        <View style={{ gap: space.md }}>
-          <Text tone="accent" variant="mono">
-            {t('pass.kicker')}
-          </Text>
-          <Text variant="title">{t(kind === 'waiting' ? 'pass.waitingTitle' : 'pass.entryTitle')}</Text>
-          <View style={styles.chips}>
-            {[t('pass.link'), kind === 'waiting' ? t('pass.ready') : t('pass.seal')].map((label) => (
-              <View key={label} style={[styles.chip, { borderColor: edge, borderRadius: theme.radius.chip }]}>
-                <Text tone="accent" variant="mono">
-                  {label}
-                </Text>
-              </View>
-            ))}
-          </View>
-        </View>
-        <View style={[styles.rule, { borderColor: edge }]} />
-        <Text tone="muted" variant="secondary">
-          {t(kind === 'waiting' ? 'pass.waitingMeta' : 'pass.entryMeta')}
-        </Text>
-        <View style={[styles.action, { backgroundColor: theme.color.primary, borderRadius: theme.radius.chip, minHeight: theme.minTarget }]}>
-          <Text tone="onPrimary" variant="bodyStrong">
-            {t(kind === 'waiting' ? 'pass.waitingAction' : 'journeys.haveLink')}
-          </Text>
-        </View>
+        {children}
       </View>
     </View>
+  );
+}
+
+/** The pass's facts: mono words in outlined chips, in its blue ink. */
+export function PassChips({ labels }: { labels: readonly string[] }) {
+  const theme = useAppTheme();
+  return (
+    <View style={styles.chips}>
+      {labels.map((label) => (
+        <View key={label} style={[styles.chip, { borderColor: theme.color.border, borderRadius: theme.radius.chip }]}>
+          <Text tone="accent" variant="mono">
+            {label}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** The dotted rule across the pass, above its small print. */
+export function PassRule() {
+  const theme = useAppTheme();
+  return <View style={[styles.rule, { borderColor: theme.color.border }]} />;
+}
+
+function PaperPass({ kind }: { kind: PassKind }) {
+  const theme = useAppTheme();
+  const { t } = useI18n();
+  return (
+    <PassPaper>
+      <View style={styles.head}>
+        <View style={[styles.mark, { backgroundColor: theme.color.accentSoft }]}>
+          <Icon color={theme.color.accent} ios="suitcase.rolling" md="luggage" size={18} />
+        </View>
+        <Seal />
+      </View>
+      <View style={styles.lines}>
+        <Text tone="accent" variant="mono">
+          {t('pass.kicker')}
+        </Text>
+        <Text variant="title">{t(kind === 'waiting' ? 'pass.waitingTitle' : 'pass.entryTitle')}</Text>
+        <PassChips labels={[t('pass.link'), kind === 'waiting' ? t('pass.ready') : t('pass.seal')]} />
+      </View>
+      <PassRule />
+      <Text tone="muted" variant="secondary">
+        {t(kind === 'waiting' ? 'pass.waitingMeta' : 'pass.entryMeta')}
+      </Text>
+      <View style={[styles.action, { backgroundColor: theme.color.primary, borderRadius: theme.radius.chip, minHeight: theme.minTarget }]}>
+        <Text tone="onPrimary" variant="bodyStrong">
+          {t(kind === 'waiting' ? 'pass.waitingAction' : 'journeys.haveLink')}
+        </Text>
+      </View>
+    </PassPaper>
   );
 }
 
@@ -87,6 +115,7 @@ const styles = StyleSheet.create({
   chip: { borderWidth: 1, paddingHorizontal: 10, paddingVertical: 5 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   head: { alignItems: 'flex-start', flexDirection: 'row', justifyContent: 'space-between' },
+  lines: { gap: space.md },
   mark: { alignItems: 'center', borderRadius: 20, height: 40, justifyContent: 'center', width: 40 },
   pass: { borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   rule: { borderStyle: 'dotted', borderTopWidth: 1.5 },
