@@ -26,8 +26,9 @@ const DEFAULT = /[^=!<>]=(?![=>])/;
 function workletDefaults(source: string) {
   return WORKLETS.flatMap((pattern) =>
     [...source.matchAll(pattern)]
-      .filter((match) => DEFAULT.test(` ${match[1]}`))
-      .map((match) => `${source.slice(0, match.index).split('\n').length}: (${match[1].replace(/\s+/g, ' ').trim()})`),
+      .map((match) => ({ at: source.slice(0, match.index).split('\n').length, params: match[1] ?? '' }))
+      .filter(({ params }) => DEFAULT.test(` ${params}`))
+      .map(({ at, params }) => `${at}: (${params.replace(/\s+/g, ' ').trim()})`),
   );
 }
 
