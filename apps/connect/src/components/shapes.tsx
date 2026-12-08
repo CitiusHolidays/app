@@ -1,4 +1,4 @@
-import { Icon, motion, useAppTheme } from '@citius/ui';
+import { CSS_EASE_OUT, Icon, motion, useAppTheme } from '@citius/ui';
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
@@ -9,22 +9,26 @@ import type { Meter as MeterValue } from '@/features/headcount/roster-groups';
  * not yet, and a three-segment meter (pick 22) for a group.
  */
 
-/** The marked and not-marked fade: quick, on the UI thread, and nothing moves. */
-const SHAPE_FADE = { transitionDuration: motion.shipped.markFade, transitionProperty: 'opacity', transitionTimingFunction: 'ease-out' } as const;
+/** The marked and not-marked fade, where marking is occasional: quick, on the UI thread, nothing moves. */
+const SHAPE_FADE = { transitionDuration: motion.colorChange, transitionProperty: 'opacity', transitionTimingFunction: CSS_EASE_OUT } as const;
 
 /**
  * Here or not marked yet: a filled check or a dashed ring of the same size. Both stay mounted and
- * cross-fade, so a tap changes two opacities on the UI thread and a recycled row does not replay.
+ * swap by opacity, so a recycled row does not replay anything. The swap is instant by default: the
+ * headcount marks a traveller 100+ times a tour day, and its feedback is the press and the tick
+ * buzz (R8). `animate` cross-fades it, for screens where a mark changes now and then (a trip's steps).
  */
-export function MarkShape({ here, size = 28 }: { here: boolean; size?: number }) {
+export function MarkShape({ animate = false, here, size = 28 }: { animate?: boolean; here: boolean; size?: number }) {
   const theme = useAppTheme();
   const round = { borderRadius: size / 2, height: size, width: size };
+  const fade = animate ? SHAPE_FADE : null;
   return (
     <View importantForAccessibility="no-hide-descendants" style={round}>
       <Animated.View
-        style={[styles.fill, round, { borderColor: theme.color.pending, borderStyle: 'dashed', borderWidth: 1.5, opacity: here ? 0 : 1, ...SHAPE_FADE }]}
+        style={[styles.fill, round, { borderColor: theme.color.pending, borderStyle: 'dashed', borderWidth: 1.5, opacity: here ? 0 : 1 }, fade]}
+        testID="mark-ring"
       />
-      <Animated.View style={[styles.fill, styles.center, round, { backgroundColor: theme.color.success, opacity: here ? 1 : 0, ...SHAPE_FADE }]}>
+      <Animated.View style={[styles.fill, styles.center, round, { backgroundColor: theme.color.success, opacity: here ? 1 : 0 }, fade]} testID="mark-check">
         <Icon color={theme.color.card} ios="checkmark" md="check" size={Math.round(size * 0.5)} />
       </Animated.View>
     </View>

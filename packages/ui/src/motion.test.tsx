@@ -1,5 +1,6 @@
 import { act, render, renderHook, screen } from '@testing-library/react-native';
 
+import { usePop } from './entrances';
 import { useShowAfter } from './show-after';
 import { DelayedSpinner } from './states';
 import { motion, staggerDelay } from './tokens';
@@ -66,5 +67,19 @@ describe('DelayedSpinner', () => {
     expect(screen.queryByTestId('delayed-spinner')).toBeNull();
     await act(() => jest.advanceTimersByTime(motion.showAfter));
     expect(screen.getByTestId('delayed-spinner')).toBeOnTheScreen();
+  });
+});
+
+describe('usePop', () => {
+  // The test's shared values hold their start, so the style is the pop's first frame.
+  it('pops from 85% without turning', async () => {
+    const { result } = await renderHook(() => usePop());
+    expect(result.current).toMatchObject({ opacity: 0, transform: [{ scale: motion.scale.popFrom }] });
+    expect(JSON.stringify(result.current)).not.toContain('rotate');
+  });
+
+  it('turns only when a caller asks, settling upright', async () => {
+    const { result } = await renderHook(() => usePop(0, motion.emphasis, -14));
+    expect(result.current).toMatchObject({ transform: [{ scale: motion.scale.popFrom }, { rotate: '-14deg' }] });
   });
 });

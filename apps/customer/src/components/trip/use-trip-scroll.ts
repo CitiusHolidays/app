@@ -51,15 +51,18 @@ export function useFlyHomeOnClose(hero: number, scrollY: SharedValue<number>, tr
     else flightMotion.shown.set(0);
   });
   const onClose = closeEventFor(Platform.OS);
-  useEffect(() => {
-    const onTransitionStart = (event: { data: { closing: boolean } }) => {
-      if (onClose === 'transitionStart' && event.data.closing) flyHome();
-    };
-    navigation.addListener('transitionStart', onTransitionStart);
-    return () => navigation.removeListener('transitionStart', onTransitionStart);
-  }, [navigation, onClose]);
+  // Android: the trip unmounting says it.
   useEffect(() => {
     if (onClose !== 'unmount') return;
     return () => flyHome();
   }, [onClose]);
+  // iOS: the pop starting says it.
+  useEffect(() => {
+    if (onClose === 'unmount') return;
+    const onTransition = (event: { data: { closing: boolean } }) => {
+      if (event.data.closing) flyHome();
+    };
+    navigation.addListener('transitionStart', onTransition);
+    return () => navigation.removeListener('transitionStart', onTransition);
+  }, [navigation, onClose]);
 }

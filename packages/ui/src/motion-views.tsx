@@ -14,9 +14,21 @@ export function Rise({ children, delay, index = 0, style }: { children: ReactNod
   );
 }
 
-/** A rare moment's mark (a success badge, an empty state's icon) popping into place once. */
-export function Pop({ children, delay, duration, style }: { children: ReactNode; delay?: number; duration?: number; style?: StyleProp<ViewStyle> }) {
-  const pop = usePop(delay, duration);
+/** A rare moment's mark (a success badge, an empty state's icon) popping into place once; `rotate` opts in to a turn. */
+export function Pop({
+  children,
+  delay,
+  duration,
+  rotate,
+  style,
+}: {
+  children: ReactNode;
+  delay?: number;
+  duration?: number;
+  rotate?: number;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const pop = usePop(delay, duration, rotate);
   return <Animated.View style={[style, pop]}>{children}</Animated.View>;
 }
 

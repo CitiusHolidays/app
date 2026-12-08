@@ -107,10 +107,12 @@ export function useRiseIn(index: number, delay = 0) {
 
 /**
  * A rare, earned moment arriving (a success badge, an empty state's mark): it pops from 85% with a
- * slight overshoot and turns upright. The delay runs on the UI thread, so a busy JS thread as data
- * lands never slips it. Reduced motion: it fades in.
+ * slight overshoot. It does not turn: a turn on a circle shows nothing and on a tick reads as a
+ * wobble (R6). `rotate` (degrees it starts turned by, settling upright) is there for a mark whose
+ * shape makes the turn read; no caller needs it today. The delay runs on the UI thread, so a busy
+ * JS thread as data lands never slips it. Reduced motion: it fades in.
  */
-export function usePop(delay = 0, duration: number = motion.emphasis) {
+export function usePop(delay = 0, duration: number = motion.emphasis, rotate?: number) {
   const reduced = useReducedMotion();
   const progress = useSharedValue(0);
   useEffect(() => {
@@ -120,9 +122,10 @@ export function usePop(delay = 0, duration: number = motion.emphasis) {
     const p = progress.get();
     if (reduced) return { opacity: Math.min(1, p) };
     const from = motion.scale.popFrom;
+    const scale = from + (1 - from) * p;
     return {
       opacity: Math.min(1, p * 1.6),
-      transform: [{ scale: from + (1 - from) * p }, { rotate: `${(1 - p) * -14}deg` }],
+      transform: rotate ? [{ scale }, { rotate: `${(1 - p) * rotate}deg` }] : [{ scale }],
     };
   });
 }

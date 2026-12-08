@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useI18n } from '@/i18n/i18n';
@@ -16,7 +16,12 @@ const planes = require('../../assets/images/splash-icon.png');
 /** The photograph's slow settle: it starts this much larger and eases to rest once. */
 const DRIFT_SCALE = 1.06;
 const DRIFT_MS = 9000;
-const titleEntering = FadeInDown.duration(motion.shipped.signInTitle).delay(120).easing(EASE_OUT).withInitialValues({ transform: [{ translateY: 14 }] });
+/**
+ * The title leads the screen in: 12pt up over 250 ms from the first frame, with the sheet just
+ * behind it (CH3). Reduced motion: a 150 ms fade, no rise.
+ */
+const TITLE_IN = FadeInDown.duration(motion.fast).easing(EASE_OUT).withInitialValues({ transform: [{ translateY: motion.distance.medium }] });
+const TITLE_IN_REDUCED = FadeIn.duration(motion.quick).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
 
 /**
  * The sign-in's header, after the website's sign-in and the owner's "Places" reference: a
@@ -58,7 +63,7 @@ export function SignInHero({ intro }: { intro: string }) {
         }}
       >
         <Image accessible={false} contentFit="contain" source={planes} style={{ height: 64, marginLeft: -18, width: 100 }} />
-        <Animated.View entering={titleEntering} style={{ gap: space.sm }}>
+        <Animated.View entering={reduced ? TITLE_IN_REDUCED : TITLE_IN} style={{ gap: space.sm }}>
           <Text tone="onDarkMuted" variant="mono">
             {t('signIn.kicker')}
           </Text>

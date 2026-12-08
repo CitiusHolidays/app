@@ -1,4 +1,4 @@
-import { space, Surface, useAppTheme } from '@citius/ui';
+import { space, Surface, useAppTheme, useShowAfter } from '@citius/ui';
 import type { ReactNode } from 'react';
 import { type DimensionValue, StyleSheet, View } from 'react-native';
 
@@ -11,7 +11,9 @@ import type { TripView } from './trip-view';
 
 function Bar({ height, radius = 6, width = '100%' }: { height: number; radius?: number; width?: DimensionValue }) {
   const theme = useAppTheme();
-  return <View style={{ backgroundColor: theme.color.tickOff, borderRadius: radius, height, opacity: 0.6, width }} />;
+  // Holds its place but draws nothing for the first 300 ms, so a quick load never flashes it.
+  const shown = useShowAfter(true);
+  return <View style={{ backgroundColor: theme.color.tickOff, borderRadius: radius, height, opacity: shown ? 0.6 : 0, width }} />;
 }
 
 function Loading({ children, gap }: { children: ReactNode; gap?: number }) {

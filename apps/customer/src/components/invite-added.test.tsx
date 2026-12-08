@@ -25,7 +25,9 @@ jest.mock('@/i18n/i18n', () => {
 });
 jest.mock('@citius/ui', () => {
   const { View } = jest.requireActual('react-native');
-  return { ...jest.requireActual('@citius/ui'), Icon: () => null, Pop: View, Rise: View, TopTint: () => <View /> };
+  // Each entrance wrapper is marked, so a test can see what moves and what is there from frame 0.
+  const Rise = (props: object) => <View {...props} testID="rise" />;
+  return { ...jest.requireActual('@citius/ui'), Icon: () => null, Pop: View, Rise, TopTint: () => <View /> };
 });
 
 const { router } = jest.requireMock<{ router: { replace: jest.Mock } }>('expo-router');
@@ -47,6 +49,19 @@ describe('invite added moment', () => {
     expect(router.replace).not.toHaveBeenCalled();
     await act(async () => jest.advanceTimersByTime(1800));
     expect(router.replace).toHaveBeenCalledWith({ params: { id: 'trip-1' }, pathname: '/trip/[id]' });
+  });
+
+  it('has the button there to tap on the first frame: only the title and its line rise', async () => {
+    await shown(<AddedMoment destination="Bali" tripId="trip-1" />);
+    expect(screen.getAllByTestId('rise')).toHaveLength(2);
+    let node = screen.getByRole('button', { name: 'Open trip' }).parent;
+    while (node) {
+      expect(node.props.testID).not.toBe('rise');
+      node = node.parent;
+    }
+    await fireEvent.press(screen.getByRole('button', { name: 'Open trip' }));
+    expect(router.replace).toHaveBeenCalledWith({ params: { id: 'trip-1' }, pathname: '/trip/[id]' });
+    expect(screen.getByText('Documents')).toBeOnTheScreen();
   });
 
   it('does not promise a trip that is not open in the app yet: no ticks, Close goes to Journeys', async () => {

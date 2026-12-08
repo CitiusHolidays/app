@@ -1,10 +1,10 @@
 import { useClock } from '@citius/core/clock';
 import { usePerfMark } from '@citius/core/perf';
-import { Banner, Button, EASE_OUT, haptic, Icon, type IconNames, motion, PressableScale, space, Surface, Text, TextField, useAppTheme } from '@citius/ui';
+import { Banner, Button, EASE_OUT, haptic, Icon, type IconNames, motion, PressableScale, space, Surface, Text, TextField, useAppTheme, useRiseIn } from '@citius/ui';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, ScrollView, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown, FadeOut } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SignInHero } from '@/components/sign-in-hero';
@@ -21,8 +21,6 @@ import { useRevealEndOnKeyboard } from '@/lib/use-reveal-end-on-keyboard';
 
 const RESEND_AFTER_MS = 30_000;
 
-/** The sheet's content rises in once, just after the photograph's title. */
-const sheetEntering = FadeInDown.duration(motion.shipped.signInSheet).delay(200).easing(EASE_OUT).withInitialValues({ transform: [{ translateY: 12 }] });
 /** Between the form, "check your email" and a failed link: a quick crossfade, no movement. */
 const stateEntering = FadeIn.duration(motion.shipped.signInStateIn).easing(EASE_OUT);
 const stateExiting = FadeOut.duration(motion.shipped.signInStateOut);
@@ -286,6 +284,9 @@ export default function SignIn() {
   const openedSignedIn = useRef(false);
   const { props: reveal } = useRevealEndOnKeyboard();
   usePerfMark('customer', 'sign-in-visible', true);
+  // The sheet rises 8pt just behind the photograph's title (CH3: 40 to 290 ms), so the form can be
+  // used by 290 ms. Reduced motion: a 150 ms fade.
+  const sheetEntering = useRiseIn(1);
   useAnnounce(request.problem ? t(request.problem) : null);
 
   const signedIn = gate.kind === 'signedIn';

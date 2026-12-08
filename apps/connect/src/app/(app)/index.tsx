@@ -3,10 +3,9 @@ import { usePerfMark } from '@citius/core/perf';
 import { router } from 'expo-router';
 import { ObserveInteractiveMarker } from 'expo-observe';
 import { StyleSheet, View } from 'react-native';
-import type { SharedValue } from 'react-native-reanimated';
 
 import { Screen } from '@/components/kit';
-import { IslandRoom, StatusLayer, useIslandRoom, useIslandTop } from '@/features/field-sync/status-layer';
+import { IslandRoom, type IslandRoomState, StatusLayer, useIslandRoom, useIslandTop } from '@/features/field-sync/status-layer';
 import { notificationHref } from '@/features/inbox/notification-href';
 import { useInbox } from '@/features/inbox/use-inbox';
 import { ACCESSORY_CLEARANCE, dockBottoms, NATIVE_ACCESSORY } from '@/features/trips/accessory-metrics';
@@ -57,7 +56,7 @@ function TodayDock({
 }: {
   accessoryShown: boolean;
   floating: AccessoryWords | null;
-  islandRoom: SharedValue<number>;
+  islandRoom: IslandRoomState;
   islandTop: number;
 }) {
   const dock = dockBottoms(useBarTop(), accessoryShown);
@@ -106,6 +105,7 @@ export default function Today() {
           void refreshPack();
         }}
         refreshing={refreshing}
+        shift={islandRoom.shift}
       >
         <TodayNext />
         <HeadcountCard />

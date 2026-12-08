@@ -15,7 +15,7 @@ jest.mock('expo-router', () => ({
   Stack: { Screen: () => null },
   useFocusEffect: jest.fn(),
   useLocalSearchParams: () => ({ id: 'seed-kashmir' }),
-  useNavigation: () => ({ addListener: mockAddListener, removeListener: jest.fn() }),
+  useNavigation: () => ({ addListener: mockAddListener, removeListener: () => undefined }),
 }));
 // The real module (its Jest setup mocks the native side) for the kit's press gestures; the drag-back pan is stubbed.
 jest.mock('react-native-gesture-handler', () => ({

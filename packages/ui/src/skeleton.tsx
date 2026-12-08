@@ -13,6 +13,7 @@ import Animated, {
 import { EASE_IN_OUT } from "./entrances";
 import { Text, useAppTheme } from "./primitives";
 import { ListCard, useRowStyle } from "./rows";
+import { useShowAfter } from "./show-after";
 import { motion, type TypeScale } from "./tokens";
 
 /**
@@ -24,6 +25,8 @@ import { motion, type TypeScale } from "./tokens";
  * late it mounts, and still under reduced motion. A slow 3G answer reads as on its way rather than
  * stuck. Outside a pulse a bar is still (a list's quiet placeholder). Bars on
  * the night layer take `placeholderOnDark`; on paper they are the neutral tick grey. No shimmer.
+ * Every bar holds its place but draws nothing for its first 300 ms (`motion.showAfter`): a load
+ * that lands sooner goes straight to the content, never flashing a skeleton for a frame or two (R9).
  */
 
 type Role = keyof TypeScale;
@@ -52,7 +55,8 @@ export function SkeletonPulse({ children }: { children: ReactNode }) {
 export function SkeletonBlock({ children, dark, style }: { children?: ReactNode; dark?: boolean; style?: ViewStyle }) {
   const theme = useAppTheme();
   const pulse = useContext(PulseContext);
-  const breath = useAnimatedStyle(() => ({ opacity: (pulse ? pulse.get() : 1) * (dark ? 1 : PAPER_BAR) }));
+  const shown = useShowAfter(true);
+  const breath = useAnimatedStyle(() => ({ opacity: shown ? (pulse ? pulse.get() : 1) * (dark ? 1 : PAPER_BAR) : 0 }));
   return (
     <Animated.View style={[{ backgroundColor: dark ? theme.color.placeholderOnDark : theme.color.tickOff }, styles.block, style, breath]}>
       {children}
@@ -134,7 +138,8 @@ function useLineHeight(role: Role) {
 export function PlaceholderBar({ role = "meta", width = "100%" }: { role?: Role; width?: DimensionValue }) {
   const theme = useAppTheme();
   const height = useLineHeight(role);
-  return <View style={[styles.staticBar, { backgroundColor: theme.color.tickOff, height, width }]} />;
+  const shown = useShowAfter(true);
+  return <View style={[styles.staticBar, { backgroundColor: theme.color.tickOff, height, width }, shown ? null : styles.waiting]} />;
 }
 
 function PlaceholderRow({ last }: { last: boolean }) {
@@ -173,4 +178,5 @@ const styles = StyleSheet.create({
   pill: { alignSelf: "flex-start", borderRadius: 999, paddingHorizontal: 12 },
   rowText: { flex: 1, gap: 2 },
   staticBar: { borderRadius: 6, opacity: 0.6 },
+  waiting: { opacity: 0 },
 });

@@ -86,7 +86,7 @@ function RosterIntro({ groups, online, pack, stopLabel }: { groups: readonly Ros
  */
 function RosterMark({ here }: { here: boolean | null }) {
   const theme = useAppTheme();
-  if (here !== null) return <MarkShape here={here} size={MARK_SIZE} />;
+  if (here !== null) return <MarkShape animate here={here} size={MARK_SIZE} />;
   return (
     <View importantForAccessibility="no-hide-descendants" style={styles.mark}>
       <Icon color={theme.color.muted} ios="minus" md="remove" size={16} />
@@ -162,7 +162,7 @@ function Step({ last, step }: { last: boolean; step: ScheduleStep }) {
   const heading = [step.dayLabel, date].filter(Boolean).join(' · ');
   const node =
     step.state === 'done' || step.state === 'upcoming' ? (
-      <MarkShape here={step.state === 'done'} size={NODE} />
+      <MarkShape animate here={step.state === 'done'} size={NODE} />
     ) : (
       <View style={styles.node}>
         {step.state === 'current' ? (

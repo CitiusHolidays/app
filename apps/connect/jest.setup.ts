@@ -55,9 +55,10 @@ jest.mock('react-native-reanimated', () => {
     withTiming: (to: unknown) => to,
   };
 });
-// Worklets' native runtime is not there under Jest: a worklet's call back to React runs at once.
+// Worklets' native runtime is not there under Jest: a call across threads, either way, runs at once.
 jest.mock('react-native-worklets', () => ({
   scheduleOnRN: (fn: (...args: unknown[]) => void, ...args: unknown[]) => fn(...args),
+  scheduleOnUI: (fn: (...args: unknown[]) => void, ...args: unknown[]) => fn(...args),
 }));
 // FlashList's own Jest setup: a 400×900 window and 100pt rows, so the first screens of a list render.
 require('@shopify/flash-list/jestSetup');
