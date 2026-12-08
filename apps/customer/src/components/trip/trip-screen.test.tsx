@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import { customerTheme, ThemeProvider } from '@citius/ui';
 
@@ -51,6 +52,8 @@ const show = () =>
     </ThemeProvider>
   );
 
+type Instance = ReturnType<typeof screen.getByText>;
+
 describe('the trip screen', () => {
   it('draws the destination as the header from the seed', async () => {
     await show();
@@ -63,6 +66,28 @@ describe('the trip screen', () => {
     expect(screen.getAllByText('Today').length).toBeGreaterThan(0);
     expect(screen.getByText('Nights')).toBeOnTheScreen();
     expect(screen.getByText('Full plan')).toBeOnTheScreen();
+  });
+
+  // React Native's Yoga keeps the legacy StretchFlexBasis errata: in the page's scroll, a growing
+  // child of a content-sized column takes the scroll's remaining height. The Up next card's pill
+  // once could grow, and the card ran on for screens; the sheet sizes everything to its content.
+  it('sizes the sheet to its content: nothing in a column of it can grow down the page', async () => {
+    await show();
+    let sheet: Instance | null = screen.getByText('See the day');
+    while (sheet && StyleSheet.flatten(sheet.props.style)?.borderTopLeftRadius === undefined) sheet = sheet.parent;
+    expect(sheet).not.toBeNull();
+    const growing: string[] = [];
+    const visit = (node: Instance) => {
+      const across = String(StyleSheet.flatten(node.props.style)?.flexDirection ?? 'column').startsWith('row');
+      for (const child of node.children) {
+        if (typeof child === 'string') continue;
+        const style = StyleSheet.flatten(child.props.style) ?? {};
+        if (!across && ((style.flexGrow ?? 0) > 0 || (typeof style.flex === 'number' && style.flex > 0))) growing.push(JSON.stringify(style));
+        visit(child);
+      }
+    };
+    visit(sheet!);
+    expect(growing).toEqual([]);
   });
 
   it('floats Call, Plan, Updates and Email in the tray', async () => {

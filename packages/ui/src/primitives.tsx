@@ -144,7 +144,10 @@ function gestureSlop(hitSlop: PressableProps["hitSlop"]) {
 
 export interface PressableScaleProps extends Omit<PressableProps, "style"> {
   children: ReactNode;
-  /** Layout for the touch area itself (flex, width), for items laid out in a row. */
+  /**
+   * Layout for the touch area itself (flex, width), for items laid out in a row; the touch area
+   * then fills it. Without it the touch area is the size of what it holds.
+   */
   outerStyle?: StyleProp<ViewStyle>;
   style?: StyleProp<ViewStyle>;
 }
@@ -206,7 +209,7 @@ export function PressableScale({
           disabled={disabled}
           hitSlop={hitSlop}
           pressRetentionOffset={12}
-          style={styles.pressArea}
+          style={outerStyle ? styles.pressArea : null}
           testID={testID}
           {...rest}
         >
@@ -345,8 +348,11 @@ export function Banner({ children, tone = "neutral" }: { children: ReactNode; to
 
 const styles = StyleSheet.create({
   fullWidth: { alignSelf: "stretch" },
-  // The root and the touch area stand where the Pressable stood: the root takes outerStyle, the
-  // touch area fills it, and the look inside lays out as before.
+  // The root and the touch area stand where the Pressable stood: the root takes outerStyle and the
+  // touch area fills it. Only then: React Native lays out with Yoga's legacy errata
+  // (StretchFlexBasis), under which a growing child of a content-sized column in a scroll view
+  // takes the scroll's whole remaining height, so an unsized press area (a pill in a card) grew
+  // its card by screens.
   pressArea: { flexGrow: 1 },
   pressRoot: {},
   tabular: { fontVariant: ["tabular-nums"] },
