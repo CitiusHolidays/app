@@ -33,8 +33,9 @@ const without = <K,>(set: ReadonlySet<K>, key: K): ReadonlySet<K> => {
  * `offer(key, …)` marks `key` pending at once, so the screen shows the step as done (a deleted row
  * leaves), and shows a toast with **Undo** for 5 s. Pressing Undo clears the mark (the row comes
  * back) with a `light` haptic, and nothing was ever done. Otherwise the step is committed as the
- * toast leaves: when its time is up, when it is swiped away, or when a newer toast replaces it.
- * With a screen reader running, the toast waits until it is used or dismissed.
+ * toast leaves: once its exit has played when its time is up or it is swiped away, and at once when
+ * a newer toast replaces it. With a screen reader running, the toast waits until it is used or
+ * dismissed.
  *
  * `settle(key)` commits a step still waiting for its toast at once, and the toast goes: for a screen
  * where the next thing done depends on that step (a mark lands on the stop just started). It does

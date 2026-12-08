@@ -2,6 +2,7 @@ import { EASE_OUT, Icon, type IconNames, motion, PressableScale, space, TAB_BAR_
 import { createContext, type ReactNode, use, useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, type LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
+import { useKeyboardContext } from 'react-native-keyboard-controller';
 import Animated, { cancelAnimation, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
@@ -11,6 +12,8 @@ import { useDockedClearance } from '@/lib/bottom-chrome';
 import { dragFromPosition, dragPosition, shouldDismiss } from './dismiss-pan';
 import {
   dropToast,
+  expireAfter,
+  keyboardLift,
   leaveToast,
   liveToast,
   type ShownToast,
@@ -127,7 +130,7 @@ function ToastCard({
   /** Points from the toast's foot to the bottom of the screen: how far a swipe has to send it. */
   below: number;
   onGone: (id: number) => void;
-  onLeave: (id: number, exit: ToastExit) => void;
+  onLeave: (id: number, exit: ToastExit) => boolean;
   onPause: () => void;
   onResume: () => void;
   toast: ShownToast;
@@ -228,8 +231,9 @@ function ToastCard({
   const measure = (event: LayoutChangeEvent) => size.set(event.nativeEvent.layout.height);
   const act = () => {
     if (leaving) return;
-    onLeave(id, 'acted');
-    toast.action?.onPress();
+    // Its time may have run out, or a swipe sent it off, in the frame before it was drawn leaving:
+    // then the step it offered to undo is already on its way, and Undo must not pretend otherwise.
+    if (onLeave(id, 'acted')) toast.action?.onPress();
   };
 
   return (
@@ -302,7 +306,7 @@ function useScreenReader() {
  * It shows for 4 s, or 5 s with an action, and the time stops while a finger is on it. A new toast
  * replaces the one showing at once (nothing queues). It can be swiped down to dismiss. With a
  * screen reader running, a toast with an action stays until it is used, swiped or replaced, so
- * there is time to reach the button.
+ * there is time to reach the button. With the keyboard up, it rides above the keyboard.
  */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const theme = useAppTheme();
@@ -314,18 +318,48 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const timer = useRef<ToastTimer | null>(null);
   /** Each toast on screen that has not left yet, with what to run if it leaves unused. */
   const expiries = useRef(new Map<number, (() => void) | undefined>());
+  /** Toasts on their way out whose `onExpire` waits for the exit to play, with its timer. */
+  const deferred = useRef(new Map<number, { expire: () => void; timer: ReturnType<typeof setTimeout> }>());
 
-  /** Toast `id` is leaving for `exit`: unless its action was the way out, its `onExpire` runs, once. */
-  const settle = useCallback((id: number, exit: ToastExit) => {
-    if (!expiries.current.has(id)) return;
-    const expire = expiries.current.get(id);
-    expiries.current.delete(id);
-    if (exit !== 'acted') expire?.();
+  /** Runs now what toast `id` left to run once its exit had played. */
+  const flush = useCallback((id: number) => {
+    const waiting = deferred.current.get(id);
+    if (!waiting) return;
+    deferred.current.delete(id);
+    clearTimeout(waiting.timer);
+    waiting.expire();
   }, []);
+  /**
+   * Toast `id` is leaving for `exit`: unless its action was the way out, its `onExpire` runs, once:
+   * at once (`now`, or a replaced toast), else after its exit (`expireAfter`). Says whether this
+   * call decided how it left; false when it had already left another way.
+   */
+  const settle = useCallback(
+    (id: number, exit: ToastExit, now = false) => {
+      if (!expiries.current.has(id)) {
+        // Already on its way out with its step still waiting for the exit: a screen that needs the
+        // step done now (the next mark belongs to the new stop) gets it now.
+        if (now) flush(id);
+        return false;
+      }
+      const expire = expiries.current.get(id);
+      expiries.current.delete(id);
+      if (exit === 'acted' || !expire) return true;
+      const wait = now ? 0 : expireAfter(exit);
+      if (wait === 0) {
+        expire();
+        return true;
+      }
+      deferred.current.set(id, { expire, timer: setTimeout(() => flush(id), wait) });
+      return true;
+    },
+    [flush]
+  );
   const leave = useCallback(
-    (id: number, exit: ToastExit) => {
-      settle(id, exit);
+    (id: number, exit: ToastExit, now = false) => {
+      const decided = settle(id, exit, now);
       setToasts((list) => leaveToast(list, id, exit));
+      return decided;
     },
     [settle]
   );
@@ -333,14 +367,23 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     (text, tone = 'done', extra = {}) => {
       nextId.current += 1;
       const id = nextId.current;
-      // The one showing is replaced, so whatever it offered to undo is kept now.
+      // The one showing is replaced, and one still playing its exit is done: whatever they offered
+      // to undo is kept now, before the new toast's step.
       for (const shown of [...expiries.current.keys()]) settle(shown, 'replaced');
+      for (const exiting of [...deferred.current.keys()]) flush(exiting);
       expiries.current.set(id, extra.onExpire);
       setToasts((list) => showToast(list, { ...extra, id, text, tone }));
-      return () => leave(id, 'timeout');
+      return () => leave(id, 'timeout', true);
     },
-    [leave, settle]
+    [flush, leave, settle]
   );
+  // A step whose toast was already leaving is settled; it still happens if the layer goes first.
+  useEffect(() => {
+    const waiting = deferred.current;
+    return () => {
+      for (const id of [...waiting.keys()]) flush(id);
+    };
+  }, [flush]);
   const gone = useCallback((id: number) => setToasts((list) => dropToast(list, id)), []);
   const pause = useCallback(() => timer.current?.pause(), []);
   const resume = useCallback(() => timer.current?.resume(), []);
@@ -358,15 +401,22 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, [leave, live, stays]);
 
   const bottom = insets.bottom + TAB_BAR_CLEARANCE + docked;
+  // With the keyboard up, the toast rises with it, frame by frame, so it is never drawn under the
+  // keyboard: an Undo there could not be reached while its time ran out. Read from the context, not
+  // `useReanimatedKeyboardAnimation`, which would also switch Android to adjustResize for every screen.
+  const keyboard = useKeyboardContext().reanimated;
+  const clearOfKeyboard = useAnimatedStyle(() => ({ transform: [{ translateY: -keyboardLift(keyboard.height.get(), bottom) }] }));
   return (
     <ToastContext value={show}>
       {children}
       {toasts.length > 0 ? (
-        <GestureHandlerRootView pointerEvents="box-none" style={[styles.layer, { bottom, left: theme.frame, right: theme.frame }]}>
-          {toasts.map((toast) => (
-            <ToastCard below={bottom} key={toast.id} onGone={gone} onLeave={leave} onPause={pause} onResume={resume} toast={toast} />
-          ))}
-        </GestureHandlerRootView>
+        <Animated.View pointerEvents="box-none" style={[styles.layer, { bottom, left: theme.frame, right: theme.frame }, clearOfKeyboard]} testID="toast-layer">
+          <GestureHandlerRootView pointerEvents="box-none" style={styles.stack}>
+            {toasts.map((toast) => (
+              <ToastCard below={bottom} key={toast.id} onGone={gone} onLeave={leave} onPause={pause} onResume={resume} toast={toast} />
+            ))}
+          </GestureHandlerRootView>
+        </Animated.View>
       ) : null}
     </ToastContext>
   );
@@ -384,6 +434,8 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 2 },
   layer: { position: 'absolute' },
   leaving: { bottom: 0, position: 'absolute' },
+  /** The toasts' own root under the layer: as tall as what it holds, so a leaving toast keeps its place. */
+  stack: { alignSelf: 'stretch' },
   link: { height: 1.5, width: 8 },
   stepPair: { alignItems: 'center', flexDirection: 'row' },
   steps: { alignItems: 'center', flexDirection: 'row' },

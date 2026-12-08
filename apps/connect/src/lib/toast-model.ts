@@ -27,6 +27,8 @@ export interface ToastExtra {
   /**
    * Runs once when the toast leaves any way but through its action: its time ran out, it was
    * swiped away, or a newer toast replaced it. An Undo toast commits what it offered to undo here.
+   * A toast whose time ran out, or that was swiped, runs it once its exit has played
+   * (`expireAfter`).
    */
   onExpire?: () => void;
 }
@@ -47,6 +49,32 @@ export type ToastExit = 'timeout' | 'replaced' | 'acted' | 'swiped';
 /** A toast on screen; one that is `leaving` is playing its exit and takes no touches. */
 export interface ShownToast extends Toast {
   leaving: ToastExit | null;
+}
+
+/**
+ * How long after a toast starts to leave its `onExpire` runs: once its exit has played, for the
+ * two exits nobody asked to be immediate. The step an Undo toast commits re-renders the screen (a
+ * new stop redraws the count and the list); landing in the exit's first frames it stalls them, and
+ * the 200 ms exit shows as a cut. Undo can no longer be pressed by then, so the outcome is already
+ * settled. A replaced toast, and one the screen sends off itself, run it at once (0).
+ */
+export function expireAfter(exit: ToastExit): number {
+  if (exit === 'timeout') return motion.toastOut;
+  if (exit === 'swiped') return motion.spring.sheet.duration;
+  return 0;
+}
+
+/** Room kept between the keyboard and the foot of a toast lifted above it. */
+export const KEYBOARD_GAP = 12;
+
+/**
+ * How far the toast layer rises so its foot clears the keyboard, from the keyboard's height as the
+ * keyboard controller reports it (negative on iOS) and where the layer sits without it. Nothing
+ * when the keyboard is lower than the toast already sits.
+ */
+export function keyboardLift(keyboard: number, bottom: number): number {
+  'worklet';
+  return Math.max(0, Math.abs(keyboard) + KEYBOARD_GAP - bottom);
 }
 
 /** How long a toast stays: 4 s to read a line, 5 s when it carries an action to reach for. */
