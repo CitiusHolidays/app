@@ -62,13 +62,6 @@ const ISLAND_OUT_REDUCED = FadeOut.duration(motion.exit).easing(EASE_OUT).reduce
 const CONTENT_AFTER = 80;
 const CONTENT_IN = FadeIn.duration(motion.stateChange).delay(CONTENT_AFTER).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
 
-/**
- * Android has no camera island for the capsule to hang from, so there it takes its own room at
- * the top of the content, the way a Material banner does: the screen's first block moves down
- * while it shows and back up as it goes, so it never covers the trip card. iOS hangs it over the
- * content, from the top of the screen like the system's own.
- */
-const islandTakesRoom = () => Platform.OS === 'android';
 const CONTENT_OUT = FadeOut.duration(motion.swapOut).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
 /** The orb pill arriving and leaving: opacity only, so the same under reduced motion. */
 const PILL_IN = FadeIn.duration(motion.contentInsert).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
@@ -256,22 +249,25 @@ function Island({ island, room, top }: { island: IslandState | null; room?: Isla
   if (!island) return null;
   // Later changes of size (compact to upload and back) reach the room from layout.
   const measure = place ? (event: LayoutChangeEvent) => place(event.nativeEvent.layout.height + ROOM_GAP) : undefined;
-  const capsule = (
-    <Animated.View
-      entering={entering}
-      exiting={reduced ? ISLAND_OUT_REDUCED : ISLAND_OUT}
-      layout={reduced ? undefined : MORPH}
-      style={[styles.island, { backgroundColor: theme.color.dark, borderColor: theme.color.darkEdge }]}
-    >
-      <Animated.View entering={CONTENT_IN} exiting={CONTENT_OUT} key={island.kind}>
-        <IslandContent island={island} />
-      </Animated.View>
-    </Animated.View>
-  );
   return (
     <View pointerEvents="box-none" style={[styles.top, { top }]}>
-      <View accessibilityLabel={island.kind === 'synced' ? `Synced ${CLOCK.format(island.at)}` : island.label} accessibilityLiveRegion="polite" accessible onLayout={measure}>
-        {capsule}
+      {/* The lane spans the width and centres the capsule, so it never moves: the morph's
+          LinearTransition then carries the capsule's left edge and width together (CH2), rather
+          than the capsule jumping to its new centre and spilling past the right edge as it shrinks. */}
+      <View onLayout={measure} pointerEvents="box-none" style={styles.lane}>
+        <Animated.View
+          accessibilityLabel={island.kind === 'synced' ? `Synced ${CLOCK.format(island.at)}` : island.label}
+          accessibilityLiveRegion="polite"
+          accessible
+          entering={entering}
+          exiting={reduced ? ISLAND_OUT_REDUCED : ISLAND_OUT}
+          layout={reduced ? undefined : MORPH}
+          style={[styles.island, { backgroundColor: theme.color.dark, borderColor: theme.color.darkEdge }]}
+        >
+          <Animated.View entering={CONTENT_IN} exiting={CONTENT_OUT} key={island.kind}>
+            <IslandContent island={island} />
+          </Animated.View>
+        </Animated.View>
       </View>
     </View>
   );
@@ -286,23 +282,24 @@ function OrbPill({ afterIsland, bottom, orb }: { afterIsland: boolean; bottom: n
   // Reduced motion: the pill only fades; its size snaps as the words change (R7).
   const reduced = useReducedMotion();
   useDockedHeight(PILL_HEIGHT + space.sm, true);
-  const pill = (
-    <Animated.View
-      entering={afterIsland ? PILL_IN_AFTER_ISLAND : PILL_IN}
-      exiting={PILL_OUT}
-      layout={reduced ? undefined : MORPH}
-      style={[styles.pill, { backgroundColor: theme.color.dark, borderColor: theme.color.darkEdge, borderRadius: theme.radius.chip, boxShadow: `0 6px 18px ${theme.color.lift}` }]}
-    >
-      <Orb kind={orb.kind} />
-      <Text numberOfLines={1} tone="onDark" variant="label">
-        {orb.label}
-      </Text>
-    </Animated.View>
-  );
   return (
     <View pointerEvents="box-none" style={[styles.bottom, { bottom }]}>
-      <View accessibilityLabel={orb.label} accessibilityLiveRegion="polite" accessible>
-        {pill}
+      {/* A lane that never moves, so a change of words morphs both edges of the pill (as the island's). */}
+      <View pointerEvents="box-none" style={styles.lane}>
+        <Animated.View
+          accessibilityLabel={orb.label}
+          accessibilityLiveRegion="polite"
+          accessible
+          entering={afterIsland ? PILL_IN_AFTER_ISLAND : PILL_IN}
+          exiting={PILL_OUT}
+          layout={reduced ? undefined : MORPH}
+          style={[styles.pill, { backgroundColor: theme.color.dark, borderColor: theme.color.darkEdge, borderRadius: theme.radius.chip, boxShadow: `0 6px 18px ${theme.color.lift}` }]}
+        >
+          <Orb kind={orb.kind} />
+          <Text numberOfLines={1} tone="onDark" variant="label">
+            {orb.label}
+          </Text>
+        </Animated.View>
       </View>
     </View>
   );
@@ -322,7 +319,7 @@ export function StatusLayer({ bottom, orbHosted = false, room, top }: { bottom: 
   const afterIsland = useUploadJustShown(island);
   return (
     <>
-      <Island island={island} room={islandTakesRoom() ? room : undefined} top={top} />
+      <Island island={island} room={room} top={top} />
       {pill ? <OrbPill afterIsland={afterIsland} bottom={bottom} orb={pill} /> : null}
     </>
   );
@@ -340,27 +337,30 @@ function useUploadJustShown(island: IslandState | null) {
 }
 
 /**
- * Where the island hangs: on iOS just under the status bar; on Android where the screen's content
- * starts (as `Screen` lays it out), since there the content makes room for it.
+ * Where the island hangs: where a tab screen's content starts (as `Screen` lays it out), since the
+ * content makes room for it there. iOS insets the scroll content by the status bar itself and adds
+ * `space.sm`; Android pads it by the status bar and `space.md`.
  */
 export function useIslandTop(tabs: boolean) {
   const insets = useSafeAreaInsets();
   if (!tabs) return space.sm;
-  return islandTakesRoom() ? insets.top + space.md : insets.top + space.xs;
+  return insets.top + (Platform.OS === 'ios' ? space.sm : space.md);
 }
 
 /** The room the island takes at the top of a screen's content, from `useIslandRoom`. */
 export interface IslandRoomState {
-  /** The spacer's height: 0 on iOS and while the island is away. It jumps once per change, never timed. */
+  /** The spacer's height: 0 while the island is away. It jumps once per change, never timed. */
   height: SharedValue<number>;
   /** The island reports the room it needs here (its height and the gap under it), 0 as it goes. */
   place: (height: number) => void;
-  /** The content's slide for `Screen` and `ScreenList`; undefined on iOS, where nothing moves. */
-  shift: SharedValue<number> | undefined;
+  /** The content's slide for `Screen` and `ScreenList`. */
+  shift: SharedValue<number>;
 }
 
 /**
- * The island's room, kept by the screen. Its height changes once per change (no height animation:
+ * The island's room, kept by the screen. The island takes room at the top of the content on both
+ * platforms, the way a Material banner does (R3): the screen's first block moves down while it
+ * shows and back up as it goes, so it never covers the trip card's date line. Its height changes once per change (no height animation:
  * that would lay out the whole screen every frame), and the content under it slides there as a
  * FLIP (E1): the slide jumps to minus the change, so the content shows where it was, then eases to
  * 0 with the capsule's morph. A change mid-slide starts from where the content is. Reduced motion:
@@ -383,14 +383,13 @@ export function useIslandRoom(): IslandRoomState {
     },
     [height, reduced, shift]
   );
-  return { height, place, shift: islandTakesRoom() ? shift : undefined };
+  return { height, place, shift };
 }
 
-/** The island's room, above a screen's first block. Nothing on iOS, where the island hangs over the content. */
+/** The island's room, above a screen's first block. */
 export function IslandRoom({ room }: { room: IslandRoomState }) {
   // The height jumps to each new room in one frame (see `useIslandRoom`); it is never timed.
   const style = useAnimatedStyle(() => ({ height: room.height.get() }));
-  if (!islandTakesRoom()) return null;
   return <Animated.View importantForAccessibility="no-hide-descendants" style={style} testID="island-room" />;
 }
 
@@ -401,6 +400,7 @@ const styles = StyleSheet.create({
   dotPair: { alignItems: 'center', flexDirection: 'row' },
   dots: { alignItems: 'center', flexDirection: 'row' },
   expanded: { alignItems: 'center', flexDirection: 'row', gap: space.md, minHeight: 60, minWidth: 300, paddingHorizontal: space.lg },
+  lane: { alignItems: 'center', alignSelf: 'stretch' },
   island: { borderRadius: ISLAND_RADIUS, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden', transformOrigin: 'top' },
   link: { height: 1.5, width: 10 },
   pill: { alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, flexDirection: 'row', gap: space.sm, maxWidth: 340, minHeight: PILL_HEIGHT, paddingHorizontal: space.lg },

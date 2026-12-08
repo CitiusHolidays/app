@@ -2,7 +2,7 @@ import { EASE_IN_OUT, EASE_OUT, motion, space } from '@citius/ui';
 import { type EntryAnimationsValues, ReduceMotion, type SharedValue, withTiming } from 'react-native-reanimated';
 
 /**
- * The island's arrival and the room it takes at the top of a screen (Android), as UI-thread
+ * The island's arrival and the room it takes at the top of a screen, as UI-thread
  * worklets: the status layer draws the island, this moves it.
  */
 

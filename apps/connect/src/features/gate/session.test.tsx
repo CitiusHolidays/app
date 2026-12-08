@@ -69,6 +69,7 @@ beforeEach(async () => {
   mockStore = jest.requireActual('@citius/data').createMemoryStore();
   mockAuth.access = undefined;
   mockAuth.isAuthenticated = true;
+  mockAuth.isLoading = false;
   mockSession.data = { session: { id: 's' } };
   mockSession.error = null;
   mockSignOut.mockReset().mockResolvedValue(undefined);
@@ -253,6 +254,49 @@ describe('staff session', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  it('keeps the saved trip open, never back to loading, while a cold start signs in to the server', async () => {
+    // A cold start with a recent verification: the saved trip opens at once, before Convex has its
+    // token (the splash must not wait on a slow link).
+    await mockStore.setJSON('session:verifiedStaff', { name: 'A', roles: ['Tour Manager'], staffId: 'staff_a', verifiedAt: Date.now() });
+    mockAuth.isAuthenticated = false;
+    mockAuth.isLoading = true;
+    const seen: string[] = [];
+    function History() {
+      const { gate } = useStaffSession('gate');
+      useEffect(() => {
+        seen.push(gate.kind);
+      }, [gate.kind]);
+      return null;
+    }
+    const tree = () => (
+      <AppStoreProvider fallback={null}>
+        <StaffSessionProvider>
+          <Probe />
+          <History />
+        </StaffSessionProvider>
+      </AppStoreProvider>
+    );
+    const view = await render(tree());
+    expect(await screen.findByText('gate:staff')).toBeOnTheScreen();
+
+    // Convex signs in; the access query has not answered yet.
+    mockAuth.isLoading = false;
+    mockAuth.isAuthenticated = true;
+    await view.rerender(tree());
+    // Then it answers.
+    mockAuth.access = tmAccess('staff_a');
+    await view.rerender(tree());
+    await waitFor(async () => expect(await mockStore.getJSON<{ verifiedAt: number }>('session:verifiedStaff')).toMatchObject({ staffId: 'staff_a' }));
+    await act(async () => {
+      for (let round = 0; round < 10; round += 1) await new Promise<void>((resolve) => setImmediate(() => resolve()));
+    });
+
+    expect(screen.getByText('gate:staff')).toBeOnTheScreen();
+    // Once open, the signed-in app stays mounted: a 'loading' here unmounts every screen (the blank
+    // frame and replayed entrances on a cold start).
+    expect(seen.slice(seen.indexOf('staff'))).toEqual(['staff']);
   });
 
   it("requires the server to confirm whoever signs in next once the sign-in screen shows", async () => {

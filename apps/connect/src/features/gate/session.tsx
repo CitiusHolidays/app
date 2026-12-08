@@ -169,8 +169,10 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
       active = false;
     };
   }, [cookieRead, cookieStatus]);
-  // Until the effect above has run, a read for the previous sign-in state counts as unread.
-  const cookie = machine.cookie.forAuth === isAuthenticated ? cookieStatus : 'checking';
+  // Until the effect above has run, a read for the previous sign-in state counts as unread. While a
+  // read is under way the last answer stands (null before the first): the signed-in app stays open.
+  const reading = machine.cookie.forAuth === isAuthenticated ? cookieStatus : 'checking';
+  const cookie = reading === 'checking' ? machine.cookie.known : reading;
 
   // The stored server-check flag is read once; after that the machine owns it and the store mirrors it.
   useEffect(() => {
@@ -205,7 +207,7 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
       ? { kind: 'loading' }
       : resolveGate({
           access: access ?? undefined,
-          authLoading: isLoading || !verifiedLoaded || serverCheck === 'unread' || cookie === 'checking',
+          authLoading: isLoading || !verifiedLoaded || serverCheck === 'unread' || cookie === null,
           hasCachedSession: cookie === 'held',
           isAuthenticated,
           lastVerified: storedVerified,

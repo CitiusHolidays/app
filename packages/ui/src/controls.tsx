@@ -1,7 +1,7 @@
 import { type ComponentRef, type ReactNode, type Ref, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, type AccessibilityActionEvent, StyleSheet, TextInput, type TextInputProps, View } from "react-native";
 import { GestureDetector, GestureHandlerRootView, useLongPressGesture } from "react-native-gesture-handler";
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
+import Animated, { Easing, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
 import { CSS_EASE_OUT, EASE_OUT } from "./entrances";
@@ -363,6 +363,14 @@ export interface HoldButtonProps {
  * a hold cannot be performed or seen there. Reduced motion keeps the fill (it is progress, not
  * travel) and drops the scale. The fill is a `scaleX` from the left edge, so it never re-lays-out.
  */
+/**
+ * The hold's fill shows the time held, so it runs under reduced motion too (F8: "Fill stays, it is
+ * a progress bar, not travel"): Reanimated's default would end it at once, and the whole button
+ * would turn the fill's colour as the finger lands.
+ */
+const HOLD_FILL = { duration: motion.hold, easing: Easing.linear, reduceMotion: ReduceMotion.Never };
+const HOLD_DRAIN = { duration: motion.holdDrain, easing: EASE_OUT, reduceMotion: ReduceMotion.Never };
+
 export function HoldButton({ accessibilityHint, busy, hold = true, holdLabel, label, onCommit, testID }: HoldButtonProps) {
   const theme = useAppTheme();
   const reduced = useReducedMotion();
@@ -382,14 +390,14 @@ export function HoldButton({ accessibilityHint, busy, hold = true, holdLabel, la
       "worklet";
       committed.set(false);
       held.set(withTiming(1, { duration: motion.pressIn, easing: EASE_OUT }));
-      fill.set(withTiming(1, { duration: motion.hold, easing: Easing.linear }));
+      fill.set(withTiming(1, HOLD_FILL));
       scheduleOnRN(haptic, "light");
     },
     onFinalize: () => {
       "worklet";
       held.set(withTiming(0, { duration: motion.pressRelease, easing: EASE_OUT }));
       // A completed hold stays full under the spinner; one let go early drains back.
-      if (!committed.get()) fill.set(withTiming(0, { duration: motion.holdDrain, easing: EASE_OUT }));
+      if (!committed.get()) fill.set(withTiming(0, HOLD_DRAIN));
     },
     testID: testID ? `${testID}-hold` : undefined,
   });

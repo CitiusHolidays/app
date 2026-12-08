@@ -9,6 +9,12 @@
 interface CookieRead {
   /** The `isAuthenticated` value this read belongs to; a different value means "read again". */
   forAuth: boolean;
+  /**
+   * What the last finished read found, null before the first. It stands while a read is under way,
+   * so Convex signing in on a cold start (a sign-in change) never takes an open app back to
+   * loading. A sign-out clears it: the cookie has just been deleted.
+   */
+  known: 'held' | 'none' | null;
   /** Bumped for each new read, so a slow, outdated read is ignored. */
   read: number;
   status: 'checking' | 'held' | 'none';
@@ -47,15 +53,16 @@ export type GateEvent =
 
 export function initialGateMachine(isAuthenticated: boolean): GateMachine {
   return {
-    cookie: { forAuth: isAuthenticated, read: 0, status: 'checking' },
+    cookie: { forAuth: isAuthenticated, known: null, read: 0, status: 'checking' },
     kind: 'active',
     serverCheck: 'unread',
     wait: 'idle',
   };
 }
 
-const readAgain = (cookie: CookieRead, forAuth = cookie.forAuth): CookieRead => ({
+const readAgain = (cookie: CookieRead, forAuth = cookie.forAuth, known = cookie.known): CookieRead => ({
   forAuth,
+  known,
   read: cookie.read + 1,
   status: 'checking',
 });
@@ -73,7 +80,7 @@ export function gateMachine(state: GateMachine, event: GateEvent): GateMachine {
         : { ...state, cookie: readAgain(state.cookie, event.isAuthenticated) };
     case 'cookieRead':
       return event.read === state.cookie.read && state.cookie.status === 'checking'
-        ? { ...state, cookie: { ...state.cookie, status: event.held ? 'held' : 'none' } }
+        ? { ...state, cookie: { ...state.cookie, known: event.held ? 'held' : 'none', status: event.held ? 'held' : 'none' } }
         : state;
     case 'serverCheckLoaded':
       return state.serverCheck === 'unread' ? { ...state, serverCheck: event.required ? 'required' : 'done' } : state;
@@ -94,6 +101,6 @@ export function gateMachine(state: GateMachine, event: GateEvent): GateMachine {
       return state.kind === 'signingOut' ? state : { cookie: state.cookie, kind: 'signingOut', serverCheck: state.serverCheck };
     case 'signOutFinished':
       // The session cookie has just been deleted: read it again before deciding anything.
-      return { cookie: readAgain(state.cookie), kind: 'active', serverCheck: state.serverCheck, wait: 'idle' };
+      return { cookie: readAgain(state.cookie, state.cookie.forAuth, null), kind: 'active', serverCheck: state.serverCheck, wait: 'idle' };
   }
 }
