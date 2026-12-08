@@ -58,10 +58,10 @@ const TEXTURE_IN_MS = 420;
  */
 export const CURTAIN_OUT_MS = 150;
 /**
- * The longest the first screen's entrance waits, from the moment the curtain's fade is asked for,
- * for the fade to report it has finished. A cold start's mount work can hold the fade (and the
- * request itself) up well past CURTAIN_OUT_MS; this only stops a fade that never reports from
- * holding the entrance for good.
+ * The longest the launch waits for the native splash, or the curtain, to report that it has gone:
+ * from the request to hide the native splash, and from the start of the curtain's fade. A cold
+ * start's work can hold either fade well past CURTAIN_OUT_MS; this only stops a fade that never
+ * reports from holding the first screen's entrance for good.
  */
 export const CURTAIN_GONE_LIMIT_MS = 1000;
 /** If the texture never reports loaded, the native splash still goes after this long. */
@@ -107,9 +107,10 @@ export function useLaunchPainted() {
 }
 
 /**
- * Whether the launch screen has left (the native splash CURTAIN_OUT_MS after it starts to go, the
- * curtain once its fade has finished; always true outside a launch). A first screen mounted under it holds its entrance until then, so the traveller sees
- * the entrance rather than its first frames under the fading blue (CH11: curtain out, then CH3).
+ * Whether the launch screen has left (the native splash once it reports its fade has finished, and
+ * the curtain once its own fade does; always true outside a launch). A first screen mounted under it
+ * holds its entrance until then, so the traveller sees the entrance rather than its first frames
+ * under the fading blue (CH11: curtain out, then CH3).
  */
 export function useLaunchShown() {
   return use(ShownContext);
@@ -122,22 +123,24 @@ export function useLaunchShown() {
  * Otherwise the curtain takes over from the native splash (a flat blue with the planes, all that
  * Android 12+ allows) with the planes in exactly the same place, fades the website's doodle
  * texture in, and the planes take a breath. Once the first screen is ready the planes and the
- * blue fade together, all within CURTAIN_OUT_MS, and the first screen's entrance starts once they
- * have gone. A first screen led by a photo (sign-in) is ready
+ * blue fade together, all within CURTAIN_OUT_MS, once the native splash has finished leaving (it
+ * may still be fading over the curtain), and the first screen's entrance starts once they have
+ * gone. A first screen led by a photo (sign-in) is ready
  * only once the photo is drawn, so the splash always leaves onto the photo, never onto its
  * placeholder colour.
  */
 export function LaunchCurtain({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
-  /** The launch screen has finished leaving: the first screen's entrance may play. */
-  const [gone, setGone] = useState(false);
+  /** The native splash has finished leaving (or stopped being waited for). */
+  const [splashGone, setSplashGone] = useState(false);
   const [phase, setPhase] = useState<Phase>('splash');
   /** The native splash has been asked to go (it goes once). */
   const handedOff = useRef(false);
   /** The first screen asked to be drawn before it shows, and whether its photo has been. */
   const paint = useRef({
-    cue: null as ReturnType<typeof setTimeout> | null,
     drawn: false,
+    /** Stops waiting for the native splash to report that it has gone. */
+    limit: null as ReturnType<typeof setTimeout> | null,
     shown: false,
     timer: null as ReturnType<typeof setTimeout> | null,
     waiting: false,
@@ -146,8 +149,13 @@ export function LaunchCurtain({ children }: { children: ReactNode }) {
     () => (next: Phase) => {
       if (handedOff.current) return;
       handedOff.current = true;
-      hideNativeSplash();
       setPhase(next);
+      const gone = () => {
+        if (paint.current.limit) clearTimeout(paint.current.limit);
+        setSplashGone(true);
+      };
+      paint.current.limit = setTimeout(gone, CURTAIN_GONE_LIMIT_MS);
+      hideNativeSplash(gone);
     },
     []
   );
@@ -156,12 +164,9 @@ export function LaunchCurtain({ children }: { children: ReactNode }) {
       if (paint.current.timer) clearTimeout(paint.current.timer);
       paint.current.shown = true;
       setReady(true);
-      // The curtain is up: its fade says when it has gone (`leave`), and the entrance starts then.
-      if (handedOff.current) return;
-      // Ready while the native splash is still up: no curtain, the splash fades onto the first
-      // screen in CURTAIN_OUT_MS, and the entrance starts once it has.
+      // Ready while the native splash is still up: no curtain, the splash fades straight onto the
+      // first screen. (With the curtain up, this does nothing: the curtain leaves on `ready`.)
       handOff('gone');
-      paint.current.cue = setTimeout(() => setGone(true), CURTAIN_OUT_MS);
     };
     return {
       done: (wait) => {
@@ -180,20 +185,16 @@ export function LaunchCurtain({ children }: { children: ReactNode }) {
     const current = paint.current;
     return () => {
       if (current.timer) clearTimeout(current.timer);
-      if (current.cue) clearTimeout(current.cue);
+      if (current.limit) clearTimeout(current.limit);
     };
   }, []);
-  const leave = useMemo(
-    () => () => {
-      setPhase('gone');
-      setGone(true);
-    },
-    []
-  );
+  const leave = useMemo(() => () => setPhase('gone'), []);
   return (
     <LaunchContext value={launch}>
-      <ShownContext value={gone}>{children}</ShownContext>
-      {phase === 'gone' ? null : <Curtain handOff={handOff} onGone={leave} phase={phase} ready={ready} />}
+      <ShownContext value={phase === 'gone' && splashGone}>{children}</ShownContext>
+      {phase === 'gone' ? null : (
+        <Curtain handOff={handOff} onGone={leave} phase={phase} ready={ready} splashGone={splashGone} />
+      )}
     </LaunchContext>
   );
 }
@@ -246,8 +247,25 @@ function Doodles({ onReady }: { onReady: () => void }) {
   ));
 }
 
-function hideNativeSplash() {
-  void SplashScreen.hideAsync().catch(() => undefined);
+/**
+ * Asks the native splash to go, and calls `gone` once it has: expo-splash-screen is patched
+ * (patches/) so that hideAsync settles only when the splash has left the screen, its fade included
+ * (on iOS, at the end of the cross-dissolve; on Android, at the end of the exit animation, which is
+ * why package.json has Android build the module from source rather than link its prebuilt copy).
+ * Nothing on the JS side can time that fade: it starts when the system gets round to it, which on
+ * a busy cold start is well after the request.
+ *
+ * The request waits for the next JS task. A commit is mounted at the end of the task that made it,
+ * and the first screen's commit is what calls for the splash to go; asked for in that same task,
+ * the request could reach the main thread ahead of the mount whenever the rest of the task ran
+ * long, and the splash would fade onto the empty ground with the screen drawn only after it. From
+ * the next task, the mount is ahead of it on the main thread.
+ */
+function hideNativeSplash(gone: () => void) {
+  setTimeout(() => {
+    // A failed request leaves nothing to wait for.
+    void SplashScreen.hideAsync().then(gone, gone);
+  }, 0);
 }
 
 /** One plane, on the mark's canvas: hovering while the app loads, then fading where it is. */
@@ -282,11 +300,13 @@ function Curtain({
   onGone,
   phase,
   ready,
+  splashGone,
 }: {
   handOff: (next: Phase) => void;
   onGone: () => void;
   phase: Phase;
   ready: boolean;
+  splashGone: boolean;
 }) {
   const reduced = useReducedMotion();
   const textureOpacity = useSharedValue(0);
@@ -320,8 +340,10 @@ function Curtain({
 
   // The first screen is ready under the curtain: the planes and the blue fade, at once, and the
   // curtain is gone when the fade says it has finished (at most CURTAIN_GONE_LIMIT_MS from here).
+  // While the native splash is still fading over the curtain, the curtain waits: its own fade
+  // would run unseen beneath, and the first screen's entrance would start under the native one.
   useEffect(() => {
-    if (!ready || phase !== 'curtain') return;
+    if (!ready || !splashGone || phase !== 'curtain') return;
     exit.set(
       withTiming(1, { duration: CURTAIN_OUT_MS, easing: EASE_OUT }, (finished) => {
         if (finished) scheduleOnRN(onGone);
@@ -329,7 +351,7 @@ function Curtain({
     );
     const limit = setTimeout(onGone, CURTAIN_GONE_LIMIT_MS);
     return () => clearTimeout(limit);
-  }, [exit, onGone, phase, ready]);
+  }, [exit, onGone, phase, ready, splashGone]);
 
   const groundStyle = useAnimatedStyle(() => ({ opacity: 1 - exit.get() }));
   const textureStyle = useAnimatedStyle(() => ({ opacity: textureOpacity.get() }));

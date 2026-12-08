@@ -1,0 +1,164 @@
+diff --git a/android/src/main/java/expo/modules/splashscreen/SplashScreenManager.kt b/android/src/main/java/expo/modules/splashscreen/SplashScreenManager.kt
+index bc44b70db9510294ff487d8f458346c36f319e9d..0c9370a599bd35381798c74db8b989a6b06d9c2b 100644
+--- a/android/src/main/java/expo/modules/splashscreen/SplashScreenManager.kt
++++ b/android/src/main/java/expo/modules/splashscreen/SplashScreenManager.kt
+@@ -14,6 +14,10 @@ object SplashScreenManager {
+   private var keepSplashScreenOnScreen = true
+   var preventAutoHideCalled: Boolean = false
+   private var exitAnimationDuration = SplashScreenOptions().duration
++  /** The splash has finished leaving the screen (its exit animation has ended). */
++  private var exited = false
++  /** Run once the splash has left the screen. */
++  private val onExited = mutableListOf<() -> Unit>()
+ 
+   private val contentAppearedListener = ReactMarker.MarkerListener { name, _, _ ->
+     if (name == ReactMarkerConstants.CONTENT_APPEARED) {
+@@ -24,6 +28,7 @@ object SplashScreenManager {
+   }
+ 
+   fun registerOnActivity(mainActivity: Activity) {
++    synchronized(onExited) { exited = false }
+     val splashScreen = mainActivity.installSplashScreen()
+     ReactMarker.addListener(contentAppearedListener)
+ 
+@@ -55,12 +60,24 @@ object SplashScreenManager {
+             // Avoid calling applyThemesSystemBarAppearance
+             (splashScreenView as SplashScreenView).remove()
+           }
++          val waiting = synchronized(onExited) {
++            exited = true
++            onExited.toList().also { onExited.clear() }
++          }
++          waiting.forEach { it() }
+         }.start()
+     }
+   }
+ 
+-  fun hide() {
++  /** `onHidden` runs once the splash has left the screen: after its exit animation, or at once if it has. */
++  fun hide(onHidden: (() -> Unit)? = null) {
+     keepSplashScreenOnScreen = false
++    if (onHidden == null) return
++    val now = synchronized(onExited) {
++      if (!exited) onExited.add(onHidden)
++      exited
++    }
++    if (now) onHidden()
+   }
+ 
+   fun setSplashScreenOptions(options: SplashScreenOptions) {
+diff --git a/android/src/main/java/expo/modules/splashscreen/SplashScreenModule.kt b/android/src/main/java/expo/modules/splashscreen/SplashScreenModule.kt
+index 7f6f608aaac408e24349d29e17447c0dcccd8073..6dd2ac6cbc2ad4f11b9c1d3ced921318eff2ff51 100644
+--- a/android/src/main/java/expo/modules/splashscreen/SplashScreenModule.kt
++++ b/android/src/main/java/expo/modules/splashscreen/SplashScreenModule.kt
+@@ -1,5 +1,6 @@
+ package expo.modules.splashscreen
+ 
++import expo.modules.kotlin.Promise
+ import expo.modules.kotlin.modules.Module
+ import expo.modules.kotlin.modules.ModuleDefinition
+ import expo.modules.kotlin.records.Field
+@@ -46,9 +47,9 @@ class SplashScreenModule : Module() {
+       SplashScreenManager.hide()
+     }
+ 
+-    // For backwards compatibility
+-    AsyncFunction("hideAsync") {
+-      SplashScreenManager.hide()
++    // For backwards compatibility. Resolves once the splash has left the screen, its exit animation included.
++    AsyncFunction("hideAsync") { promise: Promise ->
++      SplashScreenManager.hide { promise.resolve(null) }
+     }
+ 
+     AsyncFunction("internalMaybeHideAsync") {
+diff --git a/build/SplashScreen.native.js b/build/SplashScreen.native.js
+index 125f45d9649a588fadbf493bea038349676a8a21..94a5ee8a8deec6f1fde866d03c3923a82b065540 100644
+--- a/build/SplashScreen.native.js
++++ b/build/SplashScreen.native.js
+@@ -16,8 +16,12 @@ export function hide() {
+     }
+     SplashModule.hide();
+ }
++// Settles once the splash has left the screen, its fade included (the native hideAsync waits for it).
+ export async function hideAsync() {
+-    hide();
++    if (!SplashModule) {
++        return;
++    }
++    await SplashModule.hideAsync();
+ }
+ export async function preventAutoHideAsync() {
+     if (!SplashModule) {
+diff --git a/ios/SplashScreenManager.swift b/ios/SplashScreenManager.swift
+index 57842998ce66e890cc58032f5639dbc0febb29d7..ba7d8e65cf8ccfa0ce97fd09125899ec22bcd794 100644
+--- a/ios/SplashScreenManager.swift
++++ b/ios/SplashScreenManager.swift
+@@ -32,13 +32,17 @@ class SplashScreenManager: NSObject, RCTReloadListener {
+     }
+   }
+ 
+-  func hide() {
++  /// `completion` runs once the splash has gone from the screen: after its fade, or at once when
++  /// there is no splash to hide.
++  func hide(completion: (() -> Void)? = nil) {
+     if RCTRunningInAppExtension() {
++      completion?()
+       return
+     }
+ 
+     DispatchQueue.main.async { [weak self] in
+       guard let self, let rootView, isLoadingViewVisible() else {
++        completion?()
+         return
+       }
+       let duration = options.duration / 1000
+@@ -48,11 +52,13 @@ class SplashScreenManager: NSObject, RCTReloadListener {
+         } completion: { _ in
+           self.loadingView?.removeFromSuperview()
+           self.loadingView = nil
++          completion?()
+         }
+       } else {
+         loadingView?.isHidden = true
+         loadingView?.removeFromSuperview()
+         loadingView = nil
++        completion?()
+       }
+     }
+   }
+diff --git a/ios/SplashScreenModule.swift b/ios/SplashScreenModule.swift
+index f7baf4d8faf0a127a327e22521d4f66142a50fe8..26ec30bb74cbb54db44da0f1418cfbe3bc4e2b1c 100644
+--- a/ios/SplashScreenModule.swift
++++ b/ios/SplashScreenModule.swift
+@@ -14,8 +14,11 @@ public class SplashScreenModule: Module {
+       SplashScreenManager.shared.hide()
+     }
+ 
+-    AsyncFunction("hideAsync") {
+-      SplashScreenManager.shared.hide()
++    // Resolves once the splash has gone from the screen, its fade included.
++    AsyncFunction("hideAsync") { (promise: Promise) in
++      SplashScreenManager.shared.hide {
++        promise.resolve()
++      }
+     }
+ 
+     AsyncFunction("internalMaybeHideAsync") {
+diff --git a/src/SplashScreen.native.ts b/src/SplashScreen.native.ts
+index a1f0b365c2c8fb1681856a1cbd89aaea11284427..48bfb1c0f3ba75ad90c147d57138ce479a98a257 100644
+--- a/src/SplashScreen.native.ts
++++ b/src/SplashScreen.native.ts
+@@ -27,8 +27,12 @@ export function hide() {
+   SplashModule.hide();
+ }
+ 
++// Settles once the splash has left the screen, its fade included (the native hideAsync waits for it).
+ export async function hideAsync(): Promise<void> {
+-  hide();
++  if (!SplashModule) {
++    return;
++  }
++  await SplashModule.hideAsync();
+ }
+ 
+ export async function preventAutoHideAsync() {

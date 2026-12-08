@@ -35,6 +35,9 @@ on:
       - "package.json"
       - "bunfig.toml"
       - "bun.lock"
+      # A patched dependency: bun.lock records only the patch's path, so an edit to the patch alone
+      # changes the native code without touching the lockfile.
+      - "patches/**"
       - ".github/workflows/mobile-build.yml"
       - ".github/actions/ios-simulator-build/**"
       - ".github/actions/android-emulator-build/**"
