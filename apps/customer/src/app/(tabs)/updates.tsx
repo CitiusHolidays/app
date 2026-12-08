@@ -1,11 +1,10 @@
 import type { TripSummary } from '@citius/backend/customer';
 import { useToday } from '@citius/core/clock';
-import { space, Text, useAppTheme } from '@citius/ui';
+import { ListCard, PageTitle, QuietState, SectionTitle, space, TAB_BAR_CLEARANCE, Text, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
 import { FlatList, Platform, RefreshControl, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ListCard, PageTitle, QuietState, SectionTitle, TAB_BAR_CLEARANCE } from '@/components/kit';
 import { AnnouncementRows, UpdatesSkeleton } from '@/components/skeletons';
 import { tripDates } from '@/features/trips/labels';
 import { AnnouncementItem } from '@/components/trip-sections';

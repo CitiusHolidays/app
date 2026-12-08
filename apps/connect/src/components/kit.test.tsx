@@ -2,35 +2,9 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import { Linking, StyleSheet } from 'react-native';
 import * as Reanimated from 'react-native-reanimated';
 
-import { renderWithTheme, withTheme } from '@/test/render';
+import { renderWithTheme } from '@/test/render';
 
-import { CallButton, Row, Segmented, TickStrip } from './kit';
-
-/** VoiceOver treats an `accessible` view as one element and skips everything inside it. */
-type Node = ReturnType<typeof screen.getByRole>;
-
-function insideAccessibleAncestor(node: Node) {
-  for (let parent = node.parent; parent; parent = parent.parent) {
-    if (parent.props.accessible === true) return true;
-  }
-  return false;
-}
-
-describe('Row', () => {
-  it('keeps a nested Call button reachable by VoiceOver when the row itself is not a button', async () => {
-    await renderWithTheme(
-      <Row subtitle="Bus 1" title="Asha Example" trailing={<CallButton name="Asha Example" phone="+919000000000" />} />
-    );
-    const call = screen.getByRole('button', { name: 'Call Asha Example' });
-    expect(insideAccessibleAncestor(call)).toBe(false);
-    expect(screen.getByLabelText('Asha Example, Bus 1')).toBeOnTheScreen();
-  });
-
-  it('reads a plain row as one element with its own label', async () => {
-    await renderWithTheme(<Row accessibilityLabel="Client A, 4 Nov – 10 Nov" title="Client A" />);
-    expect(screen.getByLabelText('Client A, 4 Nov – 10 Nov')).toBeOnTheScreen();
-  });
-});
+import { CallButton, TickStrip } from './kit';
 
 describe('CallButton', () => {
   it('dials only the digits and + of a number typed with spaces, dashes and notes', async () => {
@@ -41,6 +15,9 @@ describe('CallButton', () => {
     openURL.mockRestore();
   });
 });
+
+/** One node from the rendered tree. */
+type Node = ReturnType<typeof screen.getByRole>;
 
 describe('TickStrip', () => {
   const delays = () =>
@@ -62,62 +39,3 @@ describe('TickStrip', () => {
     reduced.mockRestore();
   });
 });
-
-describe('Segmented', () => {
-  const VIEWS = [
-    { label: 'Plan', value: 'plan' },
-    { label: 'Roster', value: 'roster' },
-    { label: 'Hotels', value: 'hotels' },
-  ] as const;
-  type View = (typeof VIEWS)[number]['value'];
-
-  /** The thumb's shared value: Segmented makes it before its options make their press values. */
-  function watchThumb() {
-    const made: { get: () => unknown }[] = [];
-    const original = Reanimated.useSharedValue;
-    jest.spyOn(Reanimated, 'useSharedValue').mockImplementation(((initial: unknown) => {
-      const value = original(initial);
-      if (!made.includes(value)) made.push(value);
-      return value;
-    }) as typeof Reanimated.useSharedValue);
-    return () => made[0]?.get();
-  }
-
-  afterEach(() => jest.restoreAllMocks());
-
-  it('moves the thumb on the press, before the screen hears of the change', async () => {
-    const thumb = watchThumb();
-    const seen: unknown[] = [];
-    const onChange = jest.fn((_view: View) => seen.push(thumb()));
-    await renderWithTheme(<Segmented label="Trip pack section" onChange={onChange} options={[...VIEWS]} value="plan" />);
-    expect(thumb()).toBe(0);
-
-    fireEvent.press(screen.getByRole('tab', { name: 'Hotels' }));
-
-    expect(onChange).toHaveBeenCalledWith('hotels');
-    // Already at the new option when onChange runs, so the slide never waits for the section render.
-    expect(seen).toEqual([2]);
-    expect(thumb()).toBe(2);
-  });
-
-  it('leaves the thumb alone when the chosen option is pressed again', async () => {
-    const thumb = watchThumb();
-    const onChange = jest.fn();
-    await renderWithTheme(<Segmented label="Show" onChange={onChange} options={[...VIEWS]} value="roster" />);
-
-    fireEvent.press(screen.getByRole('tab', { name: 'Roster' }));
-
-    expect(onChange).not.toHaveBeenCalled();
-    expect(thumb()).toBe(1);
-  });
-
-  it('follows a value the screen sets itself', async () => {
-    const thumb = watchThumb();
-    const { rerender } = await renderWithTheme(<Segmented label="Show" onChange={jest.fn()} options={[...VIEWS]} value="plan" />);
-
-    await rerender(withTheme(<Segmented label="Show" onChange={jest.fn()} options={[...VIEWS]} value="hotels" />));
-
-    expect(thumb()).toBe(2);
-  });
-});
-

@@ -1,9 +1,9 @@
-import { Banner, Button, space, Text } from '@citius/ui';
+import { Banner, Button, space, Text, TextField } from '@citius/ui';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Screen, TextField } from '@/components/kit';
+import { Screen } from '@/components/kit';
 import { parseInviteToken } from '@/features/trips/model';
 import { useI18n } from '@/i18n/i18n';
 

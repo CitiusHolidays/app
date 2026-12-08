@@ -1,9 +1,9 @@
 import type { ExpenseRow, JobCardRow } from '@citius/backend';
-import { Button, space, Surface, Text, useAppTheme } from '@citius/ui';
+import { Button, Icon, PageTitle, PlaceholderBar, QuietState, SectionTitle, space, Surface, Text, useAppTheme } from '@citius/ui';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { Icon, PageTitle, PlaceholderBar, QuietState, Screen, SectionTitle } from '@/components/kit';
+import { Screen } from '@/components/kit';
 import { formatMoney } from '@/features/expenses/format';
 import { useCanReachServer } from '@/features/gate/reach';
 import { fullTime } from '@/features/inbox/relative-time';

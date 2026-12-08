@@ -1,27 +1,14 @@
 import type { FieldPassportRow } from '@citius/backend';
 import { useNow } from '@citius/core/clock';
 import { type ScheduleStep, tripSchedule } from '@citius/core/src/schedule';
-import { Banner, StatusPill, space, Surface, Text, useAppTheme } from '@citius/ui';
+import { ActionPill, Arrive, Avatar, Banner, Icon, ListCard, ListCardCell, QuietState, Row, Segmented, space, StatusPill, Surface, Text, useAppTheme } from '@citius/ui';
 import { router, useLocalSearchParams } from 'expo-router';
 import { memo, type ReactNode, useState } from 'react';
 import { View } from 'react-native';
 
 import { FreshnessStamp } from '@/components/freshness';
 import { TripBand } from '@/components/trip-band';
-import {
-  ActionPill,
-  Arrive,
-  Avatar,
-  CallButton,
-  Icon,
-  ListCard,
-  ListCardCell,
-  QuietState,
-  Row,
-  Screen,
-  ScreenList,
-  Segmented,
-} from '@/components/kit';
+import { CallButton, Screen, ScreenList } from '@/components/kit';
 import { useAnnouncements } from '@/features/announcements/use-announcements';
 import { canOpenPassportInApp, passportWindowLine } from '@/features/passports/passport-window';
 import { useFieldPassports } from '@/features/passports/use-field-passports';

@@ -1,8 +1,7 @@
 import { useToday } from '@citius/core/clock';
-import { space, useAppTheme } from '@citius/ui';
+import { Icon, ListCard, Row, SectionTitle, space, useAppTheme } from '@citius/ui';
 import { View } from 'react-native';
 
-import { Icon, ListCard, Row, SectionTitle } from '@/components/kit';
 import { formatDateRange } from '@/lib/dates';
 import { tick } from '@/lib/haptics';
 import { useToast } from '@/lib/toast';

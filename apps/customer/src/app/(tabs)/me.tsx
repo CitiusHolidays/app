@@ -1,11 +1,11 @@
 import { customerApi } from '@citius/backend/customer';
-import { space, Surface, Text, useAppTheme } from '@citius/ui';
+import { Avatar, Icon, ListCard, PageTitle, Row, SectionTitle, space, Surface, Text, useAppTheme } from '@citius/ui';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useQuery } from 'convex/react';
 import { Alert, View } from 'react-native';
 
-import { Avatar, CallButton, Icon, ListCard, PageTitle, Row, Screen, SectionTitle } from '@/components/kit';
+import { CallButton, Screen } from '@/components/kit';
 import { useCustomerSession } from '@/features/session/session';
 import { CITIUS_EMAIL, CITIUS_OFFICES, PRIVACY_URL, TERMS_URL } from '@/features/support/contacts';
 import { useTrips } from '@/features/trips/use-trips';

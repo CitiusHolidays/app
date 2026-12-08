@@ -1,9 +1,9 @@
 import type { KeyValueStore } from '@citius/data';
+import { Avatar } from '@citius/ui';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { AccessibilityInfo, Alert, type AlertButton } from 'react-native';
 
 import Headcount from '@/app/headcount';
-import { Avatar } from '@/components/kit';
 import { refusedWith, syncedAt } from '@/features/field-sync/fixtures';
 import type { FieldPush, SyncItem } from '@/features/field-sync/queue';
 import { enqueuePush, syncKey } from '@/features/field-sync/queue';
@@ -15,8 +15,8 @@ import { renderWithTheme } from '@/test/render';
 import { headcountKey, headcountMarkKey, localDay, startHeadcount, togglePresent } from './headcount';
 
 // Every traveller row draws one Avatar, so its calls count the rows that rendered.
-jest.mock('@/components/kit', () => {
-  const actual = jest.requireActual('@/components/kit');
+jest.mock('@citius/ui', () => {
+  const actual = jest.requireActual('@citius/ui');
   return { ...actual, Avatar: jest.fn(actual.Avatar) };
 });
 

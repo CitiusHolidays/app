@@ -1,12 +1,12 @@
 import { EXPENSE_CATEGORIES, EXPENSE_CURRENCIES, type ExpenseCategory, type ExpenseCurrency } from '@citius/backend';
-import { Button, PressableScale, space, Surface, Text, useAppTheme } from '@citius/ui';
+import { Button, Chip, ChipRow, Icon, PressableScale, ProblemBanner, QuietState, space, Surface, Text, TextField, useAppTheme } from '@citius/ui';
 import { Image } from 'expo-image';
 import { router, usePreventRemove } from 'expo-router';
 import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import Animated, { Keyframe } from 'react-native-reanimated';
 
-import { Chip, ChipRow, Icon, ProblemBanner, QuietState, Screen, TextField } from '@/components/kit';
+import { Screen } from '@/components/kit';
 import { parseAmount } from '@/features/expenses/format';
 import { createOutboxItem } from '@/features/expenses/outbox';
 import { useOutbox } from '@/features/expenses/outbox-context';

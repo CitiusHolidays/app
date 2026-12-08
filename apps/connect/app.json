@@ -143,7 +143,59 @@
       ],
       "react-native-blob-util",
       "expo-observe",
-      "expo-font",
+      [
+        "expo-font",
+        {
+          "ios": {
+            "fonts": [
+              "../../packages/ui/fonts/allo/Allo-Regular.otf",
+              "../../packages/ui/fonts/allo/Allo-Medium.otf",
+              "../../packages/ui/fonts/allo/Allo-SemiBold.otf",
+              "../../node_modules/@expo-google-fonts/halant/600SemiBold/Halant_600SemiBold.ttf",
+              "../../node_modules/@expo-google-fonts/jetbrains-mono/500Medium/JetBrainsMono_500Medium.ttf"
+            ]
+          },
+          "android": {
+            "fonts": [
+              {
+                "fontFamily": "Allo",
+                "fontDefinitions": [
+                  {
+                    "path": "../../packages/ui/fonts/allo/Allo-Regular.otf",
+                    "weight": 400
+                  },
+                  {
+                    "path": "../../packages/ui/fonts/allo/Allo-Medium.otf",
+                    "weight": 500
+                  },
+                  {
+                    "path": "../../packages/ui/fonts/allo/Allo-SemiBold.otf",
+                    "weight": 600
+                  }
+                ]
+              },
+              {
+                "fontFamily": "Halant",
+                "fontDefinitions": [
+                  {
+                    "path": "../../node_modules/@expo-google-fonts/halant/600SemiBold/Halant_600SemiBold.ttf",
+                    "weight": 600
+                  }
+                ]
+              },
+              {
+                "fontFamily": "JetBrainsMono",
+                "fontDefinitions": [
+                  {
+                    "path": "../../node_modules/@expo-google-fonts/jetbrains-mono/500Medium/JetBrainsMono_500Medium.ttf",
+                    "weight": 500
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
       "expo-image",
       "expo-status-bar"
     ],

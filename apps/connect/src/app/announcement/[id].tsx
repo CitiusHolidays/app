@@ -1,8 +1,8 @@
-import { Button, face, PressableScale, space, StatusPill, Surface, Text, useAppTheme } from '@citius/ui';
+import { Avatar, Button, face, Icon, ListCard, PageTitle, PressableScale, QuietState, SectionTitle, space, StatusPill, Surface, Text, useAppTheme } from '@citius/ui';
 import { useLocalSearchParams } from 'expo-router';
 import { Share, StyleSheet, View } from 'react-native';
 
-import { Avatar, EveryoneSeal, Icon, ListCard, PageTitle, QuietState, Screen, SectionTitle, StepNumber, TickStrip } from '@/components/kit';
+import { EveryoneSeal, Screen, StepNumber, TickStrip } from '@/components/kit';
 import { type Announcement, ackSummary, composeShareText } from '@/features/announcements/announcements';
 import { useAnnouncementDetail } from '@/features/announcements/use-announcement-detail';
 import { useFieldSync } from '@/features/field-sync/field-sync-context';

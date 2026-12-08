@@ -17,17 +17,23 @@ import {
 import { GestureHandlerRootView, GestureDetector, useLongPressGesture } from "react-native-gesture-handler";
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
 
-import { type AppTheme, citius, faceWeights, motion, space, type ThemePair, type TypeScale } from "./tokens";
+import { type AppTheme, citius, type Face, type FontRole, motion, type SansRole, space, type ThemePair, type TypeScale } from "./tokens";
 
 /**
- * The style for one face role. iOS system faces take their weight from `fontWeight`; bundled
- * Android faces carry their own weight, and setting one there would fall back to Roboto.
+ * The style that draws one embedded face. Android registers each family with its weights (the
+ * expo-font plugin's object syntax), so it takes the family and the weight; iOS and the web
+ * preview name the face itself by its PostScript name, so no weight is synthesised on top.
  */
-export function face(theme: AppTheme, role: keyof AppTheme["font"]) {
-  return Platform.OS === "ios"
-    ? { fontFamily: theme.font[role], fontWeight: faceWeights[role] }
-    : { fontFamily: theme.font[role] };
+export function faceStyle(font: Face) {
+  return Platform.OS === "android" ? { fontFamily: font.family, fontWeight: font.weight } : { fontFamily: font.postScriptName };
 }
+
+/** The style for one font role, in the theme's script (Allo, or Noto Sans Devanagari for Indic). */
+export function face(theme: AppTheme, role: FontRole) {
+  return faceStyle(theme.font[role]);
+}
+
+const isSans = (role: FontRole): role is SansRole => role === "regular" || role === "medium" || role === "semibold";
 
 const ThemeContext = createContext<AppTheme | null>(null);
 
@@ -60,13 +66,18 @@ export interface TextProps extends RNTextProps {
 }
 
 /**
- * Text with a type role. Bundled faces carry their own weight, so a role with a font family sets
- * the family and leaves the weight alone (Android would otherwise fall back to the system face).
- * Dynamic Type stays on; only display figures are capped.
+ * Text with a type role. Dynamic Type stays on; only display figures are capped.
+ * - `tabular` text is figures: Allo with tabular numbers, in every script.
+ * - Display-face roles (display, title) take the full width of their column and are aligned with
+ *   `textAlign`. Shrink-wrapped, Android measured a serif title narrower than it draws and cut its
+ *   last word ("You're all set" drew as "You're all"); a box as wide as its parent leaves nothing
+ *   to mismeasure. A style passed in can still set `alignSelf`.
  */
 export function Text({ children, style, tabular, tone = "ink", variant = "body", ...rest }: TextProps) {
   const theme = useAppTheme();
   const scale = theme.type[variant];
+  const role = scale.fontFamily;
+  const font = role ? (tabular && isSans(role) ? theme.figures[role] : theme.font[role]) : null;
   return (
     <RNText
       maxFontSizeMultiplier={scale.maxFontSizeMultiplier}
@@ -78,7 +89,8 @@ export function Text({ children, style, tabular, tone = "ink", variant = "body",
           lineHeight: scale.lineHeight,
           textTransform: scale.uppercase ? "uppercase" : undefined,
         },
-        scale.fontFamily ? face(theme, scale.fontFamily) : { fontWeight: scale.fontWeight },
+        role === "display" ? styles.fullWidth : null,
+        font ? faceStyle(font) : { fontWeight: scale.fontWeight },
         tabular ? styles.tabular : null,
         style,
       ]}
@@ -332,6 +344,7 @@ export function Banner({ children, tone = "neutral" }: { children: ReactNode; to
 }
 
 const styles = StyleSheet.create({
+  fullWidth: { alignSelf: "stretch" },
   // The root and the touch area stand where the Pressable stood: the root takes outerStyle, the
   // touch area fills it, and the look inside lays out as before.
   pressArea: { flexGrow: 1 },

@@ -1,9 +1,9 @@
-import { space } from '@citius/ui';
+import { SectionTitle, space } from '@citius/ui';
 import { View } from 'react-native';
 
 import type { ExpenseRow } from '@citius/backend';
 
-import { ScreenList, SectionTitle } from '@/components/kit';
+import { ScreenList } from '@/components/kit';
 import { OnThisPhone, PartialServerList, type PhoneExpense, SubmittedCell, SubmittedList } from '@/features/expenses/expense-lists';
 import { useOutbox } from '@/features/expenses/outbox-context';
 import { useServerExpenses } from '@/features/expenses/server-expenses';

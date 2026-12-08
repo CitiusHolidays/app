@@ -1,7 +1,6 @@
-import { Button } from '@citius/ui';
+import { Button, MessageScreen, QuietState } from '@citius/ui';
 import { Stack } from 'expo-router';
 
-import { MessageScreen, QuietState } from '@/components/kit';
 import { useI18n } from '@/i18n/i18n';
 import { closeScreen } from '@/lib/navigation';
 

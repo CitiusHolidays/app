@@ -2,7 +2,7 @@
 import 'react-native-gesture-handler/jestSetup';
 
 // Reanimated 4.7's own mock initialises the native CSS runtime and throws under Jest, so the app
-// tests use a minimal stand-in for the three exports the UI package uses. Motion is checked on
+// tests use a minimal stand-in for the exports the UI package uses. Motion is checked on
 // device, not in unit tests.
 jest.mock('react-native-reanimated', () => {
   const { Fragment } = jest.requireActual('react');
@@ -12,8 +12,9 @@ jest.mock('react-native-reanimated', () => {
   return {
     __esModule: true,
     cubicBezier: () => 'ease-out',
+    cancelAnimation: () => undefined,
     default: { createAnimatedComponent: (component: unknown) => component, View },
-    Easing: { bezier: () => () => 0 },
+    Easing: { bezier: () => () => 0, ease: () => 0, inOut: () => () => 0 },
     FadeIn: builder,
     isSharedValue: () => false,
     FadeInDown: builder,
@@ -41,7 +42,9 @@ jest.mock('react-native-reanimated', () => {
     },
     // Animations jump to their end, so a shared value set with one reads as its target.
     withDelay: (_delay: number, animation: unknown) => animation,
+    withRepeat: (animation: unknown) => animation,
     withSequence: () => 0,
+    withSpring: (to: unknown) => to,
     withTiming: (to: unknown) => to,
   };
 });

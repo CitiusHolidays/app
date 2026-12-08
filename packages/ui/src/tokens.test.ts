@@ -1,4 +1,4 @@
-import { type AppTheme, customerDarkTheme, customerTheme, palette, staffDarkTheme, staffTheme } from './tokens';
+import { type AppTheme, customerDarkTheme, customerTheme, faces, palette, staffDarkTheme, staffTheme, themeForScript, type TypeScale } from './tokens';
 
 /** WCAG 2 contrast ratio of two #rrggbb colours. */
 function contrast(a: string, b: string) {
@@ -24,7 +24,7 @@ const TEXT: [Key, Key][] = [
   ['success', 'card'], ['success', 'successSoft'],
   ['warning', 'card'], ['warning', 'warningSoft'],
   ['danger', 'card'], ['danger', 'dangerSoft'],
-  ['onDark', 'dark'], ['onDarkMuted', 'dark'],
+  ['onDark', 'dark'], ['onDarkMuted', 'dark'], ['onDark', 'darkRaised'],
 ];
 /** Marks and outlines a person must see (control edges, pending rings, filled ticks): 3:1. */
 const MARKS: [Key, Key][] = [['controlBorder', 'card'], ['pending', 'card'], ['accent', 'tickOff'], ['primary', 'ground']];
@@ -49,5 +49,72 @@ describe('palette', () => {
       const steps = Object.values(ramp).map((hex) => contrast(hex, '#ffffff'));
       for (let i = 1; i < steps.length; i += 1) expect(steps[i]).toBeGreaterThan(steps[i - 1]!);
     }
+  });
+});
+
+const THEMES = [staffTheme, staffDarkTheme, customerTheme, customerDarkTheme];
+const SANS = ['regular', 'medium', 'semibold'] as const;
+
+describe.each(THEMES)('$name type roles', (theme) => {
+  const roles = Object.entries(theme.type) as [keyof TypeScale, TypeScale[keyof TypeScale]][];
+
+  it('draws the interface in Allo, titles in Halant and codes in JetBrains Mono', () => {
+    expect(SANS.map((role) => theme.font[role].family)).toEqual(['Allo', 'Allo', 'Allo']);
+    expect(theme.font.display).toBe(faces.halantSemiBold);
+    expect(theme.font.mono).toBe(faces.monoMedium);
+  });
+
+  it('names a weight that matches its face', () => {
+    for (const [, role] of roles) expect(role.fontWeight).toBe(theme.font[role.fontFamily!].weight);
+  });
+
+  it('caps Dynamic Type only for the display figures', () => {
+    const capped = roles.filter(([, role]) => role.maxFontSizeMultiplier !== undefined).map(([name]) => name);
+    expect(capped.sort()).toEqual(['answer', 'display']);
+  });
+
+  it('tightens Halant by 1-2% from 28pt up', () => {
+    for (const [, role] of roles.filter(([, role]) => role.fontFamily === 'display' && role.fontSize >= 28)) {
+      const tracking = -(role.letterSpacing ?? 0) / role.fontSize;
+      expect(tracking).toBeGreaterThanOrEqual(0.01);
+      expect(tracking).toBeLessThanOrEqual(0.02);
+    }
+  });
+
+  it('leaves room under and over every line', () => {
+    for (const [, role] of roles) expect(role.lineHeight).toBeGreaterThanOrEqual(role.fontSize * 1.08);
+  });
+});
+
+describe.each(THEMES)('$name in an Indic script', (theme) => {
+  const indic = themeForScript(theme, 'indic');
+
+  it('swaps the interface roles to Noto Sans Devanagari and keeps Halant for titles', () => {
+    expect(SANS.map((role) => indic.font[role])).toEqual([faces.notoRegular, faces.notoMedium, faces.notoSemiBold]);
+    expect(indic.font.display).toBe(faces.halantSemiBold);
+    expect(indic.font.mono).toBe(theme.font.mono);
+  });
+
+  it('keeps figures in Allo', () => {
+    expect(indic.figures).toEqual(theme.figures);
+    expect(SANS.map((role) => indic.figures[role].family)).toEqual(['Allo', 'Allo', 'Allo']);
+  });
+
+  it('raises every line to at least 1.5 times the size, and never lowers one', () => {
+    for (const name of Object.keys(theme.type) as (keyof TypeScale)[]) {
+      expect(indic.type[name].lineHeight).toBeGreaterThanOrEqual(indic.type[name].fontSize * 1.5);
+      expect(indic.type[name].lineHeight).toBeGreaterThan(theme.type[name].lineHeight);
+    }
+  });
+
+  it('drops letter-spacing and forced capitals, which break conjuncts', () => {
+    for (const role of Object.values(indic.type)) {
+      expect(role.letterSpacing).toBe(0);
+      expect(role.uppercase).toBe(false);
+    }
+  });
+
+  it('leaves Latin themes as they are', () => {
+    expect(themeForScript(theme, 'latin')).toBe(theme);
   });
 });
