@@ -1,0 +1,59 @@
+import { EASE_IN_OUT, EASE_OUT, motion, space } from '@citius/ui';
+import { type EntryAnimationsValues, ReduceMotion, type SharedValue, withTiming } from 'react-native-reanimated';
+
+/**
+ * The island's arrival and the room it takes at the top of a screen (Android), as UI-thread
+ * worklets: the status layer draws the island, this moves it.
+ */
+
+/** Between the island and the first block under it, when it takes room. */
+export const ROOM_GAP = space.md;
+/** The island arrives from a slightly smaller capsule (a large surface, so 0.92, above the 0.85 floor). */
+const ISLAND_FROM = 0.92;
+const FADE_IN_TIMING = { duration: motion.contentInsert, easing: EASE_OUT };
+const SCALE_IN_TIMING = { duration: motion.surfaceIn, easing: EASE_OUT };
+/** Reduced motion keeps the island's fades (opacity explains the change); only the scale goes. */
+const REDUCED_TIMING = { duration: motion.quick, easing: EASE_OUT, reduceMotion: ReduceMotion.Never };
+/** The content making room slides with the capsule's morph: on screen, so ease-in-out. */
+const ROOM_TIMING = { duration: motion.morph, easing: EASE_IN_OUT };
+
+/**
+ * Opens the island's room to `next` points: the height jumps there in one write, and the content
+ * under it slides from where it was (minus the change) back to rest (E1). Height and slide are
+ * written together on the UI thread, so the screen gets both in the same frame. Reduced motion:
+ * the room changes at once, with no slide.
+ */
+export function placeRoom(height: SharedValue<number>, shift: SharedValue<number>, next: number, reduced: boolean) {
+  'worklet';
+  const target = Math.round(next);
+  const change = target - height.get();
+  if (change === 0) return;
+  height.set(target);
+  if (reduced) {
+    shift.set(0);
+    return;
+  }
+  shift.set(shift.get() - change);
+  shift.set(withTiming(0, ROOM_TIMING));
+}
+
+/**
+ * The island arriving: it fades in and grows from 0.92 out of the top centre, never from nothing.
+ * Where it takes room, it opens the room in the same UI-thread frame it starts to draw, from the
+ * size the layout animation is handed, so the capsule never shows over the card under it while
+ * `onLayout` makes its way to React. Reduced motion: a 150 ms fade, and the room opens at once.
+ */
+export function islandIn(room: { height: SharedValue<number>; shift: SharedValue<number> } | undefined, reduced: boolean) {
+  return (values: EntryAnimationsValues) => {
+    'worklet';
+    if (room) placeRoom(room.height, room.shift, values.targetHeight + ROOM_GAP, reduced);
+    if (reduced) return { animations: { opacity: withTiming(1, REDUCED_TIMING) }, initialValues: { opacity: 0 } };
+    return {
+      animations: {
+        opacity: withTiming(1, FADE_IN_TIMING),
+        transform: [{ scale: withTiming(1, SCALE_IN_TIMING) }],
+      },
+      initialValues: { opacity: 0, transform: [{ scale: ISLAND_FROM }] },
+    };
+  };
+}
