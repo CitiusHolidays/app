@@ -40,9 +40,23 @@ jest.mock('@/features/field-sync/field-sync-context', () => ({ useFieldSync: () 
 jest.mock('@/features/gate/session', () => ({ useStaffSession: () => ({ gate: { kind: 'staff', offline: false }, online: true }) }));
 jest.mock('@/features/expenses/outbox-context', () => ({ useOutbox: () => ({ items: [] }) }));
 
-// The completion toast is checked by what the screen asks for, not drawn.
+// Toasts are checked by what the screen asks for, not drawn. Like the real layer, a newer toast
+// sends the one showing off, and a toast that leaves unused runs its `onExpire`, once.
 const mockToast = jest.fn();
-jest.mock('@/lib/toast', () => ({ ...jest.requireActual('@/lib/toast'), useToast: () => mockToast }));
+const mockShown: { extra: ToastExtra; gone: boolean }[] = [];
+function mockLeave(shown: { extra: ToastExtra; gone: boolean }, acted = false) {
+  if (shown.gone) return;
+  shown.gone = true;
+  if (!acted) shown.extra.onExpire?.();
+}
+function mockShow(text: string, tone?: string, extra: ToastExtra = {}) {
+  mockToast(text, tone, extra);
+  for (const shown of mockShown) mockLeave(shown);
+  const shown = { extra, gone: false };
+  mockShown.push(shown);
+  return () => mockLeave(shown);
+}
+jest.mock('@/lib/toast', () => ({ ...jest.requireActual('@/lib/toast'), useToast: () => mockShow }));
 
 // Every mocked host view shares one `measureInWindow`. The screen's own area fills the window
 // under the header; the count sits at `heroY` (scrolled away when negative).
@@ -65,19 +79,28 @@ async function renderHeadcount(theme?: AppTheme) {
   );
 }
 
-/** The extras of the toast the screen asked for last: its Undo action and what runs if it goes unused. */
-const lastToast = () => (mockToast.mock.calls.at(-1)?.[2] ?? {}) as ToastExtra;
+/** The toast the screen asked for last, while it is still showing. */
+const showing = () => {
+  const last = mockShown.at(-1);
+  return last && !last.gone ? last : null;
+};
 
 /** The last toast leaves without Undo: its time ran out, so what it offered to undo happens. */
 async function toastExpires() {
-  await act(async () => lastToast().onExpire?.());
+  const shown = showing();
+  if (!shown) throw new Error('no toast showing');
+  await act(async () => mockLeave(shown));
 }
 
 /** Undo is pressed on the last toast. */
 async function pressUndo() {
-  const action = lastToast().action;
-  if (action?.label !== 'Undo') throw new Error('no Undo on the last toast');
-  await act(async () => action.onPress());
+  const shown = showing();
+  const action = shown?.extra.action;
+  if (!shown || action?.label !== 'Undo') throw new Error('no Undo showing');
+  await act(async () => {
+    mockLeave(shown, true);
+    action.onPress();
+  });
 }
 
 describe('headcount screen', () => {
@@ -90,6 +113,7 @@ describe('headcount screen', () => {
     mockSync.enqueue.mockReset();
     mockSync.retry.mockReset();
     mockSync.items = [];
+    mockShown.length = 0;
     announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
     alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   });
@@ -170,6 +194,26 @@ describe('headcount screen', () => {
     await toastExpires();
     expect(await screen.findByLabelText('0 of 3 here')).toBeOnTheScreen();
     expect(screen.getByText(/Headcount · Lunch stop/)).toBeOnTheScreen();
+  });
+
+  it('starts a waiting stop at the first tap, so the traveller is marked at the new stop', async () => {
+    await renderHeadcount();
+    await fireEvent.press(await screen.findByRole('checkbox', { name: 'Zed Example' }));
+    await fireEvent.changeText(screen.getByLabelText('Next stop'), 'Temple car park');
+    await fireEvent.press(screen.getByRole('button', { name: 'Start new stop' }));
+    expect(showing()?.extra.action?.label).toBe('Undo');
+
+    // Within the toast's 5 s, Asha is tapped: the stop starts now and its Undo goes with the toast.
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Asha Example' }));
+    expect(showing()).toBeNull();
+    expect(await screen.findByLabelText('1 of 3 here')).toBeOnTheScreen();
+    expect(screen.getByText(/Headcount · Temple car park/)).toBeOnTheScreen();
+    expect(screen.getByRole('checkbox', { name: 'Asha Example' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Zed Example' })).not.toBeChecked();
+    expect(lastPush().args).toMatchObject({ label: 'Temple car park', presentTravellerIds: ['t_2'] });
+    // The stop it left keeps only its own mark.
+    expect(screen.getByLabelText(/^Start of day, Started \d{2}:\d{2} · 1 of 3 here$/)).toBeOnTheScreen();
+    await expect(pressUndo()).rejects.toThrow('no Undo showing');
   });
 
   it('lets the seal say everyone is here when the count is in view, with no toast saying it again', async () => {

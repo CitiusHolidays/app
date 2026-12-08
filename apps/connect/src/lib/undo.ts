@@ -1,5 +1,5 @@
 import { haptic } from '@citius/ui';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 import { useToast } from './toast';
 import type { Toast } from './toast-model';
@@ -36,6 +36,10 @@ const without = <K,>(set: ReadonlySet<K>, key: K): ReadonlySet<K> => {
  * toast leaves: when its time is up, when it is swiped away, or when a newer toast replaces it.
  * With a screen reader running, the toast waits until it is used or dismissed.
  *
+ * `settle(key)` commits a step still waiting for its toast at once, and the toast goes: for a screen
+ * where the next thing done depends on that step (a mark lands on the stop just started). It does
+ * nothing when `key` is not waiting.
+ *
  * `restored` holds the keys brought back by Undo, so a row can tell a return (a quick fade in
  * place) from a first arrival.
  */
@@ -43,16 +47,19 @@ export function useUndoable<K>() {
   const toast = useToast();
   const [pending, setPending] = useState<ReadonlySet<K>>(NONE);
   const [restored, setRestored] = useState<ReadonlySet<K>>(NONE);
+  /** Each step still waiting, with what sends its toast off (and so commits it) now. */
+  const waiting = useRef(new Map<K, () => void>());
 
   const offer = useCallback(
     (key: K, { commit, detail, text, tone = 'removed', undo }: UndoOffer) => {
       setPending((current) => add(current, key));
       setRestored((current) => without(current, key));
-      toast(text, tone, {
+      const leaveNow = toast(text, tone, {
         action: {
           label: 'Undo',
           onPress: () => {
             haptic('light');
+            waiting.current.delete(key);
             setPending((current) => without(current, key));
             setRestored((current) => add(current, key));
             undo?.();
@@ -60,13 +67,17 @@ export function useUndoable<K>() {
         },
         detail,
         onExpire: () => {
+          waiting.current.delete(key);
           commit();
           setPending((current) => without(current, key));
         },
       });
+      waiting.current.set(key, leaveNow);
     },
     [toast]
   );
 
-  return { offer, pending, restored };
+  const settle = useCallback((key: K) => waiting.current.get(key)?.(), []);
+
+  return { offer, pending, restored, settle };
 }

@@ -32,8 +32,13 @@ const TOAST_HEIGHT = 64;
 /** Reduced motion keeps the fades, which explain the change; the travel goes. */
 const FADE_REDUCED = { duration: motion.quick, easing: EASE_OUT, reduceMotion: ReduceMotion.Never };
 
-type ShowToast = (text: string, tone?: Toast['tone'], extra?: ToastExtra) => void;
-const ToastContext = createContext<ShowToast>(() => undefined);
+/**
+ * Shows a toast. Returns a way to send that toast off now, as if its time had run out: its
+ * `onExpire` runs (what it offered to undo is kept). Once it has left any other way, it does nothing.
+ */
+type ShowToast = (text: string, tone?: Toast['tone'], extra?: ToastExtra) => () => void;
+const NO_TOAST = () => () => undefined;
+const ToastContext = createContext<ShowToast>(NO_TOAST);
 
 /** At most 32 cells; a bigger count is drawn to scale. */
 const GRID_CELLS = 32;
@@ -317,6 +322,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     expiries.current.delete(id);
     if (exit !== 'acted') expire?.();
   }, []);
+  const leave = useCallback(
+    (id: number, exit: ToastExit) => {
+      settle(id, exit);
+      setToasts((list) => leaveToast(list, id, exit));
+    },
+    [settle]
+  );
   const show = useCallback<ShowToast>(
     (text, tone = 'done', extra = {}) => {
       nextId.current += 1;
@@ -325,15 +337,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       for (const shown of [...expiries.current.keys()]) settle(shown, 'replaced');
       expiries.current.set(id, extra.onExpire);
       setToasts((list) => showToast(list, { ...extra, id, text, tone }));
+      return () => leave(id, 'timeout');
     },
-    [settle]
-  );
-  const leave = useCallback(
-    (id: number, exit: ToastExit) => {
-      settle(id, exit);
-      setToasts((list) => leaveToast(list, id, exit));
-    },
-    [settle]
+    [leave, settle]
   );
   const gone = useCallback((id: number) => setToasts((list) => dropToast(list, id)), []);
   const pause = useCallback(() => timer.current?.pause(), []);

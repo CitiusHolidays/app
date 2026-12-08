@@ -1,4 +1,5 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { useRef } from 'react';
 import { AccessibilityInfo, Pressable, Text } from 'react-native';
 import { createGestureController, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 
@@ -9,13 +10,21 @@ import { type ToastAction, ToastProvider, useToast } from './toast';
 /** A screen that shows a toast when asked: words only, or with an action. */
 function Asker({ action, onExpire }: { action?: ToastAction; onExpire?: () => void }) {
   const toast = useToast();
+  const leaveNow = useRef<() => void>(() => undefined);
   return (
     <>
       <Pressable onPress={() => toast('Saved on this phone', 'saved')}>
         <Text>Save</Text>
       </Pressable>
-      <Pressable onPress={() => toast('Expense deleted', 'removed', { action, onExpire })}>
+      <Pressable
+        onPress={() => {
+          leaveNow.current = toast('Expense deleted', 'removed', { action, onExpire });
+        }}
+      >
         <Text>Delete</Text>
+      </Pressable>
+      <Pressable onPress={() => leaveNow.current()}>
+        <Text>Go on</Text>
       </Pressable>
     </>
   );
@@ -158,6 +167,18 @@ describe('the toast', () => {
         finger.end({ translationY: 60, velocityY: 100 });
       });
       expect(onExpire).toHaveBeenCalledTimes(2);
+    });
+
+    it('runs it at once when the screen sends the toast off itself, and only once', async () => {
+      const onExpire = jest.fn();
+      await renderAsker({ label: 'Undo', onPress: jest.fn() }, onExpire);
+      await act(async () => fireEvent.press(screen.getByText('Delete')));
+      await act(async () => fireEvent.press(screen.getByText('Go on')));
+      expect(onExpire).toHaveBeenCalledTimes(1);
+      expect(leaving(1)).toBe(true);
+      await act(async () => fireEvent.press(screen.getByText('Go on')));
+      await act(async () => jest.advanceTimersByTime(10_000));
+      expect(onExpire).toHaveBeenCalledTimes(1);
     });
   });
 });
