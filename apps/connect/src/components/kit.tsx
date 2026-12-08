@@ -1,7 +1,8 @@
 import { Icon, PageTitle, RoundButton, space, Spacer, TAB_BAR_CLEARANCE, Text, useAppTheme } from '@citius/ui';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { type ComponentRef, type ReactNode, type Ref, useState } from 'react';
-import { Linking, Platform, RefreshControl, type ScrollViewProps, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Linking, Platform, RefreshControl, type ScrollViewProps, StyleSheet, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import Animated, { Easing, LayoutAnimationConfig, useReducedMotion, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -26,6 +27,53 @@ const KEYBOARD_CLEARANCE = 152;
 
 /** Space between the blocks of a screen. */
 const SCREEN_GAP = space.lg + 4;
+
+/**
+ * How far below the status bar its backdrop fades out: no more than the room above a tab screen's
+ * first block (8pt on iOS, 12 on Android), so at rest the backdrop covers only empty ground.
+ */
+const BACKDROP_FADE = space.sm;
+
+/** The ground with no alpha, for the gradient's clear end (a plain `transparent` greys the fade on Android). */
+function clearOf(colour: string) {
+  return /^#[0-9a-f]{6}$/i.test(colour) ? `${colour}00` : 'transparent';
+}
+
+/**
+ * The ground behind the status bar on the tab screens, which run edge to edge: content scrolling
+ * up passes under it, not under the clock and icons. Solid under the status bar, fading out just
+ * below it so cards slide under a soft edge, not a line. At rest it covers only empty ground, so
+ * it is simply always there: nothing runs per frame, and it works the same over a plain scroll
+ * view and a FlashList. The scheme's ground, so it follows dark mode. Stack screens need none:
+ * their opaque header covers the status bar.
+ */
+export function StatusBarBackdrop() {
+  const theme = useAppTheme();
+  const insets = useSafeAreaInsets();
+  if (insets.top === 0) return null;
+  const height = insets.top + BACKDROP_FADE;
+  return (
+    <View importantForAccessibility="no-hide-descendants" pointerEvents="none" style={[styles.backdrop, { height }]} testID="status-bar-backdrop">
+      <LinearGradient
+        colors={[theme.color.ground, theme.color.ground, clearOf(theme.color.ground)]}
+        locations={[0, insets.top / height, 1]}
+        style={StyleSheet.absoluteFill}
+      />
+    </View>
+  );
+}
+
+/** A tab screen's scroll view with the status bar's backdrop over it; a stack screen's as it is. */
+function WithBackdrop({ children, tabBar }: { children: ReactNode; tabBar: boolean }) {
+  if (!tabBar) return children;
+  // The scroll view stays the first child, where the native tabs look for it (tap the tab to scroll to the top).
+  return (
+    <View style={styles.fill}>
+      {children}
+      <StatusBarBackdrop />
+    </View>
+  );
+}
 
 interface ScreenChrome {
   header?: ReactNode;
@@ -92,18 +140,20 @@ export function Screen({
   // Keyboard-aware: a focused field (headcount's next stop, an expense's description) scrolls clear
   // of the keyboard with room for the row under it, in step with the keyboard itself.
   return (
-    <KeyboardAwareScrollView bottomOffset={KEYBOARD_CLEARANCE} {...scroll} {...rest}>
-      <Spacer height={top} />
-      {/* Whatever is on screen as it opens shows at once; blocks that arrive later (an <Arrive>
-          replacing a placeholder) fade in. */}
-      <LayoutAnimationConfig skipEntering>
-        <View style={{ gap: SCREEN_GAP }}>
-          {opening}
-          {children}
-        </View>
-      </LayoutAnimationConfig>
-      <Spacer height={bottom} />
-    </KeyboardAwareScrollView>
+    <WithBackdrop tabBar={tabBar}>
+      <KeyboardAwareScrollView bottomOffset={KEYBOARD_CLEARANCE} {...scroll} {...rest}>
+        <Spacer height={top} />
+        {/* Whatever is on screen as it opens shows at once; blocks that arrive later (an <Arrive>
+            replacing a placeholder) fade in. */}
+        <LayoutAnimationConfig skipEntering>
+          <View style={{ gap: SCREEN_GAP }}>
+            {opening}
+            {children}
+          </View>
+        </LayoutAnimationConfig>
+        <Spacer height={bottom} />
+      </KeyboardAwareScrollView>
+    </WithBackdrop>
   );
 }
 
@@ -141,35 +191,37 @@ export function ScreenList<T>({
 }) {
   const { bottom, opening, scroll, top } = useScreenChrome({ header, kicker, onRefresh, refreshing, tabBar, title });
   return (
-    <FlashList
-      {...scroll}
-      ListFooterComponent={
-        <>
-          {footer ? (
+    <WithBackdrop tabBar={tabBar}>
+      <FlashList
+        {...scroll}
+        ListFooterComponent={
+          <>
+            {footer ? (
+              <LayoutAnimationConfig skipEntering>
+                <View style={{ gap: SCREEN_GAP, paddingTop: SCREEN_GAP }}>{footer}</View>
+              </LayoutAnimationConfig>
+            ) : null}
+            <Spacer height={bottom} />
+          </>
+        }
+        ListHeaderComponent={
+          <>
+            <Spacer height={top} />
             <LayoutAnimationConfig skipEntering>
-              <View style={{ gap: SCREEN_GAP, paddingTop: SCREEN_GAP }}>{footer}</View>
+              <View style={{ gap: SCREEN_GAP, paddingBottom: data.length > 0 ? SCREEN_GAP : 0 }}>
+                {opening}
+                {children}
+              </View>
             </LayoutAnimationConfig>
-          ) : null}
-          <Spacer height={bottom} />
-        </>
-      }
-      ListHeaderComponent={
-        <>
-          <Spacer height={top} />
-          <LayoutAnimationConfig skipEntering>
-            <View style={{ gap: SCREEN_GAP, paddingBottom: data.length > 0 ? SCREEN_GAP : 0 }}>
-              {opening}
-              {children}
-            </View>
-          </LayoutAnimationConfig>
-        </>
-      }
-      data={data}
-      getItemType={getItemType}
-      keyExtractor={keyExtractor}
-      renderItem={renderItem}
-      renderScrollComponent={KeyboardListScroll}
-    />
+          </>
+        }
+        data={data}
+        getItemType={getItemType}
+        keyExtractor={keyExtractor}
+        renderItem={renderItem}
+        renderScrollComponent={KeyboardListScroll}
+      />
+    </WithBackdrop>
   );
 }
 
@@ -282,3 +334,8 @@ export function EveryoneSeal({ shown }: { shown: boolean }) {
     </LayoutAnimationConfig>
   );
 }
+
+const styles = StyleSheet.create({
+  backdrop: { left: 0, position: 'absolute', right: 0, top: 0 },
+  fill: { flex: 1 },
+});

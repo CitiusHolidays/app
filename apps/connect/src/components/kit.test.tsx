@@ -4,7 +4,24 @@ import * as Reanimated from 'react-native-reanimated';
 
 import { renderWithTheme } from '@/test/render';
 
-import { CallButton, TickStrip } from './kit';
+import { CallButton, Screen, ScreenList, TickStrip } from './kit';
+
+describe('the status bar backdrop', () => {
+  const backdropHeight = () => StyleSheet.flatten(screen.getByTestId('status-bar-backdrop', { includeHiddenElements: true }).props.style).height;
+
+  it('covers the status bar on tab screens, plain and listed, with a short fade under it', async () => {
+    // The test frame's status bar is 47pt.
+    await renderWithTheme(<Screen title="Me">{null}</Screen>);
+    expect(backdropHeight()).toBe(55);
+    await renderWithTheme(<ScreenList data={[]} keyExtractor={String} renderItem={() => null} title="Inbox" />);
+    expect(backdropHeight()).toBe(55);
+  });
+
+  it('leaves stack screens to their header', async () => {
+    await renderWithTheme(<Screen tabBar={false}>{null}</Screen>);
+    expect(screen.queryByTestId('status-bar-backdrop', { includeHiddenElements: true })).toBeNull();
+  });
+});
 
 describe('CallButton', () => {
   it('dials only the digits and + of a number typed with spaces, dashes and notes', async () => {
