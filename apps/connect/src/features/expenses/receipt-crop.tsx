@@ -2,13 +2,13 @@ import { Button, haptic, motion, PressableScale, space, Text, useAppTheme } from
 import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { type LayoutChangeEvent, Modal, StyleSheet, View } from 'react-native';
+import { type LayoutChangeEvent, Modal, Platform, StyleSheet, View } from 'react-native';
 import { GestureDetector, GestureHandlerRootView, usePanGesture, usePinchGesture, useSimultaneousGestures } from 'react-native-gesture-handler';
 import Animated, { cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
-import { type CropShare, cropShare, dragCorner, fitRect, type Grab, grabAt, moveFrame, pinchFrame, type Rect, settleRect, touchesEdge } from './crop-frame';
+import { type CropShare, cropShare, dragCorner, fitRect, type Grab, grabAt, moveFrame, pinchFrame, type Rect, settleRect, stageGutter, touchesEdge } from './crop-frame';
 import type { PickedImage } from './receipt-files';
 
 const NO_RECT: Rect = { height: 0, width: 0, x: 0, y: 0 };
@@ -241,7 +241,7 @@ function CropCanvas({ image, onCancel, onDone }: { image: PickedImage; onCancel:
         </PressableScale>
       </View>
       <GestureDetector gesture={gesture}>
-        <View collapsable={false} onLayout={measure} style={[styles.stage, { marginHorizontal: theme.frame }]}>
+        <View collapsable={false} onLayout={measure} style={[styles.stage, { marginHorizontal: stageGutter(Platform.OS, theme.frame) }]}>
           <Image
             accessibilityLabel="Receipt photo to crop"
             contentFit="contain"

@@ -29,6 +29,19 @@ export const MIN_FRAME = 64;
 /** How near a corner, in points, a touch takes that corner rather than the whole frame. */
 export const CORNER_REACH = 36;
 
+/**
+ * The room kept beside the photo on Android, in points. With gesture navigation the system takes
+ * a swipe that starts near either edge of the screen as Back, so a corner drawn in the usual
+ * screen gutter (about 20 points in) is grabbed by Back instead, and Back closes the crop and drops
+ * the photo. 40 points keeps the corners clear of that strip at the default and high sensitivity.
+ */
+export const ANDROID_EDGE_CLEAR = 40;
+
+/** The space either side of the crop stage: the screen gutter, or more on Android (above). */
+export function stageGutter(os: string, gutter: number) {
+  return os === 'android' ? Math.max(gutter, ANDROID_EDGE_CLEAR) : gutter;
+}
+
 /** Where a `width` × `height` photo is drawn, fitted whole and centred in a `stageWidth` × `stageHeight` view. */
 export function fitRect(width: number, height: number, stageWidth: number, stageHeight: number): Rect {
   'worklet';

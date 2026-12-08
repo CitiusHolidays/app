@@ -1,6 +1,6 @@
 import { RUBBER_BAND, rubberBand } from '@/lib/dismiss-pan';
 
-import { cropShare, dragCorner, fitRect, grabAt, MIN_FRAME, moveFrame, pinchFrame, pixelCrop, settleRect, touchesEdge } from './crop-frame';
+import { ANDROID_EDGE_CLEAR, cropShare, dragCorner, fitRect, grabAt, MIN_FRAME, moveFrame, pinchFrame, pixelCrop, settleRect, stageGutter, touchesEdge } from './crop-frame';
 
 /** A 300 × 400 photo drawn at (20, 40). */
 const bounds = { height: 400, width: 300, x: 20, y: 40 };
@@ -78,5 +78,11 @@ describe('the crop frame', () => {
   it('turns a share into whole pixels inside the image', () => {
     expect(pixelCrop({ height: 0.5, width: 0.5, x: 0.2, y: 0.2 }, 3024, 4032)).toEqual({ height: 2016, originX: 605, originY: 806, width: 1512 });
     expect(pixelCrop({ height: 1.2, width: 1.2, x: 0.9, y: 0.9 }, 100, 100)).toEqual({ height: 10, originX: 90, originY: 90, width: 10 });
+  });
+
+  it('keeps the photo clear of the Android back-gesture strip, and the usual gutter elsewhere', () => {
+    expect(stageGutter('android', 20)).toBe(ANDROID_EDGE_CLEAR);
+    expect(stageGutter('android', 48)).toBe(48);
+    expect(stageGutter('ios', 20)).toBe(20);
   });
 });
