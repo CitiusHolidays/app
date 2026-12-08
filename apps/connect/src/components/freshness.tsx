@@ -1,7 +1,7 @@
 import { useToday } from '@citius/core/clock';
 import { Banner, EASE_OUT, motion, NOTICE_IN, NOTICE_OUT, StatusPill, Text } from '@citius/ui';
 import type { ReactNode } from 'react';
-import { type LayoutChangeEvent, StyleSheet, View } from 'react-native';
+import { type LayoutChangeEvent, StyleSheet } from 'react-native';
 import Animated, { LayoutAnimationConfig, type SharedValue, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnUI } from 'react-native-worklets';
 
@@ -52,6 +52,10 @@ function Room({ children, gap, shown }: { children: ReactNode; gap: number; show
     const held = height.get();
     return held < 0 ? { marginTop } : { height: held, marginTop };
   });
+  // Once the room holds a height, what it holds leaves the flow. Laid out inside a box of fixed
+  // height that clips, it would be measured no taller than that box (Yoga), so a notice arriving
+  // in an empty room would measure 0 and never open it. Out of the flow it keeps its own height.
+  const content = useAnimatedStyle(() => (height.get() < 0 ? FLOW : OUT_OF_FLOW));
   const measure = (event: LayoutChangeEvent) => {
     const next = event.nativeEvent.layout.height;
     scheduleOnUI(() => {
@@ -61,7 +65,9 @@ function Room({ children, gap, shown }: { children: ReactNode; gap: number; show
   };
   return (
     <Animated.View style={[styles.room, style]}>
-      <View onLayout={measure}>{children}</View>
+      <Animated.View onLayout={measure} style={content}>
+        {children}
+      </Animated.View>
     </Animated.View>
   );
 }
@@ -117,5 +123,8 @@ export function FreshnessStamp({
     </Room>
   );
 }
+
+const FLOW = { position: 'relative' } as const;
+const OUT_OF_FLOW = { left: 0, position: 'absolute', right: 0, top: 0 } as const;
 
 const styles = StyleSheet.create({ room: { overflow: 'hidden' } });
