@@ -1,11 +1,10 @@
-import { motion, useAppTheme } from '@citius/ui';
+import { CSS_EASE_IN_OUT, motion, useAppTheme } from '@citius/ui';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { cubicBezier, useReducedMotion } from 'react-native-reanimated';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
 
 import { layoutTicks, TICK_LINE_GAP, type TickGroup, type TickRun } from '@/features/headcount/tick-layout';
 
-const SWEEP_EASE = cubicBezier(...motion.easeInOut);
 const SWEEP_WIDTH = 48;
 
 /**
@@ -81,13 +80,13 @@ export function TickBar({ groups, height = 34 }: { groups: readonly TickGroup[];
           style={[
             styles.sheen,
             {
-              animationDuration: 520,
+              animationDuration: motion.sheen,
               animationFillMode: 'forwards',
               animationName: {
                 from: { opacity: 0.9, transform: [{ translateX: -SWEEP_WIDTH }] },
                 to: { opacity: 0, transform: [{ translateX: width }] },
               },
-              animationTimingFunction: SWEEP_EASE,
+              animationTimingFunction: CSS_EASE_IN_OUT,
               backgroundColor: theme.color.card,
             },
           ]}

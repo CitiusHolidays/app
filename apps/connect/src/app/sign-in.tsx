@@ -1,4 +1,4 @@
-import { Icon, PressableScale, ProblemBanner, space, Text, TextField, useAppTheme } from '@citius/ui';
+import { EASE_OUT, haptic, Icon, motion, PressableScale, ProblemBanner, space, Text, TextField, useAppTheme } from '@citius/ui';
 import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -20,8 +20,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { canSignIn, signInWithEmail } from '@/features/gate/sign-in';
 import { OPEN_TIMEOUT_MS, type SignInState } from '@/features/gate/sign-in-state';
-import { haptic } from '@/lib/haptics';
-import { EASE_OUT } from '@/lib/motion';
 import { useAnnounce } from '@/lib/use-announce';
 
 /** The website's sign-in artwork (Udaipur), bundled so the screen opens complete with no network. */
@@ -37,11 +35,11 @@ const mark = require('@/assets/images/icon.png');
 const PHOTO_SETTLE = new Keyframe({
   0: { opacity: 0, transform: [{ scale: 1.06 }] },
   100: { easing: EASE_OUT, opacity: 1, transform: [{ scale: 1 }] },
-}).duration(1400);
-const rise = (delay: number) => FadeInUp.duration(300).delay(delay).easing(EASE_OUT).withInitialValues({ transform: [{ translateY: 28 }] });
+}).duration(motion.shipped.signInPhoto);
+const rise = (delay: number) => FadeInUp.duration(motion.shipped.signInRise).delay(delay).easing(EASE_OUT).withInitialValues({ transform: [{ translateY: 28 }] });
 const MARK_IN = rise(60);
 const SHEET_IN = rise(120);
-const PROBLEM_IN = FadeIn.duration(200);
+const PROBLEM_IN = FadeIn.duration(motion.contentInsert);
 /**
  * Room kept under the focused field. Typing the email, the password field and the Sign in button
  * stay in view below it; typing the password, the button does.
@@ -77,8 +75,8 @@ export default function SignIn() {
   const refuse = () => {
     haptic('error');
     if (reduced) return;
-    const leg = (to: number) => withTiming(to, { duration: 40, easing: Easing.linear });
-    shakeX.set(withSequence(leg(-8), leg(8), leg(-6), leg(6), leg(-4), leg(4), withTiming(0, { duration: 80, easing: EASE_OUT })));
+    const leg = (to: number) => withTiming(to, { duration: motion.shipped.shakeLeg, easing: Easing.linear });
+    shakeX.set(withSequence(leg(-8), leg(8), leg(-6), leg(6), leg(-4), leg(4), withTiming(0, { duration: motion.shipped.shakeSettle, easing: EASE_OUT })));
   };
 
   const submit = async () => {

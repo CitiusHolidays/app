@@ -18,9 +18,11 @@ jest.mock('react-native-reanimated', () => {
     FadeIn: builder,
     isSharedValue: () => false,
     FadeInDown: builder,
+    FadeInRight: builder,
     FadeInUp: builder,
     FadeOut: builder,
     FadeOutDown: builder,
+    FadeOutUp: builder,
     LinearTransition: builder,
     ZoomIn: builder,
     Keyframe: class {
@@ -28,6 +30,7 @@ jest.mock('react-native-reanimated', () => {
         return this;
       }
     },
+    ReduceMotion: { Always: 'always', Never: 'never', System: 'system' },
     LayoutAnimationConfig: Fragment,
     useAnimatedStyle: (factory: () => object) => factory(),
     useReducedMotion: () => false,
@@ -53,9 +56,9 @@ require('@shopify/flash-list/jestSetup');
 // The keyboard controller's own Jest mock: plain ScrollView stand-ins, no native module.
 jest.mock('react-native-keyboard-controller', () => jest.requireActual('react-native-keyboard-controller/jest'));
 jest.mock('expo-haptics', () => ({
-  ImpactFeedbackStyle: { Light: 'light' },
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium' },
   impactAsync: jest.fn(async () => undefined),
-  NotificationFeedbackType: { Error: 'error', Success: 'success' },
+  NotificationFeedbackType: { Error: 'error', Success: 'success', Warning: 'warning' },
   notificationAsync: jest.fn(async () => undefined),
   selectionAsync: jest.fn(async () => undefined),
 }));

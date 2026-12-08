@@ -53,7 +53,7 @@ jest.mock('convex/react', () => ({
   useMutation: () => jest.fn(async () => undefined),
   useQuery: () => ({ email: 'asha@example.com', fullName: 'Asha Rao' }),
 }));
-jest.mock('@/lib/haptic', () => ({ haptic: jest.fn() }));
+jest.mock('@citius/ui/src/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('@/lib/env', () => ({ WEBSITE_URL: 'https://www.citiusholidays.com' }));
 jest.mock('@/lib/network', () => ({ useOnline: () => true }));
 jest.mock('@/lib/safe-log', () => ({ logEvent: jest.fn() }));

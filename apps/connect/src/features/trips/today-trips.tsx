@@ -1,9 +1,8 @@
 import { useToday } from '@citius/core/clock';
-import { Icon, ListCard, Row, SectionTitle, space, useAppTheme } from '@citius/ui';
+import { haptic, Icon, ListCard, Row, SectionTitle, space, useAppTheme } from '@citius/ui';
 import { View } from 'react-native';
 
 import { formatDateRange } from '@/lib/dates';
-import { tick } from '@/lib/haptics';
 import { useToast } from '@/lib/toast';
 
 import { phaseLabel } from './trips';
@@ -49,7 +48,7 @@ export function YourTrips() {
               last={index === trips.length - 1}
               onPress={() => {
                 if (isSelected) return;
-                tick();
+                haptic('tick');
                 selectTrip(trip.id);
                 toast(`Showing ${name}`);
               }}

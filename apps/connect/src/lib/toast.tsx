@@ -1,15 +1,14 @@
-import { Icon, space, Text, useAppTheme } from '@citius/ui';
+import { EASE_OUT, Icon, motion, space, Text, useAppTheme } from '@citius/ui';
 import { createContext, type ReactNode, use, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDockedClearance } from '@/lib/bottom-chrome';
-import { EASE_OUT } from '@/lib/motion';
 
 const SHOWN_MS = 2800;
-const ENTER = FadeInDown.duration(240).easing(EASE_OUT).withInitialValues({ transform: [{ translateY: 16 }] });
-const EXIT = FadeOutDown.duration(180).easing(EASE_OUT);
+const ENTER = FadeInDown.duration(motion.shipped.toastIn).easing(EASE_OUT).withInitialValues({ transform: [{ translateY: 16 }] });
+const EXIT = FadeOutDown.duration(motion.shipped.toastOut).easing(EASE_OUT);
 /** Sits above the floating tab bar. */
 const TAB_BAR_CLEARANCE = 92;
 

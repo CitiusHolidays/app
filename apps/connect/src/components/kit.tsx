@@ -1,14 +1,12 @@
-import { Icon, PageTitle, RoundButton, space, Spacer, TAB_BAR_CLEARANCE, Text, useAppTheme } from '@citius/ui';
+import { haptic, Icon, motion, PageTitle, RoundButton, SEAL_IN, space, Spacer, TAB_BAR_CLEARANCE, useAppTheme } from '@citius/ui';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
-import { type ComponentRef, type ReactNode, type Ref, useState } from 'react';
+import { type ComponentRef, type ReactNode, type Ref } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Linking, Platform, RefreshControl, type ScrollViewProps, StyleSheet, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
-import Animated, { Easing, LayoutAnimationConfig, useReducedMotion, ZoomIn } from 'react-native-reanimated';
+import Animated, { LayoutAnimationConfig, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { pull } from '@/lib/haptics';
-import { ROLL_DOWN, ROLL_UP, rollsUp } from '@/lib/motion';
 import { logEvent } from '@/lib/safe-log';
 
 /**
@@ -16,8 +14,6 @@ import { logEvent } from '@/lib/safe-log';
  * headcount's tick strip, count and seal, and the Call button that opens the phone app. The shared
  * kit (rows, fields, chips, icons, states, placeholders) lives in `@citius/ui`.
  */
-
-const SEAL_IN = ZoomIn.duration(320).easing(Easing.bezier(0.34, 1.56, 0.64, 1)).withInitialValues({ transform: [{ scale: 0.6 }] });
 
 /**
  * Room kept between a focused field and the keyboard: a line of helper text and the form's button
@@ -108,7 +104,7 @@ function useScreenChrome({ header, kicker, onRefresh, refreshing, tabBar = true,
         colors={[theme.color.primary]}
         onRefresh={() => {
           // A light tap as the pull commits, on the same frame the spinner starts.
-          pull();
+          haptic('pull');
           onRefresh();
         }}
         progressBackgroundColor={theme.color.card}
@@ -277,35 +273,12 @@ export function TickStrip({ marked, total }: { marked: number; total: number }) 
             borderRadius: 2,
             flex: 1,
             transitionDelay: Math.round(index * step),
-            transitionDuration: 160,
+            transitionDuration: motion.stateChange,
             transitionProperty: 'backgroundColor',
           }}
         />
       ))}
     </View>
-  );
-}
-
-/**
- * A big count that rolls to its new value, like iOS's numeric text: up when it grows, down when it
- * shrinks (160 ms). Opening the screen shows it still (skipEntering), so motion only answers a tap.
- */
-export function StepNumber({ value }: { value: string }) {
-  // The direction of a change is decided against the value shown before it (adjusted in render).
-  const [shown, setShown] = useState(value);
-  const [rising, setRising] = useState(true);
-  if (shown !== value) {
-    setRising(rollsUp(shown, value));
-    setShown(value);
-  }
-  return (
-    <LayoutAnimationConfig skipEntering>
-      <Animated.View entering={rising ? ROLL_UP : ROLL_DOWN} key={value}>
-        <Text tabular variant="answer">
-          {value}
-        </Text>
-      </Animated.View>
-    </LayoutAnimationConfig>
   );
 }
 

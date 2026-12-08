@@ -1,6 +1,5 @@
+import { haptic } from '@citius/ui';
 import { useEffect, useState } from 'react';
-
-import { haptic } from './haptic';
 
 /** Long enough to read as an answer rather than a flicker. */
 export const MIN_SPIN_MS = 600;
@@ -29,7 +28,7 @@ export function usePullRefresh(live: boolean) {
   const refreshing = startedAt !== null && !(minimumPassed && live);
   return {
     onRefresh: () => {
-      haptic('light');
+      haptic('pull');
       setMinimumPassed(false);
       setStartedAt(Date.now());
     },

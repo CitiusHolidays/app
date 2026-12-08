@@ -19,6 +19,14 @@ jest.mock('react-native-reanimated', () => {
     FadeInDown: layoutAnimation,
     FadeInRight: layoutAnimation,
     FadeOut: layoutAnimation,
+    Keyframe: class {
+      duration() {
+        return layoutAnimation;
+      }
+    },
+    LinearTransition: layoutAnimation,
+    ReduceMotion: { Never: 'never', System: 'system' },
+    ZoomIn: layoutAnimation,
     cubicBezier: () => 'ease-out',
     // Gesture Handler (under the shared press feedback) wraps components and checks values at load.
     default: { createAnimatedComponent: (component: unknown) => component, View },

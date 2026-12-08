@@ -1,5 +1,5 @@
 import { customerApi, PARENTAL_CONSENT_TEXT_VERSION } from '@citius/backend/customer';
-import { Banner, Button, Icon, MessageScreen, PressableScale, QuietState, space, Surface, Text, TopTint, useAppTheme } from '@citius/ui';
+import { Banner, Button, haptic, Icon, MessageScreen, motion, PressableScale, QuietState, space, Surface, Text, TopTint, useAppTheme } from '@citius/ui';
 import { useMutation, useQuery } from 'convex/react';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -11,7 +11,6 @@ import { DestinationCover } from '@/components/destination-cover';
 import { DESTINATION_TYPE } from '@/components/destination-type';
 import { AddedMoment } from '@/components/invite-added';
 import { StatusBarBackdrop, useScrollY } from '@/components/journeys/top-backdrop';
-import { MOTION } from '@/components/motion';
 import { RoundBackButton } from '@/components/round-button';
 import { InviteSkeleton } from '@/components/skeletons';
 import { statusVeilRange, veilIn } from '@/components/status-veil';
@@ -23,7 +22,6 @@ import { useReferenceNow } from '@/features/trips/reference-now';
 import { useI18n } from '@/i18n/i18n';
 import type { MessageKey } from '@/i18n/locales/en';
 import { useStoredValue } from '@/lib/app-store';
-import { haptic } from '@/lib/haptic';
 import { logEvent } from '@/lib/safe-log';
 
 export { ScreenError as ErrorBoundary } from '@/components/error-boundary';
@@ -49,7 +47,7 @@ function Checkbox({ checked, label, onToggle }: { checked: boolean; label: strin
           height: 26,
           justifyContent: 'center',
           marginTop: 1,
-          transitionDuration: MOTION.quick,
+          transitionDuration: motion.quick,
           transitionProperty: ['backgroundColor', 'borderColor'],
           width: 26,
         }}

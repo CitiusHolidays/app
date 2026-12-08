@@ -1,0 +1,70 @@
+import { act, render, renderHook, screen } from '@testing-library/react-native';
+
+import { useShowAfter } from './show-after';
+import { DelayedSpinner } from './states';
+import { motion, staggerDelay } from './tokens';
+
+describe('staggerDelay', () => {
+  it('spaces the first five items unevenly and lands the group under 300 ms', () => {
+    expect([0, 1, 2, 3, 4].map(staggerDelay)).toEqual([0, 40, 70, 95, 115]);
+    expect(Math.max(...motion.stagger)).toBeLessThan(300);
+  });
+
+  it('leaves items past the fifth still: they are there from the first frame', () => {
+    expect(staggerDelay(5)).toBeNull();
+    expect(staggerDelay(12)).toBeNull();
+  });
+});
+
+describe('useShowAfter', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it('shows nothing for a wait shorter than 300 ms', async () => {
+    const { rerender, result } = await renderHook(({ waiting }: { waiting: boolean }) => useShowAfter(waiting), { initialProps: { waiting: true } });
+    expect(result.current).toBe(false);
+    await act(() => jest.advanceTimersByTime(motion.showAfter - 1));
+    expect(result.current).toBe(false);
+    await rerender({ waiting: false });
+    await act(() => jest.advanceTimersByTime(motion.showAfter));
+    expect(result.current).toBe(false);
+  });
+
+  it('shows a longer wait from 300 ms until it ends', async () => {
+    const { rerender, result } = await renderHook(({ waiting }: { waiting: boolean }) => useShowAfter(waiting), { initialProps: { waiting: true } });
+    await act(() => jest.advanceTimersByTime(motion.showAfter));
+    expect(result.current).toBe(true);
+    await rerender({ waiting: false });
+    expect(result.current).toBe(false);
+  });
+
+  it('starts the next wait hidden again', async () => {
+    const { rerender, result } = await renderHook(({ waiting }: { waiting: boolean }) => useShowAfter(waiting), { initialProps: { waiting: true } });
+    await act(() => jest.advanceTimersByTime(motion.showAfter));
+    await rerender({ waiting: false });
+    await rerender({ waiting: true });
+    expect(result.current).toBe(false);
+    await act(() => jest.advanceTimersByTime(motion.showAfter));
+    expect(result.current).toBe(true);
+  });
+
+  it('takes its own delay', async () => {
+    const { result } = await renderHook(() => useShowAfter(true, 1000));
+    await act(() => jest.advanceTimersByTime(999));
+    expect(result.current).toBe(false);
+    await act(() => jest.advanceTimersByTime(1));
+    expect(result.current).toBe(true);
+  });
+});
+
+describe('DelayedSpinner', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it('renders nothing for 300 ms, then the spinner', async () => {
+    await render(<DelayedSpinner color="#000" />);
+    expect(screen.queryByTestId('delayed-spinner')).toBeNull();
+    await act(() => jest.advanceTimersByTime(motion.showAfter));
+    expect(screen.getByTestId('delayed-spinner')).toBeOnTheScreen();
+  });
+});

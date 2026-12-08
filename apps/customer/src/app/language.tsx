@@ -1,15 +1,13 @@
-import { Icon, ListCard, Pop, PressableScale, space, Text, useAppTheme } from '@citius/ui';
+import { haptic, Icon, ListCard, motion, Pop, PressableScale, space, Text, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Screen } from '@/components/kit';
-import { MOTION } from '@/components/motion';
 import { useI18n } from '@/i18n/i18n';
 import { LANGUAGES } from '@/i18n/languages';
-import { haptic } from '@/lib/haptic';
 
-/** Long enough to see the tick land on the new language (its pop takes MOTION.fast) before the screen closes. */
+/** Long enough to see the tick land on the new language (its pop takes motion.fast) before the screen closes. */
 const CLOSE_AFTER_MS = 320;
 
 const READY = LANGUAGES.filter((option) => option.status === 'complete');
@@ -60,7 +58,7 @@ export default function LanguageScreen() {
                   </Text>
                 </View>
                 {selected && option.code !== opened ? (
-                  <Pop duration={MOTION.fast}>
+                  <Pop duration={motion.fast}>
                     <Icon color={theme.color.primary} ios="checkmark.circle.fill" md="check_circle" size={22} />
                   </Pop>
                 ) : null}

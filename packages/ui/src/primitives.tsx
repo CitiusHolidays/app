@@ -14,9 +14,10 @@ import {
   type ViewStyle,
 } from "react-native";
 import { GestureHandlerRootView, GestureDetector, useLongPressGesture } from "react-native-gesture-handler";
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
 
 import { useColorSchemeLive } from "./color-scheme";
+import { EASE_OUT } from "./entrances";
 import { type AppTheme, citius, type Face, type FontRole, motion, type SansRole, space, type ThemePair, type TypeScale } from "./tokens";
 
 /**
@@ -127,8 +128,6 @@ export function Surface({ style, variant = "card", ...rest }: SurfaceProps) {
   );
 }
 
-const pressEase = Easing.bezier(...motion.easeOut);
-
 /** React Native's Pressable shows a press for at least this long, so a quick tap still reads. */
 const MIN_PRESS_MS = 130;
 /** About one touch slop: past it the finger is scrolling, not pressing, so the press look lets go. */
@@ -154,8 +153,11 @@ export interface PressableScaleProps extends Omit<PressableProps, "style"> {
 }
 
 /**
- * Press feedback: scale 0.97 in 120ms on press-in, 160ms back, shown for at least 130ms. Reduced
- * motion keeps an opacity change and drops the scale.
+ * Press feedback: scale 0.97 in 120ms on press-in, 160ms back, shown for at least 130ms.
+ *
+ * Reduced motion drops the scale and dims the press to 0.7 opacity instead (EM1, the rule for every
+ * pressable): a press scale is not vestibular, but the dim is clearer feedback than no change, and
+ * it keeps the press visible without any movement.
  *
  * The look starts on the UI thread: a Gesture Handler gesture sees the finger land and sets a
  * shared value, so it shows at once even while the JS thread is busy. The gesture never activates,
@@ -197,7 +199,7 @@ export function PressableScale({
   });
   const look = useAnimatedStyle(() => {
     const down = pressed.get() === 1;
-    const timing = { duration: down ? motion.pressIn : motion.pressRelease, easing: pressEase };
+    const timing = { duration: down ? motion.pressIn : motion.pressRelease, easing: EASE_OUT };
     return {
       opacity: withTiming(disabled ? 0.5 : reduced && down ? 0.7 : 1, timing),
       transform: [{ scale: withTiming(!reduced && down ? motion.pressScale : 1, timing) }],

@@ -1,4 +1,4 @@
-import { Banner, Chip, ChipRow, QuietState, Segmented, space, Spacer, Surface, Text } from '@citius/ui';
+import { Banner, Chip, ChipRow, haptic, QuietState, Segmented, space, Spacer, Surface, Text } from '@citius/ui';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -28,7 +28,6 @@ import { useFake } from '@/features/specimens/fakes';
 import type { RosterEntry, TripPack } from '@/features/trip-pack/trip-pack';
 import { useTrips } from '@/features/trips/trips-context';
 import { DAY_MONTH, parseDay } from '@/lib/dates';
-import { haptic, tick } from '@/lib/haptics';
 import { useToast } from '@/lib/toast';
 import { useAnnounce } from '@/lib/use-announce';
 import { useLingering } from '@/lib/use-lingering';
@@ -178,7 +177,7 @@ function Count({
         detail: `${view.batch ? `${view.batch.label} · ` : ''}${summary.expected} of ${summary.expected} at ${summary.stopLabel}`,
         graphic: { kind: 'ticks', on: summary.expected, total: summary.expected },
       });
-    } else tick();
+    } else haptic('tick');
   };
   // Every row gets the same handler for the life of the screen, so a tap re-renders only the row
   // it changed; the handler reads this render's state through the ref.

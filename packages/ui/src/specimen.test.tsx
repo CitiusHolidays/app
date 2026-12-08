@@ -17,7 +17,9 @@ describe("specimen", () => {
     expect(screen.getByText("Dark")).toBeOnTheScreen();
     expect(screen.getByRole("header", { name: /Kit · light/ })).toBeOnTheScreen();
     expect(screen.getByRole("header", { name: /Kit · dark/ })).toBeOnTheScreen();
-    expect(screen.getAllByRole("button", { name: /spring/ })).toHaveLength(4);
+    expect(screen.getAllByRole("button", { name: /spring/ })).toHaveLength(5);
+    expect(screen.getByRole("button", { name: "Raise the default ticker" })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Raise the frequent ticker" })).toBeOnTheScreen();
   });
 
   it("sets each type role in Hindi too when given a sample", async () => {

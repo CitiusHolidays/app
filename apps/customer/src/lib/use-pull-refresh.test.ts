@@ -2,8 +2,8 @@ import { act, renderHook } from '@testing-library/react-native';
 
 import { MIN_SPIN_MS, usePullRefresh } from './use-pull-refresh';
 
-jest.mock('./haptic', () => ({ haptic: jest.fn() }));
-const { haptic } = jest.requireMock<{ haptic: jest.Mock }>('./haptic');
+jest.mock('@citius/ui/src/haptics', () => ({ haptic: jest.fn() }));
+const { haptic } = jest.requireMock<{ haptic: jest.Mock }>('@citius/ui/src/haptics');
 
 describe('usePullRefresh', () => {
   beforeEach(() => {
@@ -15,7 +15,7 @@ describe('usePullRefresh', () => {
   it('taps once when the pull lets go and spins until the live answer is confirmed', async () => {
     const { result } = await renderHook(() => usePullRefresh(true));
     await act(async () => result.current.onRefresh());
-    expect(haptic).toHaveBeenCalledWith('light');
+    expect(haptic).toHaveBeenCalledWith('pull');
     expect(result.current.refreshing).toBe(true);
     await act(async () => jest.advanceTimersByTime(MIN_SPIN_MS));
     expect(result.current.refreshing).toBe(false);

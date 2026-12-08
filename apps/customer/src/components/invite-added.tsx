@@ -1,4 +1,4 @@
-import { Button, Icon, Pop, Rise, space, Surface, Text, TopTint, useAppTheme } from '@citius/ui';
+import { Button, haptic, Icon, Pop, Rise, space, Surface, Text, TopTint, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { View } from 'react-native';
@@ -6,7 +6,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useI18n } from '@/i18n/i18n';
 import type { MessageKey } from '@/i18n/locales/en';
-import { haptic } from '@/lib/haptic';
 
 /** How long "You're all set" stays before the trip opens by itself. */
 const ADDED_HOLD_MS = 1800;

@@ -1,8 +1,30 @@
-import { StyleSheet, View } from "react-native";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
+import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
 
+import { EASE_OUT } from "./entrances";
 import { Icon } from "./icon";
 import { Banner, Text, useAppTheme } from "./primitives";
-import { space } from "./tokens";
+import { useShowAfter } from "./show-after";
+import { motion, space } from "./tokens";
+
+/** The spinner fades in rather than popping; opacity, so reduced motion keeps it. */
+const SPINNER_IN = FadeIn.duration(motion.quick).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
+
+/**
+ * A spinner for a wait the app cannot draw yet (a cold start resolving the session): nothing for
+ * the first 300 ms (`motion.showAfter`), so a fast start goes from the splash straight to the
+ * screen, then a 150 ms fade in, so a slow one never flashes it. `color` is passed in because the
+ * root waits can sit above the theme provider.
+ */
+export function DelayedSpinner({ color, waiting = true }: { color: string; waiting?: boolean }) {
+  const shown = useShowAfter(waiting);
+  if (!shown) return null;
+  return (
+    <Animated.View entering={SPINNER_IN}>
+      <ActivityIndicator color={color} testID="delayed-spinner" />
+    </Animated.View>
+  );
+}
 
 /** What went wrong with a form, read out as it appears. */
 export function ProblemBanner({ text }: { text: string }) {

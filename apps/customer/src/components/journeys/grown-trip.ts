@@ -4,6 +4,9 @@ import type { PlatformOSType } from 'react-native';
 /** As long as the platform's own push, so opening a trip never feels slower than before. */
 export const GROW_MS = 380;
 
+/** iOS: the trip's native fade in, which starts as the trip is pushed (`pushAtMs`). */
+export const IOS_FADE_MS = 220;
+
 /** How quickly the trip's words, chips and back button come up as the photo lands (Android). */
 export const REVEAL_MS = 120;
 
@@ -37,7 +40,7 @@ export function hasLanded(progress: number): boolean {
 export function grownTripOptions(os: PlatformOSType): NativeStackNavigationOptions {
   const shared = { contentStyle: { backgroundColor: 'transparent' }, gestureEnabled: false, headerShown: false } as const;
   if (os === 'android') return { ...shared, animation: 'none', presentation: 'transparentModal' };
-  return { ...shared, animation: 'fade', animationDuration: 220, presentation: 'card' };
+  return { ...shared, animation: 'fade', animationDuration: IOS_FADE_MS, presentation: 'card' };
 }
 
 /**
@@ -47,7 +50,7 @@ export function grownTripOptions(os: PlatformOSType): NativeStackNavigationOptio
  * off screen before the photo had landed.
  */
 export function pushAtMs(os: PlatformOSType): number {
-  return os === 'android' ? 0 : 220;
+  return os === 'android' ? 0 : IOS_FADE_MS;
 }
 
 /**

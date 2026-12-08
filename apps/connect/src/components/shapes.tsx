@@ -1,4 +1,4 @@
-import { Icon, useAppTheme } from '@citius/ui';
+import { Icon, motion, useAppTheme } from '@citius/ui';
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
@@ -10,7 +10,7 @@ import type { Meter as MeterValue } from '@/features/headcount/roster-groups';
  */
 
 /** The marked and not-marked fade: quick, on the UI thread, and nothing moves. */
-const SHAPE_FADE = { transitionDuration: 140, transitionProperty: 'opacity', transitionTimingFunction: 'ease-out' } as const;
+const SHAPE_FADE = { transitionDuration: motion.shipped.markFade, transitionProperty: 'opacity', transitionTimingFunction: 'ease-out' } as const;
 
 /**
  * Here or not marked yet: a filled check or a dashed ring of the same size. Both stay mounted and

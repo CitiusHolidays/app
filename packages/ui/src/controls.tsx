@@ -1,14 +1,12 @@
 import { type ComponentRef, type ReactNode, type Ref, useEffect, useState } from "react";
 import { StyleSheet, TextInput, type TextInputProps, View } from "react-native";
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 
+import { CSS_EASE_OUT, EASE_IN_OUT } from "./entrances";
 import { haptic } from "./haptics";
 import { Icon, type IconNames } from "./icon";
 import { face, PressableScale, type PressableScaleProps, Text, useAppTheme } from "./primitives";
 import { motion, space } from "./tokens";
-
-/** Strong ease-in-out for things that move across the screen. */
-const EASE_IN_OUT = Easing.bezier(...motion.easeInOut);
 
 /** A read-only outlined pill: trip facts in a header chip row, roles on the dark profile card. */
 export function Tag({ label, tone = "light" }: { label: string; tone?: "light" | "dark" }) {
@@ -38,7 +36,7 @@ export function Chip({ label, onPress, selected }: { label: string; onPress: () 
       }}
     >
       {/* The fill lives on an inner view: PressableScale owns the outer transition (the press scale),
-          so the colour change gets its own 140 ms fade here instead of snapping. */}
+          so the colour change gets its own quick fade here (`colorChange`, ease-out) instead of snapping. */}
       <Animated.View
         style={{
           alignItems: "center",
@@ -50,8 +48,9 @@ export function Chip({ label, onPress, selected }: { label: string; onPress: () 
           minHeight: theme.minTarget,
           minWidth: theme.minTarget,
           paddingHorizontal: space.lg,
-          transitionDuration: 140,
+          transitionDuration: motion.colorChange,
           transitionProperty: ["backgroundColor", "borderColor"],
+          transitionTimingFunction: CSS_EASE_OUT,
         }}
       >
         <Text variant="label" tone={selected ? "onPrimary" : "ink"}>
@@ -207,7 +206,7 @@ export function TextField({
           minHeight: theme.density.field,
           paddingLeft: icon ? space.md : 0,
           paddingRight: trailing ? space.xs : 0,
-          transitionDuration: 160,
+          transitionDuration: motion.stateChange,
           transitionProperty: "borderColor",
         }}
       >

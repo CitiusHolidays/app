@@ -1,4 +1,4 @@
-import { citius } from '@citius/ui';
+import { citius, EASE_OUT } from '@citius/ui';
 import { Image } from 'expo-image';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -15,8 +15,6 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-
-import { EASE_OUT } from '@/components/motion';
 
 /**
  * The splash mark split into its two planes, each on the mark's full canvas so that, at rest, the

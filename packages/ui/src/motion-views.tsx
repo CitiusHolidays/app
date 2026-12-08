@@ -4,7 +4,7 @@ import Animated from "react-native-reanimated";
 
 import { ARRIVE, usePop, useRiseIn } from "./entrances";
 
-/** One line of a short group arriving together, `index` places it in the stagger. */
+/** One line of a short group arriving together; `index` places it in the stagger (past the fifth, it is simply there). */
 export function Rise({ children, delay, index = 0, style }: { children: ReactNode; delay?: number; index?: number; style?: StyleProp<ViewStyle> }) {
   const entering = useRiseIn(index, delay);
   return (
@@ -21,7 +21,7 @@ export function Pop({ children, delay, duration, style }: { children: ReactNode;
 }
 
 /**
- * Wraps content that replaces a placeholder inside a screen: it fades in (220 ms ease-out) when it
+ * Wraps content that replaces a placeholder inside a screen: it fades in (250 ms ease-out) when it
  * arrives after loading, and shows at once when it was already there as the screen opened (the
  * screen wraps its blocks in `LayoutAnimationConfig skipEntering`).
  */

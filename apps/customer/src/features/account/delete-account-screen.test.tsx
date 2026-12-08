@@ -30,7 +30,7 @@ jest.mock('@/lib/open-url', () => ({ openUrl: jest.fn() }));
 const mockSetStored = jest.fn(async () => undefined);
 jest.mock('@/lib/app-store', () => ({ useStoredValue: (_key: string, initial: unknown) => [initial, mockSetStored, true] }));
 jest.mock('@/components/skeletons', () => ({ DeletionStepSkeleton: () => null }));
-jest.mock('@/lib/haptic', () => ({ haptic: jest.fn() }));
+jest.mock('@citius/ui/src/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('@/lib/safe-log', () => ({ logEvent: jest.fn() }));
 jest.mock('@/i18n/i18n', () => {
   const { en } = jest.requireActual('@/i18n/locales/en');

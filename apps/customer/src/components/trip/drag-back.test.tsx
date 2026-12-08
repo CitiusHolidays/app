@@ -12,7 +12,7 @@ jest.mock('react-native-gesture-handler', () => ({
   GestureStateManager: { activate: jest.fn(), fail: jest.fn() },
   usePanGesture: () => ({}),
 }));
-jest.mock('@/lib/haptic', () => ({ haptic: jest.fn() }));
+jest.mock('@citius/ui/src/haptics', () => ({ haptic: jest.fn() }));
 
 const scrollY = { get: () => 0, set: () => undefined } as never;
 

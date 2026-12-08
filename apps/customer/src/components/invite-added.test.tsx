@@ -12,7 +12,7 @@ const shown = (node: React.ReactElement) =>
   );
 
 jest.mock('expo-router', () => ({ router: { replace: jest.fn() } }));
-jest.mock('@/lib/haptic', () => ({ haptic: jest.fn() }));
+jest.mock('@citius/ui/src/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock('@/i18n/i18n', () => {
   const { en } = jest.requireActual('@/i18n/locales/en');
@@ -29,7 +29,7 @@ jest.mock('@citius/ui', () => {
 });
 
 const { router } = jest.requireMock<{ router: { replace: jest.Mock } }>('expo-router');
-const { haptic } = jest.requireMock<{ haptic: jest.Mock }>('@/lib/haptic');
+const { haptic } = jest.requireMock<{ haptic: jest.Mock }>('@citius/ui/src/haptics');
 
 describe('invite added moment', () => {
   beforeEach(() => {

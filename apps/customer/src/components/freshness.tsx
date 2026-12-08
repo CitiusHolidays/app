@@ -1,8 +1,7 @@
 import { useNow } from '@citius/core/clock';
-import { Icon, space, Text, useAppTheme } from '@citius/ui';
+import { Icon, space, Text, TEXT_SWAP_IN, useAppTheme } from '@citius/ui';
 import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 
-import { TEXT_SWAP_IN } from '@/components/motion';
 import { useI18n } from '@/i18n/i18n';
 
 /** "Updated 07:12" ("Updated 7 Dec, 07:12" from an earlier day), with an offline note when the phone cannot reach Citius. */

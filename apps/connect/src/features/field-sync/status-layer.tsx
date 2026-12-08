@@ -1,11 +1,9 @@
-import { Icon, motion, space, Text, useAppTheme } from '@citius/ui';
+import { EASE_IN_OUT, EASE_OUT, Icon, MORPH, motion, space, Text, useAppTheme } from '@citius/ui';
 import { useEffect, useState } from 'react';
 import { type LayoutChangeEvent, Platform, StyleSheet, View } from 'react-native';
 import Animated, {
-  Easing,
   FadeIn,
   FadeOut,
-  LinearTransition,
   type SharedValue,
   useAnimatedStyle,
   useReducedMotion,
@@ -21,7 +19,6 @@ import { type FakeOf, useFake } from '@/features/specimens/fakes';
 import { useTrips } from '@/features/trips/trips-context';
 import { useDockedHeight } from '@/lib/bottom-chrome';
 import { APP_LOCALE, CLOCK_OPTIONS } from '@/lib/dates';
-import { EASE_OUT } from '@/lib/motion';
 
 import { type FieldStatus, fieldStatus, type IslandState, islandState, orbState } from './field-status';
 import { useFieldSync } from './field-sync-context';
@@ -37,21 +34,20 @@ import { useFieldSync } from './field-sync-context';
 const CLOCK = new Intl.DateTimeFormat(APP_LOCALE, CLOCK_OPTIONS);
 /** How long "Synced" stays after a send lands. */
 const SYNCED_MS = 2400;
-const MORPH = LinearTransition.duration(280).easing(Easing.bezier(...motion.easeInOut));
 /** The island arrives from a slightly smaller capsule, fading in: never from nothing. */
 const ISLAND_IN = () => {
   'worklet';
   return {
     animations: {
-      opacity: withTiming(1, { duration: 200, easing: EASE_OUT }),
-      transform: [{ scale: withTiming(1, { duration: 260, easing: EASE_OUT }) }],
+      opacity: withTiming(1, { duration: motion.contentInsert, easing: EASE_OUT }),
+      transform: [{ scale: withTiming(1, { duration: motion.surfaceIn, easing: EASE_OUT }) }],
     },
     initialValues: { opacity: 0, transform: [{ scale: 0.92 }] },
   };
 };
-const CONTENT_IN = FadeIn.duration(160).delay(80);
+const CONTENT_IN = FadeIn.duration(motion.stateChange).delay(80);
 /** The room under the island grows and shrinks with the capsule's morph. */
-const ROOM_TIMING = { duration: 280, easing: Easing.bezier(...motion.easeInOut) };
+const ROOM_TIMING = { duration: motion.morph, easing: EASE_IN_OUT };
 
 /**
  * Android has no camera island for the capsule to hang from, so there it takes its own room at
@@ -62,8 +58,11 @@ const ROOM_TIMING = { duration: 280, easing: Easing.bezier(...motion.easeInOut) 
 const ISLAND_TAKES_ROOM = Platform.OS === 'android';
 /** Between the island and the first block under it, when it takes room. */
 const ROOM_GAP = space.md;
-const CONTENT_OUT = FadeOut.duration(100);
-const ISLAND_OUT = FadeOut.duration(160);
+const CONTENT_OUT = FadeOut.duration(motion.swapOut);
+const ISLAND_OUT = FadeOut.duration(motion.stateChange);
+/** The orb pill arriving and leaving. */
+const PILL_IN = FadeIn.duration(motion.contentInsert);
+const PILL_OUT = FadeOut.duration(motion.quick);
 
 const FAKE_STATUS: Record<Exclude<FakeOf<'island'>, 'real'>, IslandState> = {
   sending: { kind: 'sending', label: 'Sending 3 to the office' },
@@ -127,7 +126,7 @@ export function Orb({ kind, size = 18 }: { kind: 'offline' | 'connecting' | 'bus
           style={[
             StyleSheet.absoluteFill,
             {
-              animationDuration: 1200,
+              animationDuration: motion.shipped.orbSpin,
               animationIterationCount: 'infinite',
               animationName: SPIN,
               animationPlayState: turning ? 'running' : 'paused',
@@ -253,8 +252,8 @@ function OrbPill({ bottom, orb }: { bottom: number; orb: NonNullable<ReturnType<
   useDockedHeight(PILL_HEIGHT + space.sm, true);
   const pill = (
     <Animated.View
-      entering={FadeIn.duration(200)}
-      exiting={FadeOut.duration(150)}
+      entering={PILL_IN}
+      exiting={PILL_OUT}
       layout={MORPH}
       style={[styles.pill, { backgroundColor: theme.color.dark, borderColor: theme.color.darkEdge, borderRadius: theme.radius.chip, boxShadow: `0 6px 18px ${theme.color.lift}` }]}
     >

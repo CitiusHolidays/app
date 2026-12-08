@@ -1,13 +1,13 @@
 import { ConvexAuthProvider } from '@citius/core/convex-auth';
 import { perfMark } from '@citius/core/perf';
 import { Observe, ObserveRoot } from 'expo-observe';
-import { face, staffThemes, Text, ThemeProvider, useAppFonts, useAppTheme, useSchemeTheme } from '@citius/ui';
+import { DelayedSpinner, face, staffThemes, Text, ThemeProvider, useAppFonts, useAppTheme, useSchemeTheme } from '@citius/ui';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import * as SystemUI from 'expo-system-ui';
 import { StatusBar } from 'expo-status-bar';
 import { type ReactNode, useEffect } from 'react';
-import { ActivityIndicator, LogBox, View } from 'react-native';
+import { LogBox, View } from 'react-native';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { AppErrorBoundary } from '@/components/error-boundary';
@@ -40,7 +40,7 @@ function Waiting() {
       accessibilityLabel="Loading Citius Connect"
       style={{ alignItems: 'center', backgroundColor: theme.color.ground, flex: 1, justifyContent: 'center' }}
     >
-      <ActivityIndicator color={theme.color.primary} />
+      <DelayedSpinner color={theme.color.primary} />
     </View>
   );
 }

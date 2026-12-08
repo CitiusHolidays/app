@@ -14,48 +14,143 @@ export const space = {
 } as const;
 
 /**
- * Motion is feedback, not performance (emil-design-eng, animate-expo). One vocabulary for both
- * apps: durations in milliseconds, curves as cubic-bezier control points, springs as Reanimated 4
- * `withSpring` configs (duration + damping ratio, so a spring reads like a timed curve). Movement is
- * transform and opacity on the UI thread; reduced motion keeps fades and drops travel and scale.
+ * Motion is feedback, not performance (emil-design-eng, animate-expo, the transitions.dev scale
+ * mapped to React Native by usage). One vocabulary for both apps: durations in milliseconds,
+ * curves as cubic-bezier control points (use the eased functions from `entrances.ts`, never a
+ * bezier of your own), springs as Reanimated 4 `withSpring` configs (duration + damping ratio, so a
+ * spring reads like a timed curve). Movement is transform and opacity on the UI thread; reduced
+ * motion keeps fades and colour and drops travel, scale and overshoot. No app hard-codes a
+ * duration or a curve: `motion-guard.test.ts` fails the suite when one does.
  */
 export const motion = {
   /** Press feedback: in fast, out a touch slower, never below 0.97 scale. */
   pressIn: 120,
   pressRelease: 160,
   pressScale: 0.97,
+  /** A colour or fill changing in place (a chip, a mark), tens of times a day. */
+  colorChange: 120,
+  /** The old text of a swap leaving, an island's content making way. */
+  swapOut: 100,
   /** Text and small surface swaps. */
   quick: 150,
+  /** Small closes: a pill, a skeleton, a notice leaving. Always quicker than its open. */
+  exit: 150,
   /** A state flipping in place (a pill, a count). */
   stateChange: 160,
-  /** Content arriving in place of a placeholder, a step changing. */
+  /** Content arriving in place of a placeholder, a notice opening. */
   contentInsert: 200,
+  /** Content arriving after a load, a step changing, an icon swapping. */
   fast: 250,
-  /** Rare, earned moments: a success badge, a reveal. */
+  /** A surface scaling up into place (the status island); its fade lands first, at `contentInsert`. */
+  surfaceIn: 260,
+  /** A surface on screen changing shape or making room (the island's morph): ease-in-out. */
+  morph: 280,
+  /** A photo replacing its blurhash, and the photo it stands in for while it decodes. */
+  imageReveal: 350,
+  imagePreview: 150,
+  /** Rare, earned moments: a success badge, a seal. */
   emphasis: 500,
-  /** Per-item stagger; keep a whole sequence under ~300ms. */
-  stagger: 40,
-  /** Travel for content rising into place, in points. */
+  /** The sheen across a completed bar: rare, decoration only. */
+  sheen: 520,
+  /** A toast: in, out, how long it stays, and how long when it carries an action (Undo). */
+  toastIn: 250,
+  toastOut: 200,
+  toastShown: 4000,
+  toastShownAction: 5000,
+  /** Hold to confirm: the fill (linear) and the drain when let go early. */
+  hold: 1500,
+  holdDrain: 200,
+  /** One turn of a spinner: a faster spinner reads as a faster app. */
+  spin: 900,
+  /** One breath of a skeleton, each way. */
+  pulse: 1000,
+  /** Nothing shows for a wait shorter than this: skeletons and spinners only after it. */
+  showAfter: 300,
+  /**
+   * Delays for a group arriving together, first item first: non-uniform and capped at five, so
+   * the whole group lands under 300 ms. Items past the fifth do not animate (`staggerDelay`).
+   */
+  stagger: [0, 40, 70, 95, 115] as readonly number[],
+  /** Travel, in points: a text swap, a shake's small leg, a rise, a reveal, a toast. */
+  distance: { micro: 4, small: 6, base: 8, medium: 12, toast: 16 },
+  /** Travel for content rising into place (alias of `distance.base`). */
   rise: 8,
-  /** Strong ease-out: anything arriving or responding to a touch. */
+  /** Where scaled entrances start, settling to 1. Nothing starts lower than `popFrom`. */
+  scale: { popFrom: 0.85, surface: 0.96, press: 0.97, hint: 0.98 },
+  /** A refusal shake: each leg's offset in points, and each leg's length (ease-in-out). */
+  shake: { legs: [8, -6, 4, 0] as readonly number[], legMs: 60 },
+  /**
+   * A value changing in place (`Ticker`): `default` for occasional values (a countdown, "Day 3 of
+   * 8"); `frequent` for counts tapped tens of times a day (the headcount), quicker and shorter.
+   */
+  ticker: {
+    default: { enter: 180, exit: 150 },
+    frequent: { enter: 120, exit: 100 },
+    /** Reduced motion: the digits cross-fade in place. */
+    reduced: 120,
+  },
+  /** Strong ease-out: anything arriving, leaving or responding to a touch. */
   easeOut: [0.23, 1, 0.32, 1] as const,
-  /** Something already on screen moving to a new place. */
+  /** Something already on screen moving to a new place, a loop breathing. */
   easeInOut: [0.77, 0, 0.175, 1] as const,
-  /** Sheets and drawers (the iOS sheet curve). */
+  /** Sheets and drawers, a card growing into its screen (the iOS sheet curve). */
   easeDrawer: [0.32, 0.72, 0, 1] as const,
   /** A small overshoot for rare entrances only (a success badge); never on a close. */
   easePop: [0.34, 1.36, 0.64, 1] as const,
+  /** Springs: overshoot only ever comes from a gesture's velocity, never from the config alone. */
   spring: {
-    /** UI responding to a touch (a toggle, a segment thumb): fast, no bounce. */
-    snappy: { dampingRatio: 1, duration: 300 },
-    /** Larger surfaces settling (a card growing, a sheet resting): no bounce. */
-    smooth: { dampingRatio: 1, duration: 450 },
-    /** A gesture let go: carries the finger's speed, a trace of overshoot. */
+    /** A gesture let go (drag-back, the flight home): carries the finger's speed, a trace of overshoot. Tuned on device. */
     release: { dampingRatio: 0.85, duration: 400 },
-    /** Earned moments only (a badge popping in). */
-    bouncy: { dampingRatio: 0.7, duration: 500 },
+    /** A sheet or a swiped surface going where the finger sent it. */
+    sheet: { dampingRatio: 0.8, duration: 300 },
+    /** Back to rest after a drag that did not commit. */
+    snapBack: { dampingRatio: 0.8, duration: 400 },
+    /** A larger surface settling, no bounce. */
+    settle: { dampingRatio: 1, duration: 400 },
+    /** A segment thumb or a toggle following a tap: interruptible, keeps velocity, no bounce. */
+    thumb: { dampingRatio: 1, duration: 220 },
+  },
+  /**
+   * Values still at their Phase 3 settings, named here so no app hard-codes a number. Each names
+   * the audit item and brief that retunes it; delete the entry when that lands.
+   */
+  shipped: {
+    /** R1 (M2): Connect sign-in photo settle. */
+    signInPhoto: 1400,
+    /** I16 (M5): Connect sign-in mark and sheet rise. */
+    signInRise: 300,
+    /** I21 (M5): Connect sign-in refusal shake, each leg and the settle back. */
+    shakeLeg: 40,
+    shakeSettle: 80,
+    /** I17 (M7): customer sign-in title and sheet entrances. */
+    signInTitle: 420,
+    signInSheet: 380,
+    /** CH3 (M7): customer sign-in form, "check your email" and a failed link crossfading. */
+    signInStateIn: 220,
+    signInStateOut: 120,
+    /** M5: a new expense's photo and an expense row arriving. */
+    expenseIn: 240,
+    /** I14 (M3): toast in and out (`toastIn`, `toastOut` replace them). */
+    toastIn: 240,
+    toastOut: 180,
+    /** I13 (M3): the orb's turn (`spin` replaces it). */
+    orbSpin: 1200,
+    /** I8 (M4): the everyone-here seal, zooming from 0.6 with a strong overshoot (`usePop` replaces it). */
+    sealIn: 320,
+    sealFrom: 0.6,
+    easeSeal: [0.34, 1.56, 0.64, 1] as const,
+    /** I7 (M2): MarkShape's crossfade (`colorChange` replaces it). */
+    markFade: 140,
   },
 } as const;
+
+/**
+ * The delay of the `index`-th item of a group arriving together (0, 40, 70, 95, 115 ms), or null
+ * past the fifth: that item is there from the first frame and does not animate.
+ */
+export function staggerDelay(index: number): number | null {
+  return motion.stagger[index] ?? null;
+}
 
 export interface AppTheme {
   name: string;

@@ -1,8 +1,8 @@
-import { motion, useAppTheme } from '@citius/ui';
+import { EASE_DRAWER, motion, useAppTheme } from '@citius/ui';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect } from 'react';
 import { Platform, StyleSheet, useWindowDimensions } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { CoverScrim, DestinationCover } from '@/components/destination-cover';
@@ -11,8 +11,6 @@ import { heroHeight } from '@/components/trip/hero-size';
 import { GROW_MS, pushAtMs } from './grown-trip';
 import { type Flight, flightMotion, flightStore, hiddenTrip, type Rect, useFlight, useFlightPrime } from './flight';
 
-/** The iOS sheet curve: the card is a surface opening up. */
-const EASE_SHEET = Easing.bezier(...motion.easeDrawer);
 /** When the trip is pushed into the grow (see `pushAtMs`). */
 const PUSH_AT_MS = pushAtMs(Platform.OS);
 
@@ -67,7 +65,7 @@ export function FlightOverlay() {
       shown.set(1);
       homeward.set(false);
       hiddenTrip.set(current.tripId);
-      progress.set(withTiming(1, { duration: GROW_MS, easing: EASE_SHEET }));
+      progress.set(withTiming(1, { duration: GROW_MS, easing: EASE_DRAWER }));
       if (PUSH_AT_MS === 0) {
         arrive(current.tripId);
         return;

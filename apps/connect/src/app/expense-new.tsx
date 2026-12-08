@@ -1,5 +1,5 @@
 import { EXPENSE_CATEGORIES, EXPENSE_CURRENCIES, type ExpenseCategory, type ExpenseCurrency } from '@citius/backend';
-import { Button, Chip, ChipRow, Icon, PressableScale, ProblemBanner, QuietState, space, Surface, Text, TextField, useAppTheme } from '@citius/ui';
+import { Button, Chip, ChipRow, EASE_OUT, haptic, Icon, motion, PressableScale, ProblemBanner, QuietState, space, Surface, Text, TextField, useAppTheme } from '@citius/ui';
 import { Image } from 'expo-image';
 import { router, usePreventRemove } from 'expo-router';
 import { useState } from 'react';
@@ -17,9 +17,7 @@ import { useStaff } from '@/features/gate/session';
 import { useTrips } from '@/features/trips/trips-context';
 import { localId } from '@/lib/ids';
 import { useAnnounce } from '@/lib/use-announce';
-import { haptic } from '@/lib/haptics';
 import { useToast } from '@/lib/toast';
-import { EASE_OUT } from '@/lib/motion';
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -28,7 +26,7 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const PHOTO_IN = new Keyframe({
   0: { opacity: 0, transform: [{ scale: 0.96 }] },
   100: { easing: EASE_OUT, opacity: 1, transform: [{ scale: 1 }] },
-}).duration(240);
+}).duration(motion.shipped.expenseIn);
 export default function NewExpense() {
   const theme = useAppTheme();
   const staff = useStaff();
