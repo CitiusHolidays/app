@@ -5,19 +5,19 @@ const run = (events: GateEvent[], start: GateMachine = initialGateMachine(true))
 describe('gateMachine', () => {
   it('reads the saved session again after a sign-in change and ignores an outdated read', () => {
     const changed = run([{ isAuthenticated: false, type: 'authChanged' }]);
-    expect(changed.cookie).toEqual({ forAuth: false, known: null, read: 1, status: 'checking' });
+    expect(changed.cookie).toEqual({ checking: true, forAuth: false, known: null, read: 1 });
     // The read started before the change answers late: it no longer counts.
-    expect(gateMachine(changed, { held: true, read: 0, type: 'cookieRead' }).cookie.status).toBe('checking');
-    expect(gateMachine(changed, { held: false, read: 1, type: 'cookieRead' }).cookie.status).toBe('none');
+    expect(gateMachine(changed, { held: true, read: 0, type: 'cookieRead' })).toBe(changed);
+    expect(gateMachine(changed, { held: false, read: 1, type: 'cookieRead' }).cookie).toEqual({ checking: false, forAuth: false, known: 'none', read: 1 });
   });
 
   it('keeps the last answer while a sign-in change reads the cookie again, but not after a sign-out', () => {
     const held = run([{ held: true, read: 0, type: 'cookieRead' }], initialGateMachine(false));
     const signedIn = gateMachine(held, { isAuthenticated: true, type: 'authChanged' });
-    expect(signedIn.cookie).toMatchObject({ known: 'held', status: 'checking' });
-    expect(gateMachine(signedIn, { held: false, read: 1, type: 'cookieRead' }).cookie).toMatchObject({ known: 'none', status: 'none' });
+    expect(signedIn.cookie).toEqual({ checking: true, forAuth: true, known: 'held', read: 1 });
+    expect(gateMachine(signedIn, { held: false, read: 1, type: 'cookieRead' }).cookie).toMatchObject({ checking: false, known: 'none' });
     const signedOut = gateMachine(gateMachine(held, { type: 'signOutStarted' }), { type: 'signOutFinished' });
-    expect(signedOut.cookie).toMatchObject({ known: null, status: 'checking' });
+    expect(signedOut.cookie).toMatchObject({ checking: true, known: null });
   });
 
   it('requires a server check once the sign-in screen shows, until a tour manager is verified', () => {
@@ -45,7 +45,7 @@ describe('gateMachine', () => {
     // A server wait during the sign-out is not a stall of anything the user can retry.
     expect(gateMachine(signingOut, { type: 'serverWaiting', waiting: true })).toBe(signingOut);
     expect(gateMachine(signingOut, { type: 'signOutFinished' })).toMatchObject({
-      cookie: { read: 1, status: 'checking' },
+      cookie: { checking: true, known: null, read: 1 },
       kind: 'active',
       wait: 'idle',
     });

@@ -5,20 +5,20 @@
  * and `getMyPortalAccess`) stay outside; `resolveGate` combines the two.
  */
 
-/** The saved session cookie, read again after every sign-in change and every sign-out. */
-interface CookieRead {
+/**
+ * The saved session cookie, read again after every sign-in change and every sign-out. `known` is
+ * what the last finished read found, null only before the first read and after a sign-out. While a
+ * read is under way the last answer stands, so Convex signing in on a cold start (a sign-in change)
+ * never takes an open app back to loading. A sign-out clears it: the cookie has just been deleted.
+ */
+type CookieRead = {
   /** The `isAuthenticated` value this read belongs to; a different value means "read again". */
   forAuth: boolean;
-  /**
-   * What the last finished read found, null before the first. It stands while a read is under way,
-   * so Convex signing in on a cold start (a sign-in change) never takes an open app back to
-   * loading. A sign-out clears it: the cookie has just been deleted.
-   */
-  known: 'held' | 'none' | null;
   /** Bumped for each new read, so a slow, outdated read is ignored. */
   read: number;
-  status: 'checking' | 'held' | 'none';
-}
+} & ({ checking: true; known: CookieAnswer | null } | { checking: false; known: CookieAnswer });
+
+type CookieAnswer = 'held' | 'none';
 
 /**
  * `required`: someone has reached the sign-in screen since this phone last verified a tour
@@ -53,18 +53,18 @@ export type GateEvent =
 
 export function initialGateMachine(isAuthenticated: boolean): GateMachine {
   return {
-    cookie: { forAuth: isAuthenticated, known: null, read: 0, status: 'checking' },
+    cookie: { checking: true, forAuth: isAuthenticated, known: null, read: 0 },
     kind: 'active',
     serverCheck: 'unread',
     wait: 'idle',
   };
 }
 
-const readAgain = (cookie: CookieRead, forAuth = cookie.forAuth, known = cookie.known): CookieRead => ({
+const readAgain = (cookie: CookieRead, forAuth = cookie.forAuth, known: CookieAnswer | null = cookie.known): CookieRead => ({
+  checking: true,
   forAuth,
   known,
   read: cookie.read + 1,
-  status: 'checking',
 });
 
 function withWait(state: GateMachine, wait: ServerWait): GateMachine {
@@ -79,8 +79,8 @@ export function gateMachine(state: GateMachine, event: GateEvent): GateMachine {
         ? state
         : { ...state, cookie: readAgain(state.cookie, event.isAuthenticated) };
     case 'cookieRead':
-      return event.read === state.cookie.read && state.cookie.status === 'checking'
-        ? { ...state, cookie: { ...state.cookie, known: event.held ? 'held' : 'none', status: event.held ? 'held' : 'none' } }
+      return event.read === state.cookie.read && state.cookie.checking
+        ? { ...state, cookie: { checking: false, forAuth: state.cookie.forAuth, known: event.held ? 'held' : 'none', read: event.read } }
         : state;
     case 'serverCheckLoaded':
       return state.serverCheck === 'unread' ? { ...state, serverCheck: event.required ? 'required' : 'done' } : state;
