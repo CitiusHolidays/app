@@ -1,6 +1,7 @@
 import type { TripDetail } from '@citius/backend/customer';
 import { customerTheme, ThemeProvider } from '@citius/ui';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { haptic } from '@citius/ui/src/haptics';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Linking } from 'react-native';
 
 import PlanScreen from '@/app/trip/[id]/plan';
@@ -50,18 +51,24 @@ jest.mock('@/i18n/i18n', () => {
 });
 jest.mock('@/features/session/session', () => ({ useCustomerSession: () => ({ offline: mockOffline }) }));
 jest.mock('@/features/trips/use-trips', () => ({ useTrip: () => mockTrip }));
-// Jest lays nothing out, so the virtualised list would mount a row or two: every row here, in order.
+const mockScrollToIndex = jest.fn();
+const mockScrollToOffset = jest.fn();
+// Jest lays nothing out, so the virtualised lists would mount a row or two: every row here, in order.
 jest.mock('@/components/journeys/animated-list', () => {
   const { View } = jest.requireActual('react-native');
+  const { useImperativeHandle } = jest.requireActual('react');
   return {
-    AnimatedFlashList: ({ ListHeaderComponent, data, keyExtractor, renderItem }: any) => (
-      <View>
-        {ListHeaderComponent}
-        {data.map((item: unknown, index: number) => (
-          <View key={keyExtractor(item)}>{renderItem({ index, item })}</View>
-        ))}
-      </View>
-    ),
+    AnimatedFlashList: ({ ListHeaderComponent, data, horizontal, keyExtractor, ref, renderItem }: any) => {
+      useImperativeHandle(ref, () => ({ scrollToIndex: mockScrollToIndex, scrollToOffset: mockScrollToOffset }));
+      return (
+        <View testID={horizontal ? 'pager' : 'list'}>
+          {ListHeaderComponent}
+          {data.map((item: unknown, index: number) => (
+            <View key={keyExtractor(item)}>{renderItem({ index, item })}</View>
+          ))}
+        </View>
+      );
+    },
   };
 });
 // 10:15 on Monday 7 December, the trip's second day.
@@ -83,6 +90,7 @@ const show = () =>
   );
 
 beforeEach(() => {
+  jest.clearAllMocks();
   mockTrip = { data: DETAIL, savedAt: null, status: 'live' };
   mockOffline = false;
 });
@@ -90,14 +98,15 @@ beforeEach(() => {
 describe('the day plan', () => {
   it("names today and the next stop in the bar, and leads today's stops with the one now and the next", async () => {
     await show();
-    expect(screen.getAllByText(/^Day 2 · /)).toHaveLength(2);
+    expect(screen.getAllByText(/^Day 2 · Mon/)).toHaveLength(2);
     expect(screen.getByRole('header', { name: /^Day 2 · / })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Next stop: 13:00 · Lunch at the hotel' })).toBeOnTheScreen();
     // 08:30 Amber Fort has begun and 13:00 lunch has not: the fort is now, lunch is up next.
-    expect(screen.getByText('Now')).toBeOnTheScreen();
-    expect(screen.getByText('Up next')).toBeOnTheScreen();
-    expect(screen.getByText('Amber Fort')).toBeOnTheScreen();
-    expect(screen.getByText('elephant ride optional')).toBeOnTheScreen();
+    const list = within(screen.getByTestId('list'));
+    expect(list.getByText('Now')).toBeOnTheScreen();
+    expect(list.getByText('Up next')).toBeOnTheScreen();
+    expect(list.getByText('Amber Fort')).toBeOnTheScreen();
+    expect(list.getByText('elephant ride optional')).toBeOnTheScreen();
   });
 
   it('keeps the next stop on today while a stop with no time is still to come', async () => {
@@ -111,9 +120,10 @@ describe('the day plan', () => {
       status: 'live',
     };
     await show();
-    expect(screen.getByText('Dealers conference at the hotel ballroom')).toBeOnTheScreen();
-    expect(screen.getByText('09:30–13:00')).toBeOnTheScreen();
-    expect(screen.getByText('Now')).toBeOnTheScreen();
+    const list = within(screen.getByTestId('list'));
+    expect(list.getByText('Dealers conference at the hotel ballroom')).toBeOnTheScreen();
+    expect(list.getByText('09:30–13:00')).toBeOnTheScreen();
+    expect(list.getByText('Now')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Next stop: Evening beach dinner' })).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Find Dealers conference at the hotel ballroom in Maps' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Find Evening beach dinner in Maps' })).toBeNull();
@@ -130,6 +140,49 @@ describe('the day plan', () => {
     fireEvent.press(screen.getByRole('button', { name: 'Find Hawa Mahal visit in Maps' }));
     expect(openURL).toHaveBeenCalledWith(expect.stringContaining('Hawa%20Mahal%2C%20Jaipur'));
     openURL.mockRestore();
+  });
+
+  it("pages today's stops on the map, one stop on the route for each, opening on the stop now", async () => {
+    await show();
+    const pager = within(screen.getByTestId('pager'));
+    expect(screen.getByRole('button', { name: 'Stop 1 of 3: Amber Fort' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Stop 2 of 3: Lunch at the hotel' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Stop 3 of 3: Hawa Mahal visit' })).toBeOnTheScreen();
+    expect(pager.getByText('Day 2 · 08:30')).toBeOnTheScreen();
+    expect(pager.getByText('Now')).toBeOnTheScreen();
+    expect(pager.getByText('Up next')).toBeOnTheScreen();
+    // Not yesterday's or tomorrow's stops.
+    expect(pager.queryByText('Arrival in Jaipur')).toBeNull();
+  });
+
+  it('pages to a stop tapped on the route, with one tick for the change and none for the page it is on', async () => {
+    await show();
+    await fireEvent.press(screen.getByRole('button', { name: 'Stop 3 of 3: Hawa Mahal visit' }));
+    expect(mockScrollToOffset).toHaveBeenCalledWith(expect.objectContaining({ offset: expect.any(Number) }));
+    expect(mockScrollToOffset.mock.calls[0][0].offset).toBeGreaterThan(0);
+    expect(haptic).toHaveBeenCalledTimes(1);
+    expect(haptic).toHaveBeenCalledWith('selection');
+    await fireEvent.press(screen.getByRole('button', { name: 'Stop 3 of 3: Hawa Mahal visit' }));
+    expect(haptic).toHaveBeenCalledTimes(1);
+  });
+
+  it("brings a stop tapped in the list to the pager, swapping in that stop's day", async () => {
+    await show();
+    await fireEvent.press(within(screen.getByTestId('list')).getByRole('button', { name: /Check-in at Hotel Clarks Amer$/ }));
+    expect(screen.getByRole('button', { name: 'Stop 1 of 1: Check-in at Hotel Clarks Amer' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Stop 1 of 3: Amber Fort' })).toBeNull();
+  });
+
+  it('shows a card tapped in the pager in the list, and the next stop from the bar in both', async () => {
+    await show();
+    await fireEvent.press(within(screen.getByTestId('pager')).getByRole('button', { name: /Hawa Mahal visit/ }));
+    expect(mockScrollToIndex).toHaveBeenCalledWith(expect.objectContaining({ index: expect.any(Number) }));
+    const row = mockScrollToIndex.mock.calls[0][0].index;
+    mockScrollToIndex.mockClear();
+    mockScrollToOffset.mockClear();
+    await fireEvent.press(screen.getByRole('button', { name: 'Next stop: 13:00 · Lunch at the hotel' }));
+    expect(mockScrollToIndex.mock.calls[0][0].index).toBe(row - 1);
+    expect(mockScrollToOffset).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the offline note in the bar', async () => {

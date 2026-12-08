@@ -120,7 +120,9 @@ export const en = {
   'plan.now': 'Now',
   'plan.nextStop': 'Next stop: {stop}',
   'plan.showNext': 'Shows it in the plan',
+  'plan.showOnMap': 'Shows it on the map',
   'plan.stay': 'Stay',
+  'plan.stopOf': 'Stop {stop} of {total}: {place}',
   'progress.day': 'Day {day} of {total}',
 
   'trip.consentFailed': 'Your consent could not be saved. Try again.',
