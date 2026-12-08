@@ -9,7 +9,10 @@
  * - colours from `packages/ui/src/tokens.ts`, light in `values/colors.xml` and dark in
  *   `values-night/colors.xml` (`dialog-colors.json`, written by `bun run dialog-colors`);
  * - a 28dp corner (M3's extra-large shape) on the dialog's surface;
- * - sentence-case buttons in the app's accent.
+ * - sentence-case buttons in the app's accent;
+ * - the same for the calendar date picker (`DateTimePickerAndroid`), `Theme.Citius.DatePicker`:
+ *   Android's own date dialog reads `android:datePickerDialogTheme`, not `alertDialogTheme`, so
+ *   without it the calendar header and the chosen day were the platform's default teal.
  *
  * Usage in app.json: `["../../packages/ui/plugin/with-android-dialog-theme.js", { "palette": "staff" }]`
  * (`staff` for Connect, `customer` for the customer app).
@@ -31,6 +34,8 @@ const DIALOG_THEME = "Theme.Citius.Dialog";
 const DIALOG_PARENT = "Theme.Material3.DayNight.Dialog.Alert";
 const BUTTON_STYLE = "Citius.Dialog.Button";
 const TITLE_STYLE = "Citius.Dialog.Title";
+const DATE_PICKER_THEME = "Theme.Citius.DatePicker";
+const DATE_PICKER_BUTTON_STYLE = "Citius.DatePicker.Button";
 const BACKGROUND = "citius_dialog_background";
 /** M3's extra-large corner, the dialog's shape. */
 const CORNER_RADIUS = "28dp";
@@ -77,10 +82,37 @@ const DIALOG_STYLES = [
     parent: "RtlOverlay.DialogWindowTitle.AppCompat",
     items: [["android:textColor", "@color/citius_dialog_title"]],
   },
+  {
+    // Android's calendar dialog: the header and the chosen day take the accent, the days the
+    // title colour, on the same rounded surface as the alert dialog.
+    name: DATE_PICKER_THEME,
+    parent: "Theme.AppCompat.DayNight.Dialog",
+    items: [
+      ["colorAccent", "@color/citius_dialog_action"],
+      ["android:colorAccent", "@color/citius_dialog_action"],
+      ["colorControlActivated", "@color/citius_dialog_action"],
+      ["android:colorBackground", "@color/citius_dialog_surface"],
+      ["android:windowBackground", `@drawable/${BACKGROUND}`],
+      ["android:textColorPrimary", "@color/citius_dialog_title"],
+      ["android:textColorSecondary", "@color/citius_dialog_body"],
+      ["android:buttonBarButtonStyle", `@style/${DATE_PICKER_BUTTON_STYLE}`],
+    ],
+  },
+  {
+    name: DATE_PICKER_BUTTON_STYLE,
+    parent: "android:Widget.Material.Button.Borderless.Colored",
+    items: [
+      ["android:textAllCaps", "false"],
+      ["android:textColor", "@color/citius_dialog_action"],
+    ],
+  },
 ];
 
 /** What `AppTheme` gains. */
-const APP_THEME_ITEMS = /** @type {[string, string][]} */ ([["alertDialogTheme", `@style/${DIALOG_THEME}`]]);
+const APP_THEME_ITEMS = /** @type {[string, string][]} */ ([
+  ["alertDialogTheme", `@style/${DIALOG_THEME}`],
+  ["android:datePickerDialogTheme", `@style/${DATE_PICKER_THEME}`],
+]);
 
 /**
  * @param {unknown} palette
@@ -187,3 +219,4 @@ module.exports.applyDialogStyles = applyDialogStyles;
 module.exports.dialogBackgroundXml = dialogBackgroundXml;
 module.exports.DIALOG_PARENT = DIALOG_PARENT;
 module.exports.DIALOG_THEME = DIALOG_THEME;
+module.exports.DATE_PICKER_THEME = DATE_PICKER_THEME;

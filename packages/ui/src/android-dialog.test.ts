@@ -59,11 +59,23 @@ describe('Android dialog colours', () => {
         expect(colors[palette][scheme]).toEqual({
           citius_dialog_action: theme.accent,
           citius_dialog_body: theme.muted,
-          citius_dialog_surface: theme.surface,
+          citius_dialog_surface: scheme === 'dark' ? theme.darkRaised : theme.surface,
           citius_dialog_title: theme.ink,
         });
       }
     }
+  });
+
+  it.each([
+    ['staff', staffThemes],
+    ['customer', customerThemes],
+  ] as const)('%s dark: the dialog stands clear of the dimmed screen behind it', (palette, themes) => {
+    // Android dims the screen behind a dialog with black at 60% (the theme's backgroundDimAmount).
+    const dim = (hex: string) =>
+      `#${[1, 3, 5].map((at) => Math.round(Number.parseInt(hex.slice(at, at + 2), 16) * 0.4).toString(16).padStart(2, '0')).join('')}`;
+    const behind = dim(themes.dark.color.ground);
+    const surface = androidDialogColors()[palette].dark.citius_dialog_surface;
+    expect(contrast(surface, behind)).toBeGreaterThanOrEqual(1.4);
   });
 
   describe.each([
@@ -83,13 +95,14 @@ describe('Android dialog colours', () => {
 });
 
 describe('with-android-dialog-theme styles', () => {
-  it('adds a Material 3 DayNight dialog theme and points AppTheme at it', async () => {
+  it('adds a Material 3 DayNight dialog theme and a date picker theme in the same colours, and points AppTheme at both', async () => {
     const out = format(applyDialogStyles(await parse(PREBUILD_STYLES)));
     expect(out).toBe(`<resources xmlns:tools="http://schemas.android.com/tools">
   <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
     <item name="android:editTextBackground">@drawable/rn_edit_text_material</item>
     <item name="colorPrimary">@color/colorPrimary</item>
     <item name="alertDialogTheme">@style/Theme.Citius.Dialog</item>
+    <item name="android:datePickerDialogTheme">@style/Theme.Citius.DatePicker</item>
   </style>
   <style name="Theme.App.SplashScreen" parent="Theme.SplashScreen">
     <item name="postSplashScreenTheme">@style/AppTheme</item>
@@ -113,6 +126,20 @@ describe('with-android-dialog-theme styles', () => {
   </style>
   <style name="Citius.Dialog.Title" parent="RtlOverlay.DialogWindowTitle.AppCompat">
     <item name="android:textColor">@color/citius_dialog_title</item>
+  </style>
+  <style name="Theme.Citius.DatePicker" parent="Theme.AppCompat.DayNight.Dialog">
+    <item name="colorAccent">@color/citius_dialog_action</item>
+    <item name="android:colorAccent">@color/citius_dialog_action</item>
+    <item name="colorControlActivated">@color/citius_dialog_action</item>
+    <item name="android:colorBackground">@color/citius_dialog_surface</item>
+    <item name="android:windowBackground">@drawable/citius_dialog_background</item>
+    <item name="android:textColorPrimary">@color/citius_dialog_title</item>
+    <item name="android:textColorSecondary">@color/citius_dialog_body</item>
+    <item name="android:buttonBarButtonStyle">@style/Citius.DatePicker.Button</item>
+  </style>
+  <style name="Citius.DatePicker.Button" parent="android:Widget.Material.Button.Borderless.Colored">
+    <item name="android:textAllCaps">false</item>
+    <item name="android:textColor">@color/citius_dialog_action</item>
   </style>
 </resources>`);
     expect(DIALOG_THEME).toBe('Theme.Citius.Dialog');
