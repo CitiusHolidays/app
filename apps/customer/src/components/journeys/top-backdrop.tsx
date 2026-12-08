@@ -1,7 +1,7 @@
 import { useAppTheme } from '@citius/ui';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useId } from 'react';
 import { StyleSheet } from 'react-native';
 import Animated, { Extrapolation, interpolate, type SharedValue, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,7 +9,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { VEIL_FADE, type VeilStops } from '@/components/status-veil';
 
-import { setPhotoUnderStatusBar } from './status-bar';
+import { releasePhotoUnderStatusBar, setPhotoUnderStatusBar } from './status-bar';
 
 /** The ground colour with no alpha, for the gradient's clear end (a plain `transparent` greys the fade on Android). */
 function clearOf(colour: string) {
@@ -23,6 +23,7 @@ function clearOf(colour: string) {
  * crossed, and again on focus, so coming back to a scrolled list keeps the right icons.
  */
 export function useJourneysScroll(photoEdge: number | null) {
+  const owner = useId();
   const scrollY = useSharedValue(0);
   const under = useSharedValue(photoEdge !== null);
   const onScroll = useAnimatedScrollHandler(
@@ -33,18 +34,18 @@ export function useJourneysScroll(photoEdge: number | null) {
       const next = y < photoEdge;
       if (next !== under.get()) {
         under.set(next);
-        scheduleOnRN(setPhotoUnderStatusBar, next);
+        scheduleOnRN(setPhotoUnderStatusBar, next, owner);
       }
     },
-    [photoEdge]
+    [owner, photoEdge]
   );
   useFocusEffect(
     useCallback(() => {
       const next = photoEdge !== null && scrollY.get() < photoEdge;
       under.set(next);
-      setPhotoUnderStatusBar(next);
-      return () => setPhotoUnderStatusBar(false);
-    }, [photoEdge, scrollY, under])
+      setPhotoUnderStatusBar(next, owner);
+      return () => releasePhotoUnderStatusBar(owner);
+    }, [owner, photoEdge, scrollY, under])
   );
   return { onScroll, scrollY };
 }
