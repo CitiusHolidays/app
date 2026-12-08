@@ -78,6 +78,20 @@ describe('sign-in screen', () => {
     }
   });
 
+  it('on a cold start, takes the splash away at once when its photo fails to load, not after the 500 ms limit', async () => {
+    jest.useFakeTimers();
+    try {
+      await renderWithTheme(<SignIn />);
+      expect(SplashScreen.hideAsync).not.toHaveBeenCalled();
+      const [photo] = imagesReporting();
+      // No time passes: the failure itself lets the sign-in show, on its ground colour.
+      await act(async () => (photo?.props.onError as (event: object) => void)({ nativeEvent: { error: 'unreadable' } }));
+      expect(SplashScreen.hideAsync).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('asks for both fields before calling the server', async () => {
     await renderWithTheme(<SignIn />);
     await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
