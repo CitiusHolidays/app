@@ -2,8 +2,10 @@ import { ActionPill, Banner, Button, PageTitle, QuietState, space, Surface, Text
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { usePreventScreenCapture } from 'expo-screen-capture';
-import { useState } from 'react';
-import { View } from 'react-native';
+import { type ReactNode, useState } from 'react';
+import { Platform, StyleSheet, View } from 'react-native';
+import { GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Screen } from '@/components/kit';
@@ -12,6 +14,14 @@ import { PassportPdf } from '@/features/passports/passport-pdf';
 import { PassportSkeleton } from '@/features/passports/passport-skeleton';
 import { type ScanState, usePassportScan } from '@/features/passports/use-passport-scan';
 import { useTrips } from '@/features/trips/trips-context';
+import { useDismissPan } from '@/lib/use-dismiss-pan';
+
+/**
+ * iOS presents the viewer as the platform's own sheet (grabber, swipe down to close: see
+ * `sheet-options`). Android has no sheet with a gesture like it, so there the page itself is
+ * pulled down to close, over the screen it came from (a transparent modal).
+ */
+const PULL_TO_CLOSE = Platform.OS === 'android';
 
 type ImageScan = Extract<ScanState, { kind: 'image' }>;
 
@@ -130,8 +140,9 @@ function ScanBody({
 }
 
 /**
- * One traveller's passport scan, full screen, for the tour manager's own group during the trip.
- * Every open is a server read (and an audit row).
+ * One traveller's passport scan, for the tour manager's own group during the trip: a sheet on
+ * iOS, a full-screen page pulled down to close on Android. Every open is a server read (and an
+ * audit row).
  *
  * Images are held only in this screen's memory, as a `data:` URI with image caching off. A PDF
  * needs a file for the native view: one randomly named file in the private cache, deleted when
@@ -150,37 +161,74 @@ export default function PassportViewer() {
   const { again, pdfFailed, view } = usePassportScan(id, canReachServer);
   // The scan's own shape once it has loaded, so a landscape data page is not boxed as portrait.
   const [imageAspect, setImageAspect] = useState(1.42);
+  // Read on the UI thread, so a pull while the page is scrolled down scrolls it back instead.
+  const scrollY = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((event) => {
+    scrollY.set(event.contentOffset.y);
+  });
+  const pull = useDismissPan({ enabled: PULL_TO_CLOSE, onDismiss: () => router.back(), scrollY });
 
-  return (
-    <View style={{ backgroundColor: theme.color.ground, flex: 1 }}>
-      <View
-        style={{
-          alignItems: 'flex-start',
-          flexDirection: 'row',
-          gap: space.md,
-          paddingBottom: space.md,
-          paddingHorizontal: theme.frame,
-          paddingTop: insets.top + space.lg,
-        }}
-      >
-        <View style={{ flex: 1 }}>
-          <PageTitle kicker="Passport" meta="Shown while this screen is open; never saved on this phone." title={name} />
-        </View>
-        <ActionPill accessibilityLabel="Close passport" icon={{ ios: 'xmark', md: 'close' }} label="Close" onPress={() => router.back()} />
+  const header = (
+    <View
+      style={{
+        alignItems: 'flex-start',
+        flexDirection: 'row',
+        gap: space.md,
+        paddingBottom: space.md,
+        paddingHorizontal: theme.frame,
+        // A sheet starts below the status bar, with its grabber above the title.
+        paddingTop: PULL_TO_CLOSE ? insets.top + space.lg : space.xl,
+      }}
+    >
+      <View style={{ flex: 1 }}>
+        <PageTitle kicker="Passport" meta="Shown while this screen is open; never saved on this phone." title={name} />
       </View>
-      {view.kind === 'pdf' ? (
-        <View style={{ flex: 1, paddingBottom: insets.bottom + space.md, paddingHorizontal: theme.frame }}>
-          <PassportPdf
-            name={name}
-            onError={() => pdfFailed('This passport PDF could not be opened. Ask Operations for it.')}
-            uri={view.uri}
-          />
-        </View>
-      ) : (
-        <Screen tabBar={false}>
-          <ScanBody imageAspect={imageAspect} name={name} offline={!canReachServer} onAspect={setImageAspect} onRetry={again} view={view} />
-        </Screen>
-      )}
+      {/* Swiping is not the only way out: a screen reader, a switch or a slip of the thumb gets a button. */}
+      <ActionPill accessibilityLabel="Close passport" icon={{ ios: 'xmark', md: 'close' }} label="Close" onPress={() => router.back()} />
     </View>
   );
+  // The PDF view scrolls and zooms by itself, so only the title above it takes the pull there.
+  const pullable = (children: ReactNode) => (
+    <GestureDetector gesture={pull.gesture}>
+      <View style={view.kind === 'pdf' ? undefined : styles.fill}>{children}</View>
+    </GestureDetector>
+  );
+
+  return (
+    <GestureHandlerRootView style={styles.fill}>
+      {PULL_TO_CLOSE ? (
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: theme.color.photoBase }, pull.veil]} />
+      ) : null}
+      <Animated.View style={[styles.fill, { backgroundColor: theme.color.ground }, pull.page]}>
+        {/* Below the page, so a pull up past where it rests shows more page, not the screen under it. */}
+        {PULL_TO_CLOSE ? <View style={[styles.overhang, { backgroundColor: theme.color.ground }]} /> : null}
+        {view.kind === 'pdf' ? (
+          <>
+            {pullable(header)}
+            <View style={{ flex: 1, paddingBottom: insets.bottom + space.md, paddingHorizontal: theme.frame }}>
+              <PassportPdf
+                name={name}
+                onError={() => pdfFailed('This passport PDF could not be opened. Ask Operations for it.')}
+                uri={view.uri}
+              />
+            </View>
+          </>
+        ) : (
+          pullable(
+            <>
+              {header}
+              <Screen onScroll={onScroll} tabBar={false}>
+                <ScanBody imageAspect={imageAspect} name={name} offline={!canReachServer} onAspect={setImageAspect} onRetry={again} view={view} />
+              </Screen>
+            </>
+          )
+        )}
+      </Animated.View>
+    </GestureHandlerRootView>
+  );
 }
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  overhang: { bottom: '-100%', height: '100%', left: 0, position: 'absolute', right: 0 },
+});

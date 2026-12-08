@@ -22,6 +22,7 @@ import { syncKey } from '@/features/field-sync/queue';
 import { useStaff } from '@/features/gate/session';
 import { useTrips } from '@/features/trips/trips-context';
 import { localId } from '@/lib/ids';
+import { useFullSheetWhileTyping } from '@/lib/use-full-sheet-while-typing';
 import { logEvent } from '@/lib/safe-log';
 
 /** The office records announcements of up to this many characters. */
@@ -40,8 +41,10 @@ export default function Announce() {
   const [body, setBody] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
+  // iOS: the sheet opens at 60% and the keyboard takes it to full height.
+  useFullSheetWhileTyping();
 
-  // A message not yet shared is lost on close, so closing asks first (swipe down or back).
+  // A message not yet shared is lost on close, so closing asks first (the sheet swiped down, or back).
   const allowLeave = usePreventRemove(Boolean(body.trim()) && !leaving, ({ repeat }) => {
     Alert.alert('Discard this message?', 'It has not been shared, and it is not kept.', [
       { style: 'cancel', text: 'Keep editing' },

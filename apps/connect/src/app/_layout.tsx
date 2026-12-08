@@ -7,7 +7,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import * as SystemUI from 'expo-system-ui';
 import { StatusBar } from 'expo-status-bar';
 import { type ReactNode, useEffect } from 'react';
-import { LogBox, View } from 'react-native';
+import { LogBox, Platform, View } from 'react-native';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { AppErrorBoundary } from '@/components/error-boundary';
@@ -20,6 +20,7 @@ import { AppStoreProvider } from '@/lib/app-store';
 import { clients } from '@/lib/clients';
 import { useOnline } from '@/lib/network';
 import { publicConfig } from '@/lib/env';
+import { composeOptions, passportOptions } from '@/lib/sheet-options';
 import { SPECIMEN } from '@/lib/specimen';
 import { ToastProvider } from '@/lib/toast';
 
@@ -119,10 +120,11 @@ function Shell() {
         <Stack.Protected guard={staff}>
           <Stack.Screen name="(app)" options={{ headerShown: false }} />
           <Stack.Screen name="headcount" options={{ title: 'Headcount' }} />
-          <Stack.Screen name="announce" options={{ presentation: 'modal', title: 'New announcement' }} />
+          {/* Short tasks are sheets on iOS: compose at 60% (full with the keyboard), the passport full height. */}
+          <Stack.Screen name="announce" options={composeOptions(Platform.OS)} />
           <Stack.Screen name="announcement/[id]" options={{ title: 'Announcement' }} />
           <Stack.Screen name="expense-new" options={{ presentation: 'modal', title: 'New expense' }} />
-          <Stack.Screen name="passport/[id]" options={{ headerShown: false, presentation: 'fullScreenModal', title: 'Passport' }} />
+          <Stack.Screen name="passport/[id]" options={passportOptions(Platform.OS)} />
           <Stack.Screen name="notification/[id]" options={{ title: 'Notification' }} />
           <Stack.Screen name="licences" options={{ title: 'Licences' }} />
         </Stack.Protected>
