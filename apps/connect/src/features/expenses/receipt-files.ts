@@ -11,9 +11,11 @@ import { storageIdOf } from './upload-answer';
  * Receipts wait in the expense-receipts folder of the app's documents until the server holds them
  * (their expense's proof is attached), and are deleted then. The OS never clears that folder, so a
  * receipt queued offline waits as long as it takes. It goes into the phone's backup with the queue
- * that waits for it: on iOS both the queue and the photos are in the iCloud backup, so a restored
- * phone has every queued expense with its photo. On Android neither is (the app's Auto Backup
- * rules, set by expo-secure-store, back up shared preferences only).
+ * that waits for it: on iOS both the queue and the photos are in the iCloud backup, so the same
+ * phone restored from its backup has every queued expense with its photo. A different phone gets
+ * the photos but not the queue (the queue's key stays on the phone it was made on), and start-up
+ * deletes the photos a day later as nothing waits for them. On Android neither is backed up (the
+ * app's Auto Backup rules, set by expo-secure-store, back up shared preferences only).
  */
 function receiptsDirectory() {
   return new Directory(Paths.document, 'expense-receipts');

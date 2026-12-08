@@ -33,6 +33,7 @@ jest.mock('expo-image-manipulator', () => ({
  * and `file:///app/Library/Caches` (the OS may clear it when storage runs low).
  */
 const mockDisk = new Map<string, number>();
+const mockMoveFails = new Set<string>();
 const mockFolders = new Set<string>();
 const mockClock = { now: 1_000_000 };
 const mockBackupExcluded: string[] = [];
@@ -68,7 +69,9 @@ jest.mock('expo-file-system', () => {
       mockDisk.set(destination.uri, mockClock.now);
     }
     async move(destination: { uri: string }) {
-      if (!this.exists) throw new Error(`No file at ${this.uri}`);
+      // Resolves on a later turn, as the native move does, so the folder delete really waits for it.
+      await Promise.resolve();
+      if (!this.exists || mockMoveFails.has(this.name)) throw new Error(`Could not move ${this.uri}`);
       mockDisk.set(destination.uri, mockDisk.get(this.uri) ?? mockClock.now);
       mockDisk.delete(this.uri);
       this.uri = destination.uri;
@@ -125,6 +128,7 @@ const receiptAt = (uri: string) => ({ fileName: 'receipt.jpg', mimeType: 'image/
 beforeEach(() => {
   mockDisk.clear();
   mockFolders.clear();
+  mockMoveFails.clear();
   mockBackupExcluded.length = 0;
   mockUploaded.length = 0;
   mockClock.now = 1_000_000;
@@ -245,6 +249,23 @@ describe('settleReceipts (start-up)', () => {
     Object.assign(mockUpload, { body: JSON.stringify({ storageId: 'storage_2' }), status: 200 });
     await expect(uploadReceipt('https://upload.example.test/2', queued)).resolves.toBe('storage_2');
     expect(mockUploaded).toEqual([`${KEPT}/exp_queued.jpg`]);
+  });
+
+  it('keeps the old folder when a move fails, so the receipt is still found and moves at the next start', async () => {
+    const moved = receiptAt(`${FLAGGED}/exp_a.jpg`);
+    const stuck = receiptAt(`${FLAGGED}/exp_b.jpg`);
+    onDisk(moved.uri);
+    onDisk(stuck.uri);
+    mockMoveFails.add('exp_b.jpg');
+    await expect(settleReceipts([moved, stuck], mockClock.now)).rejects.toThrow();
+    expect(mockFolders.has(FLAGGED)).toBe(true);
+    expect(mockDisk.has(stuck.uri)).toBe(true);
+    expect(receiptOnPhone(stuck)).toBe(true);
+
+    mockMoveFails.clear();
+    await settleReceipts([moved, stuck], mockClock.now);
+    expect([...mockDisk.keys()].sort()).toEqual([`${KEPT}/exp_a.jpg`, `${KEPT}/exp_b.jpg`]);
+    expect(mockFolders.has(FLAGGED)).toBe(false);
   });
 
   it('still finds a receipt in the folder the previous build used, before start-up has moved it', () => {
