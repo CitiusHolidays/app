@@ -46,35 +46,6 @@ function AnnouncementRow({ last }: { last?: boolean }) {
   );
 }
 
-/** `count` message rows, for a card that holds a trip's updates. */
-export function AnnouncementRows({ count, label }: { count: number; label: string }) {
-  return (
-    <Pulse>
-      <View accessibilityLabel={label} accessible>
-        {Array.from({ length: count }, (_, index) => (
-          <AnnouncementRow key={index} last={index === count - 1} />
-        ))}
-      </View>
-    </Pulse>
-  );
-}
-
-/** The Updates tab while trips load: one trip's heading, its dates and its first messages. */
-export function UpdatesSkeleton({ label }: { label: string }) {
-  return (
-    <Pulse>
-      <View accessibilityLabel={label} accessible style={{ gap: space.sm }}>
-        <SectionLine width="45%" />
-        <Line variant="label" width="35%" />
-        <ListCard>
-          <AnnouncementRow />
-          <AnnouncementRow last />
-        </ListCard>
-      </View>
-    </Pulse>
-  );
-}
-
 /**
  * The trip screen's photo header, for a trip the phone knows nothing about yet (opened from a link
  * before the trip list arrived). The back button is the real one, in its real place.

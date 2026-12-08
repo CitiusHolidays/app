@@ -1,6 +1,6 @@
 import type { TripSummary } from '@citius/backend/customer';
 import { useToday } from '@citius/core/clock';
-import { ListCard, PageTitle, QuietState, SectionTitle, space, TAB_BAR_CLEARANCE, Text, useAppTheme } from '@citius/ui';
+import { PageTitle, SectionTitle, space, TAB_BAR_CLEARANCE, Text, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
 import { Platform, RefreshControl, View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -9,13 +9,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBarBackdrop, useScrollY } from '@/components/journeys/top-backdrop';
 import { useRefreshColours } from '@/components/refresh-colours';
 import { statusVeilRange, tabScrollRest, veilIn } from '@/components/status-veil';
-import { AnnouncementRows, UpdatesSkeleton } from '@/components/skeletons';
 import { tripDates } from '@/features/trips/labels';
-import { AnnouncementItem } from '@/components/trip-sections';
 import { NotSaved } from '@/components/trip-states';
 import { Freshness } from '@/components/freshness';
+import { ThreadSkeleton, UpdateMessage, UpdatesEmpty, UpdatesSkeleton } from '@/components/updates/thread';
 import { useCustomerSession } from '@/features/session/session';
 import { splitTrips } from '@/features/trips/model';
+import { threadOf } from '@/features/trips/thread';
 import { useTrip, useTrips } from '@/features/trips/use-trips';
 import { useI18n } from '@/i18n/i18n';
 import { usePullRefresh } from '@/lib/use-pull-refresh';
@@ -25,16 +25,18 @@ const MAX_TRIPS = 4;
 /** The latest messages shown per trip; "See all" opens the rest. */
 const SHOWN_PER_TRIP = 5;
 
+/** One trip's latest messages, as the foot of its thread; "See all" opens the whole thread. */
 function TripUpdates({ trip }: { trip: TripSummary }) {
   const i18n = useI18n();
   const detail = useTrip(trip.tripId);
   const all = detail.data?.announcements ?? [];
-  const items = all.slice(0, SHOWN_PER_TRIP);
+  // The newest few (the trip holds them newest first), drawn as a thread reads: oldest of them on top.
+  const thread = threadOf(all.slice(0, SHOWN_PER_TRIP));
   return (
     <View style={{ gap: space.sm }}>
       <SectionTitle
         action={
-          all.length > items.length
+          all.length > thread.length
             ? { label: i18n.t('common.seeAll'), onPress: () => router.push({ params: { id: trip.tripId }, pathname: '/trip/[id]/updates' }) }
             : undefined
         }
@@ -44,18 +46,15 @@ function TripUpdates({ trip }: { trip: TripSummary }) {
       <Text tone="muted" variant="label">
         {tripDates(i18n, trip)}
       </Text>
-      <ListCard>
-        {detail.status === 'loading' ? <AnnouncementRows count={2} label={i18n.t('common.loading')} /> : null}
+      {/* The thread spaces its own messages, so they sit as closely as on the trip's updates. */}
+      <View>
+        {detail.status === 'loading' ? <ThreadSkeleton label={i18n.t('common.loading')} /> : null}
         {detail.status === 'unavailable' ? <NotSaved /> : null}
-        {(detail.status === 'live' || detail.status === 'saved') && items.length === 0 ? (
-          <Text style={{ paddingVertical: space.md }} tone="muted">
-            {i18n.t('trip.noUpdates')}
-          </Text>
-        ) : null}
-        {items.map((item, index) => (
-          <AnnouncementItem announcement={item} key={item.id} last={index === items.length - 1} />
+        {(detail.status === 'live' || detail.status === 'saved') && thread.length === 0 ? <UpdatesEmpty text={i18n.t('trip.noUpdates')} /> : null}
+        {thread.map((message) => (
+          <UpdateMessage key={message.announcement.id} message={message} />
         ))}
-      </ListCard>
+      </View>
     </View>
   );
 }
@@ -86,7 +85,7 @@ export default function Updates() {
         ) : trips.status === 'unavailable' ? (
           <NotSaved />
         ) : (
-          <QuietState text={t('updates.empty')} />
+          <UpdatesEmpty text={t('updates.empty')} />
         )
       }
       ListHeaderComponent={
