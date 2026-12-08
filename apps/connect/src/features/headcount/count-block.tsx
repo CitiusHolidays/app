@@ -1,6 +1,6 @@
 import { face, Icon, space, Text, Ticker, useAppTheme } from '@citius/ui';
-import { useState } from 'react';
-import { type LayoutChangeEvent, StyleSheet, View } from 'react-native';
+import { type ReactNode, useState } from 'react';
+import { type LayoutChangeEvent, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { EveryoneSeal } from '@/components/kit';
 import { TickBar } from '@/components/tick-bar';
@@ -35,8 +35,8 @@ export function CountBlock({
   answer: string;
   /**
    * Keep the room of the card's widest state, so no mark grows or shrinks it (headcount: the list
-   * under it being tapped). Each changing line lays out its widest state unseen, and the real line
-   * is drawn over it.
+   * under it being tapped). Each changing line lays out its widest state unseen (`Unseen`), and the
+   * real line is drawn over it.
    */
   holdRoom?: boolean;
   live?: boolean;
@@ -61,9 +61,9 @@ export function CountBlock({
       <TickBar groups={groups} />
       {holdRoom ? (
         <View>
-          <Text {...UNSEEN} numberOfLines={2} pointerEvents="none" style={styles.unseen} tabular testID="count-meta-room" tone="muted" variant="meta">
-            {metaRoom(tallies)}
-          </Text>
+          <Unseen>
+            <MetaText testID="count-meta-room" text={metaRoom(tallies)} />
+          </Unseen>
           {line ? <MetaText style={styles.over} testID="count-meta" text={line} /> : null}
         </View>
       ) : line ? (
@@ -73,8 +73,18 @@ export function CountBlock({
   );
 }
 
-/** Held room is laid out, never read or reached. */
-const UNSEEN = { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' } as const;
+/**
+ * Held room: laid out, never drawn, read or reached. Hidden by the view's opacity, never by a clear
+ * text colour: Android takes `transparent` (0) as no colour at all and draws the text in its
+ * default black.
+ */
+function Unseen({ children, style, testID }: { children: ReactNode; style?: StyleProp<ViewStyle>; testID?: string }) {
+  return (
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={[style, styles.unseen]} testID={testID}>
+      {children}
+    </View>
+  );
+}
 
 function MetaText({ style, testID, text }: { style?: object; testID?: string; text: string }) {
   return (
@@ -122,10 +132,10 @@ function HeldAnswer({ everyone, expected, present }: { everyone: boolean; expect
   const stacked = everyone ? placed.allFigures > 0 && placed.allWords >= placed.allFigures : placed.figures > 0 && placed.words >= placed.figures;
   return (
     <View>
-      <View {...UNSEEN} pointerEvents="none" style={styles.rooms} testID="count-answer-room">
+      <Unseen style={styles.rooms} testID="count-answer-room">
         <AnswerRoom figures={room.figures} onFigures={place('figures')} onWords={place('words')} words={room.words} />
         <AnswerRoom figures="All" onFigures={place('allFigures')} onWords={place('allWords')} seal words={`${expected} here`} />
-      </View>
+      </Unseen>
       <View style={[styles.over, stacked ? styles.stacked : styles.answer]} testID="count-answer">
         <AnswerParts everyone={everyone} expected={expected} present={present} stacked={stacked} />
       </View>
@@ -134,7 +144,8 @@ function HeldAnswer({ everyone, expected, present }: { everyone: boolean; expect
 }
 
 /**
- * One widest state of the answer, unseen: it reports its number's height and where its words start.
+ * One widest state of the answer, inside the unseen room: it reports its number's height and
+ * where its words start.
  * Its figures are a `Ticker`, as the real count's are, so they take the real count's width.
  */
 function AnswerRoom({
@@ -153,15 +164,8 @@ function AnswerRoom({
   const theme = useAppTheme();
   return (
     <View style={[styles.answer, styles.room]}>
-      <Ticker
-        accessible={false}
-        onLayout={(event: LayoutChangeEvent) => onFigures(event.nativeEvent.layout.height)}
-        preset="frequent"
-        style={styles.unseen}
-        value={figures}
-        variant="answer"
-      />
-      <Text onLayout={(event: LayoutChangeEvent) => onWords(event.nativeEvent.layout.y)} style={[face(theme, 'medium'), styles.unseen]} tabular variant="section">
+      <Ticker accessible={false} onLayout={(event: LayoutChangeEvent) => onFigures(event.nativeEvent.layout.height)} preset="frequent" value={figures} variant="answer" />
+      <Text onLayout={(event: LayoutChangeEvent) => onWords(event.nativeEvent.layout.y)} style={face(theme, 'medium')} tabular variant="section">
         {words}
       </Text>
       {seal ? <View style={styles.sealRoom} /> : null}
@@ -182,5 +186,5 @@ const styles = StyleSheet.create({
   sealRoom: { alignSelf: 'center', height: 32, width: 32 },
   shrink: { flexShrink: 1 },
   stacked: { gap: ANSWER_GAP },
-  unseen: { color: 'transparent' },
+  unseen: { opacity: 0 },
 });
