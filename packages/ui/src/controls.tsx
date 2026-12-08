@@ -183,11 +183,13 @@ export function Segmented<T extends string>({
 
 /**
  * A labelled field. `icon` sits inside the field on the left; `trailing` (a small control, such as
- * a show-password toggle) sits on the right. The border turns Citius blue while the field has focus.
+ * a show-password toggle) sits on the right. The border turns Citius blue while the field has focus,
+ * and the danger colour while `invalid` (a refused entry, until the person edits it), focused or not.
  */
 export function TextField({
   hint,
   icon,
+  invalid = false,
   label,
   onBlur,
   onFocus,
@@ -198,6 +200,8 @@ export function TextField({
 }: TextInputProps & {
   hint?: string;
   icon?: IconNames;
+  /** The entry was refused: the border goes danger (I21). The screen clears it on the next edit. */
+  invalid?: boolean;
   label: string;
   ref?: Ref<ComponentRef<typeof TextInput>>;
   trailing?: ReactNode;
@@ -211,7 +215,7 @@ export function TextField({
         style={{
           alignItems: rest.multiline ? "flex-start" : "center",
           backgroundColor: theme.color.surface,
-          borderColor: focused ? theme.color.accent : theme.color.controlBorder,
+          borderColor: invalid ? theme.color.danger : focused ? theme.color.accent : theme.color.controlBorder,
           borderRadius: theme.radius.control,
           borderWidth: 1,
           flexDirection: "row",
