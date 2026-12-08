@@ -1,10 +1,10 @@
+import { EASE_OUT } from '@citius/ui';
 import type { DestinationPhoto } from '@citius/backend/customer';
 import { useEffect } from 'react';
 import { StyleSheet } from 'react-native';
 import Animated, { type SharedValue, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { DestinationCover } from '@/components/destination-cover';
-import { EASE_OUT } from '@/components/motion';
 
 /** The photo's arrival from the Journeys card: short, so the header is still before a tap lands. */
 const PHOTO_SETTLE_MS = 280;

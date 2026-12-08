@@ -1,8 +1,8 @@
 import { perfMark } from '@citius/core/perf';
-import { customerThemes, face, useAppTheme, useSchemeTheme } from '@citius/ui';
+import { customerThemes, DelayedSpinner, face, useAppTheme, useSchemeTheme } from '@citius/ui';
 import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, View } from 'react-native';
+import { Platform, View } from 'react-native';
 
 import { grownTripOptions } from '@/components/journeys/grown-trip';
 import { useLaunchDone } from '@/components/launch-curtain';
@@ -21,7 +21,7 @@ export function Waiting() {
       accessibilityLabel="Citius"
       style={{ alignItems: 'center', backgroundColor: theme.color.ground, flex: 1, justifyContent: 'center' }}
     >
-      <ActivityIndicator color={theme.color.primary} />
+      <DelayedSpinner color={theme.color.primary} />
     </View>
   );
 }

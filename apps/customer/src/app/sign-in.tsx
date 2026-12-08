@@ -1,13 +1,12 @@
 import { useClock } from '@citius/core/clock';
 import { usePerfMark } from '@citius/core/perf';
-import { Banner, Button, Icon, type IconNames, PressableScale, space, Surface, Text, TextField, useAppTheme } from '@citius/ui';
+import { Banner, Button, EASE_OUT, haptic, Icon, type IconNames, motion, PressableScale, space, Surface, Text, TextField, useAppTheme } from '@citius/ui';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, ScrollView, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { EASE_OUT } from '@/components/motion';
 import { SignInHero } from '@/components/sign-in-hero';
 import { SHEET_OVERLAP } from '@/features/auth/sign-in-artwork';
 import { isEmail, requestEmailLink, type RequestResult, SIGN_IN_METHODS, type SignInMethodId, verifyEmailLink } from '@/features/auth/methods';
@@ -16,7 +15,6 @@ import { afterSignIn, currentReturnTo } from '@/features/session/after-sign-in';
 import { PENDING_INVITE_KEY, RETURN_TO_KEY, SERVER_STALL_MS, useCustomerSession } from '@/features/session/session';
 import { useI18n } from '@/i18n/i18n';
 import { useStoredValue } from '@/lib/app-store';
-import { haptic } from '@/lib/haptic';
 import { logEvent } from '@/lib/safe-log';
 import { useAnnounce } from '@/lib/use-announce';
 import { useRevealEndOnKeyboard } from '@/lib/use-reveal-end-on-keyboard';
@@ -24,10 +22,10 @@ import { useRevealEndOnKeyboard } from '@/lib/use-reveal-end-on-keyboard';
 const RESEND_AFTER_MS = 30_000;
 
 /** The sheet's content rises in once, just after the photograph's title. */
-const sheetEntering = FadeInDown.duration(380).delay(200).easing(EASE_OUT).withInitialValues({ transform: [{ translateY: 12 }] });
+const sheetEntering = FadeInDown.duration(motion.shipped.signInSheet).delay(200).easing(EASE_OUT).withInitialValues({ transform: [{ translateY: 12 }] });
 /** Between the form, "check your email" and a failed link: a quick crossfade, no movement. */
-const stateEntering = FadeIn.duration(220).easing(EASE_OUT);
-const stateExiting = FadeOut.duration(120);
+const stateEntering = FadeIn.duration(motion.shipped.signInStateIn).easing(EASE_OUT);
+const stateExiting = FadeOut.duration(motion.shipped.signInStateOut);
 
 /** A sign-in method as a pill: filled when chosen, outlined with "Coming soon" when not yet open. */
 function MethodPill({

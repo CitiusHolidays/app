@@ -37,7 +37,7 @@ jest.mock('@citius/ui', () => {
   const { View } = jest.requireActual('react-native');
   return { ...jest.requireActual('@citius/ui'), Pop: View, Rise: View };
 });
-jest.mock('@/lib/haptic', () => ({ haptic: jest.fn() }));
+jest.mock('@citius/ui/src/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('@/i18n/i18n', () => {
   const { en } = jest.requireActual('@/i18n/locales/en');
   const t = (key: string, vars: Record<string, string> = {}) =>

@@ -1,11 +1,10 @@
 import { useToday } from '@citius/core/clock';
-import { Banner, StatusPill, Text } from '@citius/ui';
+import { Banner, NOTICE_IN, NOTICE_OUT, StatusPill, Text } from '@citius/ui';
 import type { ReactNode } from 'react';
 import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { useCanReachServer } from '@/features/gate/reach';
 import { freshnessLabel } from '@/features/trip-pack/trip-pack';
-import { NOTICE_IN, NOTICE_OUT } from '@/lib/motion';
 
 /**
  * What the stamp shows: nothing, the fresh pill, or the offline/problem notice. The notice fades in

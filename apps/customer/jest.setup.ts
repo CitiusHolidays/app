@@ -21,7 +21,16 @@ jest.mock('react-native-reanimated', () => {
     FadeInRight: chain,
     FadeInUp: chain,
     FadeOut: chain,
+    FadeOutDown: chain,
     FadeOutUp: chain,
+    Keyframe: class {
+      duration() {
+        return this;
+      }
+    },
+    LinearTransition: chain,
+    ReduceMotion: { Always: 'always', Never: 'never', System: 'system' },
+    ZoomIn: chain,
     // Linear between the first and last stops, clamped: enough for a style at rest.
     interpolate: (value: number, input: number[], output: number[]) => {
       const t = Math.min(1, Math.max(0, (value - input[0]!) / (input[input.length - 1]! - input[0]! || 1)));
@@ -51,7 +60,9 @@ jest.mock('react-native-worklets', () => ({
   scheduleOnRN: (fn: (...args: unknown[]) => void, ...args: unknown[]) => fn(...args),
 }));
 jest.mock('expo-haptics', () => ({
-  NotificationFeedbackType: { Error: 'error', Success: 'success' },
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium' },
+  impactAsync: jest.fn(async () => undefined),
+  NotificationFeedbackType: { Error: 'error', Success: 'success', Warning: 'warning' },
   notificationAsync: jest.fn(async () => undefined),
   selectionAsync: jest.fn(async () => undefined),
 }));

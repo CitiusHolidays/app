@@ -1,11 +1,10 @@
-import { Button, citius, face, Icon, space, Surface, Text, useAppTheme } from '@citius/ui';
+import { Button, citius, face, Icon, SkeletonBlock, SkeletonLine, space, Surface, Text, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
 
 import { formatMoney } from './format';
 import { SERVER_PAGE_SIZE } from './server-expenses';
-import { SkeletonBlock, SkeletonLine } from './skeleton';
 import { categorySplit, formatAmount, type SpendEntry, totalsByCurrency } from './totals';
 
 /** Every category past the named colours shares this one. */

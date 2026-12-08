@@ -1,5 +1,5 @@
 import { customerApi, type ConsentState, PARENTAL_CONSENT_TEXT_VERSION, type TripDetail } from '@citius/backend/customer';
-import { Banner, Button, Icon, space, StatusPill, Surface, Text, useAppTheme } from '@citius/ui';
+import { Banner, Button, haptic, Icon, space, StatusPill, Surface, Text, useAppTheme } from '@citius/ui';
 import { useMutation } from 'convex/react';
 import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
@@ -8,7 +8,6 @@ import { useCustomerSession } from '@/features/session/session';
 import { type ConsentChange, consentRow } from '@/features/trips/consent-row';
 import { useI18n } from '@/i18n/i18n';
 import type { MessageKey } from '@/i18n/locales/en';
-import { haptic } from '@/lib/haptic';
 import { logEvent } from '@/lib/safe-log';
 
 type Minor = TripDetail['minors'][number];

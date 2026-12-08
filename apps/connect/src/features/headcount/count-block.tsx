@@ -1,7 +1,6 @@
-import { face, Icon, space, Text, useAppTheme } from '@citius/ui';
+import { face, Icon, space, Text, Ticker, useAppTheme } from '@citius/ui';
 import { StyleSheet, View } from 'react-native';
 
-import { CountTicker } from '@/components/count-ticker';
 import { EveryoneSeal } from '@/components/kit';
 import { TickBar } from '@/components/tick-bar';
 import { APP_LOCALE, CLOCK_OPTIONS } from '@/lib/dates';
@@ -51,7 +50,7 @@ export function CountBlock({
   return (
     <View accessibilityLabel={answer} accessibilityLiveRegion={live ? 'polite' : undefined} accessible style={{ gap: space.md }}>
       <View style={styles.answer}>
-        <CountTicker value={everyone ? 'All' : String(present)} />
+        <Ticker accessible={false} preset="frequent" value={everyone ? 'All' : String(present)} variant="answer" />
         <Text style={face(theme, 'medium')} tabular tone="muted" variant="section">
           {everyone ? `${expected} here` : `of ${expected} here`}
         </Text>

@@ -3,7 +3,7 @@ import {
   CUSTOMER_ERRORS,
   customerApi,
 } from '@citius/backend/customer';
-import { Banner, Button, Icon, MessageScreen, space, Surface, Text, TextField, useAppTheme } from '@citius/ui';
+import { Banner, Button, haptic, Icon, MessageScreen, space, STEP_IN, Surface, Text, TEXT_SWAP_IN, TextField, useAppTheme } from '@citius/ui';
 import { useConvex, useConvexAuth, useMutation, useQuery } from 'convex/react';
 import { Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -12,7 +12,6 @@ import Animated from 'react-native-reanimated';
 
 import { Screen } from '@/components/kit';
 import { DeletionStepSkeleton } from '@/components/skeletons';
-import { STEP_IN, TEXT_SWAP_IN } from '@/components/motion';
 import {
   type DeletionAction,
   deletionBusy,
@@ -29,7 +28,6 @@ import { CITIUS_EMAIL } from '@/features/support/contacts';
 import { serverCode } from '@/features/trips/errors';
 import { useI18n } from '@/i18n/i18n';
 import { useStoredValue } from '@/lib/app-store';
-import { haptic } from '@/lib/haptic';
 import { openUrl } from '@/lib/open-url';
 import { logEvent } from '@/lib/safe-log';
 

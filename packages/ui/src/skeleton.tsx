@@ -2,7 +2,6 @@ import { createContext, type ReactNode, useContext, useEffect } from "react";
 import { type DimensionValue, StyleSheet, type TextStyle, useWindowDimensions, View, type ViewStyle } from "react-native";
 import Animated, {
   cancelAnimation,
-  Easing,
   type SharedValue,
   useAnimatedStyle,
   useReducedMotion,
@@ -11,16 +10,19 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
+import { EASE_IN_OUT } from "./entrances";
 import { Text, useAppTheme } from "./primitives";
 import { ListCard, useRowStyle } from "./rows";
-import type { TypeScale } from "./tokens";
+import { motion, type TypeScale } from "./tokens";
 
 /**
  * Loading states drawn as the screen they stand in for, so nothing moves when the data lands.
  * Every line of text is an invisible line of the same type with a bar drawn across it: Dynamic
  * Type and the taller Indic line heights size the placeholder exactly as they size the real text.
- * Under a `SkeletonPulse` the bars breathe slowly (opacity only, one loop for the whole screen;
- * still under reduced motion), so a slow 3G answer reads as on its way rather than stuck. Bars on
+ * Under a `SkeletonPulse` the bars breathe slowly (opacity 1 → 0.55 over `motion.pulse`, ease-in-out,
+ * and back): one clock on the UI thread for the whole screen, so every bar breathes together however
+ * late it mounts, and still under reduced motion. A slow 3G answer reads as on its way rather than
+ * stuck. Outside a pulse a bar is still (a list's quiet placeholder). Bars on
  * the night layer take `placeholderOnDark`; on paper they are the neutral tick grey. No shimmer.
  */
 
@@ -28,13 +30,19 @@ type Role = keyof TypeScale;
 
 const PulseContext = createContext<SharedValue<number> | null>(null);
 
+/** The lowest a breathing bar fades to, at the bottom of each breath. */
+const PULSE_LOW = 0.55;
+
+/** A bar on paper is the tick grey at this opacity; on the night layer, at full strength. */
+const PAPER_BAR = 0.55;
+
 /** One breath shared by every placeholder under it. */
 export function SkeletonPulse({ children }: { children: ReactNode }) {
   const reduced = useReducedMotion();
   const opacity = useSharedValue(1);
   useEffect(() => {
     if (reduced) return;
-    opacity.set(withRepeat(withTiming(0.55, { duration: 1000, easing: Easing.inOut(Easing.ease) }), -1, true));
+    opacity.set(withRepeat(withTiming(PULSE_LOW, { duration: motion.pulse, easing: EASE_IN_OUT }), -1, true));
     return () => cancelAnimation(opacity);
   }, [opacity, reduced]);
   return <PulseContext.Provider value={opacity}>{children}</PulseContext.Provider>;
@@ -44,7 +52,7 @@ export function SkeletonPulse({ children }: { children: ReactNode }) {
 export function SkeletonBlock({ children, dark, style }: { children?: ReactNode; dark?: boolean; style?: ViewStyle }) {
   const theme = useAppTheme();
   const pulse = useContext(PulseContext);
-  const breath = useAnimatedStyle(() => ({ opacity: (pulse ? pulse.get() : 1) * (dark ? 1 : 0.55) }));
+  const breath = useAnimatedStyle(() => ({ opacity: (pulse ? pulse.get() : 1) * (dark ? 1 : PAPER_BAR) }));
   return (
     <Animated.View style={[{ backgroundColor: dark ? theme.color.placeholderOnDark : theme.color.tickOff }, styles.block, style, breath]}>
       {children}

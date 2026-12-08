@@ -1,4 +1,4 @@
-import { motion, useAppTheme } from '@citius/ui';
+import { haptic, motion, useAppTheme } from '@citius/ui';
 import { type ReactNode, useEffect, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { GestureDetector, GestureStateManager, usePanGesture } from 'react-native-gesture-handler';
@@ -16,8 +16,6 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-
-import { haptic } from '@/lib/haptic';
 
 import { flightMotion, hideFlight, type Rect, showFlightAt } from '../journeys/flight';
 import { GROW_MS, hasLanded, REVEAL_MS } from '../journeys/grown-trip';

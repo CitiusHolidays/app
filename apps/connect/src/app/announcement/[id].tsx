@@ -1,8 +1,8 @@
-import { Avatar, Button, face, Icon, ListCard, PageTitle, PressableScale, QuietState, SectionTitle, space, StatusPill, Surface, Text, useAppTheme } from '@citius/ui';
+import { Avatar, Button, face, haptic, Icon, ListCard, PageTitle, PressableScale, QuietState, SectionTitle, space, StatusPill, Surface, Text, Ticker, useAppTheme } from '@citius/ui';
 import { useLocalSearchParams } from 'expo-router';
 import { Share, StyleSheet, View } from 'react-native';
 
-import { EveryoneSeal, Screen, StepNumber, TickStrip } from '@/components/kit';
+import { EveryoneSeal, Screen, TickStrip } from '@/components/kit';
 import { type Announcement, ackSummary, composeShareText } from '@/features/announcements/announcements';
 import { useAnnouncementDetail } from '@/features/announcements/use-announcement-detail';
 import { useFieldSync } from '@/features/field-sync/field-sync-context';
@@ -11,7 +11,6 @@ import { syncKey } from '@/features/field-sync/queue';
 import { SyncLine } from '@/features/field-sync/sync-line';
 import { useStaff } from '@/features/gate/session';
 import { APP_LOCALE, CLOCK_OPTIONS } from '@/lib/dates';
-import { haptic, tick } from '@/lib/haptics';
 import { logEvent } from '@/lib/safe-log';
 
 const ignoredNote = (count: number) =>
@@ -70,7 +69,7 @@ export default function AnnouncementDetail() {
       <Surface style={{ gap: space.md }} variant="hero">
         <View accessibilityLabel={answer} accessibilityLiveRegion="polite" accessible style={{ gap: space.md }}>
           <View style={{ alignItems: 'baseline', flexDirection: 'row', gap: 6 }}>
-            <StepNumber value={String(acks.acknowledged)} />
+            <Ticker accessible={false} preset="frequent" value={String(acks.acknowledged)} variant="answer" />
             <Text style={face(theme, 'medium')} tabular tone="muted" variant="section">
               / {acks.total} have seen it
             </Text>
@@ -127,7 +126,7 @@ function SeenBy({
               onPress={() => {
                 // One buzz per tick; the last one to confirm gets the success buzz with the seal.
                 if (!seen && acks.acknowledged === acks.total - 1) haptic('success');
-                else tick();
+                else haptic('tick');
                 onToggle(travellerId);
               }}
             >

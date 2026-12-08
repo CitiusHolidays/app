@@ -11,6 +11,7 @@ import { Banner, Button, PressableScale, StatusPill, Surface, Text, ThemeProvide
 import { Avatar, IconTile, ListCard, Row } from "./rows";
 import { PlaceholderRows, SkeletonLine, SkeletonParagraph, SkeletonPill, SkeletonPulse } from "./skeleton";
 import { ProblemBanner, QuietState } from "./states";
+import { Ticker, type TickerPreset } from "./ticker";
 import { type AppTheme, motion, palette, type RampStep, space, type ThemePair, themeForScript, type TypeScale } from "./tokens";
 
 /**
@@ -158,7 +159,7 @@ function MotionDemos() {
     <>
       <SectionTitle>Motion</SectionTitle>
       <Text tone="muted" variant="secondary">
-        {`Press ${motion.pressIn}ms in, ${motion.pressRelease}ms out, scale ${motion.pressScale}. Quick ${motion.quick}, state ${motion.stateChange}, insert ${motion.contentInsert}, emphasis ${motion.emphasis}ms.`}
+        {`Press ${motion.pressIn}ms in, ${motion.pressRelease}ms out, scale ${motion.pressScale}. Colour ${motion.colorChange}, quick ${motion.quick}, state ${motion.stateChange}, insert ${motion.contentInsert}, fast ${motion.fast}, morph ${motion.morph}, emphasis ${motion.emphasis}ms. Nothing shows for a wait under ${motion.showAfter}ms.`}
       </Text>
       <PressableScale accessibilityRole="button" style={[styles.pressDemo, { backgroundColor: theme.color.card, borderColor: theme.color.border, borderRadius: theme.radius.surface }]}>
         <Text variant="bodyStrong">Press and hold</Text>
@@ -166,7 +167,10 @@ function MotionDemos() {
       {SPRINGS.map((name) => (
         <SpringDemo key={name} name={name} />
       ))}
-      <SectionTitle action={{ label: "Replay", onPress: () => setReplay((count) => count + 1) }}>{`Stagger · ${motion.stagger}ms`}</SectionTitle>
+      <SectionTitle>Ticker</SectionTitle>
+      <TickerDemo preset="default" />
+      <TickerDemo preset="frequent" />
+      <SectionTitle action={{ label: "Replay", onPress: () => setReplay((count) => count + 1) }}>{`Stagger · ${motion.stagger.join(", ")}ms`}</SectionTitle>
       <View key={replay} style={styles.stagger}>
         {STAGGER.map((label, index) => (
           <Rise index={index} key={label}>
@@ -177,6 +181,26 @@ function MotionDemos() {
         ))}
       </View>
     </>
+  );
+}
+
+/**
+ * One Ticker preset with a value to push up and down: `default` rolls a day of a trip, `frequent`
+ * a headcount, as each is used in the apps.
+ */
+function TickerDemo({ preset }: { preset: TickerPreset }) {
+  const [count, setCount] = useState(preset === "frequent" ? 9 : 3);
+  const timing = motion.ticker[preset];
+  const value = preset === "frequent" ? String(count) : `Day ${count} of 12`;
+  return (
+    <View style={styles.ticker}>
+      <View style={styles.tickerValue}>
+        <Text tone="muted" variant="label">{`${preset} · ${timing.enter}ms in, ${timing.exit}ms out`}</Text>
+        <Ticker preset={preset} value={value} variant={preset === "frequent" ? "answer" : "bodyStrong"} />
+      </View>
+      <RoundButton accessibilityLabel={`Lower the ${preset} ticker`} icon={{ ios: "minus", md: "remove" }} onPress={() => setCount((now) => Math.max(1, now - 1))} />
+      <RoundButton accessibilityLabel={`Raise the ${preset} ticker`} icon={{ ios: "plus", md: "add" }} onPress={() => setCount((now) => Math.min(preset === "frequent" ? 120 : 12, now + 1))} />
+    </View>
   );
 }
 
@@ -331,6 +355,8 @@ const styles = StyleSheet.create({
   spring: { gap: space.xs },
   stagger: { gap: space.sm },
   stepLabel: { fontSize: 10, lineHeight: 12 },
+  ticker: { alignItems: "center", flexDirection: "row", gap: space.sm },
+  tickerValue: { flex: 1, gap: space.xs },
   track: { borderRadius: DOT / 2, height: DOT },
   wrap: { alignItems: "center", flexDirection: "row", flexWrap: "wrap", gap: space.sm },
 });

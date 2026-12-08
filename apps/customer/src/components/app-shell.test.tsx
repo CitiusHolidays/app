@@ -56,7 +56,7 @@ jest.mock('@/features/auth/methods', () => ({
 jest.mock('@citius/core/perf', () => ({ perfMark: jest.fn(), usePerfMark: jest.fn() }));
 jest.mock('@/components/launch-curtain', () => ({ useLaunchDone: () => () => undefined }));
 jest.mock('@/components/sign-in-hero', () => ({ SignInHero: () => null }));
-jest.mock('@/lib/haptic', () => ({ haptic: jest.fn() }));
+jest.mock('@citius/ui/src/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('@/i18n/i18n', () => {
   const { en } = jest.requireActual('@/i18n/locales/en');
   const t = (key: string, vars: Record<string, string> = {}) =>

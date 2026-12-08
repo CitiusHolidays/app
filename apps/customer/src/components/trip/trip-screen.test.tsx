@@ -24,7 +24,7 @@ jest.mock('react-native-gesture-handler', () => ({
   GestureStateManager: { activate: jest.fn(), fail: jest.fn() },
   usePanGesture: () => ({}),
 }));
-jest.mock('@/lib/haptic', () => ({ haptic: jest.fn() }));
+jest.mock('@citius/ui/src/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('@/lib/env', () => ({ WEBSITE_URL: 'https://www.citiusholidays.com' }));
 jest.mock('@/components/destination-cover', () => ({ DestinationCover: () => null }));
 // The children's consent card writes to the server; its own tests cover it.

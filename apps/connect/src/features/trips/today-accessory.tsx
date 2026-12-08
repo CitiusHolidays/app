@@ -1,5 +1,5 @@
 import { useClock, useToday } from '@citius/core/clock';
-import { Icon, PressableScale, space, Text, useAppTheme } from '@citius/ui';
+import { Icon, motion, PressableScale, space, Text, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
@@ -94,6 +94,10 @@ export function AccessoryContent({ compact, words }: { compact: boolean; words: 
 }
 
 
+/** The accessory showing and hiding with Today's tab. */
+const ACCESSORY_IN = FadeIn.duration(motion.contentInsert);
+const ACCESSORY_OUT = FadeOut.duration(motion.quick);
+
 /** Everywhere else: the same capsule floating over Today's tab bar. */
 export function FloatingAccessory({ bottom, words }: { bottom: number; words: AccessoryWords }) {
   const theme = useAppTheme();
@@ -101,8 +105,8 @@ export function FloatingAccessory({ bottom, words }: { bottom: number; words: Ac
   return (
     <View pointerEvents="box-none" style={[styles.dock, { bottom, paddingHorizontal: theme.frame }]}>
       <Animated.View
-        entering={FadeIn.duration(200)}
-        exiting={FadeOut.duration(150)}
+        entering={ACCESSORY_IN}
+        exiting={ACCESSORY_OUT}
         style={[
           styles.capsule,
           {

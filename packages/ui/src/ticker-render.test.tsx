@@ -1,0 +1,68 @@
+import { render as renderBare, screen } from '@testing-library/react-native';
+import type { ReactElement } from 'react';
+import { StyleSheet } from 'react-native';
+
+import { ThemeProvider } from './primitives';
+import { Ticker } from './ticker';
+import { motion, staffTheme } from './tokens';
+
+const themed = (node: ReactElement) => <ThemeProvider theme={staffTheme}>{node}</ThemeProvider>;
+const render = async (node: ReactElement) => {
+  const view = await renderBare(themed(node));
+  return { rerender: (next: ReactElement) => view.rerender(themed(next)) };
+};
+
+type Frame = { opacity?: number; transform?: { translateY: number }[] };
+interface Rolling {
+  animationDuration?: number;
+  animationName?: { from: Frame; to: Frame };
+}
+
+/** The animation on the view holding `char`'s glyph (the glyph's parent). */
+function rollOf(char: string, index = 0): Rolling {
+  const glyph = screen.getAllByText(char)[index]!;
+  return StyleSheet.flatten(glyph.parent?.props.style ?? {}) as Rolling;
+}
+
+const travelOf = (frame: Frame | undefined) => frame?.transform?.[0]?.translateY ?? 0;
+
+describe('Ticker', () => {
+  it('shows its first value still', async () => {
+    await render(<Ticker preset="frequent" value="12" />);
+    expect(rollOf('2').animationName).toBeUndefined();
+  });
+
+  it('rolls a growing count up: the new digit rises from below, the old one leaves upward', async () => {
+    const { rerender } = await render(<Ticker preset="frequent" value="12" />);
+    await rerender(<Ticker preset="frequent" value="13" />);
+    const arriving = rollOf('3');
+    expect(travelOf(arriving.animationName?.from)).toBe(motion.distance.micro);
+    expect(arriving.animationDuration).toBe(motion.ticker.frequent.enter);
+    const leaving = rollOf('2');
+    expect(travelOf(leaving.animationName?.to)).toBe(-motion.distance.micro);
+    expect(leaving.animationDuration).toBe(motion.ticker.frequent.exit);
+    // The tens did not change, so they hold still.
+    expect(rollOf('1').animationName).toBeUndefined();
+  });
+
+  it('rolls a falling count down', async () => {
+    const { rerender } = await render(<Ticker preset="frequent" value="13" />);
+    await rerender(<Ticker preset="frequent" value="12" />);
+    expect(travelOf(rollOf('2').animationName?.from)).toBe(-motion.distance.micro);
+    expect(travelOf(rollOf('3').animationName?.to)).toBe(motion.distance.micro);
+  });
+
+  it('times the default preset for occasional values', async () => {
+    const { rerender } = await render(<Ticker value="Day 3 of 8" />);
+    await rerender(<Ticker value="Day 4 of 8" />);
+    expect(rollOf('4').animationDuration).toBe(motion.ticker.default.enter);
+    expect(rollOf('3').animationDuration).toBe(motion.ticker.default.exit);
+  });
+
+  it('is one label for screen readers, or silent inside a block that says it', async () => {
+    const { rerender } = await render(<Ticker value="9 of 14" />);
+    expect(screen.getByLabelText('9 of 14')).toBeOnTheScreen();
+    await rerender(<Ticker accessible={false} value="9 of 14" />);
+    expect(screen.queryByLabelText('9 of 14')).toBeNull();
+  });
+});

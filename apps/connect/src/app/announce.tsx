@@ -1,4 +1,4 @@
-import { Button, Chip, ChipRow, Icon, ListCard, ProblemBanner, QuietState, Row, SectionTitle, space, StatusPill, Surface, Text, TextField, useAppTheme } from '@citius/ui';
+import { Button, Chip, ChipRow, haptic, Icon, ListCard, ProblemBanner, QuietState, Row, SectionTitle, space, StatusPill, Surface, Text, TextField, useAppTheme } from '@citius/ui';
 import { router, usePreventRemove } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Share, View } from 'react-native';
@@ -23,7 +23,6 @@ import { useStaff } from '@/features/gate/session';
 import { useTrips } from '@/features/trips/trips-context';
 import { localId } from '@/lib/ids';
 import { logEvent } from '@/lib/safe-log';
-import { haptic } from '@/lib/haptics';
 
 /** The office records announcements of up to this many characters. */
 const MAX_ANNOUNCEMENT_LENGTH = 4000;

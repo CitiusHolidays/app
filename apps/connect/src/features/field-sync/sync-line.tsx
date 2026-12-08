@@ -1,11 +1,11 @@
 import { useToday } from '@citius/core/clock';
-import { Banner, Button, space, StatusPill, Text } from '@citius/ui';
+import { Banner, Button, motion, space, StatusPill, Text } from '@citius/ui';
 import { Alert, View } from 'react-native';
 import Animated, { FadeIn, LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { syncedLabel, type SyncItem, syncSummary } from './queue';
 
-const SETTLE = FadeIn.duration(200);
+const SETTLE = FadeIn.duration(motion.contentInsert);
 
 /** Asks before giving up on a refused update: the office will not get it unless it changes again. */
 function confirmDiscard(onDiscard: () => void) {

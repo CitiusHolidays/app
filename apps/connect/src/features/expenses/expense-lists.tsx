@@ -1,16 +1,14 @@
 import type { ExpenseRow } from '@citius/backend';
-import { Arrive, Button, type IconNames, IconTile, ListCard, ListCardCell, QuietState, Row, SectionTitle, space, StatusPill, type StatusPillProps, Surface, Text, useAppTheme } from '@citius/ui';
+import { Arrive, Button, CLOSE_UP, EASE_OUT, type IconNames, IconTile, ListCard, ListCardCell, motion, QuietState, Row, ROW_OUT, SectionTitle, SkeletonBlock, SkeletonLine, space, StatusPill, type StatusPillProps, Surface, Text, useAppTheme } from '@citius/ui';
 import { memo } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInUp, LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { formatDateRange } from '@/lib/dates';
-import { CLOSE_UP, EASE_OUT, ROW_OUT } from '@/lib/motion';
 
 import { formatMoney } from './format';
 import type { OutboxItem } from './outbox';
 import type { ServerExpenses } from './server-expenses';
-import { SkeletonBlock, SkeletonLine } from './skeleton';
 
 const CATEGORY_ICONS: Record<string, IconNames> = {
   Activity: { ios: 'ticket', md: 'local_activity' },
@@ -23,8 +21,8 @@ const CATEGORY_ICONS: Record<string, IconNames> = {
 };
 const iconFor = (category: string): IconNames => CATEGORY_ICONS[category] ?? { ios: 'creditcard', md: 'receipt_long' };
 
-const ROW_IN = FadeInUp.duration(240).easing(EASE_OUT).withInitialValues({ transform: [{ translateY: 8 }] });
-const PILL_IN = FadeIn.duration(150);
+const ROW_IN = FadeInUp.duration(motion.shipped.expenseIn).easing(EASE_OUT).withInitialValues({ transform: [{ translateY: 8 }] });
+const PILL_IN = FadeIn.duration(motion.quick);
 
 /** An expense still on this phone: sending, or stopped on a refusal. Sent ones leave the list. */
 export interface PhoneExpense {
