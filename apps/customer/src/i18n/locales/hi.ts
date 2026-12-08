@@ -118,6 +118,7 @@ export const hi: Messages = {
   'plan.map': 'नक्शा',
   'plan.mapLabel': '{place} नक्शे में देखें',
   'plan.next': 'अगला',
+  'plan.now': 'अभी',
   'plan.nextStop': 'अगला पड़ाव: {stop}',
   'plan.showNext': 'योजना में दिखाता है',
   'plan.stay': 'ठहराव',

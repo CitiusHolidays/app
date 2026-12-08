@@ -72,9 +72,9 @@ function rowKey(row: PlanRow) {
   return row.key;
 }
 
-/** Day headings, plain stops, the next stop and text each recycle among their own kind. */
+/** Day headings, plain stops, the leads (now and next) and text each recycle among their own kind. */
 function itemType(row: PlanRow) {
-  return row.kind === 'stop' && row.state === 'next' ? 'next' : row.kind;
+  return row.kind === 'stop' && (row.state === 'now' || row.state === 'next') ? 'lead' : row.kind;
 }
 
 function renderRow({ index, item }: { index: number; item: PlanRow }) {

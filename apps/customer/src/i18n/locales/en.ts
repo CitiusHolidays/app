@@ -117,6 +117,7 @@ export const en = {
   'plan.map': 'Map',
   'plan.mapLabel': 'Find {place} in Maps',
   'plan.next': 'Next',
+  'plan.now': 'Now',
   'plan.nextStop': 'Next stop: {stop}',
   'plan.showNext': 'Shows it in the plan',
   'plan.stay': 'Stay',

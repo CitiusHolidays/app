@@ -88,14 +88,39 @@ beforeEach(() => {
 });
 
 describe('the day plan', () => {
-  it("names today and the next stop in the bar, and leads today's stops with the next one", async () => {
+  it("names today and the next stop in the bar, and leads today's stops with the one now and the next", async () => {
     await show();
     expect(screen.getAllByText(/^Day 2 · /)).toHaveLength(2);
     expect(screen.getByRole('header', { name: /^Day 2 · / })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Next stop: 13:00 · Lunch at the hotel' })).toBeOnTheScreen();
+    // 08:30 Amber Fort has begun and 13:00 lunch has not: the fort is now, lunch is up next.
+    expect(screen.getByText('Now')).toBeOnTheScreen();
     expect(screen.getByText('Up next')).toBeOnTheScreen();
     expect(screen.getByText('Amber Fort')).toBeOnTheScreen();
     expect(screen.getByText('elephant ride optional')).toBeOnTheScreen();
+  });
+
+  it('keeps the next stop on today while a stop with no time is still to come', async () => {
+    mockTrip = {
+      data: {
+        ...DETAIL,
+        plan: { ...DETAIL.plan!, content: 'Day 1: Arrival.\nDay 2: Dealers conference at the hotel ballroom, 09:30 to 13:00. Evening beach dinner.\nDay 3: Nusa Penida day cruise.' },
+        trip: { ...DETAIL.trip, destination: 'Bali' },
+      },
+      savedAt: null,
+      status: 'live',
+    };
+    await show();
+    expect(screen.getByText('Dealers conference at the hotel ballroom')).toBeOnTheScreen();
+    expect(screen.getByText('09:30–13:00')).toBeOnTheScreen();
+    expect(screen.getByText('Now')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Next stop: Evening beach dinner' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Find Dealers conference at the hotel ballroom in Maps' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Find Evening beach dinner in Maps' })).toBeNull();
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    fireEvent.press(screen.getByRole('button', { name: 'Find Nusa Penida day cruise in Maps' }));
+    expect(openURL).toHaveBeenCalledWith(expect.stringMatching(/q=Nusa%20Penida%2C%20Bali$/));
+    openURL.mockRestore();
   });
 
   it('offers the maps app only for a stop that names a place', async () => {

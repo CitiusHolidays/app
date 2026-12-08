@@ -10,11 +10,12 @@ import { openUrl } from '@/lib/open-url';
  * One stop of the day plan, in the anatomy of board pick 12: the time, the place, the office's
  * note, and the way to it in the maps app. A hotel stop (a check-in, a check-out, a night) says
  * so with a bed. Every part comes from the plan's own words and is left out when it has none.
- * The next stop (board pick 23) is the lead: "Up next" with a live dot, its time as the figure,
- * and a Citius-blue edge. Stops already done are muted.
+ * The stop happening now and the next stop (board pick 23) lead: "Now" or "Up next" with a live
+ * dot, the time as the figure, and a Citius-blue edge. Stops already done are muted.
  */
 export const StopCard = memo(function StopCard({ state, stop }: { state: StopState; stop: PlanStop }) {
-  return state === 'next' ? <NextStopCard stop={stop} /> : <PlainStopCard done={state === 'done'} stop={stop} />;
+  if (state === 'now' || state === 'next') return <LeadStopCard now={state === 'now'} stop={stop} />;
+  return <PlainStopCard done={state === 'done'} stop={stop} />;
 });
 
 function PlainStopCard({ done, stop }: { done: boolean; stop: PlanStop }) {
@@ -40,7 +41,7 @@ function PlainStopCard({ done, stop }: { done: boolean; stop: PlanStop }) {
   );
 }
 
-function NextStopCard({ stop }: { stop: PlanStop }) {
+function LeadStopCard({ now, stop }: { now: boolean; stop: PlanStop }) {
   const theme = useAppTheme();
   const { t } = useI18n();
   return (
@@ -49,7 +50,7 @@ function NextStopCard({ stop }: { stop: PlanStop }) {
         <View style={styles.head}>
           <View style={[styles.dot, { backgroundColor: theme.color.live }]} />
           <Text style={styles.grow} tone="warning" variant="bodyStrong">
-            {t('trip.upNext')}
+            {t(now ? 'plan.now' : 'trip.upNext')}
           </Text>
           {stop.stay ? <StayMark /> : null}
         </View>
