@@ -2,11 +2,15 @@
 import 'react-native-gesture-handler/jestSetup';
 
 // Reanimated 4.7's own mock initialises the native CSS runtime and throws under Jest, so the app
-// tests use a stand-in for the exports the app touches: entrance builders chain to themselves,
-// animated components are plain ones, and animations jump to their end. Motion is checked on device.
+// tests use a stand-in for the exports the app touches: entrance builders chain to themselves (one
+// object per builder, so a test can tell a fade from a rise), animated components are plain ones,
+// and animations jump to their end. Motion is checked on device.
 jest.mock('react-native-reanimated', () => {
   const RN = jest.requireActual('react-native');
-  const chain: object = new Proxy({}, { get: () => () => chain });
+  const builder = (): object => {
+    const chain: object = new Proxy({}, { get: () => () => chain });
+    return chain;
+  };
   const curve = () => () => 0;
   return {
     __esModule: true,
@@ -15,14 +19,14 @@ jest.mock('react-native-reanimated', () => {
     default: { createAnimatedComponent: (component: unknown) => component, FlatList: RN.FlatList, ScrollView: RN.ScrollView, Text: RN.Text, View: RN.View },
     Extrapolation: { CLAMP: 'clamp', EXTEND: 'extend', IDENTITY: 'identity' },
     Easing: { bezier: curve, ease: () => 0, in: curve, inOut: curve, linear: () => 0, out: curve },
-    FadeIn: chain,
+    FadeIn: builder(),
     isSharedValue: () => false,
-    FadeInDown: chain,
-    FadeInRight: chain,
-    FadeInUp: chain,
-    FadeOut: chain,
-    FadeOutDown: chain,
-    FadeOutUp: chain,
+    FadeInDown: builder(),
+    FadeInRight: builder(),
+    FadeInUp: builder(),
+    FadeOut: builder(),
+    FadeOutDown: builder(),
+    FadeOutUp: builder(),
     Keyframe: class {
       duration() {
         return this;
@@ -31,9 +35,9 @@ jest.mock('react-native-reanimated', () => {
         return this;
       }
     },
-    LinearTransition: chain,
+    LinearTransition: builder(),
     ReduceMotion: { Always: 'always', Never: 'never', System: 'system' },
-    ZoomIn: chain,
+    ZoomIn: builder(),
     // Linear between the first and last stops, clamped: enough for a style at rest.
     interpolate: (value: number, input: number[], output: number[]) => {
       const t = Math.min(1, Math.max(0, (value - input[0]!) / (input[input.length - 1]! - input[0]! || 1)));
@@ -52,9 +56,14 @@ jest.mock('react-native-reanimated', () => {
       return { get: () => value, set: () => undefined };
     },
     useReducedMotion: () => false,
+    // One value per component, kept across renders, as Reanimated does.
     useSharedValue: (initial: unknown) => {
-      let value = initial;
-      return { get: () => value, set: (next: unknown) => (value = next) };
+      const { useState } = jest.requireActual('react');
+      const [shared] = useState(() => {
+        let value = initial;
+        return { get: () => value, set: (next: unknown) => (value = next) };
+      });
+      return shared;
     },
     withDelay: (_delay: number, animation: unknown) => animation,
     withRepeat: (animation: unknown) => animation,
@@ -63,8 +72,10 @@ jest.mock('react-native-reanimated', () => {
     withTiming: (to: unknown) => to,
   };
 });
+// Worklets' native runtime is not there under Jest: a call across threads, either way, runs at once.
 jest.mock('react-native-worklets', () => ({
   scheduleOnRN: (fn: (...args: unknown[]) => void, ...args: unknown[]) => fn(...args),
+  scheduleOnUI: (fn: (...args: unknown[]) => void, ...args: unknown[]) => fn(...args),
 }));
 jest.mock('expo-haptics', () => ({
   ImpactFeedbackStyle: { Light: 'light', Medium: 'medium' },
