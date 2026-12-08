@@ -192,14 +192,18 @@ export function useHeldEntrance(
  * slight overshoot. It does not turn: a turn on a circle shows nothing and on a tick reads as a
  * wobble (R6). `rotate` (degrees it starts turned by, settling upright) is there for a mark whose
  * shape makes the turn read; no caller needs it today. The delay runs on the UI thread, so a busy
- * JS thread as data lands never slips it. Reduced motion: it fades in over 150 ms.
+ * JS thread as data lands never slips it. Reduced motion: it fades in over 150 ms, with no delay.
  */
 export function usePop(delay = 0, duration: number = motion.emphasis, rotate?: number) {
   const reduced = useReducedMotion();
   const progress = useSharedValue(0);
   useEffect(() => {
-    const timing = reduced ? { duration: motion.quick, easing: EASE_OUT } : { duration, easing: EASE_POP };
-    progress.set(withDelay(delay, withTiming(1, timing)));
+    progress.set(
+      reduced
+        ? // The fade is the reduced-motion design itself, so the system setting must not skip it.
+          withTiming(1, { duration: motion.quick, easing: EASE_OUT, reduceMotion: ReduceMotion.Never })
+        : withDelay(delay, withTiming(1, { duration, easing: EASE_POP })),
+    );
   }, [delay, duration, progress, reduced]);
   return useAnimatedStyle(() => {
     const p = progress.get();
