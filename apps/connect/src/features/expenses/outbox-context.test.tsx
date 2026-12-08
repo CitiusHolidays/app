@@ -25,6 +25,23 @@ jest.mock('@/features/gate/session', () => ({
 }));
 const mockConvex = { action: (...args: unknown[]) => mockAction(...args), mutation: (...args: unknown[]) => mockMutation(...args) };
 jest.mock('convex/react', () => ({ useConvex: () => mockConvex }));
+/**
+ * When set, the background run sends at once inside its effect instead of a moment later: a send
+ * that starts in the same commit as the store finishing loading, whatever order the hooks are in.
+ */
+let mockSendAtOnce = false;
+jest.mock('@/lib/use-background-run', () => {
+  const actual = jest.requireActual<typeof import('@/lib/use-background-run')>('@/lib/use-background-run');
+  const { useEffect } = jest.requireActual<typeof import('react')>('react');
+  return {
+    useBackgroundRun: (enabled: boolean, run: () => Promise<void>) => {
+      useEffect(() => {
+        if (mockSendAtOnce && enabled) void run();
+      }, [enabled, run]);
+      actual.useBackgroundRun(enabled && !mockSendAtOnce, run);
+    },
+  };
+});
 const mockDeleteReceipt = jest.fn();
 const mockSettleReceipts = jest.fn();
 const mockUploadReceipt = jest.fn();
@@ -72,6 +89,7 @@ beforeEach(() => {
   // Stands in for the phone's encrypted store (the memory store says it is not).
   mockStore = { ...jest.requireActual<typeof import('@citius/data')>('@citius/data').createMemoryStore(), encrypted: true };
   mockOpenFails = false;
+  mockSendAtOnce = false;
   mockMutation.mockReset();
   mockAction.mockReset();
   mockMutation.mockImplementation(async (ref: Parameters<typeof getFunctionName>[0], args: { clientRef?: string }) =>
@@ -188,6 +206,28 @@ describe('expense outbox provider', () => {
     expect(mockSettleReceipts.mock.calls[0]?.[0]).toEqual([waiting.receipt]);
     // A receipt being moved is not sent until it has landed.
     expect(createdRefs()).toEqual([]);
+    await act(async () => finishSettling());
+    await waitFor(() => expect(createdRefs()).toEqual(['ob_1']));
+    expect(mockSettleReceipts).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for the receipts to settle even when a send starts in the same moment the queue is read', async () => {
+    mockSendAtOnce = true;
+    const waiting = expense('ob_1');
+    await mockStore.setJSON(outboxKey, [waiting]);
+    let finishSettling: () => void = () => undefined;
+    mockSettleReceipts.mockReturnValue(
+      new Promise<void>((resolve) => {
+        finishSettling = resolve;
+      })
+    );
+    await renderApp();
+    await screen.findByText('items:ob_1=pending');
+    expect(mockSettleReceipts).toHaveBeenCalledTimes(1);
+    expect(mockSettleReceipts.mock.calls[0]?.[0]).toEqual([waiting.receipt]);
+    // The send asked for the settle itself rather than finding none started yet.
+    expect(createdRefs()).toEqual([]);
+    expect(mockUploadReceipt).not.toHaveBeenCalled();
     await act(async () => finishSettling());
     await waitFor(() => expect(createdRefs()).toEqual(['ob_1']));
     expect(mockSettleReceipts).toHaveBeenCalledTimes(1);

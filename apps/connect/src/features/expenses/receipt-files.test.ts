@@ -110,7 +110,9 @@ jest.mock('expo-file-system', () => {
 });
 
 const CACHE = 'file:///app/Library/Caches';
-const KEPT = 'file:///app/Documents/receipts';
+const KEPT = 'file:///app/Documents/expense-receipts';
+/** Where the previous build kept receipts: a folder flagged on iOS as excluded from backup. */
+const FLAGGED = 'file:///app/Documents/receipts';
 const DAY = 24 * 60 * 60 * 1000;
 
 /** Puts a file on the disk, as the app or an earlier build left it. */
@@ -165,18 +167,20 @@ describe('receipt files', () => {
     expect(receipt).toMatchObject({ mimeType: 'image/png', uri: `${KEPT}/exp_3.png` });
   });
 
-  it('keeps a receipt where the OS never clears it (not the cache), and out of iCloud backup', async () => {
+  it('keeps a receipt where the OS never clears it (not the cache), in the backup with the queue that waits for it', async () => {
     const receipt = await keepReceipt({ mimeType: 'image/jpeg', uri: 'file:///picker/tmp.jpg' }, 'exp_1');
     expect(receipt.uri).toBe(`${KEPT}/exp_1.jpg`);
     expect(receipt.uri.startsWith(`${CACHE}/`)).toBe(false);
     expect(mockDisk.has(`${KEPT}/exp_1.jpg`)).toBe(true);
     expect([...mockDisk.keys()].filter((uri) => uri.startsWith(`${CACHE}/`))).toEqual([]);
-    expect(mockBackupExcluded).toEqual(['/app/Documents/receipts']);
+    // The queue is in the iCloud backup, so its photos are too: a restore brings back both.
+    expect(mockBackupExcluded).toEqual([]);
   });
 
-  it('deletes every receipt on sign-out: the receipts folder and the cache the previous build used', () => {
+  it('deletes every receipt on sign-out: the receipts folder and the folders earlier builds used', () => {
     onDisk(`${KEPT}/exp_1.jpg`);
     onDisk(`${CACHE}/receipts/exp_2.jpg`);
+    onDisk(`${FLAGGED}/exp_3.jpg`);
     deleteAllReceipts();
     expect([...mockDisk.keys()]).toEqual([]);
   });
@@ -225,7 +229,28 @@ describe('settleReceipts (start-up)', () => {
     onDisk(`${CACHE}/receipts/exp_unqueued.jpg`);
     await settleReceipts([receiptAt(`${KEPT}/exp_waiting.jpg`)], mockClock.now);
     expect([...mockDisk.keys()].sort()).toEqual([`${KEPT}/exp_form_now.jpg`, `${KEPT}/exp_waiting.jpg`]);
-    expect(mockBackupExcluded).toEqual(['/app/Documents/receipts']);
+    expect(mockBackupExcluded).toEqual([]);
+  });
+
+  it('moves receipts out of the folder the previous build kept out of backup, so a restore brings them back', async () => {
+    const queued = receiptAt(`${FLAGGED}/exp_queued.jpg`);
+    onDisk(queued.uri, mockClock.now - 3 * DAY);
+    onDisk(`${FLAGGED}/exp_attached.jpg`, mockClock.now - 3 * DAY);
+    await settleReceipts([queued], mockClock.now);
+    expect([...mockDisk.keys()]).toEqual([`${KEPT}/exp_queued.jpg`]);
+    // The old folder still carries the exclusion flag, which the app cannot clear: it goes.
+    expect(mockFolders.has(FLAGGED)).toBe(false);
+    expect(mockBackupExcluded).toEqual([]);
+    expect(receiptOnPhone(queued)).toBe(true);
+    Object.assign(mockUpload, { body: JSON.stringify({ storageId: 'storage_2' }), status: 200 });
+    await expect(uploadReceipt('https://upload.example.test/2', queued)).resolves.toBe('storage_2');
+    expect(mockUploaded).toEqual([`${KEPT}/exp_queued.jpg`]);
+  });
+
+  it('still finds a receipt in the folder the previous build used, before start-up has moved it', () => {
+    const queued = receiptAt('file:///old-container/Documents/receipts/exp_10.jpg');
+    onDisk(`${FLAGGED}/exp_10.jpg`);
+    expect(receiptOnPhone(queued)).toBe(true);
   });
 
   it('keeps the receipt already in the receipts folder when the cache holds one of the same name', async () => {

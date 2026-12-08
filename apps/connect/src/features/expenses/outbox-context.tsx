@@ -45,25 +45,31 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
   /** The queue as it is now: the live store holds every change, including one made a moment ago. */
   const queued = useCallback(() => readOutbox(live.snapshot(outboxKey)?.value), [live]);
 
-  // Once the saved queue is read: the receipts it waits for are moved out of the cache (where the
-  // previous build kept them) before the OS can clear them, and photos nothing waits for go. Only
-  // from the real store: a store that fell back to memory (it would not open this time) reads as an
-  // empty queue, and the photos the saved expenses wait for would go with it.
+  // Once the saved queue is read: the receipts it waits for are moved out of the folders earlier
+  // builds used, and photos nothing waits for go. Only from the real store: a store that fell back
+  // to memory (it would not open this time) reads as an empty queue, and the photos the saved
+  // expenses wait for would go with it. Started once, by whichever comes first: the start-up effect
+  // below or a send, which waits for it, so nothing is sent while a receipt is being moved.
   const settled = useRef<Promise<void> | null>(null);
-  useEffect(() => {
-    if (!loaded || !persistent || settled.current) return;
-    const waiting = queued()
-      .filter(needsReceipt)
-      .map((item) => item.receipt);
-    settled.current = settleReceipts(waiting, Date.now()).catch((error: unknown) => logEvent('outbox.receipts-settle-failed', error));
+  const settle = useCallback(() => {
+    if (!loaded || !persistent) return Promise.resolve();
+    settled.current ??= settleReceipts(
+      queued()
+        .filter(needsReceipt)
+        .map((item) => item.receipt),
+      Date.now()
+    ).catch((error: unknown) => logEvent('outbox.receipts-settle-failed', error));
+    return settled.current;
   }, [loaded, persistent, queued]);
+  useEffect(() => {
+    void settle();
+  }, [settle]);
 
   const send = useCallback(async () => {
     if (!canSend || !loaded || !staffId) {
       return;
     }
-    // Nothing is sent while a receipt is being moved.
-    await settled.current;
+    await settle();
     // Sign-out or a change of user wipes the store; this run must not write items back after it.
     const current = live.fence();
     const save = async (item: OutboxItem) => {
@@ -108,7 +114,7 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
       },
       staffId,
     });
-  }, [canSend, convex, live, loaded, queued, setItems, staffId]);
+  }, [canSend, convex, live, loaded, queued, setItems, settle, staffId]);
   // One run at a time; an expense added or retried during a run gets one more run as soon as it ends.
   const run = useSerialRun(send, (error) => logEvent('outbox.run-failed', error));
 
