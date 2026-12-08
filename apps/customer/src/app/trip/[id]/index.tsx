@@ -2,11 +2,12 @@ import type { TripDetail, TripSummary } from '@citius/backend/customer';
 import { useToday } from '@citius/core/clock';
 import { space, useAppTheme } from '@citius/ui';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { RefreshControl, useWindowDimensions, View } from 'react-native';
+import { Platform, RefreshControl, useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { releaseFlight, type Rect, useFlight } from '@/components/journeys/flight';
+import { revealsOnLanding } from '@/components/journeys/grown-trip';
 import { RoundBackButton } from '@/components/round-button';
 import { TripHeroSkeleton, TripSheetSkeleton } from '@/components/skeletons';
 import { ActionTray, StickyBar } from '@/components/trip/actions';
@@ -105,7 +106,14 @@ export default function TripScreen() {
   if (detail === null) return <TripUnavailable />;
   const Hero = HEROES[variants.hero];
   return (
-    <DragBack enabled={grows} flying={heldPixelWidth !== undefined} heroHeight={hero} onRelease={letGo} scrollY={scrollY}>
+    <DragBack
+      enabled={grows}
+      flying={heldPixelWidth !== undefined}
+      heroHeight={hero}
+      onRelease={letGo}
+      revealOnLanding={heldPixelWidth !== undefined && flight?.phase === 'open' && revealsOnLanding(Platform.OS)}
+      scrollY={scrollY}
+    >
       <View style={{ backgroundColor: theme.color.ground, flex: 1 }}>
         <Animated.ScrollView
           bounces={!grows}

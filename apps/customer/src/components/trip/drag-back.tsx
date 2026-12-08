@@ -1,13 +1,26 @@
 import { motion, useAppTheme } from '@citius/ui';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { GestureDetector, GestureStateManager, usePanGesture } from 'react-native-gesture-handler';
-import Animated, { cancelAnimation, Extrapolation, interpolate, type SharedValue, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, {
+  cancelAnimation,
+  Easing,
+  Extrapolation,
+  interpolate,
+  type SharedValue,
+  useAnimatedReaction,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { haptic } from '@/lib/haptic';
 
-import { hideFlight, type Rect, showFlightAt } from '../journeys/flight';
+import { flightMotion, hideFlight, type Rect, showFlightAt } from '../journeys/flight';
+import { GROW_MS, hasLanded, REVEAL_MS } from '../journeys/grown-trip';
 
 /** Where a fling was heading if the finger had kept decelerating (Apple's decay). */
 function project(velocity: number) {
@@ -26,6 +39,12 @@ function scaleFor(drag: number, screen: number) {
 const LET_GO = 140;
 /** Pull this far before the page takes the touch from the scroll. */
 const SLOP = 12;
+/** Dragged this far, the page's corners are fully rounded, like the card it goes back into. */
+const ROUND_BY = 48;
+/** The page coming up over the landed photo. */
+const REVEAL = { duration: REVEAL_MS, easing: Easing.out(Easing.quad) };
+/** How long past the grow's end the page waits for it before coming up anyway. */
+const REVEAL_LATE_MS = 250;
 
 /**
  * Drag a trip back into its card (board pick 33): at the top of the page, a downward pull takes
@@ -36,7 +55,11 @@ const SLOP = 12;
  * page then hands that rect and the finger's speed to Journeys, which flies the card the rest of
  * the way home while the route pops under it. Short of the line, the page springs back with the
  * finger's speed and a light tap. A pull that starts sideways, or while the page is scrolled, is
- * left to the scroll.
+ * left to the scroll. At rest the page is square to the screen; its corners round as it is pulled.
+ *
+ * `revealOnLanding` (Android, while the photo is in flight): the trip is pushed as the grow starts
+ * and mounts under the flying photo, so the page stays unseen until the photo lands, then comes up
+ * over it in `REVEAL_MS`, on the UI thread, ending as the grow does (see `grown-trip.ts`).
  */
 export function DragBack({
   children,
@@ -44,6 +67,7 @@ export function DragBack({
   flying,
   heroHeight,
   onRelease,
+  revealOnLanding = false,
   scrollY,
 }: {
   children: ReactNode;
@@ -52,6 +76,8 @@ export function DragBack({
   flying: boolean;
   heroHeight: number;
   onRelease: (rect: Rect, velocityY: number) => void;
+  /** Hidden until the flying photo lands (read once, as the page mounts). */
+  revealOnLanding?: boolean;
   scrollY: SharedValue<number>;
 }) {
   const theme = useAppTheme();
@@ -61,6 +87,22 @@ export function DragBack({
   const released = useSharedValue(0);
   const startX = useSharedValue(0);
   const startY = useSharedValue(0);
+  const [waitsForLanding] = useState(revealOnLanding);
+  const revealed = useSharedValue(waitsForLanding ? 0 : 1);
+  useAnimatedReaction(
+    () => hasLanded(flightMotion.progress.get()),
+    (landed) => {
+      if (waitsForLanding && landed && revealed.get() === 0) revealed.set(withTiming(1, REVEAL));
+    }
+  );
+  // Should the grow never finish (cut short), the page still comes up just after it would have.
+  useEffect(() => {
+    if (!waitsForLanding) return;
+    const timer = setTimeout(() => {
+      if (revealed.get() === 0) revealed.set(withTiming(1, REVEAL));
+    }, GROW_MS + REVEAL_LATE_MS);
+    return () => clearTimeout(timer);
+  }, [revealed, waitsForLanding]);
 
   const pan = usePanGesture({
     enabled: enabled && !reduced,
@@ -112,7 +154,8 @@ export function DragBack({
   const page = useAnimatedStyle(() => {
     const d = drag.get();
     return {
-      opacity: 1 - released.get(),
+      borderRadius: interpolate(d, [0, ROUND_BY], [0, theme.radius.hero], Extrapolation.CLAMP),
+      opacity: (1 - released.get()) * revealed.get(),
       transform: [{ translateY: d * 0.5 }, { scale: scaleFor(d, height) }],
     };
   });
@@ -124,12 +167,13 @@ export function DragBack({
     <View style={styles.fill}>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: theme.color.photoBase }, dim]} />
       <GestureDetector gesture={pan}>
-        <Animated.View style={[styles.fill, enabled ? { borderRadius: theme.radius.hero, overflow: 'hidden' } : null, page]}>{children}</Animated.View>
+        <Animated.View style={[styles.fill, enabled ? styles.clip : null, page]}>{children}</Animated.View>
       </GestureDetector>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  clip: { overflow: 'hidden' },
   fill: { flex: 1 },
 });
