@@ -1,7 +1,10 @@
-import { createContext, type ReactNode, useContext, useEffect } from "react";
-import { type DimensionValue, StyleSheet, type TextStyle, useWindowDimensions, View, type ViewStyle } from "react-native";
+import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from "react";
+import { type DimensionValue, type StyleProp, StyleSheet, type TextStyle, useWindowDimensions, View, type ViewStyle } from "react-native";
 import Animated, {
   cancelAnimation,
+  FadeIn,
+  FadeOut,
+  ReduceMotion,
   type SharedValue,
   useAnimatedStyle,
   useReducedMotion,
@@ -10,7 +13,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
-import { EASE_IN_OUT } from "./entrances";
+import { EASE_IN_OUT, EASE_OUT } from "./entrances";
 import { Text, useAppTheme } from "./primitives";
 import { ListCard, useRowStyle } from "./rows";
 import { useShowAfter } from "./show-after";
@@ -167,6 +170,83 @@ export function PlaceholderRows({ rows = 3 }: { rows?: number }) {
         ))}
       </ListCard>
     </View>
+  );
+}
+
+/**
+ * How long the reveal's two fades run (F1, CH10): the content arriving and the skeleton leaving,
+ * both from the first frame, overlapping. Reduced motion keeps them, as they are opacity only; the
+ * arrival is quicker, a plain fade.
+ */
+export function revealTimings(reduced: boolean) {
+  return { contentIn: reduced ? motion.quick : motion.fast, skeletonOut: motion.exit };
+}
+
+/** The reveal's two fades, built as the screen asks for them. They run whatever the system's motion setting (see `revealTimings`). */
+function useRevealMotion(reduced: boolean) {
+  return useMemo(() => {
+    const { contentIn, skeletonOut } = revealTimings(reduced);
+    return {
+      contentIn: FadeIn.duration(contentIn).easing(EASE_OUT).reduceMotion(ReduceMotion.Never),
+      skeletonOut: FadeOut.duration(skeletonOut).easing(EASE_OUT).reduceMotion(ReduceMotion.Never),
+    };
+  }, [reduced]);
+}
+
+/**
+ * Whether the skeleton standing in while `loading` was ever drawn (it waits 300 ms,
+ * `motion.showAfter`): true from then until the next wait starts. Content that replaces a skeleton
+ * someone saw fades in; content that beat the skeleton is simply there. For a list whose rows
+ * arrive in place of a skeleton (E11), the list's few first rows read it to fade in once.
+ */
+export function useSkeletonSeen(loading: boolean) {
+  const late = useShowAfter(loading);
+  // Adjusted in render, not in an effect: a new wait starts unseen.
+  const [seen, setSeen] = useState(false);
+  if (loading && late !== seen) setSeen(late);
+  return seen;
+}
+
+/**
+ * A skeleton turning into its content (F1, CH10): one crossfade on the container, never an
+ * entrance per row. While `loading`, the `skeleton` (or whatever stands in: an offline note); once
+ * it ends, `children`. The skeleton fades out over 150 ms as the content fades in over 250 ms, both
+ * from the same frame, so there is never a blank frame between them. A load that ends before the
+ * skeleton would show (300 ms, `motion.showAfter`) swaps straight to the content with no fade, and
+ * content already there as the screen opens is simply there. Reduced motion: the same, as plain
+ * fades (the content's quicker). Nothing waits on the fade: the content is laid out, and can be
+ * tapped, from its first frame.
+ *
+ * `style` goes on both layers (`{ flex: 1 }` when the reveal is the whole screen).
+ */
+export function SkeletonReveal({
+  children,
+  loading,
+  skeleton,
+  style,
+}: {
+  children?: ReactNode;
+  loading: boolean;
+  skeleton: ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const reduced = useReducedMotion();
+  const fades = useRevealMotion(reduced);
+  const seen = useSkeletonSeen(loading);
+  const content = children !== null && children !== undefined && children !== false;
+  return (
+    <>
+      {loading ? (
+        <Animated.View exiting={seen ? fades.skeletonOut : undefined} key="skeleton" style={style}>
+          {skeleton}
+        </Animated.View>
+      ) : null}
+      {!loading && content ? (
+        <Animated.View entering={seen ? fades.contentIn : undefined} key="content" style={style}>
+          {children}
+        </Animated.View>
+      ) : null}
+    </>
   );
 }
 

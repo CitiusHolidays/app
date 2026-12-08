@@ -1,6 +1,6 @@
 import type { TripDetail, TripSummary } from '@citius/backend/customer';
 import { useToday } from '@citius/core/clock';
-import { space, useAppTheme } from '@citius/ui';
+import { SkeletonReveal, space, useAppTheme } from '@citius/ui';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Platform, useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -56,10 +56,20 @@ function SheetBody({
   tripId: string;
 }) {
   const { t } = useI18n();
-  if (detail) return <TripSheet detail={detail} now={today} offline={offline} savedAt={trip.status === 'live' ? null : trip.savedAt} tripId={tripId} />;
-  if (trip.status === 'unavailable') return <NotSaved />;
-  return <TripSheetSkeleton label={t('common.loading')} ongoing={summary ? tripStage(summary, today).phase === 'ongoing' : false} />;
+  // The sheet crossfades in over its placeholders when the detail lands after the trip opened (F1).
+  return (
+    <SkeletonReveal
+      loading={!detail && trip.status !== 'unavailable'}
+      skeleton={<TripSheetSkeleton label={t('common.loading')} ongoing={summary ? tripStage(summary, today).phase === 'ongoing' : false} />}
+      style={SHEET_GAP}
+    >
+      {detail ? <TripSheet detail={detail} now={today} offline={offline} savedAt={trip.status === 'live' ? null : trip.savedAt} tripId={tripId} /> : <NotSaved />}
+    </SkeletonReveal>
+  );
 }
+
+/** The sheet's blocks keep the sheet's own spacing inside the reveal. */
+const SHEET_GAP = { gap: space.lg + 4 } as const;
 
 /**
  * One trip. The destination fills the top as a poster; the sheet slides over it with what is up

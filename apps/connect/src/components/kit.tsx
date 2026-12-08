@@ -1,4 +1,4 @@
-import { haptic, Icon, motion, PageTitle, RoundButton, SEAL_IN, space, Spacer, TAB_BAR_CLEARANCE, useAppTheme } from '@citius/ui';
+import { haptic, Icon, motion, PageTitle, RoundButton, SEAL_IN, space, Spacer, TAB_BAR_CLEARANCE, useAppTheme, useReducedTransparency } from '@citius/ui';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { type ComponentRef, type ReactNode, type Ref } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -22,7 +22,7 @@ import { logEvent } from '@/lib/safe-log';
 const KEYBOARD_CLEARANCE = 152;
 
 /** Space between the blocks of a screen. */
-const SCREEN_GAP = space.lg + 4;
+export const SCREEN_GAP = space.lg + 4;
 
 /**
  * How far below the status bar its backdrop fades out: no more than the room above a tab screen's
@@ -41,20 +41,29 @@ function clearOf(colour: string) {
  * below it so cards slide under a soft edge, not a line. At rest it covers only empty ground, so
  * it is simply always there: nothing runs per frame, and it works the same over a plain scroll
  * view and a FlashList. The scheme's ground, so it follows dark mode. Stack screens need none:
- * their opaque header covers the status bar.
+ * their opaque header covers the status bar. Under Reduce Transparency (A1) it is solid ground
+ * with no fading edge.
  */
 export function StatusBarBackdrop() {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
+  const solid = useReducedTransparency();
   if (insets.top === 0) return null;
   const height = insets.top + BACKDROP_FADE;
   return (
-    <View importantForAccessibility="no-hide-descendants" pointerEvents="none" style={[styles.backdrop, { height }]} testID="status-bar-backdrop">
-      <LinearGradient
-        colors={[theme.color.ground, theme.color.ground, clearOf(theme.color.ground)]}
-        locations={[0, insets.top / height, 1]}
-        style={StyleSheet.absoluteFill}
-      />
+    <View
+      importantForAccessibility="no-hide-descendants"
+      pointerEvents="none"
+      style={[styles.backdrop, { height }, solid ? { backgroundColor: theme.color.ground } : null]}
+      testID="status-bar-backdrop"
+    >
+      {solid ? null : (
+        <LinearGradient
+          colors={[theme.color.ground, theme.color.ground, clearOf(theme.color.ground)]}
+          locations={[0, insets.top / height, 1]}
+          style={StyleSheet.absoluteFill}
+        />
+      )}
     </View>
   );
 }

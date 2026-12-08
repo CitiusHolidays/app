@@ -1,5 +1,5 @@
 import { useClock, useToday } from '@citius/core/clock';
-import { EASE_OUT, Icon, motion, PressableScale, space, Text, useAppTheme } from '@citius/ui';
+import { EASE_OUT, Icon, motion, PressableScale, space, SwapText, Text, Ticker, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated';
@@ -24,7 +24,11 @@ import { useTodayCount } from './use-today-count';
 
 export interface AccessoryWords {
   answer: string;
+  /** The count, "9/14 here" or "All 14 here": it rolls as travellers are marked. */
+  figure: string;
   meter: ReturnType<typeof busMeter>;
+  /** Beside the count: the connection before it, or the stop after it; null for the count alone. */
+  note: { before: boolean; text: string } | null;
   orb: 'offline' | 'connecting' | null;
   subtitle: string;
   title: string;
@@ -41,14 +45,43 @@ export function useAccessoryWords(): AccessoryWords | null {
   const time = useClock('minute', (now) => (plan ? upcomingTime(plan.times, now) : null));
   if (!pack || !count || nobodyTravelling(pack.roster)) return null;
   const figure = count.everyone ? `All ${count.expected} here` : `${count.present}/${count.expected} here`;
+  // Without a time the title is the stop, so the line under it does not repeat it.
+  const note = orb ? { before: true, text: orb.label } : time ? { before: false, text: count.stopLabel } : null;
   return {
     answer: count.answer,
+    figure,
     meter: busMeter(count.present, count.expected),
+    note,
     orb: orb?.kind ?? null,
-    // Without a time the title is the stop, so the line under it does not repeat it.
-    subtitle: orb ? `${orb.label} · ${figure}` : time ? `${figure} · ${count.stopLabel}` : figure,
+    subtitle: note ? (note.before ? `${note.text} · ${figure}` : `${figure} · ${note.text}`) : figure,
     title: time ? `${pack.batches.length > 0 ? 'Bus' : 'Next'} ${time}` : count.stopLabel,
   };
+}
+
+/**
+ * The line under the title (F4): the count rolls in place as travellers are marked (`Ticker`,
+ * `frequent`: tapped all day), and the stop or the connection beside it swaps in with a 4 pt rise.
+ * Reduced motion: both cross-fade in place. Silent to screen readers; the capsule reads the line.
+ */
+function Subtitle({ words }: { words: AccessoryWords }) {
+  const figure = <Ticker accessible={false} preset="frequent" tone="muted" value={words.figure} variant="meta" />;
+  const note = words.note ? (
+    <SwapText numberOfLines={1} style={styles.note} tabular tone="muted" variant="meta">
+      {words.note.text}
+    </SwapText>
+  ) : null;
+  const dot = (
+    <Text tone="muted" variant="meta">
+      {' · '}
+    </Text>
+  );
+  return (
+    <View importantForAccessibility="no-hide-descendants" style={styles.subtitle}>
+      {words.note?.before ? note : figure}
+      {words.note ? dot : null}
+      {words.note?.before ? figure : note}
+    </View>
+  );
 }
 
 /** The accessory's content: glyph, words and meter; the whole capsule opens Headcount. */
@@ -72,19 +105,19 @@ export function AccessoryContent({ compact, words }: { compact: boolean; words: 
         </View>
       )}
       <View style={styles.words}>
-        <Text numberOfLines={1} tabular variant="bodyStrong">
+        <SwapText numberOfLines={1} tabular variant="bodyStrong">
           {words.title}
-        </Text>
-        {compact ? null : (
-          <Text numberOfLines={1} tabular tone="muted" variant="meta">
-            {words.subtitle}
-          </Text>
-        )}
+        </SwapText>
+        {compact ? null : <Subtitle words={words} />}
       </View>
       {compact ? (
-        <Text tabular tone="muted" variant="meta">
-          {words.subtitle.split(' · ')[0]}
-        </Text>
+        words.note?.before ? (
+          <SwapText tabular tone="muted" variant="meta">
+            {words.note.text}
+          </SwapText>
+        ) : (
+          <Ticker accessible={false} preset="frequent" tone="muted" value={words.figure} variant="meta" />
+        )
       ) : (
         <Meter meter={words.meter} />
       )}
@@ -129,5 +162,7 @@ const styles = StyleSheet.create({
   content: { alignItems: 'center', flexDirection: 'row', gap: space.md, minHeight: 44, paddingLeft: space.sm, paddingRight: space.lg },
   dock: { alignItems: 'center', left: 0, position: 'absolute', right: 0 },
   glyph: { alignItems: 'center', borderRadius: 18, height: 36, justifyContent: 'center', width: 36 },
+  note: { flexShrink: 1 },
+  subtitle: { alignItems: 'center', flexDirection: 'row' },
   words: { flex: 1 },
 });

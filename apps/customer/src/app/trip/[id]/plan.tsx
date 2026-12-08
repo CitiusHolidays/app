@@ -1,7 +1,7 @@
 import type { TripDetail } from '@citius/backend/customer';
 import { useClock, useToday } from '@citius/core/clock';
 import { tripSchedule } from '@citius/core/src/schedule';
-import { PageTitle, space, Text } from '@citius/ui';
+import { PageTitle, SkeletonReveal, space, Text } from '@citius/ui';
 import { useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
 import { View } from 'react-native';
@@ -33,15 +33,24 @@ export default function PlanScreen() {
   const { offline } = useCustomerSession();
   const detail = trip.data;
   if (detail === null) return <TripUnavailable />;
-  if (!detail) {
-    return (
-      <Screen contentInsetAdjustmentBehavior="automatic" tabBar={false}>
-        {trip.status === 'unavailable' ? <NotSaved /> : <PlanSkeleton label={i18n.t('common.loading')} />}
-      </Screen>
-    );
-  }
-  return <Plan detail={detail} offline={offline} savedAt={trip.status === 'live' ? null : trip.savedAt} />;
+  // The plan crossfades in over its placeholder when it lands after the screen opened (F1).
+  return (
+    <SkeletonReveal
+      loading={!detail}
+      skeleton={
+        <Screen contentInsetAdjustmentBehavior="automatic" tabBar={false}>
+          {trip.status === 'unavailable' ? <NotSaved /> : <PlanSkeleton label={i18n.t('common.loading')} />}
+        </Screen>
+      }
+      style={REVEAL_FILL}
+    >
+      {detail ? <Plan detail={detail} offline={offline} savedAt={trip.status === 'live' ? null : trip.savedAt} /> : null}
+    </SkeletonReveal>
+  );
 }
+
+/** The placeholder and the plan each fill the screen while they crossfade. */
+const REVEAL_FILL = { flex: 1 } as const;
 
 function Plan({ detail, offline, savedAt }: { detail: TripDetail; offline: boolean; savedAt: number | null }) {
   const i18n = useI18n();

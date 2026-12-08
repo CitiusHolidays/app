@@ -3,7 +3,7 @@ import {
   CUSTOMER_ERRORS,
   customerApi,
 } from '@citius/backend/customer';
-import { Banner, Button, haptic, Icon, MessageScreen, space, STEP_IN, Surface, Text, TEXT_SWAP_IN, TextField, useAppTheme } from '@citius/ui';
+import { Banner, Button, haptic, Icon, MessageScreen, SKELETON_OUT, space, STEP_IN, Surface, Text, TEXT_SWAP_IN, TextField, useAppTheme } from '@citius/ui';
 import { useConvex, useConvexAuth, useMutation, useQuery } from 'convex/react';
 import { Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -264,7 +264,8 @@ export default function DeleteAccount() {
       {/* Each step (confirm it's you, then type the word) takes the last one's place from 8pt
           to the right, so the flow reads as moving forward. */}
       <Surface style={{ gap: space.md }}>
-        <Animated.View entering={step === 'loading' ? undefined : STEP_IN} key={step}>
+        {/* The placeholder fades out under the first step as that slides in (F1). */}
+        <Animated.View entering={step === 'loading' ? undefined : STEP_IN} exiting={step === 'loading' ? SKELETON_OUT : undefined} key={step}>
           <StepBody
             busy={deletionBusy(action)}
             email={email}

@@ -186,6 +186,8 @@ export const en = {
 
   'updates.empty': 'No updates yet. Messages from your tour managers appear here.',
   'updates.from': 'From {name}',
+  'updates.newUpdate': 'New update',
+  'updates.newUpdateHint': 'Scrolls to the top',
   'updates.title': 'Updates',
 
   'me.delete': 'Delete my account',

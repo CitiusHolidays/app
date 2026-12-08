@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { PixelRatio, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
-import { coverUri, originalCoverUri, PREVIEW_WIDTH, photoWidth } from '@/features/trips/cover';
+import { coverTransitions, type CoverTransitions, coverUri, originalCoverUri, PREVIEW_WIDTH, photoWidth } from '@/features/trips/cover';
 import { useOnline } from '@/lib/network';
 
 const planes = require('@/assets/images/splash-icon.png');
@@ -28,11 +28,23 @@ function Poster() {
   );
 }
 
+type LayerTransition = CoverTransitions['preview'];
+
 /**
  * The cover's first layer: the photo's BlurHash at once, then its ~3 KB preview. With no photo, a
  * bundled `fallback` photo or else the drawn poster.
  */
-function BaseLayer({ fallback, instant, photo, priority }: { fallback?: number; instant: boolean; photo: DestinationPhoto | null; priority: 'low' | 'normal' | 'high' }) {
+function BaseLayer({
+  fallback,
+  photo,
+  priority,
+  transition,
+}: {
+  fallback?: number;
+  photo: DestinationPhoto | null;
+  priority: 'low' | 'normal' | 'high';
+  transition: LayerTransition;
+}) {
   if (fallback && !photo) return <Image contentFit="cover" priority={priority} source={fallback} style={StyleSheet.absoluteFill} transition={0} />;
   if (!photo) return <Poster />;
   return (
@@ -45,7 +57,7 @@ function BaseLayer({ fallback, instant, photo, priority }: { fallback?: number; 
       recyclingKey={`${photo.path}:preview`}
       source={{ uri: coverUri(photo.path, PREVIEW_WIDTH) }}
       style={StyleSheet.absoluteFill}
-      transition={instant ? 0 : 150}
+      transition={transition}
     />
   );
 }
@@ -95,7 +107,8 @@ function useSharpSource(photo: DestinationPhoto | null, width: number | null) {
  * cover's real pixel width and the website's full quality, each fading over the last. Everything
  * is kept on the phone, so the next time it opens sharp. Lists are virtualised, so a cover far
  * down a list is not mounted and loads nothing until it nears the screen. The foot is darkened so
- * white type reads on any picture. Under reduced motion (or `fade` off) the layers swap without fading.
+ * white type reads on any picture. Under reduced motion every layer still cross-dissolves, over
+ * 150 ms (see `coverTransitions`); with `fade` off they swap at once.
  */
 export function DestinationCover({
   fade = true,
@@ -131,7 +144,7 @@ export function DestinationCover({
   style?: StyleProp<ViewStyle>;
 }) {
   const theme = useAppTheme();
-  const instant = useReducedMotion() || !fade;
+  const transitions = coverTransitions(fade, useReducedMotion());
   const [layoutWidth, setLayoutWidth] = useState<number | null>(null);
   const width = pixelWidth ? photoWidth(pixelWidth) : layoutWidth ? photoWidth(Math.ceil(layoutWidth * PixelRatio.get())) : null;
   const { failed, source } = useSharpSource(photo, width);
@@ -143,7 +156,7 @@ export function DestinationCover({
       pointerEvents="none"
       style={[StyleSheet.absoluteFill, { backgroundColor: theme.color.photoBase }, style]}
     >
-      <BaseLayer fallback={fallback} instant={instant} photo={photo} priority={priority} />
+      <BaseLayer fallback={fallback} photo={photo} priority={priority} transition={transitions.preview} />
       {hold ? (
         <Image
           cachePolicy="memory-disk"
@@ -167,7 +180,7 @@ export function DestinationCover({
           recyclingKey={source}
           source={{ uri: source }}
           style={StyleSheet.absoluteFill}
-          transition={instant ? 0 : 350}
+          transition={transitions.sharp}
         />
       ) : null}
       {scrim === 'none' ? null : <CoverScrim kind={scrim} />}
