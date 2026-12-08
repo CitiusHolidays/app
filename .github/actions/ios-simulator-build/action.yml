@@ -12,18 +12,6 @@ inputs:
     description: Xcode configuration
     required: false
     default: Debug
-  archs:
-    description: >
-      Simulator CPU architectures to compile, space-separated. arm64 covers every Apple silicon
-      Mac; x86_64 an Intel Mac's Simulator. "arm64 x86_64" builds both (twice the compile).
-    required: false
-    default: arm64
-  upload:
-    description: >
-      "false" for a compile-only job: the .app is still built, checked and packaged, but not
-      uploaded.
-    required: false
-    default: "true"
   artifact-name:
     description: Name of the uploaded artifact
     required: true
@@ -88,10 +76,9 @@ runs:
     # keychain refuses every SecureStore read, so the app cannot open its encrypted store or keep
     # a session. CODE_SIGNING_ALLOWED=NO skips that step.
     #
-    # A generic Simulator destination has no active architecture, so Xcode compiles every source
-    # file for arm64 and x86_64. ARCHS limits it to the architectures asked for (arm64 by default),
-    # which halves the compile, the longest step of the job. The workflow compiles x86_64 in a
-    # parallel job, so both architectures are still compiled and linked.
+    # A generic Simulator destination has no active architecture, so Xcode would compile every
+    # source file for arm64 and x86_64. ARCHS=arm64 builds for Apple silicon Macs only, which halves
+    # the compile, the longest step of the job. Intel Macs' Simulator (x86_64) is not supported.
     - name: Build for the iOS Simulator
       shell: bash
       working-directory: ${{ inputs.working-directory }}/ios
@@ -104,7 +91,7 @@ runs:
           -sdk iphonesimulator \
           -destination "generic/platform=iOS Simulator" \
           -derivedDataPath build/DerivedData \
-          ARCHS="${{ inputs.archs }}" \
+          ARCHS=arm64 \
           ONLY_ACTIVE_ARCH=NO \
           build | { command -v xcbeautify >/dev/null && xcbeautify --renderer github-actions || cat; }
 
@@ -129,15 +116,13 @@ runs:
           echo "::error::$APP_PATH has no embedded simulator entitlements; SecureStore would fail on the Simulator"
           exit 1
         fi
-        # The executable must hold every architecture asked for, so a compile job proves its slice.
+        # The executable must be arm64 and nothing else (see the build step).
         EXECUTABLE="$APP_PATH/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP_PATH/Info.plist")"
         BUILT_ARCHS="$(lipo -archs "$EXECUTABLE")"
-        for ARCH in ${{ inputs.archs }}; do
-          if [[ " $BUILT_ARCHS " != *" $ARCH "* ]]; then
-            echo "::error::$EXECUTABLE has architectures '$BUILT_ARCHS', missing $ARCH"
-            exit 1
-          fi
-        done
+        if [[ "$BUILT_ARCHS" != "arm64" ]]; then
+          echo "::error::$EXECUTABLE has architectures '$BUILT_ARCHS', expected exactly arm64"
+          exit 1
+        fi
         echo "Built architectures: $BUILT_ARCHS"
         APP_NAME="$(basename "$APP_PATH")"
         TARBALL="$(pwd)/build/${APP_NAME%.app}.app.tar.gz"
@@ -146,7 +131,6 @@ runs:
 
     - name: Upload the artifact
       id: upload
-      if: inputs.upload == 'true'
       uses: actions/upload-artifact@v4
       with:
         name: ${{ inputs.artifact-name }}

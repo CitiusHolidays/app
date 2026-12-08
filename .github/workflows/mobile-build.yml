@@ -7,11 +7,9 @@ name: Mobile builds
 # a JS-only pull request never waits on a macOS runner. Run it by hand for any branch with
 # `gh workflow run mobile-build.yml --ref <branch> -f app=connect`.
 #
-# Each platform builds in two parallel halves so the wall clock stays at one half's length. The
-# artifact jobs compile only what the uploaded builds run on: iOS arm64, Android arm64-v8a and
-# x86_64. The compile jobs build the rest and upload nothing: iOS x86_64 (Intel Simulators) and
-# Android armeabi-v7a and x86 (the 32-bit ABIs EAS builds still ship). Together they compile and
-# link every architecture a plain build compiles, so no architecture-only break reaches main.
+# The builds compile 64-bit code only: iOS arm64 for Apple silicon Simulators (no Intel), Android
+# arm64-v8a and x86_64 (no 32-bit ABIs). Android takes its ABIs from the apps' config plugin,
+# packages/ui/plugin/with-android-64-bit-abis.js, the same list every EAS build ships.
 on:
   workflow_dispatch:
     inputs:
@@ -26,7 +24,7 @@ on:
       - "apps/*/app.config.*"
       - "apps/*/package.json"
       - "apps/*/plugins/**"
-      # Prebuild reads these through app.json: the shared config plugin, the fonts it embeds
+      # Prebuild reads these through app.json: the shared config plugins, the fonts it embeds
       # natively, and the app icons and splash image. A change to one alone still changes the build.
       - "packages/ui/plugin/**"
       - "packages/ui/fonts/**"
@@ -59,41 +57,21 @@ permissions:
 
 jobs:
   build:
-    name: ${{ matrix.app }} ${{ matrix.slice }}
+    name: ${{ matrix.app }} ${{ matrix.platform }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: ${{ matrix.platform == 'ios' && 60 || 45 }}
     strategy:
       fail-fast: false
       matrix:
         app: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.app != 'both' && format('["{0}"]', inputs.app) || '["connect","customer"]') }}
-        slice: [ios, android, ios x86_64, android 32-bit]
+        platform: [ios, android]
         include:
-          # Artifact jobs: the builds people install.
-          - slice: ios
-            platform: ios
+          - platform: ios
             runner: macos-26
-            archs: arm64
-            upload: true
             artifact-suffix: ios-simulator
-          - slice: android
-            platform: android
+          - platform: android
             runner: ubuntu-latest
-            architectures: arm64-v8a,x86_64
-            upload: true
             artifact-suffix: android-emulator
-          # Compile jobs: a full compile and link of the architectures the artifacts leave out.
-          - slice: ios x86_64
-            platform: ios
-            runner: macos-26
-            archs: x86_64
-            upload: false
-            artifact-suffix: ios-simulator-x86_64
-          - slice: android 32-bit
-            platform: android
-            runner: ubuntu-latest
-            architectures: armeabi-v7a,x86
-            upload: false
-            artifact-suffix: android-emulator-32-bit
     outputs:
       # Matrix jobs share one set of outputs; the build-summary job lists every artifact id.
       artifact-id: ${{ steps.ios.outputs.artifact-id || steps.android.outputs.artifact-id }}
@@ -135,8 +113,6 @@ jobs:
         uses: ./.github/actions/ios-simulator-build
         with:
           working-directory: apps/${{ matrix.app }}
-          archs: ${{ matrix.archs }}
-          upload: ${{ matrix.upload }}
           artifact-name: ${{ matrix.app }}-${{ matrix.artifact-suffix }}
           artifact-retention-days: "7"
 
@@ -146,13 +122,10 @@ jobs:
         uses: ./.github/actions/android-emulator-build
         with:
           working-directory: apps/${{ matrix.app }}
-          architectures: ${{ matrix.architectures }}
-          upload: ${{ matrix.upload }}
           artifact-name: ${{ matrix.app }}-${{ matrix.artifact-suffix }}
           artifact-retention-days: "7"
 
       - name: Artifact
-        if: matrix.upload
         run: |
           id="${{ steps.ios.outputs.artifact-id || steps.android.outputs.artifact-id }}"
           url="${{ steps.ios.outputs.artifact-url || steps.android.outputs.artifact-url }}"
