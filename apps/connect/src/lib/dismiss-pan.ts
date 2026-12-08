@@ -17,8 +17,10 @@ export const DISMISS_SHARE = 0.25;
  * How far a surface moves for a drag of `overshoot` points past its edge: nearly 1:1 at first,
  * then less and less, never reaching `dimension`. Keeps the sign of `overshoot`.
  */
-export function rubberBand(overshoot: number, dimension: number, constant = RUBBER_BAND): number {
+export function rubberBand(overshoot: number, dimension: number, firmness?: number): number {
   'worklet';
+  // Defaults are read in the body: a worklet carries what its body names, not its default parameters.
+  const constant = firmness ?? RUBBER_BAND;
   if (dimension <= 0) return 0;
   const past = Math.abs(overshoot);
   const moved = (past * dimension * constant) / (dimension + constant * past);
@@ -26,8 +28,9 @@ export function rubberBand(overshoot: number, dimension: number, constant = RUBB
 }
 
 /** The drag that puts a rubber-banded surface at `moved`: so a surface caught mid-spring stays under the finger. */
-export function rubberBandInverse(moved: number, dimension: number, constant = RUBBER_BAND): number {
+export function rubberBandInverse(moved: number, dimension: number, firmness?: number): number {
   'worklet';
+  const constant = firmness ?? RUBBER_BAND;
   if (dimension <= 0) return 0;
   // The band nears `dimension` only as the drag grows without end, so stop just short of it.
   const past = Math.min(Math.abs(moved), dimension * 0.999);
@@ -57,7 +60,7 @@ export function dragFromPosition(position: number, dimension: number): number {
  */
 export function shouldDismiss({
   distance,
-  flick = DISMISS_FLICK,
+  flick: fastest,
   position,
   velocity,
 }: {
@@ -67,6 +70,7 @@ export function shouldDismiss({
   velocity: number;
 }): boolean {
   'worklet';
+  const flick = fastest ?? DISMISS_FLICK;
   if (velocity < -flick) return false;
   if (velocity > flick && position > 0) return true;
   return position >= distance;
