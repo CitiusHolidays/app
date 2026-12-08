@@ -1,6 +1,6 @@
-import { type ComponentRef, type ReactNode, type Ref, useState } from "react";
+import { type ComponentRef, type ReactNode, type Ref, useEffect, useState } from "react";
 import { StyleSheet, TextInput, type TextInputProps, View } from "react-native";
-import Animated, { cubicBezier, useReducedMotion } from "react-native-reanimated";
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 
 import { haptic } from "./haptics";
 import { Icon, type IconNames } from "./icon";
@@ -8,7 +8,7 @@ import { face, PressableScale, type PressableScaleProps, Text, useAppTheme } fro
 import { motion, space } from "./tokens";
 
 /** Strong ease-in-out for things that move across the screen. */
-const EASE_IN_OUT = cubicBezier(...motion.easeInOut);
+const EASE_IN_OUT = Easing.bezier(...motion.easeInOut);
 
 /** A read-only outlined pill: trip facts in a header chip row, roles on the dark profile card. */
 export function Tag({ label, tone = "light" }: { label: string; tone?: "light" | "dark" }) {
@@ -87,6 +87,10 @@ export function ChipRow({ children, label, showLabel }: { children: ReactNode; l
  * A segmented control: a track with a lifted thumb under the chosen option. The thumb slides to a
  * new choice (220 ms ease-in-out, like iOS's own control) as one absolute view with no children,
  * so nothing else re-lays-out; the content below swaps at once. Reduced motion: it jumps.
+ *
+ * The tap sets the thumb's shared value before it tells the screen, so the slide starts on the UI
+ * thread at once and the section swap (a heavy render on Trip) follows behind it. A value the
+ * screen sets itself moves the thumb too.
  */
 export function Segmented<T extends string>({
   label,
@@ -104,6 +108,13 @@ export function Segmented<T extends string>({
   const [trackWidth, setTrackWidth] = useState(0);
   const index = Math.max(0, options.findIndex((option) => option.value === value));
   const segment = trackWidth > 0 ? (trackWidth - 8) / options.length : 0;
+  const thumb = useSharedValue(index);
+  useEffect(() => {
+    thumb.set(index);
+  }, [index, thumb]);
+  const slide = useAnimatedStyle(() => ({
+    transform: [{ translateX: withTiming(thumb.get() * segment, { duration: reduced ? 0 : 220, easing: EASE_IN_OUT }) }],
+  }));
   return (
     <View
       accessibilityLabel={label}
@@ -114,25 +125,25 @@ export function Segmented<T extends string>({
       {segment > 0 ? (
         <Animated.View
           pointerEvents="none"
-          style={{
-            backgroundColor: theme.color.surface,
-            borderRadius: theme.radius.chip,
-            // The selected tab lifts off the track, on iOS and Android alike: 1pt down, a 6px blur.
-            // React Native draws the blur at half its radius on iOS, so it shows there as 3pt.
-            boxShadow: `0 1px 6px ${theme.color.lift}`,
-            bottom: 4,
-            left: 4,
-            position: "absolute",
-            top: 4,
-            transform: [{ translateX: index * segment }],
-            transitionDuration: reduced ? 0 : 220,
-            transitionProperty: "transform",
-            transitionTimingFunction: EASE_IN_OUT,
-            width: segment,
-          }}
+          style={[
+            {
+              backgroundColor: theme.color.surface,
+              borderRadius: theme.radius.chip,
+              // The selected tab lifts off the track, on iOS and Android alike: 1pt down, a 6px blur.
+              // React Native draws the blur at half its radius on iOS, so it shows there as 3pt.
+              boxShadow: `0 1px 6px ${theme.color.lift}`,
+              bottom: 4,
+              left: 4,
+              position: "absolute",
+              top: 4,
+              width: segment,
+            },
+            slide,
+          ]}
+          testID="segmented-thumb"
         />
       ) : null}
-      {options.map((option) => {
+      {options.map((option, optionIndex) => {
         const selected = option.value === value;
         return (
           <PressableScale
@@ -143,6 +154,7 @@ export function Segmented<T extends string>({
             outerStyle={styles.segmentOuter}
             onPress={() => {
               if (selected) return;
+              thumb.set(optionIndex);
               haptic("selection");
               onChange(option.value);
             }}

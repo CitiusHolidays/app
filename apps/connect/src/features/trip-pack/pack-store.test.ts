@@ -1,4 +1,4 @@
-import { createMemoryStore } from '@/lib/storage/memory-store';
+import { createMemoryStore } from '@citius/data';
 
 import { batches, commandCenter, tourManagers, travellers } from './fixtures';
 import { loadPack, prunePacksNotIn, purgeExpiredPacks, savePack } from './pack-store';

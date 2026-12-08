@@ -89,6 +89,75 @@ describe("Chip and Segmented", () => {
   });
 });
 
+describe("Segmented thumb on the UI thread", () => {
+  const VIEWS = [
+    { label: "Plan", value: "plan" },
+    { label: "Roster", value: "roster" },
+    { label: "Hotels", value: "hotels" },
+  ] as const;
+  type View = (typeof VIEWS)[number]["value"];
+
+  type Shared = { get: () => unknown };
+  const reanimated = jest.requireMock<{ useSharedValue: (initial: unknown) => Shared }>("react-native-reanimated");
+
+  /** The thumb's shared value: Segmented makes it before its options make their press values. */
+  function watchThumb() {
+    const made: Shared[] = [];
+    const original = reanimated.useSharedValue;
+    jest.spyOn(reanimated, "useSharedValue").mockImplementation((initial: unknown) => {
+      const value = original(initial);
+      if (!made.includes(value)) made.push(value);
+      return value;
+    });
+    return () => made[0]?.get();
+  }
+
+  const segmented = (value: View, onChange: (view: View) => void) => (
+    <SafeAreaProvider initialMetrics={metrics}>
+      <ThemeProvider theme={staffTheme}>
+        <Segmented label="Trip pack section" onChange={onChange} options={[...VIEWS]} value={value} />
+      </ThemeProvider>
+    </SafeAreaProvider>
+  );
+
+  afterEach(() => jest.restoreAllMocks());
+
+  it("moves the thumb on the press, before the screen hears of the change", async () => {
+    const thumb = watchThumb();
+    const seen: unknown[] = [];
+    const onChange = jest.fn((_view: View) => seen.push(thumb()));
+    await render(segmented("plan", onChange));
+    expect(thumb()).toBe(0);
+
+    await fireEvent.press(screen.getByRole("tab", { name: "Hotels" }));
+
+    expect(onChange).toHaveBeenCalledWith("hotels");
+    // Already at the new option when onChange runs, so the slide never waits for the section render.
+    expect(seen).toEqual([2]);
+    expect(thumb()).toBe(2);
+  });
+
+  it("leaves the thumb alone when the chosen option is pressed again", async () => {
+    const thumb = watchThumb();
+    const onChange = jest.fn();
+    await render(segmented("roster", onChange));
+
+    await fireEvent.press(screen.getByRole("tab", { name: "Roster" }));
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(thumb()).toBe(1);
+  });
+
+  it("follows a value the screen sets itself", async () => {
+    const thumb = watchThumb();
+    const { rerender } = await render(segmented("plan", jest.fn()));
+
+    await rerender(segmented("hotels", jest.fn()));
+
+    expect(thumb()).toBe(2);
+  });
+});
+
 describe("TextField", () => {
   it("labels the input and reads its hint", async () => {
     await themed(<TextField hint="As on the passport" label="Full name" />);

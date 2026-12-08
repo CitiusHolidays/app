@@ -1,19 +1,17 @@
 import { customerApi } from '@citius/backend/customer';
+import { type AuthSessionState, readCached, runThen, SERVER_STALL_MS, sessionRejectedByServer, signOutDevice } from '@citius/data';
 import { useConvexAuth, useMutation } from 'convex/react';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
-import { readCached } from '@/features/data/cached-result';
 import { useAppStore, useStoredValue } from '@/lib/app-store';
 import { clearLocalAuthSession } from '@/lib/auth-storage';
 import { clients } from '@/lib/clients';
 import { useOnline } from '@/lib/network';
-import { runThen } from '@/lib/run-then';
 import { logEvent } from '@/lib/safe-log';
 import { LANGUAGE_KEY, PENDING_INVITE_KEY, TRIPS_KEY } from '@/lib/store-keys';
 import { hasStoredSession, lastKnownStoredSession } from '@/lib/stored-session';
 
-import { type AuthSessionState, type Gate, resolveGate, sessionReach, sessionRejectedByServer } from './gate';
-import { signOutDevice } from './sign-out';
+import { type Gate, resolveGate, sessionReach } from './gate';
 
 export { PENDING_INVITE_KEY, RETURN_TO_KEY } from '@/lib/store-keys';
 
@@ -68,7 +66,7 @@ function useHasCachedSession(isAuthenticated: boolean, epoch: number) {
 }
 
 /** How long the gate waits for the server before opening saved trips. */
-export const SERVER_STALL_MS = 8_000;
+export { SERVER_STALL_MS };
 
 function useStalled(waiting: boolean) {
   const [stalled, setStalled] = useState(false);
@@ -113,6 +111,7 @@ export function CustomerSessionProvider({ children }: { children: ReactNode }) {
         () =>
           signOutDevice({
             clearSession: clearLocalAuthSession,
+            log: logEvent,
             revoke: async () => {
               if (revoke) await clients?.auth.signOut();
             },

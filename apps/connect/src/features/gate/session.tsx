@@ -1,5 +1,6 @@
 import { type PortalAccess, staffApi } from '@citius/backend';
 import { useClock } from '@citius/core/clock';
+import { type AuthSessionState, SERVER_STALL_MS, sessionRejectedByServer, signOutDevice } from '@citius/data';
 import { useConvexAuth, useQuery } from 'convex/react';
 import { type ReactNode, useCallback, useEffect, useReducer, useRef } from 'react';
 import { Platform } from 'react-native';
@@ -13,17 +14,8 @@ import { createSliceContext } from '@/lib/slice-context';
 import { deleteAllReceipts } from '@/features/expenses/receipt-files';
 import { deleteAllPassportPdfs } from '@/features/passports/passport-pdf-file';
 
-import { gateMachine, initialGateMachine, SERVER_STALL_MS } from './gate-machine';
-import {
-  type AuthSessionState,
-  type Gate,
-  resolveGate,
-  sessionRejectedByServer,
-  type VerifiedStaff,
-  verificationStep,
-  withinOfflineWindow,
-} from './resolve-gate';
-import { signOutDevice } from './sign-out';
+import { gateMachine, initialGateMachine } from './gate-machine';
+import { type Gate, resolveGate, type VerifiedStaff, verificationStep, withinOfflineWindow } from './resolve-gate';
 
 const VERIFIED_KEY = 'session:verifiedStaff';
 /** Set when the sign-in screen is shown; cleared once the server has confirmed a tour manager. */
@@ -148,6 +140,7 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
     await serially(() =>
       signOutDevice({
         clearSession: clearLocalAuthSession,
+        log: logEvent,
         revoke: async () => {
           await clients?.auth.signOut();
         },

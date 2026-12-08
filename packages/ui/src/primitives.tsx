@@ -1,6 +1,7 @@
-import { createContext, type ReactNode, useContext, useState } from "react";
+import { createContext, type ReactNode, useContext } from "react";
 import {
   ActivityIndicator,
+  type Insets,
   Platform,
   Pressable,
   type PressableProps,
@@ -13,7 +14,8 @@ import {
   type ViewProps,
   type ViewStyle,
 } from "react-native";
-import Animated, { cubicBezier, useReducedMotion } from "react-native-reanimated";
+import { GestureHandlerRootView, GestureDetector, useLongPressGesture } from "react-native-gesture-handler";
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
 
 import { type AppTheme, citius, type Face, type FontRole, motion, type SansRole, space, type ThemePair, type TypeScale } from "./tokens";
 
@@ -124,65 +126,98 @@ export function Surface({ style, variant = "card", ...rest }: SurfaceProps) {
   );
 }
 
-const pressEase = cubicBezier(...motion.easeOut);
+const pressEase = Easing.bezier(...motion.easeOut);
 
-export interface PressableScaleProps extends PressableProps {
+/** React Native's Pressable shows a press for at least this long, so a quick tap still reads. */
+const MIN_PRESS_MS = 130;
+/** About one touch slop: past it the finger is scrolling, not pressing, so the press look lets go. */
+const PRESS_SLOP = 10;
+/** The press look never turns into a long press: the gesture only reports touch-down and lift. */
+const NEVER = 2 ** 31 - 1;
+
+function gestureSlop(hitSlop: PressableProps["hitSlop"]) {
+  if (hitSlop == null) return undefined;
+  if (typeof hitSlop === "number") return hitSlop;
+  const { bottom, left, right, top }: Insets = hitSlop;
+  return { bottom, left, right, top };
+}
+
+export interface PressableScaleProps extends Omit<PressableProps, "style"> {
   children: ReactNode;
   /** Layout for the touch area itself (flex, width), for items laid out in a row. */
   outerStyle?: StyleProp<ViewStyle>;
+  style?: StyleProp<ViewStyle>;
 }
 
 /**
- * Press feedback: scale 0.97 in 120ms on press-in, 160ms back. Reduced motion keeps an opacity
- * change and drops the scale. Runs as a Reanimated CSS transition on the UI thread.
+ * Press feedback: scale 0.97 in 120ms on press-in, 160ms back, shown for at least 130ms. Reduced
+ * motion keeps an opacity change and drops the scale.
+ *
+ * The look starts on the UI thread: a Gesture Handler gesture sees the finger land and sets a
+ * shared value, so it shows at once even while the JS thread is busy. The gesture never activates,
+ * so it never takes the touch: React Native's Pressable still owns onPress, accessibility, hitSlop,
+ * press retention and cancelling when a list scrolls. Moving past about one touch slop (a scroll)
+ * lets the look go.
+ *
+ * The component brings its own GestureHandlerRootView; under an app-level root it does nothing.
  */
 export function PressableScale({
   children,
   disabled,
-  onPressIn,
-  onPressOut,
+  hitSlop,
   outerStyle,
   style,
+  testID,
   ...rest
 }: PressableScaleProps) {
-  const [pressed, setPressed] = useState(false);
   const reduced = useReducedMotion();
+  const pressed = useSharedValue(0);
+  const pressedAt = useSharedValue(0);
+  const gesture = useLongPressGesture({
+    cancelsTouchesInView: false,
+    enabled: !disabled,
+    hitSlop: gestureSlop(hitSlop),
+    maxDistance: PRESS_SLOP,
+    minDuration: NEVER,
+    onBegin: () => {
+      "worklet";
+      pressedAt.set(Date.now());
+      pressed.set(1);
+    },
+    onFinalize: () => {
+      "worklet";
+      const shown = Date.now() - pressedAt.get();
+      pressed.set(withDelay(Math.max(0, MIN_PRESS_MS - shown), withTiming(0, { duration: 0 })));
+    },
+    testID: testID ? `${testID}-press` : undefined,
+  });
+  const look = useAnimatedStyle(() => {
+    const down = pressed.get() === 1;
+    const timing = { duration: down ? motion.pressIn : motion.pressRelease, easing: pressEase };
+    return {
+      opacity: withTiming(disabled ? 0.5 : reduced && down ? 0.7 : 1, timing),
+      transform: [{ scale: withTiming(!reduced && down ? motion.pressScale : 1, timing) }],
+    };
+  });
   return (
-    <Pressable
-      disabled={disabled}
-      onPressIn={(event) => {
-        setPressed(true);
-        onPressIn?.(event);
-      }}
-      onPressOut={(event) => {
-        setPressed(false);
-        onPressOut?.(event);
-      }}
-      pressRetentionOffset={12}
-      style={outerStyle}
-      {...rest}
-    >
-      {(state) => (
-        <Animated.View
-          style={[
-            typeof style === "function" ? style(state) : style,
-            {
-              opacity: disabled ? 0.5 : reduced && pressed ? 0.7 : 1,
-              transform: [{ scale: !reduced && pressed ? motion.pressScale : 1 }],
-              transitionDuration: pressed ? motion.pressIn : motion.pressRelease,
-              transitionProperty: ["transform", "opacity"],
-              transitionTimingFunction: pressEase,
-            },
-          ]}
+    <GestureHandlerRootView style={[styles.pressRoot, outerStyle]}>
+      <GestureDetector gesture={gesture}>
+        <Pressable
+          disabled={disabled}
+          hitSlop={hitSlop}
+          pressRetentionOffset={12}
+          style={styles.pressArea}
+          testID={testID}
+          {...rest}
         >
-          {children}
-        </Animated.View>
-      )}
-    </Pressable>
+          <Animated.View style={[style, look]}>{children}</Animated.View>
+        </Pressable>
+      </GestureDetector>
+    </GestureHandlerRootView>
   );
 }
 
-export interface ButtonProps extends Omit<PressableProps, "children"> {
+export interface ButtonProps extends Omit<PressableScaleProps, "children"> {
   busy?: boolean;
   icon?: ReactNode;
   label: string;
@@ -310,5 +345,9 @@ export function Banner({ children, tone = "neutral" }: { children: ReactNode; to
 
 const styles = StyleSheet.create({
   fullWidth: { alignSelf: "stretch" },
+  // The root and the touch area stand where the Pressable stood: the root takes outerStyle, the
+  // touch area fills it, and the look inside lays out as before.
+  pressArea: { flexGrow: 1 },
+  pressRoot: {},
   tabular: { fontVariant: ["tabular-nums"] },
 });

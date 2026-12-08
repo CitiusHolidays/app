@@ -14,7 +14,7 @@ const mockEnqueue = jest.fn();
 const mockReplace = jest.fn();
 
 jest.mock('@/lib/storage/device-store', () => ({
-  openDeviceStore: async () => jest.requireActual('@/lib/storage/memory-store').createMemoryStore(),
+  openDeviceStore: async () => jest.requireActual('@citius/data').createMemoryStore(),
 }));
 const mockSyncItems: SyncItem[] = [];
 jest.mock('@/features/field-sync/field-sync-context', () => ({ useFieldSync: () => ({ enqueue: mockEnqueue, items: mockSyncItems }) }));

@@ -1,10 +1,10 @@
+import type { KeyValueStore } from '@citius/data';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { getFunctionName } from 'convex/server';
 import { useEffect } from 'react';
 import { Text } from 'react-native';
 
 import { AppStoreProvider } from '@/lib/app-store';
-import type { KeyValueStore } from '@/lib/storage/kv';
 
 import { createOutboxItem, type OutboxItem, outboxKey } from './outbox';
 import { OutboxProvider, useOutbox } from './outbox-context';
@@ -56,7 +56,7 @@ const createdRefs = () =>
   mockMutation.mock.calls.filter(([ref]) => getFunctionName(ref as Parameters<typeof getFunctionName>[0]).endsWith('createExpense')).map(([, args]) => (args as { clientRef: string }).clientRef);
 
 beforeEach(() => {
-  mockStore = jest.requireActual('@/lib/storage/memory-store').createMemoryStore();
+  mockStore = jest.requireActual('@citius/data').createMemoryStore();
   mockMutation.mockReset();
   mockAction.mockReset();
   mockMutation.mockImplementation(async (ref: Parameters<typeof getFunctionName>[0], args: { clientRef?: string }) =>

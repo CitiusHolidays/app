@@ -1,4 +1,5 @@
 import { staffApi } from '@citius/backend';
+import { useSerialRun } from '@citius/data';
 import { useConvex } from 'convex/react';
 import { createContext, type ReactNode, useCallback, useContext } from 'react';
 
@@ -6,7 +7,6 @@ import { canReachServer } from '@/features/gate/reach';
 import { useStaffSession } from '@/features/gate/session';
 import { useAppStore, useStoredCollection, useStoredValue } from '@/lib/app-store';
 import { logEvent } from '@/lib/safe-log';
-import { useSerialRun } from '@/lib/serial-runner';
 import { useBackgroundRun } from '@/lib/use-background-run';
 
 import {
