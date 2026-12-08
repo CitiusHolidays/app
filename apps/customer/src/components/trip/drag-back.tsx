@@ -86,6 +86,8 @@ export function DragBack({
   /** Where the finger came down: the drag's start, and the point that stays under the finger. */
   const startY = useSharedValue(0);
   const laidOut = useSharedValue(false);
+  /** The drag has the page: from here the pull is the page's, whichever way it goes. */
+  const taken = useSharedValue(false);
   const [waitsForLanding] = useState(revealOnLanding);
   const revealed = useSharedValue(waitsForLanding ? 0 : 1);
   const reveal = useSharedValue(WAITING);
@@ -117,6 +119,7 @@ export function DragBack({
     onActivate: () => {
       'worklet';
       cancelAnimation(drag);
+      taken.set(true);
       past.set(false);
       rounded.set(1);
       if (flying) hideFlight();
@@ -155,6 +158,7 @@ export function DragBack({
       const touch = event.changedTouches[0];
       // A second finger never moves the grab point (the page would jump to it).
       if (!touch || event.numberOfTouches > 1) return;
+      taken.set(false);
       startX.set(touch.absoluteX);
       startY.set(touch.absoluteY);
     },
@@ -162,6 +166,8 @@ export function DragBack({
       'worklet';
       const touch = event.changedTouches[0];
       if (!touch) return;
+      // Once it has the page, pushing back up past the start is the rubber band, not a scroll.
+      if (taken.get()) return;
       const dy = touch.absoluteY - startY.get();
       const dx = touch.absoluteX - startX.get();
       if (scrollY.get() > 2 || dy < -6 || Math.abs(dx) > Math.abs(dy) + 6) {

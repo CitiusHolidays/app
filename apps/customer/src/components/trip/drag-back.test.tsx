@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react-native';
+import { GestureStateManager } from 'react-native-gesture-handler';
 import { StyleSheet, View } from 'react-native';
 
 import { customerTheme, ThemeProvider } from '@citius/ui';
@@ -96,6 +97,21 @@ describe('the trip page that drags back into its card', () => {
     drag([[LET_GO + 5, 0]]);
     on('onDeactivate')({ velocityY: 0 });
     expect(onRelease).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the page when pushed back up past the start once it has it (the rubber band), and only then', async () => {
+    await page();
+    const move = (absoluteX: number, absoluteY: number) => on('onTouchesMove')({ changedTouches: [{ absoluteX, absoluteY }], handlerTag: 1 });
+    on('onTouchesDown')({ changedTouches: [{ absoluteX: 200, absoluteY: 300 }], numberOfTouches: 1 });
+    move(200, 280);
+    expect(GestureStateManager.fail).toHaveBeenCalledTimes(1);
+    jest.mocked(GestureStateManager.fail).mockClear();
+    on('onTouchesDown')({ changedTouches: [{ absoluteX: 200, absoluteY: 300 }], numberOfTouches: 1 });
+    move(200, 330);
+    on('onActivate')({});
+    move(200, 150);
+    move(320, 160);
+    expect(GestureStateManager.fail).not.toHaveBeenCalled();
   });
 
   it('springs back without a haptic when let go short of the line', async () => {
