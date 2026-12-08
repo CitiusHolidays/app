@@ -65,7 +65,7 @@ export function HeadcountSkeleton() {
         </View>
         <View style={{ gap: space.md }}>
           <Bar height={theme.type.answer.lineHeight} width="40%" />
-          <Bar height={24} radius={2} />
+          <Bar height={34} radius={2} />
         </View>
         <Surface style={{ gap: space.md }} variant="inset">
           <Bar height={theme.type.label.lineHeight} width="35%" />

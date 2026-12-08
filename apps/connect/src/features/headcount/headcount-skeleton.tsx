@@ -18,7 +18,7 @@ function Bar({ height, round, width }: { height: number; round?: boolean; width:
   return <View style={{ backgroundColor: theme.color.tickOff, borderRadius: round ? height / 2 : 6, height, opacity: 0.6, width }} />;
 }
 
-/** The hero's label, count, tick strip and status line. */
+/** The hero's label, count, tick bar and bus line. */
 export function HeroSkeleton() {
   const theme = useAppTheme();
   return (
@@ -30,10 +30,10 @@ export function HeroSkeleton() {
         </View>
         <View style={{ gap: space.md }}>
           <Bar height={theme.type.answer.lineHeight} width="40%" />
-          {/* The tick strip's own height. */}
-          <Bar height={24} width="100%" />
+          {/* The tick bar's own height. */}
+          <Bar height={34} width="100%" />
         </View>
-        <Bar height={theme.type.secondary.lineHeight} width="35%" />
+        <Bar height={theme.type.meta.lineHeight} width="35%" />
       </View>
     </Surface>
   );

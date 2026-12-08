@@ -1,11 +1,26 @@
 import { useAppTheme } from '@citius/ui';
 import { NativeTabs } from 'expo-router/native-tabs';
 
-/** Tour manager tabs. Tabs never animate between each other. */
+import { useVariant } from '@/features/specimens/variants';
+import { NativeAccessoryContent } from '@/features/trips/native-accessory';
+import { NATIVE_ACCESSORY } from '@/features/trips/accessory-metrics';
+import { useAccessoryWords } from '@/features/trips/today-accessory';
+
+/**
+ * Tour manager tabs. Tabs never animate between each other. On iOS 26 the tab accessory (board
+ * pick 01: next departure and the count, one tap from Headcount) is the system's own, on every tab.
+ */
 export default function StaffTabs() {
   const theme = useAppTheme();
+  const accessory = useVariant('accessory');
+  const words = useAccessoryWords();
   return (
     <NativeTabs labelVisibilityMode="labeled" labelStyle={{ selected: { color: theme.color.primary } }} tintColor={theme.color.primary}>
+      {NATIVE_ACCESSORY && accessory === 'A' && words ? (
+        <NativeTabs.BottomAccessory>
+          <NativeAccessoryContent />
+        </NativeTabs.BottomAccessory>
+      ) : null}
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Label>Today</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon md="today" sf="sun.max" />

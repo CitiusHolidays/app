@@ -1,6 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
 
 import Today from '@/app/(app)/index';
+import { DEFAULTS, setChoices } from '@/features/specimens/variants';
 import { batches, commandCenter, jobCard, tourManagers, travellers } from '@/features/trip-pack/fixtures';
 import { buildTripPack } from '@/features/trip-pack/trip-pack';
 import { renderWithTheme } from '@/test/render';
@@ -54,6 +55,7 @@ jest.mock('@/features/headcount/use-headcount', () => ({
   }),
 }));
 jest.mock('@/lib/toast', () => ({ useToast: () => mockToast }));
+jest.mock('expo-sqlite/kv-store', () => ({ __esModule: true, default: { getItemSync: () => null, setItemSync: () => undefined } }));
 
 type Node = { children?: readonly (Node | string)[]; props: Record<string, unknown> };
 /** The scroll view's pull-to-refresh handler, as a pull would call it. */
@@ -149,7 +151,7 @@ describe('today screen', () => {
     mockTrips = { ...readyTrips(), canRefresh: false };
     await renderWithTheme(<Today />);
     await act(async () => pullToRefresh());
-    expect(mockToast).toHaveBeenCalledWith('Offline. Showing what is saved on this phone.', 'saved');
+    expect(mockToast).toHaveBeenCalledWith('Offline. Showing what is saved on this phone.', 'saved', expect.objectContaining({ graphic: expect.objectContaining({ stalled: true }) }));
     expect(mockRefreshTrips).not.toHaveBeenCalled();
   });
 
@@ -161,5 +163,86 @@ describe('today screen', () => {
     await fireEvent.press(screen.getByRole('button', { name: /^Other Client, .*Confirmed$/ }));
     expect(mockSelectTrip).toHaveBeenCalledWith('jc_other');
     expect(mockToast).toHaveBeenCalledWith('Showing Other Client');
+  });
+  it('shows what is next today and the count docked over the tab bar, one tap from Headcount', async () => {
+    await renderWithTheme(<Today />);
+    expect(screen.getByText('Up next')).toBeOnTheScreen();
+    expect(screen.getByLabelText('0 of 3 here')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: /^Start of day\. 0\/3 here/ }));
+    expect(mockPush).toHaveBeenCalledWith('/headcount');
+  });
+
+  it('draws the other takes: the departure widget and the bus checklist', async () => {
+    setChoices((previous) => ({ ...previous, variants: { ...previous.variants, accessory: 'B', todayCount: 'B', todayNext: 'B' } }));
+    try {
+      await renderWithTheme(<Today />);
+      expect(screen.getByLabelText(/^Next departure/)).toBeOnTheScreen();
+      expect(screen.getByLabelText('Bus 1: 0 of 2 here')).toBeOnTheScreen();
+      expect(screen.queryByRole('button', { name: /^Start of day\./ })).toBeNull();
+    } finally {
+      setChoices(() => DEFAULTS);
+    }
+  });
+
+  describe("today's programme", () => {
+    // 7 Dec 2026, 06:00: Day 2 of a trip from 6 to 10 Dec.
+    const onTour = (itineraryText: string, note?: string) => {
+      const pack = {
+        ...mockPack,
+        contacts: note ? [{ name: 'TM', note, role: 'Tour manager · Bus 1' }] : [],
+        schedule: { itineraryText, proposalCode: 'P' },
+        travelEndDate: '2026-12-10',
+        travelStartDate: '2026-12-06',
+      };
+      mockTrips = { ...readyTrips(), pack, packStatus: { kind: 'ready', pack }, selected: { ...jobCard, travelEndDate: '2026-12-10', travelStartDate: '2026-12-06' } };
+    };
+    beforeEach(() => {
+      jest.spyOn(Date, 'now').mockReturnValue(new Date(2026, 11, 7, 6, 0).getTime());
+    });
+    afterEach(() => {
+      jest.restoreAllMocks();
+      setChoices(() => DEFAULTS);
+    });
+
+    it('counts down to the next time in a dated line, in the departure widget', async () => {
+      onTour('Day 1 (2026-12-06): Arrive.\nDay 2 (2026-12-07): 07:30 coaches leave for Amber Fort … 16:00 bazaar walk.');
+      setChoices((previous) => ({ ...previous, variants: { ...previous.variants, todayNext: 'B' } }));
+      await renderWithTheme(<Today />);
+      // The line under the hero does not repeat its time.
+      expect(screen.getByLabelText(/^Next departure, 07:30, in 1 h 30, Coaches leave for Amber Fort … 16:00 bazaar walk$/)).toBeOnTheScreen();
+      expect(screen.queryByText('Day 2')).toBeNull();
+    });
+
+    it('does not repeat the hero time in the up-next card', async () => {
+      onTour('Day 2 (2026-12-07): 09:00 team-building at the resort, 15:30 Hawa Mahal visit, 20:00 awards night.');
+      setChoices((previous) => ({ ...previous, variants: { ...previous.variants, todayNext: 'A' } }));
+      await renderWithTheme(<Today />);
+      expect(screen.getByText('Team-building at the resort, 15:30 Hawa Mahal visit, 20:00 awards night')).toBeOnTheScreen();
+      expect(screen.queryByText(/^09:00 team-building/)).toBeNull();
+    });
+
+    it('leads with the reporting note when today has no programme line', async () => {
+      onTour('Arrive and rest.', 'Lobby at 09:15 daily');
+      await renderWithTheme(<Today />);
+      expect(screen.getByText('Lobby at 09:15 daily')).toBeOnTheScreen();
+      expect(screen.queryByText(/No programme line/)).toBeNull();
+    });
+
+    it('says calmly that nothing is timed when there is no line and no note', async () => {
+      onTour('Arrive and rest.');
+      await renderWithTheme(<Today />);
+      expect(screen.getByText('No timed stops today')).toBeOnTheScreen();
+    });
+  });
+
+  it('shows the all-clear state when everyone is marked', async () => {
+    setChoices((previous) => ({ ...previous, fakes: { ...previous.fakes, headcount: 'allClear' } }));
+    try {
+      await renderWithTheme(<Today />);
+      expect(screen.getByLabelText('All 3 here')).toBeOnTheScreen();
+      expect(screen.getByText('Everyone is marked here at Start of day.')).toBeOnTheScreen();
+    } finally {
+      setChoices(() => DEFAULTS);
+    }
   });
 });
