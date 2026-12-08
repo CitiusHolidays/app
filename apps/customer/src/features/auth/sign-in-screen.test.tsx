@@ -46,6 +46,7 @@ jest.mock('@/i18n/i18n', () => {
 });
 
 const { requestEmailLink } = jest.requireMock<{ requestEmailLink: jest.Mock }>('@/features/auth/methods');
+const { haptic } = jest.requireMock<{ haptic: jest.Mock }>('@citius/ui/src/haptics');
 
 describe('sign-in screen', () => {
   beforeEach(() => {
@@ -69,6 +70,15 @@ describe('sign-in screen', () => {
     expect(requestEmailLink).toHaveBeenLastCalledWith('asha@example.com', null);
     expect(screen.getByText('Could not reach Citius Holidays. Check your connection and try again.')).toBeOnTheScreen();
     expect(screen.getByText('Check your email')).toBeOnTheScreen();
+  });
+
+  it('refuses a mistyped address with the error haptic and says why, without sending it', async () => {
+    haptic.mockClear();
+    await renderWithTheme(<SignIn />);
+    await sendTo('asha@example');
+    expect(haptic).toHaveBeenCalledWith('error');
+    expect(requestEmailLink).not.toHaveBeenCalled();
+    expect(screen.getByText("That doesn't look like an email address.")).toBeOnTheScreen();
   });
 
   it('counts down to "Send it again" each second without re-rendering the rest of the screen', async () => {

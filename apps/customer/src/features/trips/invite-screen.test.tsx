@@ -37,6 +37,7 @@ jest.mock('@/components/invite-added', () => {
   return { AddedMoment: ({ tripId }: { tripId: string | null }) => <Text>{`all set ${tripId}`}</Text> };
 });
 jest.mock('@/components/destination-cover', () => ({ DestinationCover: () => null }));
+jest.mock('@/lib/env', () => ({ WEBSITE_URL: 'https://www.citiusholidays.com' }));
 jest.mock('@/components/round-button', () => ({ RoundBackButton: () => null }));
 jest.mock('@/components/skeletons', () => ({ InviteSkeleton: () => null }));
 jest.mock('@citius/ui', () => {
@@ -49,7 +50,8 @@ jest.mock('@/i18n/i18n', () => {
   const { en } = jest.requireActual('@/i18n/locales/en');
   const t = (key: string, vars: Record<string, string> = {}) =>
     (en[key] as string).replace(/\{(\w+)\}/g, (_match: string, name: string) => vars[name] ?? '');
-  return { useI18n: () => ({ dayRange: () => '1 Dec – 5 Dec 2026', t }) };
+  const tn = (key: string, count: number) => `${count} ${key === 'journeys.nights' ? 'nights' : key}`;
+  return { useI18n: () => ({ dayRange: () => '1 Dec – 5 Dec 2026', t, tn }) };
 });
 
 const valid: InvitePreview = {
@@ -81,6 +83,21 @@ describe('invite screen', () => {
 
     await act(async () => answer({ tripId: 'trip-1' }));
     expect(screen.getByText('all set trip-1')).toBeOnTheScreen();
+  });
+
+  it('shows the trip as a pass before consent: destination, dates and the group code', async () => {
+    mockAnswers.preview = { ...valid, trip: { ...(valid.status === 'valid' ? valid.trip! : null!), groupCode: 'BALI-07' } } as InvitePreview;
+    await renderWithTheme(<Invite />);
+    expect(screen.getByText('Citius pass')).toBeOnTheScreen();
+    expect(screen.getByText('Bali')).toBeOnTheScreen();
+    expect(screen.getByText('1 Dec – 5 Dec 2026 · 4 nights')).toBeOnTheScreen();
+    expect(screen.getByText('Group BALI-07')).toBeOnTheScreen();
+  });
+
+  it('leaves the group chip out while the server does not send a code', async () => {
+    await renderWithTheme(<Invite />);
+    expect(screen.getByText('Bali')).toBeOnTheScreen();
+    expect(screen.queryByText(/^Group /)).toBeNull();
   });
 
   it('opens the trip at once when the invite was already accepted on this account', async () => {

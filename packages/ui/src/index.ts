@@ -9,6 +9,7 @@ export * from "./layout";
 export * from "./motion-views";
 export * from "./primitives";
 export * from "./rows";
+export * from "./shake";
 export * from "./show-after";
 export * from "./skeleton";
 export * from "./stack-motion";

@@ -1,12 +1,13 @@
-import { haptic, Icon, motion, PageTitle, RoundButton, SEAL_IN, space, Spacer, TAB_BAR_CLEARANCE, useAppTheme } from '@citius/ui';
+import { haptic, Icon, motion, PageTitle, RoundButton, space, Spacer, TAB_BAR_CLEARANCE, useAppTheme, usePop } from '@citius/ui';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
-import { type ComponentRef, type ReactNode, type Ref } from 'react';
+import { type ComponentProps, type ComponentRef, type ReactNode, type Ref, useState } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Linking, Platform, RefreshControl, type ScrollViewProps, StyleSheet, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import Animated, { LayoutAnimationConfig, type SharedValue, useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { clearOf } from '@/lib/clear';
 import { logEvent } from '@/lib/safe-log';
 
 /**
@@ -29,11 +30,6 @@ const SCREEN_GAP = space.lg + 4;
  * first block (8pt on iOS, 12 on Android), so at rest the backdrop covers only empty ground.
  */
 const BACKDROP_FADE = space.sm;
-
-/** The ground with no alpha, for the gradient's clear end (a plain `transparent` greys the fade on Android). */
-function clearOf(colour: string) {
-  return /^#[0-9a-f]{6}$/i.test(colour) ? `${colour}00` : 'transparent';
-}
 
 /**
  * The ground behind the status bar on the tab screens, which run edge to edge: content scrolling
@@ -263,79 +259,42 @@ export function CallButton({ name, phone }: { name: string; phone: string }) {
   );
 }
 
-/** The longest the everyone-here sweep across the tick strip may take, first tick to last. */
-const TICK_SWEEP_MS = 240;
-
-/**
- * One tick per traveller: filled Citius blue when marked here, stone when not. Reads as one
- * figure to VoiceOver ("9 of 14 marked here").
- */
-export function TickStrip({ marked, total }: { marked: number; total: number }) {
+/** The seal's mark: a green check on its soft disc. */
+function SealMark({ style }: { style?: ComponentProps<typeof Animated.View>['style'] }) {
   const theme = useAppTheme();
-  const reduced = useReducedMotion();
-  const shown = Math.min(total, 60);
-  const filled = total > shown ? Math.round((marked / total) * shown) : marked;
-  // Everyone here: the strip turns green in one quick sweep, the one moment of colour change on the
-  // count. The whole sweep stays within TICK_SWEEP_MS however many ticks there are; reduced motion
-  // turns them all at once.
-  const complete = total > 0 && marked >= total;
-  const step = complete && !reduced && shown > 1 ? TICK_SWEEP_MS / (shown - 1) : 0;
   return (
-    <View
-      accessibilityLabel={`${marked} of ${total} marked here`}
-      accessible
-      style={{ flexDirection: 'row', gap: shown > 30 ? 2 : 5, height: 24 }}
-    >
-      {Array.from({ length: shown }, (_, index) => (
-        // A Reanimated view runs the colour change as a CSS transition on the UI thread.
-        <Animated.View
-          key={index}
-          style={{
-            backgroundColor: index < filled ? (complete ? theme.color.success : theme.color.accent) : theme.color.tickOff,
-            borderRadius: 2,
-            flex: 1,
-            transitionDelay: Math.round(index * step),
-            transitionDuration: motion.stateChange,
-            transitionProperty: 'backgroundColor',
-          }}
-        />
-      ))}
-    </View>
+    <Animated.View importantForAccessibility="no-hide-descendants" style={[styles.seal, { backgroundColor: theme.color.successSoft }, style]} testID="everyone-seal">
+      <Icon color={theme.color.success} ios="checkmark" md="check" size={16} />
+    </Animated.View>
   );
 }
 
 /**
- * The everyone-here seal beside "All": a green check that pops in when the last traveller is marked
- * (320 ms with a small overshoot, the delight moment of a stop). Opening a screen where everyone is
- * already marked shows it still, so it only ever celebrates the tap that completed the count.
+ * The seal arriving with the tap that completed the count (CH1, I8): it pops from 0.85 with a
+ * slight overshoot over 500 ms (`usePop`, `easePop`), from the frame it mounts. Reduced motion: a
+ * 150 ms fade, no scale.
+ */
+function PoppingSeal() {
+  const reduced = useReducedMotion();
+  const pop = usePop(0, reduced ? motion.quick : motion.emphasis);
+  return <SealMark style={pop} />;
+}
+
+/**
+ * The everyone-here seal beside "All", the lead of the stop's one moment. Opening a screen where
+ * everyone is already marked shows it still, so it only ever celebrates the tap that completed the
+ * count; unmarking someone and marking them again celebrates again.
  */
 export function EveryoneSeal({ shown }: { shown: boolean }) {
-  const theme = useAppTheme();
-  return (
-    <LayoutAnimationConfig skipEntering>
-      {shown ? (
-        <Animated.View
-          entering={SEAL_IN}
-          importantForAccessibility="no-hide-descendants"
-          style={{
-            alignItems: 'center',
-            alignSelf: 'center',
-            backgroundColor: theme.color.successSoft,
-            borderRadius: 16,
-            height: 32,
-            justifyContent: 'center',
-            width: 32,
-          }}
-        >
-          <Icon color={theme.color.success} ios="checkmark" md="check" size={16} />
-        </Animated.View>
-      ) : null}
-    </LayoutAnimationConfig>
-  );
+  const [still, setStill] = useState(shown);
+  if (still && !shown) setStill(false);
+  if (!shown) return null;
+  return still ? <SealMark /> : <PoppingSeal />;
 }
 
 const styles = StyleSheet.create({
   backdrop: { left: 0, position: 'absolute', right: 0, top: 0 },
   clip: { flex: 1, overflow: 'hidden' },
   fill: { flex: 1 },
+  seal: { alignItems: 'center', alignSelf: 'center', borderRadius: 16, height: 32, justifyContent: 'center', width: 32 },
 });

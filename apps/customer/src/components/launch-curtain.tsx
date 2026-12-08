@@ -10,7 +10,6 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withRepeat,
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
@@ -56,22 +55,57 @@ const TEXTURE_IN_MS = 420;
  * curtain never holds it back for longer than this.
  */
 export const CURTAIN_OUT_MS = 150;
-/** The planes' hover while the app loads: a slow breath, a few points each way. */
-const HOVER_MS = 1600;
+/** If the texture never reports loaded, the native splash still goes after this long. */
+const NATIVE_SPLASH_LIMIT_MS = 1500;
+/**
+ * The planes' hover while the app loads: one slow breath up a few points and back, then still (A7:
+ * no endless loop). It lasts as long as the native splash may, so a long wait ends at rest.
+ */
+const HOVER_MS = NATIVE_SPLASH_LIMIT_MS;
 const HOVER_PT = 4;
 /** On the way out the planes lift a little along their noses (up and to the right) as they fade. */
 const LIFT_PT = 24;
-/** If the texture never reports loaded, the native splash still goes after this long. */
-const NATIVE_SPLASH_LIMIT_MS = 1500;
+/**
+ * The longest the launch waits for the first screen's lead photo to be drawn (the sign-in's
+ * destination, decoded from the app's own files) before it goes anyway: the photo is there as the
+ * splash leaves, so the hand-off shows no empty frame (F14, CH11).
+ */
+export const FIRST_PAINT_LIMIT_MS = 500;
 
 // The native splash leaves with a short fade (its default is a 400 ms fade on Android, a cut on iOS).
 SplashScreen.setOptions({ duration: CURTAIN_OUT_MS, fade: true });
 
-const LaunchContext = createContext<() => void>(() => undefined);
+interface Launch {
+  /**
+   * The first real screen (or an error screen) is ready to be shown. `'paint'`: its lead photo is
+   * still being drawn, so the launch waits for `painted` (at most FIRST_PAINT_LIMIT_MS).
+   */
+  done: (wait?: 'paint') => void;
+  /** The first screen's lead photo is on screen. */
+  painted: () => void;
+}
+
+const noop = () => undefined;
+const LaunchContext = createContext<Launch>({ done: noop, painted: noop });
+/** The launch screen has started to leave (always, outside a launch): first-screen entrances start here. */
+const ShownContext = createContext(true);
 
 /** Call once the first real screen (or an error screen) is ready to be shown. */
 export function useLaunchDone() {
-  return use(LaunchContext);
+  return use(LaunchContext).done;
+}
+
+/** Call when the first screen's lead photo is drawn (a no-op once the app is showing). */
+export function useLaunchPainted() {
+  return use(LaunchContext).painted;
+}
+
+/**
+ * Whether the launch screen has started to leave. A first screen mounted under it holds its
+ * entrance until then, so the traveller sees the entrance rather than its last frames.
+ */
+export function useLaunchShown() {
+  return use(ShownContext);
 }
 
 /**
@@ -80,14 +114,18 @@ export function useLaunchDone() {
  * on saved trips, or sign-in), there is no curtain: the native splash fades straight onto it.
  * Otherwise the curtain takes over from the native splash (a flat blue with the planes, all that
  * Android 12+ allows) with the planes in exactly the same place, fades the website's doodle
- * texture in, and the planes hover. Once the first screen is ready the planes lift away and the
- * blue fades, all within CURTAIN_OUT_MS.
+ * texture in, and the planes take a breath. Once the first screen is ready the planes lift away
+ * and the blue fades, all within CURTAIN_OUT_MS. A first screen led by a photo (sign-in) is ready
+ * only once the photo is drawn, so the splash always leaves onto the photo, never onto its
+ * placeholder colour.
  */
 export function LaunchCurtain({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [phase, setPhase] = useState<Phase>('splash');
   /** The native splash has been asked to go (it goes once). */
   const handedOff = useRef(false);
+  /** The first screen asked to be drawn before it shows, and whether its photo has been. */
+  const paint = useRef({ drawn: false, shown: false, timer: null as ReturnType<typeof setTimeout> | null, waiting: false });
   const handOff = useMemo(
     () => (next: Phase) => {
       if (handedOff.current) return;
@@ -97,18 +135,37 @@ export function LaunchCurtain({ children }: { children: ReactNode }) {
     },
     []
   );
-  // Ready while the native splash is still up: no curtain, the splash fades onto the first screen.
-  const markReady = useMemo(
-    () => () => {
+  const launch = useMemo<Launch>(() => {
+    // Ready while the native splash is still up: no curtain, the splash fades onto the first screen.
+    const show = () => {
+      if (paint.current.timer) clearTimeout(paint.current.timer);
+      paint.current.shown = true;
       setReady(true);
       handOff('gone');
-    },
-    [handOff]
-  );
+    };
+    return {
+      done: (wait) => {
+        if (paint.current.shown) return;
+        if (wait !== 'paint' || paint.current.drawn) return show();
+        paint.current.waiting = true;
+        if (!paint.current.timer) paint.current.timer = setTimeout(show, FIRST_PAINT_LIMIT_MS);
+      },
+      painted: () => {
+        paint.current.drawn = true;
+        if (paint.current.waiting && !paint.current.shown) show();
+      },
+    };
+  }, [handOff]);
+  useEffect(() => {
+    const current = paint.current;
+    return () => {
+      if (current.timer) clearTimeout(current.timer);
+    };
+  }, []);
   const leave = useMemo(() => () => setPhase('gone'), []);
   return (
-    <LaunchContext value={markReady}>
-      {children}
+    <LaunchContext value={launch}>
+      <ShownContext value={ready}>{children}</ShownContext>
       {phase === 'gone' ? null : <Curtain handOff={handOff} onGone={leave} phase={phase} ready={ready} />}
     </LaunchContext>
   );
@@ -231,17 +288,14 @@ function Curtain({
     textureOpacity.set(reduced ? 1 : withTiming(1, { duration: TEXTURE_IN_MS }));
   };
 
-  // While the app is still loading, the planes hover: the wait reads as the app at work.
+  // While the app is still loading, the planes take one breath: the wait reads as the app at work,
+  // and a long wait does not loop (A7). Reduced motion: still.
   useEffect(() => {
     if (reduced || phase !== 'curtain' || ready) return;
     hover.set(
-      withRepeat(
-        withSequence(
-          withTiming(1, { duration: HOVER_MS / 2, easing: Easing.inOut(Easing.sin) }),
-          withTiming(-1, { duration: HOVER_MS, easing: Easing.inOut(Easing.sin) }),
-          withTiming(0, { duration: HOVER_MS / 2, easing: Easing.inOut(Easing.sin) })
-        ),
-        -1
+      withSequence(
+        withTiming(1, { duration: HOVER_MS / 2, easing: Easing.inOut(Easing.sin) }),
+        withTiming(0, { duration: HOVER_MS / 2, easing: Easing.inOut(Easing.sin) })
       )
     );
   }, [hover, phase, ready, reduced]);

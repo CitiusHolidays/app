@@ -18,8 +18,9 @@ const PAGES: { label: string; value: Page }[] = [
 
 /** The fake data to draw the screens with, stored on the phone (`dev:specimen`); every screen reads it at once. */
 function SeedPicker() {
-  const { seed, stored } = useSpecimenSetting();
+  const { seed, stagger, stored } = useSpecimenSetting();
   const current = resolveSeed(stored, true);
+  const staggerOn = stored?.stagger === true;
   return (
     <View style={{ gap: space.lg }}>
       <Surface style={{ gap: space.sm }}>
@@ -31,6 +32,17 @@ function SeedPicker() {
         </ChipRow>
         <Text tone="muted" variant="secondary">
           {SEEDS[current]}
+        </Text>
+      </Surface>
+      {/* CH7 (board 34): the owner compares Journeys' first load with and without the stagger. */}
+      <Surface style={{ gap: space.sm }}>
+        <SectionTitle>Journeys first load</SectionTitle>
+        <ChipRow label="Journeys first load">
+          <Chip label="Static" onPress={() => stagger(false)} selected={!staggerOn} />
+          <Chip label="Stagger" onPress={() => stagger(true)} selected={staggerOn} />
+        </ChipRow>
+        <Text tone="muted" variant="secondary">
+          Stagger: the first three cards rise in, 0, 40 and 70 ms apart, the first time Journeys shows trips. Restart the app to see it again.
         </Text>
       </Surface>
       <View style={{ gap: space.sm }}>

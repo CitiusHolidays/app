@@ -17,6 +17,7 @@ import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DESTINATION_TYPE } from '@/components/destination-type';
+import { TRIP_PASS_WINDOW } from '@/components/journeys/sizes';
 
 /**
  * The customer app's loading states, each drawn as the screen it stands in for from the shared
@@ -159,34 +160,35 @@ export function TripSheetSkeleton({ label, ongoing }: { label: string; ongoing: 
   );
 }
 
-/** The day-by-day plan: its title block, then numbered stops on a line, as the plan draws them. */
+/**
+ * The day-by-day plan: the day bar's line, the title block, then a day's heading over its stop
+ * cards, as the plan draws them.
+ */
 export function PlanSkeleton({ label }: { label: string }) {
   const theme = useAppTheme();
-  const stops = 4;
   return (
     <Pulse>
       <View accessibilityLabel={label} accessible style={{ gap: space.lg + 4 }}>
+        <Line variant="bodyStrong" width="45%" />
         <View style={{ gap: space.xs + 2 }}>
           <Line variant="mono" width="35%" />
           <Line variant="display" width="70%" />
           <Line variant="secondary" width="50%" />
         </View>
-        <View>
-          {Array.from({ length: stops }, (_, index) => {
-            const last = index === stops - 1;
-            return (
-              <View key={index} style={{ flexDirection: 'row', gap: space.md }}>
-                <View style={{ alignItems: 'center', width: 28 }}>
-                  <View style={{ borderColor: theme.color.tickOff, borderRadius: 14, borderWidth: 2, height: 28, marginTop: 2, width: 28 }} />
-                  {last ? null : <View style={{ backgroundColor: theme.color.border, flex: 1, marginVertical: 4, width: StyleSheet.hairlineWidth * 2 }} />}
-                </View>
-                <View style={{ flex: 1, gap: space.xs, paddingBottom: last ? 0 : space.xl }}>
-                  <Line variant="bodyStrong" width="40%" />
-                  <Paragraph />
-                </View>
-              </View>
-            );
-          })}
+        <View style={{ gap: space.sm }}>
+          <View style={{ paddingBottom: space.xs }}>
+            <Line variant="section" width="55%" />
+          </View>
+          {[0, 1, 2].map((index) => (
+            <View
+              key={index}
+              style={{ backgroundColor: theme.color.card, borderColor: theme.color.border, borderRadius: theme.radius.surface, borderWidth: 1, gap: space.xs, padding: space.lg }}
+            >
+              <Line variant="bodyStrong" width="20%" />
+              <Line variant="rowTitle" width="60%" />
+              <Paragraph />
+            </View>
+          ))}
         </View>
       </View>
     </Pulse>
@@ -203,20 +205,19 @@ export function InviteSkeleton({ label }: { label: string }) {
           <Line variant="mono" width={90} />
           <Line variant="display" width="60%" />
         </View>
-        <View
-          style={{
-            backgroundColor: theme.color.dark,
-            borderRadius: theme.radius.hero,
-            gap: space.sm,
-            height: 300,
-            justifyContent: 'flex-end',
-            padding: space.xl,
-          }}
-        >
-          <Line dark style={DESTINATION_TYPE.invite} variant="display" width="45%" />
-          <Line dark width="60%" />
+        {/* The trip pass: its paper, the photo window with the destination, the chips and the rule. */}
+        <View style={[styles.pass, { borderColor: theme.color.border, borderRadius: theme.radius.hero }]}>
+          <View style={[styles.passSlot, { borderColor: theme.color.border }]} />
+          <View style={[styles.passWindow, { backgroundColor: theme.color.dark, borderRadius: theme.radius.inset }]}>
+            <Line dark style={DESTINATION_TYPE.invite} variant="display" width="45%" />
+          </View>
+          <Line variant="mono" width={90} />
+          <View style={styles.passChips}>
+            <Pill paddingVertical={5} width={170} />
+            <Pill paddingVertical={5} width={90} />
+          </View>
+          <Paragraph last="85%" />
         </View>
-        <Paragraph last="85%" />
       </View>
     </Pulse>
   );
@@ -234,3 +235,10 @@ export function DeletionStepSkeleton({ label }: { label: string }) {
     </Pulse>
   );
 }
+
+const styles = StyleSheet.create({
+  pass: { borderWidth: StyleSheet.hairlineWidth, gap: space.lg, padding: space.xl },
+  passSlot: { alignSelf: 'center', borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, height: 14, marginTop: -space.sm, width: 64 },
+  passChips: { flexDirection: 'row', gap: space.sm },
+  passWindow: { height: TRIP_PASS_WINDOW, justifyContent: 'flex-end', padding: space.lg },
+});

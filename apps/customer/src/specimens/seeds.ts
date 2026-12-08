@@ -17,6 +17,8 @@ export type Seed = keyof typeof SEEDS;
 /** What `/dev/specimen` stores on the phone (older builds also stored variant picks; they are ignored). */
 export interface SpecimenSetting {
   seed?: string;
+  /** CH7, for the owner's pick on a device: Journeys' first cards rise in one after another. */
+  stagger?: boolean;
 }
 
 /** The seed to draw: always real data in a normal build, and only a seed that still exists. */

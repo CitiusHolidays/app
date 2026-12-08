@@ -77,7 +77,7 @@ jest.mock('@/features/trips/use-trips', () => {
   };
 });
 jest.mock('@/features/trips/prefetch-cover', () => ({ prefetchCover: jest.fn() }));
-jest.mock('@/specimens/use-specimen', () => ({ useSeed: () => mockSeed }));
+jest.mock('@/specimens/use-specimen', () => ({ useSeed: () => mockSeed, useStaggerExperiment: () => false }));
 jest.mock('@citius/core/clock', () => ({ ...jest.requireActual('@citius/core/clock'), useToday: () => new Date(2026, 11, 9).getTime() }));
 
 async function dark(element: ReactElement) {

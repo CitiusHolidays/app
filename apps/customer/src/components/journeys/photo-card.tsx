@@ -11,6 +11,7 @@ import { datesAndNights } from '@/features/trips/labels';
 import { photoWidth } from '@/features/trips/cover';
 import { useI18n } from '@/i18n/i18n';
 
+import { FirstViewportRise } from './first-viewport';
 import { cardOpacity, flightMotion, hiddenTrip, primeStore, type Rect } from './flight';
 
 export interface CardOpen {
@@ -51,6 +52,7 @@ export function PhotoCard({
   now,
   onOpen,
   onPressIn,
+  ordinal,
   trip,
   width,
 }: {
@@ -58,6 +60,8 @@ export function PhotoCard({
   now: number;
   onOpen: (open: CardOpen) => void;
   onPressIn?: (trip: TripSummary) => void;
+  /** Its place among Journeys' cards (the lead cover is 0), for the first-load experiment (CH7). */
+  ordinal?: number;
   trip: TripSummary;
   width: number;
 }) {
@@ -67,50 +71,52 @@ export function PhotoCard({
   const { live, stage, text } = tripTimingText(i18n, trip, now);
   const chips = partyChips(i18n, trip);
   return (
-    <PressableScale
-      accessibilityLabel={[trip.destination, datesAndNights(i18n, trip), text, trip.groupName].join(', ')}
-      accessibilityRole="button"
-      onPress={open}
-      onPressIn={() => {
-        prime();
-        onPressIn?.(trip);
-      }}
-    >
-      <Animated.View style={hide}>
-        <View
-          collapsable={false}
-          ref={frame}
-          style={[styles.card, { backgroundColor: theme.color.photoBase, borderRadius: theme.radius.hero, height, width }]}
-        >
-          <DestinationCover photo={trip.cover} pixelWidth={pixelWidth} priority="low" />
-          <View style={[styles.body, { padding: space.lg + 4 }]}>
-            <View style={styles.top}>
-              <TimingPill live={live} text={text} />
-              <RoundChevron />
-            </View>
-            <View style={{ gap: space.xs + 2 }}>
-              <Text numberOfLines={2} tone="onDark" variant="title">
-                {trip.destination}
-              </Text>
-              <Text numberOfLines={1} style={{ color: theme.color.onPhotoMuted }} variant="mono">
-                {datesAndNights(i18n, trip)}
-              </Text>
-              <Text numberOfLines={1} style={{ color: theme.color.onPhotoMuted }} variant="secondary">
-                {trip.groupName}
-              </Text>
-              <TripProgress timing={stage.timing} />
-              {chips.length ? (
-                <View style={styles.chips}>
-                  {chips.map((chip) => (
-                    <GlassChip key={chip} label={chip} />
-                  ))}
-                </View>
-              ) : null}
+    <FirstViewportRise ordinal={ordinal ?? Number.POSITIVE_INFINITY}>
+      <PressableScale
+        accessibilityLabel={[trip.destination, datesAndNights(i18n, trip), text, trip.groupName].join(', ')}
+        accessibilityRole="button"
+        onPress={open}
+        onPressIn={() => {
+          prime();
+          onPressIn?.(trip);
+        }}
+      >
+        <Animated.View style={hide}>
+          <View
+            collapsable={false}
+            ref={frame}
+            style={[styles.card, { backgroundColor: theme.color.photoBase, borderRadius: theme.radius.hero, height, width }]}
+          >
+            <DestinationCover photo={trip.cover} pixelWidth={pixelWidth} priority="low" />
+            <View style={[styles.body, { padding: space.lg + 4 }]}>
+              <View style={styles.top}>
+                <TimingPill live={live} text={text} />
+                <RoundChevron />
+              </View>
+              <View style={{ gap: space.xs + 2 }}>
+                <Text numberOfLines={2} tone="onDark" variant="title">
+                  {trip.destination}
+                </Text>
+                <Text numberOfLines={1} style={{ color: theme.color.onPhotoMuted }} variant="mono">
+                  {datesAndNights(i18n, trip)}
+                </Text>
+                <Text numberOfLines={1} style={{ color: theme.color.onPhotoMuted }} variant="secondary">
+                  {trip.groupName}
+                </Text>
+                <TripProgress timing={stage.timing} />
+                {chips.length ? (
+                  <View style={styles.chips}>
+                    {chips.map((chip) => (
+                      <GlassChip key={chip} label={chip} />
+                    ))}
+                  </View>
+                ) : null}
+              </View>
             </View>
           </View>
-        </View>
-      </Animated.View>
-    </PressableScale>
+        </Animated.View>
+      </PressableScale>
+    </FirstViewportRise>
   );
 }
 

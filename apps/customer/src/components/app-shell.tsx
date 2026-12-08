@@ -39,7 +39,9 @@ export function AppShell() {
   useEffect(() => {
     if (gate.kind !== 'loading') {
       perfMark('customer', 'gate-resolved');
-      launchDone();
+      // Signed out, the first screen is sign-in, led by its photograph: the launch waits for it to
+      // be drawn, so the splash leaves onto the photo (F14).
+      launchDone(gate.kind === 'signedOut' ? 'paint' : undefined);
     }
   }, [gate.kind, launchDone]);
   if (shellView({ gate, shownBefore, signingOut }) === 'loading') {

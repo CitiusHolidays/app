@@ -52,6 +52,11 @@ export const motion = {
   emphasis: 500,
   /** The sheen across a completed bar: rare, decoration only. */
   sheen: 520,
+  /**
+   * Everyone here (CH1): the seal leads from the tap and the sheen follows this long after, so
+   * the whole moment ends at `sheenAt + sheen` (600 ms).
+   */
+  sheenAt: 80,
   /** A toast: in, out, how long it stays, and how long when it carries an action (Undo). */
   toastIn: 250,
   toastOut: 200,
@@ -114,15 +119,7 @@ export const motion = {
    * Values still at their Phase 3 settings, named here so no app hard-codes a number. Each names
    * the audit item and brief that retunes it; delete the entry when that lands.
    */
-  shipped: {
-    /** CH3 (M7): customer sign-in form, "check your email" and a failed link crossfading. */
-    signInStateIn: 220,
-    signInStateOut: 120,
-    /** I8 (M4): the everyone-here seal, zooming from 0.6 with a strong overshoot (`usePop` replaces it). */
-    sealIn: 320,
-    sealFrom: 0.6,
-    easeSeal: [0.34, 1.56, 0.64, 1] as const,
-  },
+  shipped: {},
 } as const;
 
 /**
