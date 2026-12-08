@@ -1,3 +1,4 @@
+export * from "./color-scheme";
 export * from "./controls";
 export * from "./entrances";
 export * from "./fonts";

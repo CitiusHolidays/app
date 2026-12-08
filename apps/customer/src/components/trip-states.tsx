@@ -1,4 +1,4 @@
-import { Button, MessageScreen, QuietState } from '@citius/ui';
+import { Button, MessageScreen, QuietState, useAppTheme } from '@citius/ui';
 import { Stack } from 'expo-router';
 
 import { useI18n } from '@/i18n/i18n';
@@ -7,9 +7,10 @@ import { closeScreen } from '@/lib/navigation';
 /** A trip the server says this traveller can't see (paused, or access changed). */
 export function TripUnavailable() {
   const { t } = useI18n();
+  const theme = useAppTheme();
   return (
     <>
-      <Stack.Screen options={{ statusBarStyle: 'dark' }} />
+      <Stack.Screen options={{ statusBarStyle: theme.scheme === 'dark' ? 'light' : 'dark' }} />
       <MessageScreen
         actions={<Button label={t('common.close')} onPress={closeScreen} variant="secondary" />}
         icon={{ ios: 'eye.slash', md: 'visibility_off' }}

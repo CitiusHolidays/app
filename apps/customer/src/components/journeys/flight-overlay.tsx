@@ -3,7 +3,6 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect } from 'react';
 import { Platform, StyleSheet, useWindowDimensions } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, withSpring, withTiming } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { CoverScrim, DestinationCover } from '@/components/destination-cover';
@@ -24,9 +23,10 @@ function arrive(tripId: string) {
   router.push({ params: { id: tripId }, pathname: '/trip/[id]' });
 }
 
-const { from, progress, shown, to } = flightMotion;
+const { from, homeward, progress, shown, to } = flightMotion;
 
 function land() {
+  homeward.set(false);
   hiddenTrip.set('');
   flightStore.set(null);
 }
@@ -48,11 +48,10 @@ function lerpRect(a: Rect, b: Rect, t: number): Rect {
  * when the card is pressed (`primeStore`), from the card's own file, so it is there from the
  * flight's first frame instead of a blank rounded block.
  */
-export function FlightOverlay({ hero }: { hero: 'A' | 'B' }) {
+export function FlightOverlay() {
   const theme = useAppTheme();
-  const insets = useSafeAreaInsets();
   const { height: screenHeight, width } = useWindowDimensions();
-  const target = heroHeight(hero, screenHeight, insets.top);
+  const target = heroHeight(screenHeight);
   const flight = useFlight();
   const prime = useFlightPrime();
 
@@ -66,6 +65,7 @@ export function FlightOverlay({ hero }: { hero: 'A' | 'B' }) {
       to.set({ height: target, width, x: 0, y: 0 });
       progress.set(0);
       shown.set(1);
+      homeward.set(false);
       hiddenTrip.set(current.tripId);
       progress.set(withTiming(1, { duration: GROW_MS, easing: EASE_SHEET }));
       if (PUSH_AT_MS === 0) {
@@ -82,12 +82,14 @@ export function FlightOverlay({ hero }: { hero: 'A' | 'B' }) {
       to.set(rect);
       progress.set(1);
       shown.set(1);
+      homeward.set(true);
       hiddenTrip.set(current.tripId);
       progress.set(
         withSpring(0, { ...motion.spring.release, overshootClamping: true, velocity: -Math.abs(velocityY) / distance }, (finished) => {
           if (finished) {
             // The card shows again in the frame the photo goes, not a JS round trip later.
             shown.set(0);
+            homeward.set(false);
             hiddenTrip.set('');
             scheduleOnRN(land);
           }
@@ -147,7 +149,7 @@ export function FlightOverlay({ hero }: { hero: 'A' | 'B' }) {
         <CoverScrim kind="bottom" />
       </Animated.View>
       <Animated.View style={[StyleSheet.absoluteFill, heroScrim]}>
-        <CoverScrim kind={hero === 'A' ? 'top' : 'full'} />
+        <CoverScrim kind="top" />
       </Animated.View>
     </Animated.View>
   );

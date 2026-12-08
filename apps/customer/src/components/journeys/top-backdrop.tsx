@@ -7,10 +7,9 @@ import Animated, { Extrapolation, interpolate, type SharedValue, useAnimatedScro
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { setPhotoUnderStatusBar } from './status-bar';
+import { VEIL_FADE, type VeilStops } from '@/components/status-veil';
 
-/** How far below the status bar the backdrop fades out, so cards slide under a soft edge, not a line. */
-const FADE = 16;
+import { setPhotoUnderStatusBar } from './status-bar';
 
 /** The ground colour with no alpha, for the gradient's clear end (a plain `transparent` greys the fade on Android). */
 function clearOf(colour: string) {
@@ -50,20 +49,30 @@ export function useJourneysScroll(photoEdge: number | null) {
   return { onScroll, scrollY };
 }
 
+/** A plain scroll's position, on the UI thread, for a status-bar backdrop. */
+export function useScrollY() {
+  const scrollY = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((event) => {
+    scrollY.set(event.contentOffset.y);
+  });
+  return { onScroll, scrollY };
+}
+
 /**
- * The status bar's backdrop on Journeys, the way the trip's collapsed bar does it: the ground,
- * solid under the clock and icons and fading out just below them, faded in (scroll-linked, on the
- * UI thread) as the content reaches the status bar, between `from` and `to` of the list's scroll.
- * It is the ground of the scheme, so the status icons that suit the ground (dark on paper, light
- * in dark mode) read on it; over the cover's photo it stays clear and the icons are light. The
- * trip page passes the photo's own base (`colour`), a night band that keeps the icons light.
+ * The status bar's backdrop, the way the trip's collapsed bar does it: the ground, solid under the
+ * clock and icons and fading out just below them, its opacity following the scroll (`stops`, on
+ * the UI thread; see `status-veil.ts`) so it is in as the content reaches the status bar. It is the
+ * ground of the scheme, so the status icons that suit the ground (dark on paper, light in dark
+ * mode) read on it; over a photo it stays clear and the icons are light. Over a photo that scrolls
+ * up, the photo's own base (`colour`) makes a night band that keeps the icons light.
  */
-export function StatusBarBackdrop({ colour, from, scrollY, to }: { colour?: string; from: number; scrollY: SharedValue<number>; to: number }) {
+export function StatusBarBackdrop({ colour, scrollY, stops }: { colour?: string; scrollY: SharedValue<number>; stops: VeilStops }) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const ground = colour ?? theme.color.ground;
-  const height = insets.top + FADE;
-  const shown = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.get(), [from, to], [0, 1], Extrapolation.CLAMP) }));
+  const height = insets.top + VEIL_FADE;
+  const { input, output } = stops;
+  const shown = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.get(), input, output, Extrapolation.CLAMP) }));
   return (
     <Animated.View importantForAccessibility="no-hide-descendants" pointerEvents="none" style={[styles.backdrop, { height }, shown]}>
       <LinearGradient

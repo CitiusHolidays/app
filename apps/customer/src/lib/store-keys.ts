@@ -26,6 +26,6 @@ export const BOOT_KEYS: readonly string[] = [
   LANGUAGE_KEY,
   PENDING_INVITE_KEY,
   RETURN_TO_KEY,
-  // A specimen build opens on the picked variants, not on the recommended ones for a frame.
+  // A specimen build opens on its fake data, not on the real data for a frame.
   ...(SPECIMEN ? [SPECIMEN_KEY] : []),
 ];

@@ -63,7 +63,6 @@ const REVEAL_LATE_MS = 250;
  */
 export function DragBack({
   children,
-  enabled,
   flying,
   heroHeight,
   onRelease,
@@ -71,7 +70,6 @@ export function DragBack({
   scrollY,
 }: {
   children: ReactNode;
-  enabled: boolean;
   /** The page grew out of a Journeys card whose photo can fly it home. */
   flying: boolean;
   heroHeight: number;
@@ -105,7 +103,7 @@ export function DragBack({
   }, [revealed, waitsForLanding]);
 
   const pan = usePanGesture({
-    enabled: enabled && !reduced,
+    enabled: !reduced,
     manualActivation: true,
     onActivate: () => {
       'worklet';
@@ -167,7 +165,7 @@ export function DragBack({
     <View style={styles.fill}>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: theme.color.photoBase }, dim]} />
       <GestureDetector gesture={pan}>
-        <Animated.View style={[styles.fill, enabled ? styles.clip : null, page]}>{children}</Animated.View>
+        <Animated.View style={[styles.fill, styles.clip, page]}>{children}</Animated.View>
       </GestureDetector>
     </View>
   );

@@ -1,6 +1,6 @@
 import type { TripDetail } from '@citius/backend/customer';
 import { useClock } from '@citius/core/clock';
-import { Avatar, citius, space, StatusPill, Surface, Text, useAppTheme } from '@citius/ui';
+import { Avatar, space, StatusPill, Surface, Text, useAppTheme } from '@citius/ui';
 import { StyleSheet, View } from 'react-native';
 
 import { CallButton } from '@/components/kit';
@@ -123,7 +123,7 @@ export function AnnouncementItem({ announcement, last }: { announcement: TripDet
         paddingVertical: space.md,
       }}
     >
-      <View style={{ backgroundColor: citius.orange, borderRadius: 2, marginTop: 6, width: 3 }} />
+      <View style={{ backgroundColor: theme.color.live, borderRadius: 2, marginTop: 6, width: 3 }} />
       <View style={{ flex: 1, gap: space.xs }}>
         <Text>{announcement.body}</Text>
         <Text tone="muted" variant="label">

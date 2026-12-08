@@ -4,7 +4,7 @@ import { useToday } from '@citius/core/clock';
 import { Icon, Pop, space, Surface, Text, useAppTheme } from '@citius/ui';
 import { ObserveInteractiveMarker } from 'expo-observe';
 import { router } from 'expo-router';
-import { type ReactNode, useEffect, useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
@@ -12,10 +12,7 @@ import { JourneysCover } from '@/components/journeys/cover';
 import { flightStore } from '@/components/journeys/flight';
 import { FlightOverlay } from '@/components/journeys/flight-overlay';
 import { InvitePass } from '@/components/journeys/invite-pass';
-import type { JourneysLayoutProps } from '@/components/journeys/layout-props';
 import type { CardOpen } from '@/components/journeys/photo-card';
-import { JourneysRails } from '@/components/journeys/rails-layout';
-import { JourneysStack } from '@/components/journeys/stack';
 import { Freshness } from '@/components/freshness';
 import { NotSaved } from '@/components/trip-states';
 import { featuredTrip, journeyRows } from '@/features/trips/model';
@@ -24,7 +21,6 @@ import { formatLongDate } from '@/i18n/format';
 import { useI18n } from '@/i18n/i18n';
 import { usePullRefresh } from '@/lib/use-pull-refresh';
 import { useJourneysData } from '@/specimens/use-seeded-data';
-import { useVariants } from '@/specimens/use-specimen';
 
 function openTrip(tripId: string) {
   router.push({ params: { id: tripId }, pathname: '/trip/[id]' });
@@ -57,24 +53,16 @@ function NoTrips() {
   );
 }
 
-const LAYOUTS: Record<'A' | 'B' | 'C', (props: JourneysLayoutProps) => ReactNode> = {
-  A: JourneysStack,
-  B: JourneysRails,
-  C: JourneysCover,
-};
-
 /**
- * Journeys: the trip happening now or next, then upcoming and past trips (past trips stay), and
- * the invite pass. Three layouts for the owner to pick from (specimens/variants.ts): A the stack,
- * B rails of peek cards, C the lead trip as a full-bleed cover. Every one is virtualised, so only
- * the cards on or near the screen are mounted and load their photos. A card opened grows into its
- * trip (variant "open" A) or the trip is pushed (B, and always under reduced motion).
+ * Journeys: the trip happening now or next as a full-bleed cover, then upcoming and past trips
+ * (past trips stay) as rails of peek cards, and the invite pass. Virtualised, so only the cards on
+ * or near the screen are mounted and load their photos. A card opened grows into its trip; under
+ * reduced motion the trip is pushed.
  */
 export default function Journeys() {
   const theme = useAppTheme();
   const i18n = useI18n();
   const reduced = useReducedMotion();
-  const variants = useVariants();
   const { offline, pendingInvite, trips } = useJourneysData();
   // Every trip's phase, timing and the date above the title follow the calendar day alone, so the
   // rows are rebuilt at midnight rather than every minute.
@@ -94,7 +82,7 @@ export default function Journeys() {
 
   const onPressIn = (trip: TripSummary) => prefetchCover(trip.cover, width);
   const onOpen = ({ pixelWidth, rect, trip }: CardOpen) => {
-    if (variants.open === 'A' && !reduced && rect && !flightStore.get()) {
+    if (!reduced && rect && !flightStore.get()) {
       flightStore.set({ card: rect, cardPixelWidth: pixelWidth, phase: 'out', photo: trip.cover, tripId: trip.tripId });
       return;
     }
@@ -109,16 +97,15 @@ export default function Journeys() {
   const status = (
     <>
       {trips.status === 'unavailable' ? <NotSaved /> : <Freshness offline={offline} savedAt={trips.status === 'live' ? null : trips.savedAt} />}
-      {waiting ? <InvitePass finish={variants.pass} kind="waiting" onPress={openInvite} /> : null}
+      {waiting ? <InvitePass kind="waiting" onPress={openInvite} /> : null}
       {shown && list.length === 0 ? <NoTrips /> : null}
       {shown ? <ObserveInteractiveMarker params={{ saved: trips.status === 'saved', trips: list.length }} /> : null}
     </>
   );
-  const Layout = LAYOUTS[variants.journeys];
   return (
     <View style={{ backgroundColor: theme.color.ground, flex: 1 }}>
-      <Layout
-        footer={waiting || trips.status === 'loading' ? null : <InvitePass finish={variants.pass} kind="entry" onPress={openInvite} />}
+      <JourneysCover
+        footer={waiting || trips.status === 'loading' ? null : <InvitePass kind="entry" onPress={openInvite} />}
         kicker={formatLongDate(i18n.language.intl, today)}
         loading={trips.status === 'loading'}
         onOpen={onOpen}
@@ -129,7 +116,7 @@ export default function Journeys() {
         title={i18n.t('journeys.title')}
         today={today}
       />
-      {variants.open === 'A' ? <FlightOverlay hero={variants.hero} /> : null}
+      <FlightOverlay />
     </View>
   );
 }

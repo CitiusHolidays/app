@@ -2,9 +2,13 @@ import type { TripSummary } from '@citius/backend/customer';
 import { useToday } from '@citius/core/clock';
 import { ListCard, PageTitle, QuietState, SectionTitle, space, TAB_BAR_CLEARANCE, Text, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
-import { FlatList, Platform, RefreshControl, View } from 'react-native';
+import { Platform, RefreshControl, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { StatusBarBackdrop, useScrollY } from '@/components/journeys/top-backdrop';
+import { useRefreshColours } from '@/components/refresh-colours';
+import { statusVeilRange, tabScrollRest, veilIn } from '@/components/status-veil';
 import { AnnouncementRows, UpdatesSkeleton } from '@/components/skeletons';
 import { tripDates } from '@/features/trips/labels';
 import { AnnouncementItem } from '@/components/trip-sections';
@@ -68,8 +72,13 @@ export default function Updates() {
   const { active } = splitTrips(trips.data ?? [], today);
   const shown = active.slice(0, MAX_TRIPS);
   const refresh = usePullRefresh(trips.status === 'live');
+  const refreshColours = useRefreshColours();
+  // No header bar: the list scrolls up under the clock, so the ground's veil comes in behind it.
+  const { onScroll, scrollY } = useScrollY();
+  const { gap, rest } = tabScrollRest(Platform.OS, insets.top, space.sm, space.md);
   return (
-    <FlatList
+    <View style={{ backgroundColor: theme.color.ground, flex: 1 }}>
+    <Animated.FlatList
       ItemSeparatorComponent={() => <View style={{ height: space.xl }} />}
       ListEmptyComponent={
         trips.status === 'loading' ? (
@@ -93,11 +102,15 @@ export default function Updates() {
       }}
       contentInsetAdjustmentBehavior="automatic"
       data={shown}
-      refreshControl={<RefreshControl onRefresh={refresh.onRefresh} refreshing={refresh.refreshing} tintColor={theme.color.muted} />}
+      refreshControl={<RefreshControl {...refreshColours} onRefresh={refresh.onRefresh} refreshing={refresh.refreshing} />}
       initialNumToRender={2}
       keyExtractor={(trip) => trip.tripId}
+      onScroll={onScroll}
       renderItem={({ item }) => <TripUpdates trip={item} />}
+      scrollEventThrottle={16}
       style={{ backgroundColor: theme.color.ground }}
     />
+    <StatusBarBackdrop scrollY={scrollY} stops={veilIn(statusVeilRange(gap, rest))} />
+    </View>
   );
 }

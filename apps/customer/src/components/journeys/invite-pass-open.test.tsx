@@ -18,7 +18,6 @@ let mockSeed = 'off';
 jest.mock('@/specimens/use-specimen', () => ({
   ...jest.requireActual('@/specimens/use-specimen'),
   useSeed: () => mockSeed,
-  useVariants: () => jest.requireActual('@/specimens/variants').RECOMMENDED,
 }));
 jest.mock('@/i18n/i18n', () => {
   const i18n = jest.requireActual('@/i18n/create-i18n').createI18n(jest.requireActual('@/i18n/languages').languageFor('en'));

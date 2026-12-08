@@ -27,18 +27,12 @@ const trips = [
 ];
 
 describe('journey rails', () => {
-  it('puts each section on its own rail, the lead first and marked', () => {
+  it('puts each other section on its own rail, in order, and leaves the lead to the cover', () => {
     const rails = journeyRails(journeyRows(trips, now));
-    expect(rails.map((rail) => [rail.section, rail.lead, rail.trips.map((item) => item.tripId)])).toEqual([
-      ['now', true, ['kashmir']],
-      ['upcoming', false, ['japan', 'santorini']],
-      ['past', false, ['bali']],
+    expect(rails.map((rail) => [rail.section, rail.trips.map((item) => item.tripId)])).toEqual([
+      ['upcoming', ['japan', 'santorini']],
+      ['past', ['bali']],
     ]);
-  });
-
-  it('drops the lead and its empty rail when the lead is the cover', () => {
-    const rails = journeyRails(journeyRows(trips, now), true);
-    expect(rails.map((rail) => rail.section)).toEqual(['upcoming', 'past']);
   });
 
   it('draws no rails without trips', () => {

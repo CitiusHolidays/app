@@ -39,12 +39,12 @@ export function SignInHero({ intro }: { intro: string }) {
   const heroHeight = Math.min(Math.max(height * 0.56, 400), 600);
 
   return (
-    <View style={{ backgroundColor: theme.color.dark, height: heroHeight, overflow: 'hidden' }}>
+    <View style={{ backgroundColor: theme.color.photoBase, height: heroHeight, overflow: 'hidden' }}>
       <Animated.View importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, driftStyle]}>
         <Image accessible={false} contentFit="cover" priority="high" source={artwork.source} style={StyleSheet.absoluteFill} />
       </Animated.View>
       <LinearGradient
-        colors={['rgba(11,16,38,0.45)', 'rgba(11,16,38,0)', 'rgba(11,16,38,0.35)', 'rgba(11,16,38,0.9)']}
+        colors={[theme.color.scrimTop, theme.color.scrimClear, theme.color.scrimSoft, theme.color.scrimFoot]}
         locations={[0, 0.26, 0.55, 1]}
         pointerEvents="none"
         style={StyleSheet.absoluteFill}

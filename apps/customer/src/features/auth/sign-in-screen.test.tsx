@@ -1,7 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
 
 import SignIn from '@/app/sign-in';
-import { renderWithTheme } from '@/test/render';
+import { darkTheme, lightColoursDrawn, renderWithTheme } from '@/test/render';
 
 import { initialSignIn, signInBody, signInReducer } from './sign-in-flow';
 
@@ -100,6 +100,15 @@ describe('sign-in screen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Use a different email' }));
     expect(screen.getByLabelText('Email address').props.value).toBe('');
     expect(screen.queryByText('Too many attempts. Wait a minute, then try again.')).toBeNull();
+  });
+
+  it('draws the form and "check your email" from the dark tokens alone in the dark', async () => {
+    requestEmailLink.mockResolvedValueOnce({ ok: true });
+    await renderWithTheme(<SignIn />, darkTheme);
+    expect(lightColoursDrawn()).toEqual([]);
+    await sendTo('asha@example.com');
+    expect(screen.getByText('Check your email')).toBeOnTheScreen();
+    expect(lightColoursDrawn()).toEqual([]);
   });
 });
 

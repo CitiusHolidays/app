@@ -37,12 +37,10 @@ export function stepTitle(step: Pick<ScheduleStep, 'text'>) {
 }
 
 /**
- * Where the day plan opens: `start` is today's step, or the next one to come (the pager opens on
- * it), and `preview` the three days the list shows from there. A finished trip shows its first
- * three days, from the start.
+ * Where the day plan's pager opens: today's step, or the next one to come. A finished trip opens
+ * on its first day.
  */
-export function planWindow<Step extends Pick<ScheduleStep, 'state'>>(steps: readonly Step[], phase: TripStage['phase']) {
+export function planStart(steps: readonly Pick<ScheduleStep, 'state'>[], phase: TripStage['phase']) {
   const open = steps.findIndex((step) => step.state === 'current' || step.state === 'upcoming');
-  const start = phase === 'past' || open < 0 ? 0 : open;
-  return { preview: steps.slice(start, start + 3), start };
+  return phase === 'past' || open < 0 ? 0 : open;
 }

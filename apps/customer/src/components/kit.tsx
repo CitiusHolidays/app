@@ -1,8 +1,11 @@
 import { RoundButton, space, TAB_BAR_CLEARANCE, useAppTheme } from '@citius/ui';
 import type { ReactNode } from 'react';
-import { Platform, ScrollView, type ScrollViewProps } from 'react-native';
+import { Platform, ScrollView, type ScrollViewProps, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { StatusBarBackdrop, useScrollY } from '@/components/journeys/top-backdrop';
+import { statusVeilRange, tabScrollRest, veilIn } from '@/components/status-veil';
 import { openUrl } from '@/lib/open-url';
 import { useRevealEndOnKeyboard } from '@/lib/use-reveal-end-on-keyboard';
 
@@ -12,7 +15,11 @@ import { useRevealEndOnKeyboard } from '@/lib/use-reveal-end-on-keyboard';
  * states, placeholders) lives in `@citius/ui`.
  */
 
-/** A scrolling screen on the stone ground, opening with an optional `header`. */
+/**
+ * A scrolling screen on the stone ground, opening with an optional `header`. A tab screen has no
+ * header bar, so its content scrolls up under the clock: the ground's veil comes in behind the
+ * status bar as the first piece reaches it.
+ */
 export function Screen({
   children,
   form = false,
@@ -31,27 +38,50 @@ export function Screen({
   const insets = useSafeAreaInsets();
   const opens = Boolean(header);
   const { keyboardInset, props: reveal } = useRevealEndOnKeyboard({ active: form, pad: Platform.OS === 'android' });
+  const props: ScrollViewProps = {
+    // iOS insets the scroll view by the keyboard itself, which is right inside sheets too.
+    automaticallyAdjustKeyboardInsets: form,
+    contentContainerStyle: {
+      gap: space.lg + 4,
+      paddingBottom: insets.bottom + (tabBar ? TAB_BAR_CLEARANCE : space.xxl) + keyboardInset,
+      paddingHorizontal: theme.frame,
+      // iOS tab screens let the system inset the content for the status bar ('automatic');
+      // Android tab screens and header-less stack screens pad for it themselves.
+      paddingTop: !tabBar && opens ? insets.top + space.lg : tabBar && Platform.OS !== 'ios' ? insets.top + space.md : space.sm,
+    },
+    contentInsetAdjustmentBehavior: tabBar ? 'automatic' : 'never',
+    keyboardShouldPersistTaps: 'handled',
+    style: { backgroundColor: theme.color.ground },
+  };
+  if (tabBar) {
+    return (
+      <TabScroll {...props} {...rest}>
+        {header}
+        {children}
+      </TabScroll>
+    );
+  }
   return (
-    <ScrollView
-      // iOS insets the scroll view by the keyboard itself, which is right inside sheets too.
-      automaticallyAdjustKeyboardInsets={form}
-      contentContainerStyle={{
-        gap: space.lg + 4,
-        paddingBottom: insets.bottom + (tabBar ? TAB_BAR_CLEARANCE : space.xxl) + keyboardInset,
-        paddingHorizontal: theme.frame,
-        // iOS tab screens let the system inset the content for the status bar ('automatic');
-        // Android tab screens and header-less stack screens pad for it themselves.
-        paddingTop: !tabBar && opens ? insets.top + space.lg : tabBar && Platform.OS !== 'ios' ? insets.top + space.md : space.sm,
-      }}
-      contentInsetAdjustmentBehavior={tabBar ? 'automatic' : 'never'}
-      keyboardShouldPersistTaps="handled"
-      style={{ backgroundColor: theme.color.ground }}
-      {...(form ? reveal : null)}
-      {...rest}
-    >
+    <ScrollView {...props} {...(form ? reveal : null)} {...rest}>
       {header}
       {children}
     </ScrollView>
+  );
+}
+
+/** A tab screen's scroll with the ground's veil behind the status bar (see `status-veil.ts`). */
+function TabScroll({ children, ...props }: ScrollViewProps & { children: ReactNode }) {
+  const theme = useAppTheme();
+  const insets = useSafeAreaInsets();
+  const { onScroll, scrollY } = useScrollY();
+  const { gap, rest } = tabScrollRest(Platform.OS, insets.top, space.sm, space.md);
+  return (
+    <View style={{ backgroundColor: theme.color.ground, flex: 1 }}>
+      <Animated.ScrollView {...props} onScroll={onScroll} scrollEventThrottle={16}>
+        {children}
+      </Animated.ScrollView>
+      <StatusBarBackdrop scrollY={scrollY} stops={veilIn(statusVeilRange(gap, rest))} />
+    </View>
   );
 }
 

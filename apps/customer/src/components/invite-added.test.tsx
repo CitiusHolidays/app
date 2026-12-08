@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import { customerTheme, ThemeProvider } from '@citius/ui';
 
+import { darkTheme, lightColoursDrawn } from '@/test/render';
+
 import { AddedMoment } from './invite-added';
 
 const shown = (node: React.ReactElement) =>
@@ -53,5 +55,14 @@ describe('invite added moment', () => {
     expect(screen.getByText(/open it in the app before you travel/)).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
     expect(router.replace).toHaveBeenCalledWith('/');
+  });
+
+  it('draws from the dark tokens alone in the dark', async () => {
+    await render(
+      <ThemeProvider theme={darkTheme}>
+        <AddedMoment destination="Bali" tripId="trip-1" />
+      </ThemeProvider>
+    );
+    expect(lightColoursDrawn()).toEqual([]);
   });
 });

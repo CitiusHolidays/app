@@ -190,6 +190,25 @@ describe('ui primitives', () => {
       expect(onPress).toHaveBeenCalledTimes(1);
     });
 
+    // React Native's Yoga keeps the legacy StretchFlexBasis errata: a growing child of a
+    // content-sized column in a scroll view takes the scroll's remaining height. An unsized press
+    // area that could grow stretched the trip's Up next card (its "See the day" pill) by screens.
+    it('keeps an unsized press area the size of what it holds, so it never stretches its card', async () => {
+      await renderCounted(jest.fn());
+      const area = StyleSheet.flatten(screen.getByRole('button', { name: 'Open trip' }).props.style) ?? {};
+      expect(area.flexGrow ?? 0).toBe(0);
+      expect(area.flex ?? 0).toBe(0);
+    });
+
+    it('fills its cell when the caller sizes it (a tile in a row)', async () => {
+      await themed(
+        <PressableScale accessibilityLabel="Call" accessibilityRole="button" onPress={jest.fn()} outerStyle={{ flex: 1 }}>
+          <Text>Call</Text>
+        </PressableScale>
+      );
+      expect(StyleSheet.flatten(screen.getByRole('button', { name: 'Call' }).props.style)).toEqual({ flexGrow: 1 });
+    });
+
     it('takes no touches while disabled', async () => {
       const onPress = jest.fn();
       await themed(<Button disabled label="Send" onPress={onPress} testID="send" />);

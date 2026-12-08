@@ -1,5 +1,4 @@
 import type { TripSummary } from '@citius/backend/customer';
-import { perfMark } from '@citius/core/perf';
 import { PressableScale, space, Text, useAppTheme } from '@citius/ui';
 import { type ComponentRef, useRef } from 'react';
 import { PixelRatio, StyleSheet, View } from 'react-native';
@@ -12,11 +11,7 @@ import { datesAndNights } from '@/features/trips/labels';
 import { photoWidth } from '@/features/trips/cover';
 import { useI18n } from '@/i18n/i18n';
 
-import { hiddenTrip, primeStore, type Rect } from './flight';
-
-function markLeadCoverSharp() {
-  perfMark('customer', 'lead-cover-sharp');
-}
+import { cardOpacity, flightMotion, hiddenTrip, primeStore, type Rect } from './flight';
 
 export interface CardOpen {
   /** The card on screen, in window points, and the pixel width of its photo file. */
@@ -28,13 +23,12 @@ export interface CardOpen {
 /**
  * What a card needs to grow into its trip: a frame to measure, the pixel width of its photo file
  * (the flight reuses that file, mounted on press-in by `prime`), and its hiding while its photo
- * is in flight.
+ * is in flight (`underFlight`: drawn again under the photo flying home; see `cardOpacity`).
  */
-export function useCardOpen(trip: TripSummary, width: number, onOpen: (open: CardOpen) => void) {
+export function useCardOpen(trip: TripSummary, width: number, onOpen: (open: CardOpen) => void, underFlight = false) {
   const frame = useRef<ComponentRef<typeof View>>(null);
   const pixelWidth = photoWidth(Math.ceil(width * PixelRatio.get()));
-  // The card whose photo is flying into the trip hides, so the photo is never drawn twice.
-  const hide = useAnimatedStyle(() => ({ opacity: hiddenTrip.get() === trip.tripId ? 0 : 1 }));
+  const hide = useAnimatedStyle(() => ({ opacity: cardOpacity(trip.tripId, hiddenTrip.get(), flightMotion.homeward.get(), underFlight) }));
   const open = () => {
     const view = frame.current;
     if (!view) return onOpen({ pixelWidth, rect: null, trip });
@@ -54,7 +48,6 @@ export function useCardOpen(trip: TripSummary, width: number, onOpen: (open: Car
  */
 export function PhotoCard({
   height,
-  lead,
   now,
   onOpen,
   onPressIn,
@@ -62,7 +55,6 @@ export function PhotoCard({
   width,
 }: {
   height: number;
-  lead?: boolean;
   now: number;
   onOpen: (open: CardOpen) => void;
   onPressIn?: (trip: TripSummary) => void;
@@ -90,14 +82,14 @@ export function PhotoCard({
           ref={frame}
           style={[styles.card, { backgroundColor: theme.color.photoBase, borderRadius: theme.radius.hero, height, width }]}
         >
-          <DestinationCover onSharp={lead ? markLeadCoverSharp : undefined} photo={trip.cover} pixelWidth={pixelWidth} priority={lead ? 'high' : 'low'} />
-          <View style={[styles.body, { padding: lead ? space.xl : space.lg + 4 }]}>
+          <DestinationCover photo={trip.cover} pixelWidth={pixelWidth} priority="low" />
+          <View style={[styles.body, { padding: space.lg + 4 }]}>
             <View style={styles.top}>
               <TimingPill live={live} text={text} />
               <RoundChevron />
             </View>
             <View style={{ gap: space.xs + 2 }}>
-              <Text numberOfLines={2} tone="onDark" variant={lead ? 'poster' : 'title'}>
+              <Text numberOfLines={2} tone="onDark" variant="title">
                 {trip.destination}
               </Text>
               <Text numberOfLines={1} style={{ color: theme.color.onPhotoMuted }} variant="mono">

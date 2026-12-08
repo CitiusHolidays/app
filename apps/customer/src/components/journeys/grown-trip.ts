@@ -22,7 +22,7 @@ export function hasLanded(progress: number): boolean {
 }
 
 /**
- * The trip route's options when it grows from its card (variant "open" A).
+ * The trip route's options: it grows from its Journeys card.
  *
  * Android: a transparent modal, so Journeys stays attached and drawn under the trip: the
  * drag-back shrinks the page over Journeys and the card flies home at once (an opaque screen gets

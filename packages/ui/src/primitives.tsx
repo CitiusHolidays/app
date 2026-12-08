@@ -9,7 +9,6 @@ import {
   StyleSheet,
   Text as RNText,
   type TextProps as RNTextProps,
-  useColorScheme,
   View,
   type ViewProps,
   type ViewStyle,
@@ -17,6 +16,7 @@ import {
 import { GestureHandlerRootView, GestureDetector, useLongPressGesture } from "react-native-gesture-handler";
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
 
+import { useColorSchemeLive } from "./color-scheme";
 import { type AppTheme, citius, type Face, type FontRole, motion, type SansRole, space, type ThemePair, type TypeScale } from "./tokens";
 
 /**
@@ -42,11 +42,12 @@ export function ThemeProvider({ children, theme }: { children: ReactNode; theme:
 }
 
 /**
- * The app's light or dark theme, following the phone's appearance. The app's `userInterfaceStyle`
- * (app.json) decides whether the phone's setting reaches the app: "light" keeps it light.
+ * The app's light or dark theme, following the phone's appearance live (see `color-scheme.ts`).
+ * The app's `userInterfaceStyle` (app.json) decides whether the phone's setting reaches the app:
+ * "light" keeps it light.
  */
 export function useSchemeTheme(themes: ThemePair): AppTheme {
-  return useColorScheme() === "dark" ? themes.dark : themes.light;
+  return useColorSchemeLive() === "dark" ? themes.dark : themes.light;
 }
 
 export function useAppTheme(): AppTheme {
@@ -144,7 +145,10 @@ function gestureSlop(hitSlop: PressableProps["hitSlop"]) {
 
 export interface PressableScaleProps extends Omit<PressableProps, "style"> {
   children: ReactNode;
-  /** Layout for the touch area itself (flex, width), for items laid out in a row. */
+  /**
+   * Layout for the touch area itself (flex, width), for items laid out in a row; the touch area
+   * then fills it. Without it the touch area is the size of what it holds.
+   */
   outerStyle?: StyleProp<ViewStyle>;
   style?: StyleProp<ViewStyle>;
 }
@@ -206,7 +210,7 @@ export function PressableScale({
           disabled={disabled}
           hitSlop={hitSlop}
           pressRetentionOffset={12}
-          style={styles.pressArea}
+          style={outerStyle ? styles.pressArea : null}
           testID={testID}
           {...rest}
         >
@@ -345,8 +349,11 @@ export function Banner({ children, tone = "neutral" }: { children: ReactNode; to
 
 const styles = StyleSheet.create({
   fullWidth: { alignSelf: "stretch" },
-  // The root and the touch area stand where the Pressable stood: the root takes outerStyle, the
-  // touch area fills it, and the look inside lays out as before.
+  // The root and the touch area stand where the Pressable stood: the root takes outerStyle and the
+  // touch area fills it. Only then: React Native lays out with Yoga's legacy errata
+  // (StretchFlexBasis), under which a growing child of a content-sized column in a scroll view
+  // takes the scroll's whole remaining height, so an unsized press area (a pill in a card) grew
+  // its card by screens.
   pressArea: { flexGrow: 1 },
   pressRoot: {},
   tabular: { fontVariant: ["tabular-nums"] },

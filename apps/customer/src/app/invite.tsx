@@ -3,16 +3,18 @@ import { Banner, Button, Icon, MessageScreen, PressableScale, QuietState, space,
 import { useMutation, useQuery } from 'convex/react';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DestinationCover } from '@/components/destination-cover';
 import { DESTINATION_TYPE } from '@/components/destination-type';
 import { AddedMoment } from '@/components/invite-added';
+import { StatusBarBackdrop, useScrollY } from '@/components/journeys/top-backdrop';
 import { MOTION } from '@/components/motion';
 import { RoundBackButton } from '@/components/round-button';
 import { InviteSkeleton } from '@/components/skeletons';
+import { statusVeilRange, veilIn } from '@/components/status-veil';
 import { PENDING_INVITE_KEY, useCustomerSession } from '@/features/session/session';
 import { inviteErrorMessage } from '@/features/trips/errors';
 import { added, type AcceptState, inviteView, READY, type ValidInvite } from '@/features/trips/invite-flow';
@@ -100,7 +102,7 @@ function InviteCover({ trip }: { trip: ValidInvite['trip'] }) {
   const theme = useAppTheme();
   const { dayRange, t } = useI18n();
   return (
-    <View style={{ backgroundColor: theme.color.dark, borderRadius: theme.radius.hero, height: 300, overflow: 'hidden' }}>
+    <View style={{ backgroundColor: theme.color.photoBase, borderRadius: theme.radius.hero, height: 300, overflow: 'hidden' }}>
       <DestinationCover photo={trip?.cover ?? null} priority="high" />
       <View style={{ flex: 1, gap: space.sm, justifyContent: 'flex-end', padding: space.xl }}>
         {trip ? (
@@ -108,7 +110,7 @@ function InviteCover({ trip }: { trip: ValidInvite['trip'] }) {
             <Text style={DESTINATION_TYPE.invite} tone="onDark" variant="display">
               {trip.destination}
             </Text>
-            <Text style={{ color: 'rgba(255,255,255,0.85)' }}>{dayRange(trip.travelStartDate, trip.travelEndDate) ?? ''}</Text>
+            <Text style={{ color: theme.color.onPhotoMuted }}>{dayRange(trip.travelStartDate, trip.travelEndDate) ?? ''}</Text>
           </>
         ) : (
           <Text tone="onDark">{t('invite.tripHidden')}</Text>
@@ -186,6 +188,7 @@ function InviteForAccount({ token }: { token: string }) {
   const [, setPending] = useStoredValue<string | null>(PENDING_INVITE_KEY, null);
   const [consents, setConsents] = useState<Set<string>>(() => new Set());
   const [accept, setAccept] = useState<AcceptState>(READY);
+  const { onScroll, scrollY } = useScrollY();
 
   useEffect(() => {
     // The invite is in hand now; a later sign-in should not reopen it.
@@ -234,8 +237,10 @@ function InviteForAccount({ token }: { token: string }) {
   return (
     <View style={{ backgroundColor: theme.color.ground, flex: 1 }}>
       <TopTint />
-      <ScrollView
+      <Animated.ScrollView
         contentContainerStyle={{ gap: space.xl, padding: theme.frame, paddingBottom: insets.bottom + space.xxl, paddingTop: insets.top + BELOW_CLOSE }}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
       >
         <View accessible accessibilityRole="header" style={{ gap: space.sm }}>
           <Text tone="muted" variant="mono">
@@ -276,7 +281,9 @@ function InviteForAccount({ token }: { token: string }) {
           }}
           variant="secondary"
         />
-      </ScrollView>
+      </Animated.ScrollView>
+      {/* No header bar: the page scrolls up under the clock, so the ground's veil comes in behind it. */}
+      <StatusBarBackdrop scrollY={scrollY} stops={veilIn(statusVeilRange(BELOW_CLOSE))} />
       <CloseCorner />
     </View>
   );
