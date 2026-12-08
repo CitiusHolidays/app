@@ -351,6 +351,14 @@ export interface HoldButtonProps {
 }
 
 /**
+ * The hold's fill shows the time held, so it runs under reduced motion too (F8: "Fill stays, it is
+ * a progress bar, not travel"): Reanimated's default would end it at once, and the whole button
+ * would turn the fill's colour as the finger lands.
+ */
+const HOLD_FILL = { duration: motion.hold, easing: Easing.linear, reduceMotion: ReduceMotion.Never };
+const HOLD_DRAIN = { duration: motion.holdDrain, easing: EASE_OUT, reduceMotion: ReduceMotion.Never };
+
+/**
  * Hold to confirm (F8, E8, board pick 21), for an action worth a moment's commitment. The finger
  * lands and a fill sweeps across the button, linear over `motion.hold` (1.5 s), while the button
  * sits at the press scale (EM3); let go early and the fill drains over 200 ms ease-out. A full hold
@@ -363,14 +371,6 @@ export interface HoldButtonProps {
  * a hold cannot be performed or seen there. Reduced motion keeps the fill (it is progress, not
  * travel) and drops the scale. The fill is a `scaleX` from the left edge, so it never re-lays-out.
  */
-/**
- * The hold's fill shows the time held, so it runs under reduced motion too (F8: "Fill stays, it is
- * a progress bar, not travel"): Reanimated's default would end it at once, and the whole button
- * would turn the fill's colour as the finger lands.
- */
-const HOLD_FILL = { duration: motion.hold, easing: Easing.linear, reduceMotion: ReduceMotion.Never };
-const HOLD_DRAIN = { duration: motion.holdDrain, easing: EASE_OUT, reduceMotion: ReduceMotion.Never };
-
 export function HoldButton({ accessibilityHint, busy, hold = true, holdLabel, label, onCommit, testID }: HoldButtonProps) {
   const theme = useAppTheme();
   const reduced = useReducedMotion();
