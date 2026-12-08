@@ -339,6 +339,9 @@ export function dayStops(text: string, destination: string, keyPrefix: string): 
   return stops;
 }
 
+/** How long the day's last timed stop, written with no end, counts as happening: two hours. */
+const LAST_STOP_RUNS = 120;
+
 /** Minutes after local midnight of `now`. */
 export function minuteOfDay(now: number) {
   const date = new Date(now);
@@ -349,9 +352,11 @@ export function minuteOfDay(now: number) {
  * Today's stops against the clock, in the order written. A stop with a range is done after its
  * end ("09:30–13:00" until 13:00); any other stop is done once the next timed stop written after
  * it has begun, so a stop with no time after the last timed one ("Evening beach dinner") stays
- * ahead until the day ends. A timed stop that has begun and is not done is happening; the last
- * such is "now". The next stop is the first one after it, in the order written, that is not done.
- * A day with no times cannot be read against the clock: nothing is done, now or next.
+ * ahead until the day ends. The last timed stop with no end has nothing after it to end it, so it
+ * runs for `LAST_STOP_RUNS` ("15:30 Hawa Mahal visit" is done at 17:30, not at midnight). A timed
+ * stop that has begun and is not done is happening; the last such is "now". The next stop is the
+ * first one after it, in the order written, that is not done. A day with no times cannot be read
+ * against the clock: nothing is done, now or next.
  */
 function todayStates(stops: PlanStop[], minutes: number) {
   const states: StopState[] = stops.map(() => 'ahead');
@@ -362,7 +367,8 @@ function todayStates(stops: PlanStop[], minutes: number) {
     const stop = stops[index]!;
     // A range past midnight ("22:00–01:00") ends tomorrow: not done today.
     const ends = stop.end === null || stop.minutes === null ? null : stop.end > stop.minutes ? stop.end : null;
-    const done = stop.end !== null ? ends !== null && minutes >= ends : begun(laterTimed);
+    const runsOut = laterTimed === undefined && stop.minutes !== null && minutes >= stop.minutes + LAST_STOP_RUNS;
+    const done = stop.end !== null ? ends !== null && minutes >= ends : begun(laterTimed) || runsOut;
     if (done) states[index] = 'done';
     if (stop.minutes !== null) laterTimed = stop;
   }

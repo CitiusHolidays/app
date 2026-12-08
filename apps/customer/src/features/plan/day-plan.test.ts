@@ -118,10 +118,19 @@ describe('the next stop', () => {
   });
 
   it("moves to the next day's first stop once today has nothing left", () => {
-    const plan = planAt(at(2026, 12, 7, 21, 0));
+    const plan = planAt(at(2026, 12, 7, 16, 0));
+    expect(plan.now?.stop.place).toBe('Hawa Mahal visit');
     expect(plan.next).toMatchObject({ step: { dayLabel: 'Day 3' }, stop: { place: 'team-building at the resort' }, today: false });
-    // The last timed stop has no end of its own: it runs until the day does.
-    expect(stopRows(plan.rows).filter((row) => row.today).map((row) => row.state)).toEqual(['done', 'done', 'now']);
+  });
+
+  it('ends the last timed stop two hours after it begins, not at midnight', () => {
+    const states = (hour: number, minute: number) =>
+      stopRows(planAt(at(2026, 12, 7, hour, minute)).rows).filter((row) => row.today).map((row) => row.state);
+    expect(states(17, 29)).toEqual(['done', 'done', 'now']);
+    expect(states(17, 30)).toEqual(['done', 'done', 'done']);
+    const late = planAt(at(2026, 12, 7, 21, 0));
+    expect(late.now).toBeNull();
+    expect(late.next).toMatchObject({ step: { dayLabel: 'Day 3' }, today: false });
   });
 
   it('is the first stop of day 1 before the trip starts', () => {
