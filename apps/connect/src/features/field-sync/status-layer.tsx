@@ -1,13 +1,23 @@
 import { Icon, motion, space, Text, useAppTheme } from '@citius/ui';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import Animated, { Easing, FadeIn, FadeOut, LinearTransition, useReducedMotion, withTiming } from 'react-native-reanimated';
+import { type LayoutChangeEvent, Platform, StyleSheet, View } from 'react-native';
+import Animated, {
+  Easing,
+  FadeIn,
+  FadeOut,
+  LinearTransition,
+  type SharedValue,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useOutbox } from '@/features/expenses/outbox-context';
 import { useStaffSession } from '@/features/gate/session';
 import { canReachServer } from '@/features/gate/reach';
-import { type FakeOf, useFake, useVariant } from '@/features/specimens/variants';
+import { type FakeOf, useFake } from '@/features/specimens/fakes';
 import { useTrips } from '@/features/trips/trips-context';
 import { useDockedHeight } from '@/lib/bottom-chrome';
 import { APP_LOCALE, CLOCK_OPTIONS } from '@/lib/dates';
@@ -17,12 +27,11 @@ import { type FieldStatus, fieldStatus, type IslandState, islandState, orbState 
 import { useFieldSync } from './field-sync-context';
 
 /**
- * Where the phone stands with the office, as floating status (Phase 3 specimens):
+ * Where the phone stands with the office, as floating status:
  * - the island (board pick 05), a dark capsule at the top that grows into a card for a receipt's
  *   steps, stays a pill for a send under way, and shrinks to "Synced" before it goes;
  * - the orb pill (pick 06), a dark capsule at the bottom with a turning orb while connecting and a
  *   still one offline.
- * Take A uses both, each for its own job; take B puts everything in the orb pill.
  */
 
 const CLOCK = new Intl.DateTimeFormat(APP_LOCALE, CLOCK_OPTIONS);
@@ -41,6 +50,18 @@ const ISLAND_IN = () => {
   };
 };
 const CONTENT_IN = FadeIn.duration(160).delay(80);
+/** The room under the island grows and shrinks with the capsule's morph. */
+const ROOM_TIMING = { duration: 280, easing: Easing.bezier(...motion.easeInOut) };
+
+/**
+ * Android has no camera island for the capsule to hang from, so there it takes its own room at
+ * the top of the content, the way a Material banner does: the screen's first block moves down
+ * while it shows and back up as it goes, so it never covers the trip card. iOS hangs it over the
+ * content, from the top of the screen like the system's own.
+ */
+const ISLAND_TAKES_ROOM = Platform.OS === 'android';
+/** Between the island and the first block under it, when it takes room. */
+const ROOM_GAP = space.md;
 const CONTENT_OUT = FadeOut.duration(100);
 const ISLAND_OUT = FadeOut.duration(160);
 
@@ -187,11 +208,21 @@ function IslandContent({ island }: { island: IslandState }) {
   }
 }
 
-/** Take A's island, at the top of the screen. */
-function Island({ island, top }: { island: IslandState | null; top: number }) {
+/** The island, at the top of the screen. It reports its height to `room` where it takes room. */
+function Island({ island, room, top }: { island: IslandState | null; room?: SharedValue<number>; top: number }) {
   const theme = useAppTheme();
   const reduced = useReducedMotion();
+  const gone = !island;
+  useEffect(() => {
+    if (gone && room) room.set(reduced ? 0 : withTiming(0, ROOM_TIMING));
+  }, [gone, reduced, room]);
   if (!island) return null;
+  const measure = room
+    ? (event: LayoutChangeEvent) => {
+        const height = event.nativeEvent.layout.height + ROOM_GAP;
+        room.set(reduced ? height : withTiming(height, ROOM_TIMING));
+      }
+    : undefined;
   const capsule = (
     <Animated.View
       entering={reduced ? FadeIn : ISLAND_IN}
@@ -206,32 +237,18 @@ function Island({ island, top }: { island: IslandState | null; top: number }) {
   );
   return (
     <View pointerEvents="box-none" style={[styles.top, { top }]}>
-      <View accessibilityLabel={island.kind === 'synced' ? `Synced ${CLOCK.format(island.at)}` : island.label} accessibilityLiveRegion="polite" accessible>
+      <View accessibilityLabel={island.kind === 'synced' ? `Synced ${CLOCK.format(island.at)}` : island.label} accessibilityLiveRegion="polite" accessible onLayout={measure}>
         {capsule}
       </View>
     </View>
   );
 }
 
-/** What the orb pill says: the connection, or in take B whatever the island would have said. */
-function pillContent(orb: ReturnType<typeof orbState>, island: IslandState | null, all: boolean) {
-  if (orb) return { glyph: orb.kind, label: orb.label };
-  if (!all || !island) return null;
-  switch (island.kind) {
-    case 'upload':
-      return { glyph: 'busy' as const, label: `${island.label} · ${Math.min(island.step + 1, island.steps)}/${island.steps}` };
-    case 'sending':
-      return { glyph: 'busy' as const, label: island.label };
-    case 'synced':
-      return { glyph: 'synced' as const, label: `Synced ${CLOCK.format(island.at)}` };
-  }
-}
-
 /** The orb pill's height; screens leave this much room under their last block. */
 export const PILL_HEIGHT = 44;
 
 /** The orb pill, docked at the bottom. */
-function OrbPill({ bottom, content }: { bottom: number; content: NonNullable<ReturnType<typeof pillContent>> }) {
+function OrbPill({ bottom, orb }: { bottom: number; orb: NonNullable<ReturnType<typeof orbState>> }) {
   const theme = useAppTheme();
   useDockedHeight(PILL_HEIGHT + space.sm, true);
   const pill = (
@@ -241,19 +258,15 @@ function OrbPill({ bottom, content }: { bottom: number; content: NonNullable<Ret
       layout={MORPH}
       style={[styles.pill, { backgroundColor: theme.color.dark, borderColor: theme.color.darkEdge, borderRadius: theme.radius.chip, boxShadow: `0 6px 18px ${theme.color.lift}` }]}
     >
-      {content.glyph === 'synced' ? (
-        <Icon color={theme.color.onDarkSuccess} ios="checkmark.circle.fill" md="check_circle" size={18} />
-      ) : (
-        <Orb kind={content.glyph} />
-      )}
+      <Orb kind={orb.kind} />
       <Text numberOfLines={1} tone="onDark" variant="label">
-        {content.label}
+        {orb.label}
       </Text>
     </Animated.View>
   );
   return (
     <View pointerEvents="box-none" style={[styles.bottom, { bottom }]}>
-      <View accessibilityLabel={content.label} accessibilityLiveRegion="polite" accessible>
+      <View accessibilityLabel={orb.label} accessibilityLiveRegion="polite" accessible>
         {pill}
       </View>
     </View>
@@ -261,29 +274,44 @@ function OrbPill({ bottom, content }: { bottom: number; content: NonNullable<Ret
 }
 
 /**
- * The status surfaces over one screen. `top` is where the island hangs; `bottom` is where the orb
- * pill docks. With `orbHosted` the tab accessory already shows the connection, so the pill only
- * carries what take B moves into it.
+ * The status surfaces over one screen. `top` is where the island hangs, which is where the
+ * screen's content starts; `bottom` is where the orb pill docks. With `orbHosted` the tab
+ * accessory already shows the connection, so no pill. `room` comes from `useIslandRoom`, and the
+ * screen puts its `IslandRoom` above its first block.
  */
-export function StatusLayer({ bottom, orbHosted = false, top }: { bottom: number; orbHosted?: boolean; top: number }) {
-  const variant = useVariant('status');
+export function StatusLayer({ bottom, orbHosted = false, room, top }: { bottom: number; orbHosted?: boolean; room?: SharedValue<number>; top: number }) {
   const { faked, island: raw, orb } = useFieldStatus();
   const transient = useTransientSynced(raw);
   const island = faked ? raw : transient;
-  const all = variant === 'B';
-  const content = pillContent(orbHosted ? null : orb, island, all);
+  const pill = orbHosted ? null : orb;
   return (
     <>
-      {all ? null : <Island island={island} top={top} />}
-      {content ? <OrbPill bottom={bottom} content={content} /> : null}
+      <Island island={island} room={ISLAND_TAKES_ROOM ? room : undefined} top={top} />
+      {pill ? <OrbPill bottom={bottom} orb={pill} /> : null}
     </>
   );
 }
 
-/** The top of a tab screen's content, under the status bar, for the island. */
+/**
+ * Where the island hangs: on iOS just under the status bar; on Android where the screen's content
+ * starts (as `Screen` lays it out), since there the content makes room for it.
+ */
 export function useIslandTop(tabs: boolean) {
   const insets = useSafeAreaInsets();
-  return tabs ? insets.top + space.xs : space.sm;
+  if (!tabs) return space.sm;
+  return ISLAND_TAKES_ROOM ? insets.top + space.md : insets.top + space.xs;
+}
+
+/** The height the island takes at the top of the content: 0 on iOS, and while it is away. */
+export function useIslandRoom() {
+  return useSharedValue(0);
+}
+
+/** The island's room, above a screen's first block. Nothing on iOS, where the island hangs over the content. */
+export function IslandRoom({ room }: { room: SharedValue<number> }) {
+  const style = useAnimatedStyle(() => ({ height: room.get() }));
+  if (!ISLAND_TAKES_ROOM) return null;
+  return <Animated.View importantForAccessibility="no-hide-descendants" style={style} />;
 }
 
 const styles = StyleSheet.create({

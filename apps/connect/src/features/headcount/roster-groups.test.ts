@@ -1,7 +1,7 @@
 import { batches, commandCenter, tourManagers, travellers } from '@/features/trip-pack/fixtures';
 import { buildTripPack, type RosterEntry } from '@/features/trip-pack/trip-pack';
 
-import { busMeter, busTallies, NO_BUS, rosterItems, stopTrail, tallyLine } from './roster-groups';
+import { busMeter, busTallies, NO_BUS, rosterItems, tallyLine } from './roster-groups';
 
 const pack = buildTripPack({ batches, commandCenter, complete: true, savedAt: 1, tourManagers, travellers });
 const travelling = pack.roster.filter((entry) => entry.travelling);
@@ -76,13 +76,5 @@ describe('rosterItems', () => {
     const items = rosterItems(travelling, tallies, true);
     const asha = items.find((item) => item.kind === 'person' && item.entry.id === 't_2');
     expect(asha?.kind === 'person' && asha.entry).toBe(travelling.find((entry) => entry.id === 't_2'));
-  });
-});
-
-describe('stopTrail', () => {
-  it('reads today’s last three stops, oldest first, padded for stops not yet made', () => {
-    expect(stopTrail([{ present: ['a'] }], 'a')).toBe('··1');
-    expect(stopTrail([{ present: ['a'] }, { present: [] }], 'a')).toBe('·10');
-    expect(stopTrail([{ present: [] }, { present: ['a'] }, { present: ['a'] }, { present: [] }], 'a')).toBe('110');
   });
 });

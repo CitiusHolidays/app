@@ -1,7 +1,6 @@
 import { useAppTheme } from '@citius/ui';
 import { NativeTabs } from 'expo-router/native-tabs';
 
-import { useVariant } from '@/features/specimens/variants';
 import { NativeAccessoryContent } from '@/features/trips/native-accessory';
 import { NATIVE_ACCESSORY } from '@/features/trips/accessory-metrics';
 import { useAccessoryWords } from '@/features/trips/today-accessory';
@@ -12,11 +11,10 @@ import { useAccessoryWords } from '@/features/trips/today-accessory';
  */
 export default function StaffTabs() {
   const theme = useAppTheme();
-  const accessory = useVariant('accessory');
   const words = useAccessoryWords();
   return (
     <NativeTabs labelVisibilityMode="labeled" labelStyle={{ selected: { color: theme.color.primary } }} tintColor={theme.color.primary}>
-      {NATIVE_ACCESSORY && accessory === 'A' && words ? (
+      {NATIVE_ACCESSORY && words ? (
         <NativeTabs.BottomAccessory>
           <NativeAccessoryContent />
         </NativeTabs.BottomAccessory>

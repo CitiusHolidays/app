@@ -5,7 +5,7 @@ import { AccessibilityInfo, Alert, type AlertButton } from 'react-native';
 
 import Headcount from '@/app/headcount';
 import { refusedWith, syncedAt } from '@/features/field-sync/fixtures';
-import { DEFAULTS, setChoices } from '@/features/specimens/variants';
+import { REAL, setFakes } from '@/features/specimens/fakes';
 import type { FieldPush, SyncItem } from '@/features/field-sync/queue';
 import { enqueuePush, syncKey } from '@/features/field-sync/queue';
 import { batches, commandCenter, tourManagers, travellers } from '@/features/trip-pack/fixtures';
@@ -280,30 +280,15 @@ describe('headcount screen', () => {
       headcountMarkKey(fullPack.jobCardId, day, { stopId: stop, travellerId: 't_big_4' }),
     ]);
   });
-  describe.each(['B', 'C'] as const)('roster take %s', (take) => {
-    afterEach(() => setChoices(() => DEFAULTS));
-
-    it('marks one traveller per tap, under its bus and its count', async () => {
-      setChoices((previous) => ({ ...previous, variants: { ...previous.variants, roster: take } }));
-      await renderHeadcount();
-      expect(await screen.findByLabelText('Bus 1, 0 of 2 here')).toBeOnTheScreen();
-      await fireEvent.press(screen.getByRole('checkbox', { name: 'Asha Example' }));
-      expect(await screen.findByLabelText('1 of 3 here')).toBeOnTheScreen();
-      expect(screen.getByRole('checkbox', { name: 'Asha Example' })).toBeChecked();
-      expect(screen.getByLabelText('Bus 1, 1 of 2 here')).toBeOnTheScreen();
-      expect(mockSync.enqueue).toHaveBeenCalledTimes(1);
-    });
-  });
-
   it('shows the states the specimen screen fakes, without saving or sending them', async () => {
-    setChoices((previous) => ({ ...previous, fakes: { ...previous.fakes, headcount: 'allClear', refusedStop: 'refused' } }));
+    setFakes((previous) => ({ ...previous, headcount: 'allClear', refusedStop: 'refused' }));
     try {
       await renderHeadcount();
       expect(await screen.findByLabelText('All 3 here')).toBeOnTheScreen();
       expect(screen.getByText('Not synced to the office')).toBeOnTheScreen();
       expect(mockSync.enqueue).not.toHaveBeenCalled();
     } finally {
-      setChoices(() => DEFAULTS);
+      setFakes(() => REAL);
     }
   });
 });

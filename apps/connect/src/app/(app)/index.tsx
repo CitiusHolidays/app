@@ -3,18 +3,18 @@ import { usePerfMark } from '@citius/core/perf';
 import { router } from 'expo-router';
 import { ObserveInteractiveMarker } from 'expo-observe';
 import { StyleSheet, View } from 'react-native';
+import type { SharedValue } from 'react-native-reanimated';
 
 import { Screen } from '@/components/kit';
-import { StatusLayer, useIslandTop } from '@/features/field-sync/status-layer';
+import { IslandRoom, StatusLayer, useIslandRoom, useIslandTop } from '@/features/field-sync/status-layer';
 import { notificationHref } from '@/features/inbox/notification-href';
 import { useInbox } from '@/features/inbox/use-inbox';
-import { useVariant } from '@/features/specimens/variants';
 import { ACCESSORY_CLEARANCE, dockBottoms, NATIVE_ACCESSORY } from '@/features/trips/accessory-metrics';
 import { TabDock, useBarTop } from '@/features/trips/tab-dock';
 import { type AccessoryWords, FloatingAccessory, useAccessoryWords } from '@/features/trips/today-accessory';
 import { HeadcountCard } from '@/features/trips/today-headcount';
 import { TripHero } from '@/features/trips/today-hero';
-import { TodayNext } from '@/features/trips/today-next-variants';
+import { TodayNext } from '@/features/trips/today-next';
 import { YourTrips } from '@/features/trips/today-trips';
 import { useTrips } from '@/features/trips/trips-context';
 import { TripsStatus } from '@/features/trips/trips-status';
@@ -49,12 +49,22 @@ function InboxPreview() {
 }
 
 /** What floats over Today, docked just above the tab bar as measured from the screen. */
-function TodayDock({ accessoryShown, floating, islandTop }: { accessoryShown: boolean; floating: AccessoryWords | null; islandTop: number }) {
+function TodayDock({
+  accessoryShown,
+  floating,
+  islandRoom,
+  islandTop,
+}: {
+  accessoryShown: boolean;
+  floating: AccessoryWords | null;
+  islandRoom: SharedValue<number>;
+  islandTop: number;
+}) {
   const dock = dockBottoms(useBarTop(), accessoryShown);
   return (
     <>
       {floating ? <FloatingAccessory bottom={dock.accessory} words={floating} /> : null}
-      <StatusLayer bottom={dock.pill} orbHosted={accessoryShown} top={islandTop} />
+      <StatusLayer bottom={dock.pill} orbHosted={accessoryShown} room={islandRoom} top={islandTop} />
     </>
   );
 }
@@ -68,16 +78,21 @@ export default function Today() {
   const { canRefresh, pack, refreshPack, refreshTrips, refreshing } = useTrips('canRefresh', 'pack', 'refreshPack', 'refreshTrips', 'refreshing');
   const toast = useToast();
   const islandTop = useIslandTop(true);
-  const accessory = useVariant('accessory');
+  const islandRoom = useIslandRoom();
   const words = useAccessoryWords();
   // The accessory shows the connection itself (the orb), so the orb pill stays away while it shows.
-  const accessoryShown = accessory === 'A' && words !== null;
+  const accessoryShown = words !== null;
   const floating = accessoryShown && !NATIVE_ACCESSORY ? words : null;
   usePerfMark('connect', 'today-ready', pack != null);
   return (
     <View style={styles.fill}>
       <Screen
-        header={<TripHero />}
+        header={
+          <View>
+            <IslandRoom room={islandRoom} />
+            <TripHero />
+          </View>
+        }
         onRefresh={() => {
           if (!canRefresh) {
             // Nothing can be fetched; say so rather than let the pull snap back silently.
@@ -101,7 +116,7 @@ export default function Today() {
         {pack != null ? <ObserveInteractiveMarker /> : null}
       </Screen>
       <TabDock>
-        <TodayDock accessoryShown={accessoryShown} floating={floating} islandTop={islandTop} />
+        <TodayDock accessoryShown={accessoryShown} floating={floating} islandRoom={islandRoom} islandTop={islandTop} />
       </TabDock>
     </View>
   );

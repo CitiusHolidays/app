@@ -3,29 +3,22 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { CountTicker } from '@/components/count-ticker';
-import { ActiveRing, MarkShape } from '@/components/shapes';
-import { TickBar } from '@/components/tick-bar';
+import { MarkShape } from '@/components/shapes';
 import { CountBlock, CountLabel } from '@/features/headcount/count-block';
 import { PARTIAL_ROSTER_NOTICE } from '@/features/headcount/headcount';
-import type { BusTally } from '@/features/headcount/roster-groups';
 
 import type { TodayCount } from './use-today-count';
 
 /**
- * Today's headcount card, two takes (Phase 3 specimens; the loser goes with its half of this file):
- * - A, the tick bar (board pick 20, mockup A): the count large, one tick per traveller split by
- *   bus, who is still to mark, and the two actions.
- * - B, the bus checklist (pick 19): each bus as a step with its state as a shape (a filled check
- *   when everyone is here, a turning ring while counting, a dashed ring before anyone is marked),
- *   with that bus's own ticks under it.
- * Both end in the all-clear state (pick 24) when everyone is marked.
+ * Today's headcount card, the tick bar (board pick 20, mockup A): the count large, one tick per
+ * traveller split by bus, who is still to mark, and the two actions. It ends in the all-clear
+ * state (pick 24) when everyone is marked.
  */
 
 const MISSING_SHOWN = 5;
 
 /** Everyone is marked (pick 24): a pale green wash, a check chip, one quiet sentence. */
-export function AllClear({ stopLabel }: { stopLabel: string }) {
+function AllClear({ stopLabel }: { stopLabel: string }) {
   const theme = useAppTheme();
   return (
     <View>
@@ -105,7 +98,7 @@ function PartialNote({ complete }: { complete: boolean }) {
   );
 }
 
-/** Take A: the tick bar card. */
+/** The tick bar card. */
 export function TickBarCard({ complete, count }: { complete: boolean; count: TodayCount }) {
   return (
     <Surface style={{ gap: space.lg }} variant="hero">
@@ -118,79 +111,16 @@ export function TickBarCard({ complete, count }: { complete: boolean; count: Tod
   );
 }
 
-/** One bus as a checklist step: its shape, name, count, and its own ticks. */
-function BusStep({ last, tally }: { last: boolean; tally: BusTally }) {
-  const theme = useAppTheme();
-  const done = tally.here >= tally.total;
-  const started = tally.here > 0;
-  return (
-    <View
-      accessibilityLabel={`${tally.label}: ${done ? `all ${tally.total} here` : `${tally.here} of ${tally.total} here`}`}
-      accessible
-      style={styles.step}
-    >
-      <View style={styles.stepRail}>
-        {done ? <MarkShape here size={24} /> : started ? <ActiveRing size={24} /> : <MarkShape here={false} size={24} />}
-        {last ? null : <View style={[styles.rail, { borderColor: theme.color.border }]} />}
-      </View>
-      <View style={styles.stepBody}>
-        <View style={styles.stepHead}>
-          <Text style={[styles.shrink, done ? styles.struck : null]} tone={done ? 'muted' : 'ink'} variant="bodyStrong">
-            {tally.label}
-          </Text>
-          <Text tabular tone={done ? 'success' : 'muted'} variant="label">
-            {done ? 'All here' : `${tally.here} of ${tally.total}`}
-          </Text>
-        </View>
-        <TickBar groups={[{ marked: tally.here, total: tally.total }]} height={14} />
-      </View>
-    </View>
-  );
-}
-
-/** Take B: the bus checklist card. */
-export function BusChecklistCard({ complete, count }: { complete: boolean; count: TodayCount }) {
-  const theme = useAppTheme();
-  return (
-    <Surface style={{ gap: space.lg }} variant="hero">
-      <CountLabel text={`Headcount · ${count.stopLabel}`} />
-      <View accessibilityLabel={count.answer} accessible style={styles.answer}>
-        <CountTicker value={count.everyone ? 'All' : String(count.present)} />
-        <Text tabular tone="muted" variant="section">
-          {count.everyone ? `${count.expected} here` : `of ${count.expected} here`}
-        </Text>
-      </View>
-      <PartialNote complete={complete} />
-      <View style={[styles.checklist, { borderColor: theme.color.border, borderRadius: theme.radius.inset }]}>
-        {count.tallies.map((tally, index) => (
-          <BusStep key={tally.id || 'none'} last={index === count.tallies.length - 1} tally={tally} />
-        ))}
-      </View>
-      {count.everyone ? <AllClear stopLabel={count.stopLabel} /> : null}
-      <Actions started={count.present > 0} />
-    </Surface>
-  );
-}
-
 const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: space.sm },
   allClear: { alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, gap: space.sm, overflow: 'hidden', paddingHorizontal: space.lg, paddingVertical: space.lg + 4 },
-  answer: { alignItems: 'baseline', flexDirection: 'row', gap: 6 },
   centered: { textAlign: 'center' },
   checkChip: { alignItems: 'center', borderRadius: 18, height: 36, justifyContent: 'center', width: 36 },
-  checklist: { borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: space.md, paddingVertical: space.md },
   face: { alignItems: 'center', gap: 6, width: 48 },
   faceShape: { bottom: -3, padding: 1, position: 'absolute', right: -3 },
   faces: { flexDirection: 'row', justifyContent: 'space-between' },
   more: { alignItems: 'center', borderRadius: 20, borderWidth: 1, height: 40, justifyContent: 'center', width: 40 },
   primaryAction: { flex: 1.3 },
-  rail: { borderLeftWidth: 1.5, borderStyle: 'dotted', flex: 1, marginTop: 4, minHeight: 12 },
   secondaryAction: { flex: 1 },
   sheet: { borderBottomLeftRadius: 12, borderBottomRightRadius: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderLeftWidth: StyleSheet.hairlineWidth, borderRightWidth: StyleSheet.hairlineWidth, height: 5 },
-  shrink: { flexShrink: 1 },
-  step: { flexDirection: 'row', gap: space.md, minHeight: 56 },
-  stepBody: { flex: 1, gap: space.sm, paddingBottom: space.md },
-  stepHead: { alignItems: 'center', flexDirection: 'row', gap: space.sm, justifyContent: 'space-between' },
-  stepRail: { alignItems: 'center', width: 24 },
-  struck: { textDecorationLine: 'line-through' },
 });
