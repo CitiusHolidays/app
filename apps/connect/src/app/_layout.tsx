@@ -1,7 +1,17 @@
 import { ConvexAuthProvider } from '@citius/core/convex-auth';
 import { perfMark } from '@citius/core/perf';
 import { Observe, ObserveRoot } from 'expo-observe';
-import { DelayedSpinner, face, staffThemes, Text, ThemeProvider, useAppFonts, useAppTheme, useSchemeTheme } from '@citius/ui';
+import {
+  DelayedSpinner,
+  face,
+  stackMotion,
+  staffThemes,
+  Text,
+  ThemeProvider,
+  useAppFonts,
+  useAppTheme,
+  useSchemeTheme,
+} from '@citius/ui';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import * as SystemUI from 'expo-system-ui';
@@ -9,6 +19,7 @@ import { StatusBar } from 'expo-status-bar';
 import { type ReactNode, useEffect } from 'react';
 import { LogBox, View } from 'react-native';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { AppErrorBoundary } from '@/components/error-boundary';
 import { OutboxProvider } from '@/features/expenses/outbox-context';
@@ -82,6 +93,8 @@ function StaffData({ children, enabled }: { children: ReactNode; enabled: boolea
 function Shell() {
   const { gate } = useStaffSession();
   const theme = useAppTheme();
+  // Under reduced motion every push and pop cross-fades (screens that set their own animation too).
+  const reduced = useReducedMotion();
   useEffect(() => {
     if (gate.kind !== 'loading') {
       perfMark('connect', 'gate-resolved');
@@ -105,6 +118,7 @@ function Shell() {
           headerStyle: { backgroundColor: theme.color.ground },
           headerTintColor: theme.color.ink,
           headerTitleStyle: { ...face(theme, 'semibold'), fontSize: 17 },
+          ...stackMotion(reduced),
         }}
       >
         <Stack.Protected guard={gate.kind === 'signedOut'}>

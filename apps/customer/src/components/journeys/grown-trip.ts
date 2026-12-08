@@ -36,10 +36,19 @@ export function hasLanded(progress: number): boolean {
  *
  * iOS: the plain stack with a short fade (a transparent modal there would present the plan and
  * updates screens modally, without their headers); pushed just before the photo lands.
+ *
+ * Under reduced motion no photo flies (Journeys pushes the trip straight away), so on Android the
+ * trip cross-fades in and out natively rather than cutting in with nothing to cover it. iOS
+ * already fades.
+ *
+ * Android's back, predictive gesture included, reaches the trip through React Native's back
+ * handler on commit, not as a native preview: the system draws no peek of Journeys under the
+ * transparent modal, the route leaves at once and the photo flies home in its place (see
+ * `closeEventFor`), so there is only ever one animation.
  */
-export function grownTripOptions(os: PlatformOSType): NativeStackNavigationOptions {
+export function grownTripOptions(os: PlatformOSType, reduced = false): NativeStackNavigationOptions {
   const shared = { contentStyle: { backgroundColor: 'transparent' }, gestureEnabled: false, headerShown: false } as const;
-  if (os === 'android') return { ...shared, animation: 'none', presentation: 'transparentModal' };
+  if (os === 'android') return { ...shared, animation: reduced ? 'fade' : 'none', presentation: 'transparentModal' };
   return { ...shared, animation: 'fade', animationDuration: IOS_FADE_MS, presentation: 'card' };
 }
 
