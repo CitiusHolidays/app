@@ -203,7 +203,7 @@ function IslandContent({ island }: { island: IslandState }) {
       return (
         <View style={styles.compact}>
           <Icon color={theme.color.onDarkSuccess} ios="checkmark.circle.fill" md="check_circle" size={16} />
-          <Text numberOfLines={1} tabular tone="onDark" variant="label">
+          <Text numberOfLines={1} style={styles.shrink} tabular tone="onDark" variant="label">
             Synced {CLOCK.format(island.at)}
           </Text>
         </View>
@@ -212,7 +212,7 @@ function IslandContent({ island }: { island: IslandState }) {
       return (
         <View style={styles.compact}>
           <Orb kind="busy" size={14} />
-          <Text numberOfLines={1} tone="onDark" variant="label">
+          <Text numberOfLines={1} style={styles.shrink} tone="onDark" variant="label">
             {island.label}
           </Text>
         </View>
@@ -301,7 +301,7 @@ function OrbPill({ afterIsland, bottom, orb }: { afterIsland: boolean; bottom: n
           style={[styles.pill, { backgroundColor: theme.color.dark, borderColor: theme.color.darkEdge, borderRadius: theme.radius.chip, boxShadow: `0 6px 18px ${theme.color.lift}` }]}
         >
           <Orb kind={orb.kind} />
-          <Text numberOfLines={1} tone="onDark" variant="label">
+          <Text numberOfLines={1} style={styles.shrink} tone="onDark" variant="label">
             {orb.label}
           </Text>
         </Animated.View>
@@ -425,6 +425,9 @@ const styles = StyleSheet.create({
   island: { borderRadius: ISLAND_RADIUS, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden', transformOrigin: 'top' },
   link: { height: 1.5, width: 10 },
   pill: { alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, flexDirection: 'row', gap: space.sm, maxWidth: 340, minHeight: PILL_HEIGHT, paddingHorizontal: space.lg },
+  // A label that outgrows the capsule's lane shrinks to it and ends in "…", rather than running
+  // past the capsule's edge, which clips it mid-letter.
+  shrink: { flexShrink: 1 },
   top: { alignItems: 'center', left: 0, paddingHorizontal: space.lg, position: 'absolute', right: 0 },
   words: { flex: 1, gap: 2 },
 });

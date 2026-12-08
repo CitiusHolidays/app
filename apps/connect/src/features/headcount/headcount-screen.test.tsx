@@ -104,27 +104,25 @@ async function pressUndo() {
 }
 
 /**
- * What sets where the rows start: the island's room above the count, the count's last line (its
- * characters, seen or held unseen, with every figure as 0: the figures are tabular, so a line of the
- * same shape takes the same width and the same number of lines), and the sync line's slot under it
- * (the pill there, drawn or held hidden, by its height). The slide that carries a change of room is
- * not here: under Jest it is always at rest.
+ * What sets where the rows start: the island's room above the count, the room the count's last line
+ * holds (its widest state, laid out unseen, with every figure as 0: the figures are tabular, so a
+ * line of the same shape takes the same width and the same number of lines), and the sync line's
+ * slot under it (the pill there, drawn or held hidden, by its height). The slide that carries a
+ * change of room is not here: under Jest it is always at rest.
  */
 const listStart = () => ({
-  countLine: screen
-    .queryAllByText(/Updated \d{2}:\d{2}$/, { includeHiddenElements: true })
-    .map((line) => textOf(line).replace(/\d/g, '0')),
+  countLine: screen.queryAllByTestId('count-meta-room', { includeHiddenElements: true }).map((line) => textOf(line).replace(/\d/g, '0')),
   room: StyleSheet.flatten(screen.getByTestId('island-room', { includeHiddenElements: true }).props.style).height as number,
   syncSlot: screen
     .queryAllByLabelText(/^(Waiting to sync|Synced to office)/, { includeHiddenElements: true })
     .map((pill) => StyleSheet.flatten(pill.props.style).minHeight as number),
 });
 
-/** Whether the count's "Updated" time can be seen (held, its words are there but clear). */
-const timeSeen = () => {
-  const words = screen.getAllByText(/Updated \d{2}:\d{2}$/, { includeHiddenElements: true }).at(-1);
-  return StyleSheet.flatten(words?.props.style).color !== 'transparent';
-};
+/** Whether the count's "Updated" time can be seen (its room is held unseen either way). */
+const timeSeen = () =>
+  screen
+    .queryAllByText(/Updated \d{2}:\d{2}$/, { includeHiddenElements: true })
+    .some((line) => StyleSheet.flatten(line.props.style).color !== 'transparent');
 
 /** All the characters a text draws, its nested spans' included. */
 function textOf(node: { readonly children: readonly unknown[] }): string {
@@ -412,6 +410,16 @@ describe('headcount screen', () => {
     expect(starts[0]?.room).toBeGreaterThan(0);
     expect(starts[0]?.syncSlot).toHaveLength(1);
     expect(starts[0]?.countLine).toHaveLength(1);
+  });
+
+  it('lets the island\'s one-line label shrink to the capsule, so at the largest text it ends in "…" rather than being cut off', async () => {
+    queueAsTheAppDoes();
+    await renderHeadcount();
+    await fireEvent.press(await screen.findByRole('checkbox', { name: 'Asha Example' }));
+    await islandArrives('Sending 1 to the office');
+    const label = screen.getByText('Sending 1 to the office', { includeHiddenElements: true });
+    expect(label.props.numberOfLines).toBe(1);
+    expect(StyleSheet.flatten(label.props.style).flexShrink).toBe(1);
   });
 
   it.each([
