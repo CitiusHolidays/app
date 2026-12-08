@@ -162,11 +162,12 @@ describe('metaRoom', () => {
 });
 
 describe('answerRoom', () => {
-  it.each([1, 9, 10, 14, 99, 100, 101, 300, 1000])('holds every count short of all %i, and is the widest of them', (total) => {
+  it.each([1, 9, 10, 14, 99, 100, 101, 300, 1000])('holds every count up to %i, the total included', (total) => {
     const room = answerRoom(total);
     expect(room.words).toBe(`of ${total} here`);
     expect(room.figures).toMatch(/^0+$/);
-    const widest = Math.max(...Array.from({ length: total }, (_, here) => String(here).length));
+    // The total too: a roster that came down only in part says "1000 of 1000 here", never "All".
+    const widest = Math.max(...Array.from({ length: total + 1 }, (_, here) => String(here).length));
     expect(room.figures).toHaveLength(widest);
   });
 });

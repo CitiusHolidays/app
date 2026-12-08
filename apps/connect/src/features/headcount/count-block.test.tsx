@@ -39,7 +39,11 @@ const style = (node: { props: { style?: unknown } }) => StyleSheet.flatten(node.
 async function lay(text: string, layout: { height: number; y: number }) {
   const node = screen.getAllByText(text, hidden).find((each) => style(each).color === 'transparent');
   if (!node) throw new Error(`no held "${text}"`);
-  await fireEvent(node, 'layout', { nativeEvent: { layout: { ...layout, width: 100, x: 0 } } });
+  // Layout does not bubble: fire it on the view that listens (the words, or the ticker round a glyph).
+  let target: typeof node | null = node;
+  while (target && typeof target.props.onLayout !== 'function') target = target.parent;
+  if (!target) throw new Error(`nothing listens for the layout of held "${text}"`);
+  await fireEvent(target, 'layout', { nativeEvent: { layout: { ...layout, width: 100, x: 0 } } });
 }
 
 /** One text per glyph, as `Ticker` draws a value: each figure with the style it is drawn in. */
@@ -127,6 +131,20 @@ describe('the count block', () => {
       expect(screen.getByTestId('count-answer').props.style).toEqual(expect.arrayContaining([expect.objectContaining({ position: 'absolute' })]));
     }
   });
+
+  it.each([10, 100, 1000])(
+    'holds room for the total itself when the roster came down only in part, as it reads "%i of %i here", never "All"',
+    async (total) => {
+      // A partial roster (`headcountAnswer`): everyone loaded marked is still a count.
+      await renderWithTheme(
+        <CountBlock answer={`${total} of ${total} here`} holdRoom live tallies={[{ here: total, id: 'b1', label: 'B01', total }]} updatedAt={UPDATED} />
+      );
+      const heldFigures = glyphsIn('count-answer-room').filter((glyph) => /\d/.test(glyph.char));
+      const drawnFigures = glyphsIn('count-answer').filter((glyph) => /\d/.test(glyph.char));
+      expect(drawnFigures).toHaveLength(String(total).length);
+      expect(heldFigures.length).toBeGreaterThanOrEqual(drawnFigures.length);
+    }
+  );
 
   it('draws the held figures as the count draws them, one tabular glyph at a time, so they take the same width', async () => {
     const view = await renderWithTheme(headcount([{ here: 299, id: 'b1', label: 'B01', total: 300 }]));

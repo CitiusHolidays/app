@@ -57,11 +57,12 @@ export function metaRoom(tallies: readonly BusTally[]) {
 }
 
 /**
- * The answer at its widest that is not "All": as many figures as the largest count short of the
- * total has (99 of 100), every one a 0 (tabular, so the width any of those counts takes).
+ * The answer at its widest that is not "All": as many figures as the total, every one a 0 (tabular,
+ * so the width any count takes). The total itself is drawn as a count, not "All", when the trip's
+ * roster came down only in part (`headcountAnswer`: "1000 of 1000 here"), so it is held too.
  */
 export function answerRoom(expected: number) {
-  return { figures: '0'.repeat(String(Math.max(expected - 1, 0)).length), words: `of ${expected} here` };
+  return { figures: '0'.repeat(String(Math.max(expected, 0)).length), words: `of ${expected} here` };
 }
 
 /**
