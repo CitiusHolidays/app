@@ -15,6 +15,8 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { planeFrame } from './launch-planes';
+
 /**
  * The splash mark split into its two planes, each on the mark's full canvas so that, at rest, the
  * pair is pixel for pixel the native splash. iOS draws its splash colours as Display P3, so the
@@ -62,9 +64,6 @@ const NATIVE_SPLASH_LIMIT_MS = 1500;
  * no endless loop). It lasts as long as the native splash may, so a long wait ends at rest.
  */
 const HOVER_MS = NATIVE_SPLASH_LIMIT_MS;
-const HOVER_PT = 4;
-/** On the way out the planes lift a little along their noses (up and to the right) as they fade. */
-const LIFT_PT = 24;
 /**
  * The longest the launch waits for the first screen's lead photo to be drawn (the sign-in's
  * destination, decoded from the app's own files) before it goes anyway: the photo is there as the
@@ -87,7 +86,7 @@ interface Launch {
 
 const noop = () => undefined;
 const LaunchContext = createContext<Launch>({ done: noop, painted: noop });
-/** The launch screen has started to leave (always, outside a launch): first-screen entrances start here. */
+/** The launch screen has left (always, outside a launch): first-screen entrances start here. */
 const ShownContext = createContext(true);
 
 /** Call once the first real screen (or an error screen) is ready to be shown. */
@@ -101,8 +100,9 @@ export function useLaunchPainted() {
 }
 
 /**
- * Whether the launch screen has started to leave. A first screen mounted under it holds its
- * entrance until then, so the traveller sees the entrance rather than its last frames.
+ * Whether the launch screen has left (CURTAIN_OUT_MS after it starts to go; always true outside a
+ * launch). A first screen mounted under it holds its entrance until then, so the traveller sees
+ * the entrance rather than its first frames under the fading blue (CH11: curtain out, then CH3).
  */
 export function useLaunchShown() {
   return use(ShownContext);
@@ -114,18 +114,26 @@ export function useLaunchShown() {
  * on saved trips, or sign-in), there is no curtain: the native splash fades straight onto it.
  * Otherwise the curtain takes over from the native splash (a flat blue with the planes, all that
  * Android 12+ allows) with the planes in exactly the same place, fades the website's doodle
- * texture in, and the planes take a breath. Once the first screen is ready the planes lift away
- * and the blue fades, all within CURTAIN_OUT_MS. A first screen led by a photo (sign-in) is ready
+ * texture in, and the planes take a breath. Once the first screen is ready the planes and the
+ * blue fade together, all within CURTAIN_OUT_MS, and the first screen's entrance starts as they go. A first screen led by a photo (sign-in) is ready
  * only once the photo is drawn, so the splash always leaves onto the photo, never onto its
  * placeholder colour.
  */
 export function LaunchCurtain({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
+  /** The launch screen has finished leaving: the first screen's entrance may play. */
+  const [gone, setGone] = useState(false);
   const [phase, setPhase] = useState<Phase>('splash');
   /** The native splash has been asked to go (it goes once). */
   const handedOff = useRef(false);
   /** The first screen asked to be drawn before it shows, and whether its photo has been. */
-  const paint = useRef({ drawn: false, shown: false, timer: null as ReturnType<typeof setTimeout> | null, waiting: false });
+  const paint = useRef({
+    cue: null as ReturnType<typeof setTimeout> | null,
+    drawn: false,
+    shown: false,
+    timer: null as ReturnType<typeof setTimeout> | null,
+    waiting: false,
+  });
   const handOff = useMemo(
     () => (next: Phase) => {
       if (handedOff.current) return;
@@ -142,6 +150,8 @@ export function LaunchCurtain({ children }: { children: ReactNode }) {
       paint.current.shown = true;
       setReady(true);
       handOff('gone');
+      // The splash (or the curtain) takes CURTAIN_OUT_MS to fade: the entrance starts once it has.
+      paint.current.cue = setTimeout(() => setGone(true), CURTAIN_OUT_MS);
     };
     return {
       done: (wait) => {
@@ -160,12 +170,13 @@ export function LaunchCurtain({ children }: { children: ReactNode }) {
     const current = paint.current;
     return () => {
       if (current.timer) clearTimeout(current.timer);
+      if (current.cue) clearTimeout(current.cue);
     };
   }, []);
   const leave = useMemo(() => () => setPhase('gone'), []);
   return (
     <LaunchContext value={launch}>
-      <ShownContext value={ready}>{children}</ShownContext>
+      <ShownContext value={gone}>{children}</ShownContext>
       {phase === 'gone' ? null : <Curtain handOff={handOff} onGone={leave} phase={phase} ready={ready} />}
     </LaunchContext>
   );
@@ -223,28 +234,19 @@ function hideNativeSplash() {
   void SplashScreen.hideAsync().catch(() => undefined);
 }
 
-/** One plane, on the mark's canvas: hovering while the app loads, then lifting away as it fades. */
+/** One plane, on the mark's canvas: hovering while the app loads, then fading where it is. */
 function Plane({
   exit,
   hover,
-  lift,
   source,
   sway,
 }: {
   exit: { get: () => number };
   hover: { get: () => number };
-  lift: number;
   source: number;
   sway: number;
 }) {
-  const style = useAnimatedStyle(() => {
-    const e = exit.get();
-    const breathe = (1 - e) * hover.get();
-    return {
-      opacity: 1 - e,
-      transform: [{ translateX: e * lift + breathe * sway }, { translateY: -e * lift - breathe * HOVER_PT }],
-    };
-  });
+  const style = useAnimatedStyle(() => planeFrame(exit.get(), hover.get(), sway));
   return (
     <Animated.View pointerEvents="none" style={[styles.centre, style]}>
       <Image contentFit="contain" source={source} style={styles.planes} />
@@ -300,7 +302,7 @@ function Curtain({
     );
   }, [hover, phase, ready, reduced]);
 
-  // The first screen is ready under the curtain: the planes lift away and the blue fades, at once.
+  // The first screen is ready under the curtain: the planes and the blue fade, at once.
   useEffect(() => {
     if (!ready || phase !== 'curtain') return;
     exit.set(
@@ -313,8 +315,6 @@ function Curtain({
   const groundStyle = useAnimatedStyle(() => ({ opacity: 1 - exit.get() }));
   const textureStyle = useAnimatedStyle(() => ({ opacity: textureOpacity.get() }));
 
-  // Reduced motion: no lift, the planes only fade with the blue.
-  const lift = reduced ? 0 : LIFT_PT;
   return (
     <View
       accessibilityLabel="Citius"
@@ -335,8 +335,8 @@ function Curtain({
           </Animated.View>
         </Animated.View>
         {/* The green plane sits behind the orange one, as in the mark; the orange one leads. */}
-        <Plane exit={exit} hover={hover} lift={lift * 0.8} source={PLANES.green} sway={-1.5} />
-        <Plane exit={exit} hover={hover} lift={lift} source={PLANES.orange} sway={1.5} />
+        <Plane exit={exit} hover={hover} source={PLANES.green} sway={-1.5} />
+        <Plane exit={exit} hover={hover} source={PLANES.orange} sway={1.5} />
       </LightStatusBar>
     </View>
   );

@@ -3,6 +3,7 @@ import { PixelRatio, StyleSheet, Text } from 'react-native';
 import { useEffect } from 'react';
 
 import { CURTAIN_OUT_MS, FIRST_PAINT_LIMIT_MS, LaunchCurtain, TEXTURE_LAYERS, useLaunchDone, useLaunchPainted, useLaunchShown } from './launch-curtain';
+import { planeFrame } from './launch-planes';
 
 /** Every timed animation started, by duration; a delay would show up as `withDelay`. */
 const mockTimings: number[] = [];
@@ -202,7 +203,7 @@ describe('launch curtain', () => {
     expect(splashOptions).toEqual({ duration: CURTAIN_OUT_MS, fade: true });
   });
 
-  it('waits for the first screen\'s photo, then leaves onto it and starts its entrance', async () => {
+  it('waits for the first screen\'s photo, leaves onto it, and starts its entrance once it has gone (CH11, then CH3)', async () => {
     const view = await render(
       <LaunchCurtain>
         <PhotoScreen drawn={false} />
@@ -217,7 +218,26 @@ describe('launch curtain', () => {
     );
     expect(SplashScreen.hideAsync).toHaveBeenCalledTimes(1);
     expect(screen.queryByLabelText('Citius')).not.toBeOnTheScreen();
+    // The splash takes CURTAIN_OUT_MS to fade: an entrance started now would play under it.
+    expect(screen.getByText('Entrance held')).toBeOnTheScreen();
+    await act(async () => jest.advanceTimersByTime(CURTAIN_OUT_MS - 1));
+    expect(screen.getByText('Entrance held')).toBeOnTheScreen();
+    await act(async () => jest.advanceTimersByTime(1));
     expect(screen.getByText('Entrance started')).toBeOnTheScreen();
+  });
+
+  it('fades the planes where they are on the way out, with no lift (F14)', () => {
+    // Mid-exit and at its end, at rest or caught mid-breath: never moved away, only fading.
+    for (const hover of [0, 1]) {
+      for (const exit of [0.5, 1]) {
+        const frame = planeFrame(exit, hover, 1.5);
+        expect(frame.opacity).toBeCloseTo(1 - exit);
+        for (const step of frame.transform) {
+          for (const offset of Object.values(step)) expect(Math.abs(offset)).toBeLessThanOrEqual(4 * (1 - exit) * 1.5);
+        }
+      }
+    }
+    expect(planeFrame(1, 1, 1.5).transform).toEqual([{ translateX: 0 }, { translateY: -0 }]);
   });
 
   it('never waits longer than the limit for a photo that is not drawn', async () => {
@@ -230,6 +250,7 @@ describe('launch curtain', () => {
     expect(SplashScreen.hideAsync).not.toHaveBeenCalled();
     await act(async () => jest.advanceTimersByTime(1));
     expect(SplashScreen.hideAsync).toHaveBeenCalledTimes(1);
+    await act(async () => jest.advanceTimersByTime(CURTAIN_OUT_MS));
     expect(screen.getByText('Entrance started')).toBeOnTheScreen();
   });
 
