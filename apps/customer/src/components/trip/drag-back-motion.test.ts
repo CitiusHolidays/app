@@ -83,14 +83,15 @@ describe('the drag-back gesture', () => {
   });
 
   it('ticks once for a flick, whatever its speed does on the way', () => {
-    // Flung from 20 past the line, one slow sample on the way (Android: two ticks 33 ms apart).
+    // The page's positions through a flick from 20 past the line; its speed (one slow sample on the
+    // way gave Android two ticks 33 ms apart) no longer plays any part.
     expect(ticks([20, 40, 70, 100, 150, 170])).toBe(1);
   });
 
   it('ticks again only when the page is brought back up past the re-arm mark and dragged across again', () => {
     expect(ticks([150, 100, 60, 150])).toBe(2);
     // Brought back, but not far enough to count: no second tick.
-    expect(ticks([150, LET_GO - REARM_BY, 155])).toBe(1);
+    expect(ticks([150, LET_GO - REARM_BY + 1, 155])).toBe(1);
   });
 
   it('sends it home when let go anywhere it ticked and has not re-armed, unless flung back up', () => {
@@ -99,10 +100,13 @@ describe('the drag-back gesture', () => {
     expect(pastLine(crossed, LET_GO - REARM_BY + 1, 0)).toBe(true);
     // Flung back up hard from there, it stays.
     expect(pastLine(crossed, LET_GO - REARM_BY + 1, -800)).toBe(false);
-    // Re-armed: short again.
-    const back = walk([150, LET_GO - REARM_BY - 1]).crossed;
-    expect(back).toBe(false);
-    expect(pastLine(back, LET_GO - REARM_BY - 1, 0)).toBe(false);
+    // Re-armed: short again, right from the mark itself, where the release springs back too.
+    for (const at of [LET_GO - REARM_BY, LET_GO - REARM_BY - 1]) {
+      const back = walk([150, at]).crossed;
+      expect(back).toBe(false);
+      expect(pastLine(back, at, 0)).toBe(false);
+      expect(pastLine(true, at, 0)).toBe(false);
+    }
   });
 
   it("takes the pull on Android before the page's ScrollView does (8 dp system slop)", () => {

@@ -104,5 +104,6 @@ export function pastLine(wasPast: boolean, drag: number, velocityY: number) {
  */
 export function crossLine(crossed: boolean, drag: number) {
   'worklet';
-  return crossed ? drag >= LET_GO - REARM_BY : drag > LET_GO;
+  // `>` both ways, like `pastLine`: a release wherever it still counts as crossed goes home.
+  return crossed ? drag > LET_GO - REARM_BY : drag > LET_GO;
 }
