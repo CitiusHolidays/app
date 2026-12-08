@@ -53,12 +53,14 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
   const settled = useRef<Promise<void> | null>(null);
   const settle = useCallback(() => {
     if (!loaded || !persistent) return Promise.resolve();
-    settled.current ??= settleReceipts(
-      queued()
-        .filter(needsReceipt)
-        .map((item) => item.receipt),
-      Date.now()
-    ).catch((error: unknown) => logEvent('outbox.receipts-settle-failed', error));
+    if (settled.current === null) {
+      settled.current = settleReceipts(
+        queued()
+          .filter(needsReceipt)
+          .map((item) => item.receipt),
+        Date.now()
+      ).catch((error: unknown) => logEvent('outbox.receipts-settle-failed', error));
+    }
     return settled.current;
   }, [loaded, persistent, queued]);
   useEffect(() => {
