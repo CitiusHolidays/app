@@ -1,6 +1,16 @@
 import { ConvexAuthProvider } from '@citius/core/convex-auth';
 import { perfMark } from '@citius/core/perf';
-import { customerThemes, Text, ThemeProvider, themeForScript, useAppFonts, useAppTheme, useSchemeTheme } from '@citius/ui';
+import {
+  customerThemes,
+  refreshColorScheme,
+  Text,
+  ThemeProvider,
+  themeForScript,
+  useAppFonts,
+  useAppTheme,
+  useSchemeTheme,
+} from '@citius/ui';
+import { useLocales } from 'expo-localization';
 import { Observe, ObserveRoot } from 'expo-observe';
 import * as SplashScreen from 'expo-splash-screen';
 import * as SystemUI from 'expo-system-ui';
@@ -104,6 +114,13 @@ function StoredApp() {
  */
 function SchemeChrome() {
   const theme = useSchemeTheme(customerThemes);
+  // Android tells expo-localization about every configuration change, the switch to dark or light
+  // included, from the Application itself; React Native's own word comes through the Activity, and
+  // on Android 16 this app's theme never moved with it. Each one is a reason to ask the phone again.
+  const locales = useLocales();
+  useEffect(() => {
+    refreshColorScheme();
+  }, [locales]);
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(theme.color.ground).catch(() => undefined);
   }, [theme.color.ground]);
