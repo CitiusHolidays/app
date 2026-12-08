@@ -54,7 +54,8 @@ jest.mock('@/features/auth/methods', () => ({
   verifyEmailLink: jest.fn(async () => ({ ok: true })),
 }));
 jest.mock('@citius/core/perf', () => ({ perfMark: jest.fn(), usePerfMark: jest.fn() }));
-jest.mock('@/components/launch-curtain', () => ({ useLaunchDone: () => () => undefined, useLaunchShown: () => true }));
+const mockLaunch = { shown: true };
+jest.mock('@/components/launch-curtain', () => ({ useLaunchDone: () => () => undefined, useLaunchShown: () => mockLaunch.shown }));
 jest.mock('@/components/sign-in-hero', () => ({ SignInHero: () => null }));
 jest.mock('@citius/ui/src/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('@/i18n/i18n', () => {
@@ -63,6 +64,21 @@ jest.mock('@/i18n/i18n', () => {
     (en[key] as string).replace(/\{(\w+)\}/g, (_match: string, name: string) => vars[name] ?? '');
   return { useI18n: () => ({ t }) };
 });
+
+type JsonNode = { children?: JsonNode[] | null; props?: Record<string, unknown>; type?: string } | string | null;
+
+/** The stack animation of each native screen on show (react-native-screens' `stackAnimation`). */
+function screenAnimations() {
+  const found: unknown[] = [];
+  const walk = (node: JsonNode | JsonNode[]) => {
+    if (Array.isArray(node)) return node.forEach(walk);
+    if (!node || typeof node === 'string') return;
+    if (node.type === 'RNSScreen') found.push(node.props?.stackAnimation);
+    node.children?.forEach(walk);
+  };
+  walk(screen.toJSON() as JsonNode | JsonNode[]);
+  return found;
+}
 
 function useGate() {
   return useSyncExternalStore(mockSession.subscribe, () => mockSession.value.gate);
@@ -93,6 +109,7 @@ const loadingScreen = () => screen.queryByLabelText('Citius');
 describe('app shell', () => {
   beforeEach(() => {
     mockSession.set({ gate: { kind: 'signedOut' } });
+    mockLaunch.shown = true;
     for (const key of Object.keys(mockStored)) delete mockStored[key];
   });
 
@@ -120,6 +137,19 @@ describe('app shell', () => {
     expect(rendered.getPathname()).toBe('/invite');
     expect(screen.getByText(`invite ${INVITE}`)).toBeOnTheScreen();
     expect(screen.queryByText('Journeys')).toBeNull();
+  });
+
+  it('opens sign-in with no slide while the launch screen covers a cold start (S7, F14)', async () => {
+    mockLaunch.shown = false;
+    const launch = await renderRouter(routes, { initialUrl: '/' });
+    expect(launch.getPathname()).toBe('/sign-in');
+    expect(screenAnimations()).toEqual(['none']);
+  });
+
+  it('opens sign-in with the stack push once the launch is over (signed out later)', async () => {
+    const later = await renderRouter(routes, { initialUrl: '/' });
+    expect(later.getPathname()).toBe('/sign-in');
+    expect(screenAnimations()).toEqual(['default']);
   });
 
   it('covers signing out with the loading screen', async () => {

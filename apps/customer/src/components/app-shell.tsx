@@ -6,7 +6,8 @@ import { Platform, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
 import { grownTripOptions } from '@/components/journeys/grown-trip';
-import { useLaunchDone } from '@/components/launch-curtain';
+import { signInOptions } from '@/components/sign-in-options';
+import { useLaunchDone, useLaunchShown } from '@/components/launch-curtain';
 import { shellView } from '@/features/session/gate';
 import { useCustomerSession } from '@/features/session/session';
 import { useI18n } from '@/i18n/i18n';
@@ -31,6 +32,7 @@ export function AppShell() {
   const { t } = useI18n();
   const theme = useAppTheme();
   const launchDone = useLaunchDone();
+  const launching = !useLaunchShown();
   // Under reduced motion every push and pop cross-fades, the trip's included (see `grownTripOptions`).
   const reduced = useReducedMotion();
   const [shownBefore, setShownBefore] = useState(false);
@@ -64,7 +66,7 @@ export function AppShell() {
       }}
     >
       {/* Open whether signed in or not: email links and invite links land here. */}
-      <Stack.Screen name="sign-in" options={{ headerShown: false, statusBarStyle: 'light' }} />
+      <Stack.Screen name="sign-in" options={signInOptions(launching)} />
       <Stack.Screen name="invite" options={{ headerShown: false }} />
       {/* The tabs redirect to sign-in themselves when signed out, so a cold start on "/" lands
           on sign-in rather than on the router's alphabetical fallback. */}
