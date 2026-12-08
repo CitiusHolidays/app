@@ -32,7 +32,7 @@ function replace(items: OutboxItem[], next: OutboxItem) {
 export function OutboxProvider({ children }: { children: ReactNode }) {
   const convex = useConvex();
   const { gate, online } = useStaffSession('gate', 'online');
-  const { live } = useAppStore();
+  const { live, persistent } = useAppStore();
   const canSend = canReachServer(gate, online);
   const staffId = gate.kind === 'staff' ? gate.staff.staffId : null;
   const [saved, setSaved, loaded] = useStoredValue<unknown>(outboxKey, []);
@@ -46,15 +46,17 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
   const queued = useCallback(() => readOutbox(live.snapshot(outboxKey)?.value), [live]);
 
   // Once the saved queue is read: the receipts it waits for are moved out of the cache (where the
-  // previous build kept them) before the OS can clear them, and photos nothing waits for go.
+  // previous build kept them) before the OS can clear them, and photos nothing waits for go. Only
+  // from the real store: a store that fell back to memory (it would not open this time) reads as an
+  // empty queue, and the photos the saved expenses wait for would go with it.
   const settled = useRef<Promise<void> | null>(null);
   useEffect(() => {
-    if (!loaded || settled.current) return;
+    if (!loaded || !persistent || settled.current) return;
     const waiting = queued()
       .filter(needsReceipt)
       .map((item) => item.receipt);
     settled.current = settleReceipts(waiting, Date.now()).catch((error: unknown) => logEvent('outbox.receipts-settle-failed', error));
-  }, [loaded, queued]);
+  }, [loaded, persistent, queued]);
 
   const send = useCallback(async () => {
     if (!canSend || !loaded || !staffId) {

@@ -13,7 +13,13 @@ let mockStore: KeyValueStore;
 const mockMutation = jest.fn();
 const mockAction = jest.fn();
 
-jest.mock('@/lib/storage/device-store', () => ({ openDeviceStore: async () => mockStore }));
+let mockOpenFails = false;
+jest.mock('@/lib/storage/device-store', () => ({
+  openDeviceStore: async () => {
+    if (mockOpenFails) throw new Error('database is locked');
+    return mockStore;
+  },
+}));
 jest.mock('@/features/gate/session', () => ({
   useStaffSession: () => ({ gate: { kind: 'staff', offline: false, staff: { name: 'T', roles: ['Tour Manager'], staffId: 'staff_1' } }, online: true }),
 }));
@@ -63,7 +69,9 @@ const createdRefs = () =>
   mockMutation.mock.calls.filter(([ref]) => getFunctionName(ref as Parameters<typeof getFunctionName>[0]).endsWith('createExpense')).map(([, args]) => (args as { clientRef: string }).clientRef);
 
 beforeEach(() => {
-  mockStore = jest.requireActual('@citius/data').createMemoryStore();
+  // Stands in for the phone's encrypted store (the memory store says it is not).
+  mockStore = { ...jest.requireActual<typeof import('@citius/data')>('@citius/data').createMemoryStore(), encrypted: true };
+  mockOpenFails = false;
   mockMutation.mockReset();
   mockAction.mockReset();
   mockMutation.mockImplementation(async (ref: Parameters<typeof getFunctionName>[0], args: { clientRef?: string }) =>
@@ -183,5 +191,15 @@ describe('expense outbox provider', () => {
     await act(async () => finishSettling());
     await waitFor(() => expect(createdRefs()).toEqual(['ob_1']));
     expect(mockSettleReceipts).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves every photo alone when the store would not open this time and fell back to memory', async () => {
+    // The saved queue is on the disk, unread: the empty queue in memory says nothing about it.
+    mockOpenFails = true;
+    await renderApp();
+    await screen.findByText('items:none');
+    await act(async () => undefined);
+    expect(mockSettleReceipts).not.toHaveBeenCalled();
+    expect(mockDeleteReceipt).not.toHaveBeenCalled();
   });
 });
