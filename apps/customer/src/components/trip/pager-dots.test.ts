@@ -1,4 +1,4 @@
-import { onPage, pageAt, ringTrack, stopCentres, stopForPage, stopSize, stopTarget, trailingRoom } from './pager-dots';
+import { androidSnapPage, onPage, pageAt, releaseCorrection, releasePage, ringTrack, stopCentres, stopForPage, stopSize, stopTarget, trailingRoom } from './pager-dots';
 
 describe('the day pager route', () => {
   it('gives each page its day stop, and a page with no day the day before it', () => {
@@ -22,6 +22,49 @@ describe('the day pager route', () => {
   it('knows a pager at rest on a card from one left between two', () => {
     expect(onPage(600, 300)).toBe(true);
     expect(onPage(450, 300)).toBe(false);
+  });
+});
+
+describe('where a pager comes to rest when let go', () => {
+  // Cards 300 apart; the drag began on page 1 (offset 300).
+  it('brings a slow nudge back to the page it began on, either way', () => {
+    expect(releasePage(1, 330, 0.05, 300, 5)).toBe(1);
+    expect(releasePage(1, 270, -0.05, 300, 5)).toBe(1);
+  });
+
+  it('turns the page once the drag, carried on by its speed, is past half a page', () => {
+    expect(releasePage(1, 460, 0, 300, 5)).toBe(2);
+    // A flick: 40 points at 1.4 points per ms carries it on 139 more.
+    expect(releasePage(1, 340, 1.4, 300, 5)).toBe(2);
+    expect(releasePage(1, 260, -1.4, 300, 5)).toBe(0);
+  });
+
+  it('never turns more than one page, nor past the first or the last', () => {
+    expect(releasePage(1, 700, 6, 300, 5)).toBe(2);
+    expect(releasePage(0, -50, -3, 300, 5)).toBe(0);
+    expect(releasePage(4, 1250, 3, 300, 5)).toBe(4);
+  });
+
+  it('knows Android\'s own snap turns the page for any speed, however small the drag', () => {
+    expect(androidSnapPage(330, 0.05, 300, 5)).toBe(2);
+    expect(androidSnapPage(270, -0.05, 300, 5)).toBe(0);
+    expect(androidSnapPage(330, 0, 300, 5)).toBe(1);
+  });
+
+  it('on Android, brings a slow nudge back instead of letting the platform turn the page (Android snapToInterval)', () => {
+    // The finger moved left (content toward later pages) at 0.05 points per ms, 30 points in.
+    expect(releaseCorrection('android', 1, 330, -0.05, 300, 5)).toBe(1);
+    expect(releaseCorrection('android', 1, 270, 0.05, 300, 5)).toBe(1);
+  });
+
+  it('leaves a flick, a drag past half a page and a release at rest to the platform', () => {
+    expect(releaseCorrection('android', 1, 340, -1.4, 300, 5)).toBeNull();
+    expect(releaseCorrection('android', 1, 470, -0.2, 300, 5)).toBeNull();
+    expect(releaseCorrection('android', 1, 330, 0, 300, 5)).toBeNull();
+  });
+
+  it('leaves iOS alone', () => {
+    expect(releaseCorrection('ios', 1, 330, 0.05, 300, 5)).toBeNull();
   });
 });
 
