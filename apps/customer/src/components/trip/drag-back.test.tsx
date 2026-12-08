@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react-native';
 import { GestureStateManager } from 'react-native-gesture-handler';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { customerTheme, ThemeProvider } from '@citius/ui';
 import { haptic } from '@citius/ui/src/haptics';
@@ -56,9 +56,11 @@ function drag(moves: [number, number][]) {
 
 describe('the trip page that drags back into its card', () => {
   const real = { ...reanimated };
+  const os = Platform.OS;
   afterEach(() => {
     flightMotion.progress.set(0);
     Object.assign(reanimated, real);
+    Platform.OS = os;
     jest.mocked(haptic).mockClear();
   });
 
@@ -127,8 +129,9 @@ describe('the trip page that drags back into its card', () => {
     expect(haptic).not.toHaveBeenCalled();
   });
 
-  it('still drags back under reduced motion, the page fading out over 150 rather than flying home, then going', async () => {
+  it('still drags back under reduced motion, the page fading out over 150 rather than flying home, then going (Android)', async () => {
     reanimated.useReducedMotion = () => true;
+    Platform.OS = 'android';
     const fade = finishing();
     reanimated.withTiming = fade;
     const onRelease = jest.fn();
@@ -141,6 +144,18 @@ describe('the trip page that drags back into its card', () => {
     expect(fade).toHaveBeenCalledWith(1, expect.objectContaining({ duration: 150, reduceMotion: 'never' }), expect.any(Function));
     expect(onRelease).toHaveBeenCalledTimes(1);
     expect(flightMotion.shown.get()).toBe(0);
+  });
+
+  it('leaves at once under reduced motion on iOS, the route’s own fade carrying it, as Journeys is drawn only once the pop starts', async () => {
+    reanimated.useReducedMotion = () => true;
+    const fade = finishing();
+    reanimated.withTiming = fade;
+    const onRelease = jest.fn();
+    await page({ onRelease });
+    drag([[LET_GO + 20, 0]]);
+    on('onDeactivate')({ velocityY: 0 });
+    expect(fade).not.toHaveBeenCalledWith(1, expect.anything(), expect.anything());
+    expect(onRelease).toHaveBeenCalledTimes(1);
   });
 
   it('settles home under reduced motion when let go short: no overshoot, no fling, never a one-frame snap', async () => {

@@ -27,9 +27,9 @@ const ACTIVATE_AT = slopFor(Platform.OS);
 /** The page coming up over the landed photo. */
 const REVEAL = { duration: REVEAL_MS, easing: EASE_OUT };
 /**
- * The page leaving where no photo flies home (`dragBackExit`: fade), reduced motion included (G1:
- * "the trip fades out over 150"), which is why it never defers to the system setting: Reanimated
- * would otherwise make it a cut.
+ * The page leaving where no photo flies home on Android (`dragBackExit`: fade), reduced motion
+ * included (G1: "the trip fades out over 150"), which is why it never defers to the system setting:
+ * Reanimated would otherwise make it a cut.
  */
 const FADE_OUT = { duration: motion.exit, easing: EASE_OUT, reduceMotion: ReduceMotion.Never };
 /**
@@ -74,7 +74,8 @@ const STARTED = 2;
  * Let go past the line and, in the same UI frame, the page goes and Journeys' copy of the photo
  * takes its place at the same rect (`flying`); the page then hands that rect and the finger's speed
  * to Journeys, which flies the card the rest of the way home while the route pops under it. With
- * no card to fly into, or under reduced motion, the page fades out instead (`dragBackExit`). Short
+ * no card to fly into, or under reduced motion, the page fades out instead (`dragBackExit`: on
+ * Android itself, over 150; on iOS with the route's own fade). Short
  * of the line, the page springs back with the finger's speed (reduced motion: settles, no
  * overshoot). A pull that starts sideways, or while the page is scrolled, is left to the scroll.
  * At rest the page is square to the screen; its corners round in one step as the drag takes it
