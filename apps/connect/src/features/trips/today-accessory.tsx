@@ -1,8 +1,8 @@
 import { useClock, useToday } from '@citius/core/clock';
-import { Icon, motion, PressableScale, space, Text, useAppTheme } from '@citius/ui';
+import { EASE_OUT, Icon, motion, PressableScale, space, Text, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated';
 
 import { Meter } from '@/components/shapes';
 import { Orb, useFieldStatus } from '@/features/field-sync/status-layer';
@@ -21,7 +21,6 @@ import { useTodayCount } from './use-today-count';
  * bottom accessory, on every tab; elsewhere it floats over Today's tab bar. While the phone cannot
  * reach the office, its glyph becomes the orb (pick 06) and it says so.
  */
-
 
 export interface AccessoryWords {
   answer: string;
@@ -93,10 +92,12 @@ export function AccessoryContent({ compact, words }: { compact: boolean; words: 
   );
 }
 
-
-/** The accessory showing and hiding with Today's tab. */
-const ACCESSORY_IN = FadeIn.duration(motion.contentInsert);
-const ACCESSORY_OUT = FadeOut.duration(motion.quick);
+/**
+ * The accessory showing and hiding with Today's tab (I25): tens of times a day, so a quick fade and
+ * no travel, 150 in and 100 out. Opacity only, so the same under reduced motion.
+ */
+const ACCESSORY_IN = FadeIn.duration(motion.quick).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
+const ACCESSORY_OUT = FadeOut.duration(motion.swapOut).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
 
 /** Everywhere else: the same capsule floating over Today's tab bar. */
 export function FloatingAccessory({ bottom, words }: { bottom: number; words: AccessoryWords }) {

@@ -1,11 +1,16 @@
 import { useToday } from '@citius/core/clock';
-import { Banner, Button, motion, space, StatusPill, Text } from '@citius/ui';
+import { Banner, Button, EASE_OUT, motion, space, StatusPill, Text } from '@citius/ui';
 import { Alert, View } from 'react-native';
-import Animated, { FadeIn, LayoutAnimationConfig } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut, LayoutAnimationConfig, ReduceMotion } from 'react-native-reanimated';
 
 import { syncedLabel, type SyncItem, syncSummary } from './queue';
 
-const SETTLE = FadeIn.duration(motion.contentInsert);
+/**
+ * "Waiting to sync" giving way to "Synced" (CH13): both start at once in the same slot, the old pill
+ * out in 100 ms, the new in over 150. Opacity only, so reduced motion keeps the crossfade.
+ */
+const SETTLE_IN = FadeIn.duration(motion.quick).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
+const SETTLE_OUT = FadeOut.duration(motion.swapOut).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
 
 /** Asks before giving up on a refused update: the office will not get it unless it changes again. */
 function confirmDiscard(onDiscard: () => void) {
@@ -59,9 +64,9 @@ export function SyncLine({
   return (
     <View style={{ gap: space.xs + 2 }}>
       {/* One wrapper for both states: opening the screen shows the pill still, and the change from
-          "Waiting to sync" to "Synced" fades the new pill in. */}
+          "Waiting to sync" to "Synced" crossfades the two pills in one slot. */}
       <LayoutAnimationConfig skipEntering>
-        <Animated.View entering={SETTLE} key={waiting ? 'waiting' : 'synced'} style={{ alignSelf: 'flex-start' }}>
+        <Animated.View entering={SETTLE_IN} exiting={SETTLE_OUT} key={waiting ? 'waiting' : 'synced'} style={{ alignSelf: 'flex-start' }}>
           {waiting ? <StatusPill kind="neutral" label="Waiting to sync" /> : <StatusPill kind="good" label={syncedLabel(summary.at, today)} />}
         </Animated.View>
       </LayoutAnimationConfig>

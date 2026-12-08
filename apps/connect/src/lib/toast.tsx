@@ -1,36 +1,36 @@
-import { EASE_OUT, Icon, motion, space, Text, useAppTheme } from '@citius/ui';
-import { createContext, type ReactNode, use, useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
+import { EASE_OUT, Icon, motion, PressableScale, space, TAB_BAR_CLEARANCE, Text, useAppTheme } from '@citius/ui';
+import { createContext, type ReactNode, use, useCallback, useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, type LayoutChangeEvent, StyleSheet, View } from 'react-native';
+import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
+import Animated, { cancelAnimation, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
 import { useDockedClearance } from '@/lib/bottom-chrome';
 
-const SHOWN_MS = 2800;
-const ENTER = FadeInDown.duration(motion.shipped.toastIn).easing(EASE_OUT).withInitialValues({ transform: [{ translateY: 16 }] });
-const EXIT = FadeOutDown.duration(motion.shipped.toastOut).easing(EASE_OUT);
-/** Sits above the floating tab bar. */
-const TAB_BAR_CLEARANCE = 92;
+import { dragFromPosition, dragPosition, shouldDismiss } from './dismiss-pan';
+import {
+  dropToast,
+  leaveToast,
+  liveToast,
+  type ShownToast,
+  showToast,
+  shownFor,
+  startToastTimer,
+  type Toast,
+  type ToastExit,
+  type ToastExtra,
+  type ToastTimer,
+} from './toast-model';
 
-/**
- * A small picture of what happened, leading the toast (board pick 18): a grid of ticks for a count
- * ("Everyone's here", 14 of 14), or the steps of a send, stalled or under way.
- */
-export type ToastGraphic =
-  | { kind: 'ticks'; on: number; total: number }
-  | { kind: 'steps'; stalled?: boolean; step: number; steps: number };
+export type { ToastAction, ToastGraphic } from './toast-model';
 
-interface ToastExtra {
-  /** A second, quieter line. */
-  detail?: string;
-  graphic?: ToastGraphic;
-}
-
-interface Toast extends ToastExtra {
-  id: number;
-  text: string;
-  tone: 'done' | 'saved';
-}
+/** A slow drag down past this many points dismisses the toast; a flick down does at any distance (G5). */
+const SWIPE_DISTANCE = 40;
+/** Until the toast has measured itself: about one line with its graphic. */
+const TOAST_HEIGHT = 64;
+/** Reduced motion keeps the fades, which explain the change; the travel goes. */
+const FADE_REDUCED = { duration: motion.quick, easing: EASE_OUT, reduceMotion: ReduceMotion.Never };
 
 type ShowToast = (text: string, tone?: Toast['tone'], extra?: ToastExtra) => void;
 const ToastContext = createContext<ShowToast>(() => undefined);
@@ -97,56 +97,248 @@ function Lead({ toast }: { toast: Toast }) {
 }
 
 /**
+ * One toast, from its arrival to its exit. Its motion is all shared values on the UI thread, never
+ * a layout animation, so a finger can catch it at any point, even mid-entrance, and every exit
+ * starts from where the eye last saw it:
+ * - in: it rises 16 pt as it fades in, 250 ms ease-out (I14);
+ * - out when its time is up: down 8 pt as it fades, 200 ms; when a newer toast replaces it or its
+ *   action is pressed, the same in 150 ms, while the new one rises (EM2);
+ * - swiped: it tracks the finger 1:1 downward and rubber-bands upward. Let go past 40 pt, or flick
+ *   down faster than 800 pt/s, and it leaves with `spring.sheet` carrying the finger's speed;
+ *   otherwise it springs back (`spring.snapBack`) from that speed (G5).
+ * Reduced motion: fades in and out over 150 ms with no travel; the tracking stays, and a swipe
+ * let go fades it out where it is.
+ */
+function ToastCard({
+  below,
+  onGone,
+  onLeave,
+  onPause,
+  onResume,
+  toast,
+}: {
+  /** Points from the toast's foot to the bottom of the screen: how far a swipe has to send it. */
+  below: number;
+  onGone: (id: number) => void;
+  onLeave: (id: number, exit: ToastExit) => void;
+  onPause: () => void;
+  onResume: () => void;
+  toast: ShownToast;
+}) {
+  const theme = useAppTheme();
+  const reduced = useReducedMotion();
+  const { id, leaving } = toast;
+  const y = useSharedValue<number>(reduced ? 0 : motion.distance.toast);
+  const opacity = useSharedValue(0);
+  const size = useSharedValue(TOAST_HEIGHT);
+  const start = useSharedValue(0);
+  const active = useSharedValue(false);
+  const swiped = useSharedValue(false);
+
+  // Arrives on mount: the first frame already sits low and clear (the values above), so no flash.
+  useEffect(() => {
+    scheduleOnUI(() => {
+      'worklet';
+      if (reduced) {
+        opacity.set(withTiming(1, FADE_REDUCED));
+        return;
+      }
+      const timing = { duration: motion.toastIn, easing: EASE_OUT };
+      opacity.set(withTiming(1, timing));
+      y.set(withTiming(0, timing));
+    });
+  }, [opacity, reduced, y]);
+
+  // Leaves for any reason but a swipe (the gesture plays that one), from wherever it is now.
+  useEffect(() => {
+    if (!leaving || leaving === 'swiped') return;
+    const duration = leaving === 'timeout' ? motion.toastOut : motion.exit;
+    scheduleOnUI(() => {
+      'worklet';
+      const done = () => {
+        'worklet';
+        scheduleOnRN(onGone, id);
+      };
+      if (reduced) {
+        opacity.set(withTiming(0, FADE_REDUCED, done));
+        return;
+      }
+      const timing = { duration, easing: EASE_OUT };
+      y.set(withTiming(y.get() + motion.distance.base, timing));
+      opacity.set(withTiming(0, timing, done));
+    });
+  }, [id, leaving, onGone, opacity, reduced, y]);
+
+  const gesture = usePanGesture({
+    activeOffsetY: [-8, 8],
+    enabled: !leaving,
+    failOffsetX: [-24, 24],
+    onActivate: () => {
+      'worklet';
+      active.set(true);
+    },
+    // Touch-down catches the toast where it is (even mid-entrance) and stops its time.
+    onBegin: () => {
+      'worklet';
+      if (swiped.get()) return;
+      cancelAnimation(y);
+      start.set(dragFromPosition(y.get(), size.get()));
+      scheduleOnRN(onPause);
+    },
+    onDeactivate: (event) => {
+      'worklet';
+      if (!shouldDismiss({ distance: SWIPE_DISTANCE, position: y.get(), velocity: event.velocityY })) {
+        y.set(withSpring(0, { ...(reduced ? motion.spring.settle : motion.spring.snapBack), velocity: event.velocityY }));
+        return;
+      }
+      swiped.set(true);
+      scheduleOnRN(onLeave, id, 'swiped');
+      const done = () => {
+        'worklet';
+        scheduleOnRN(onGone, id);
+      };
+      if (reduced) {
+        opacity.set(withTiming(0, FADE_REDUCED, done));
+        return;
+      }
+      y.set(withSpring(size.get() + below, { ...motion.spring.sheet, velocity: event.velocityY }, done));
+    },
+    onFinalize: () => {
+      'worklet';
+      // A touch that never became a swipe let go of a toast it had caught: send it home.
+      if (!active.get() && !swiped.get() && y.get() !== 0) y.set(withSpring(0, motion.spring.settle));
+      active.set(false);
+      if (!swiped.get()) scheduleOnRN(onResume);
+    },
+    onUpdate: (event) => {
+      'worklet';
+      y.set(dragPosition(start.get() + event.translationY, size.get()));
+    },
+    testID: `toast-${id}-pan`,
+  });
+
+  const look = useAnimatedStyle(() => ({ opacity: opacity.get(), transform: [{ translateY: y.get() }] }));
+  const measure = (event: LayoutChangeEvent) => size.set(event.nativeEvent.layout.height);
+  const act = () => {
+    if (leaving) return;
+    onLeave(id, 'acted');
+    toast.action?.onPress();
+  };
+
+  return (
+    <GestureDetector gesture={gesture}>
+      <Animated.View
+        accessibilityElementsHidden={Boolean(leaving)}
+        accessibilityLiveRegion={leaving ? 'none' : 'polite'}
+        accessibilityRole={leaving ? undefined : 'alert'}
+        importantForAccessibility={leaving ? 'no-hide-descendants' : 'auto'}
+        onLayout={measure}
+        pointerEvents={leaving ? 'none' : 'auto'}
+        style={[
+          styles.toast,
+          // A toast on its way out keeps its place while the next one takes the slot.
+          leaving ? styles.leaving : null,
+          {
+            backgroundColor: theme.color.card,
+            borderColor: theme.color.border,
+            borderRadius: theme.radius.surface,
+            boxShadow: `0 6px 20px ${theme.color.lift}`,
+          },
+          look,
+        ]}
+        testID={`toast-${id}`}
+      >
+        <Lead toast={toast} />
+        <View style={styles.words}>
+          <Text variant="bodyStrong">{toast.text}</Text>
+          {toast.detail ? (
+            <Text tabular tone="muted" variant="secondary">
+              {toast.detail}
+            </Text>
+          ) : null}
+        </View>
+        {toast.action ? (
+          <PressableScale accessibilityLabel={toast.action.label} accessibilityRole="button" hitSlop={8} onPress={act} style={[styles.action, { minHeight: theme.minTarget }]}>
+            <Text style={{ color: theme.color.accent }} variant="bodyStrong">
+              {toast.action.label}
+            </Text>
+          </PressableScale>
+        ) : null}
+      </Animated.View>
+    </GestureDetector>
+  );
+}
+
+/** Whether a screen reader is running: a toast with an action then stays until it is used or dismissed. */
+function useScreenReader() {
+  const [running, setRunning] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void AccessibilityInfo.isScreenReaderEnabled().then((on) => {
+      if (live) setRunning(on);
+    });
+    const subscription = AccessibilityInfo.addEventListener('screenReaderChanged', setRunning);
+    return () => {
+      live = false;
+      subscription.remove();
+    };
+  }, []);
+  return running;
+}
+
+/**
  * One short confirmation at a time, low on the screen and above anything docked there: "Saved on
  * this phone" when work is queued offline, "Sent" when it went straight through. Each leads with a
- * small graphic of what happened (pick 18). Screen readers hear it once. It never blocks a tap.
+ * small graphic of what happened (pick 18), and may carry one action (Undo). Screen readers hear
+ * it once.
+ *
+ * It shows for 4 s, or 5 s with an action, and the time stops while a finger is on it. A new toast
+ * replaces the one showing at once (nothing queues). It can be swiped down to dismiss. With a
+ * screen reader running, a toast with an action stays until it is used, swiped or replaced, so
+ * there is time to reach the button.
  */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const docked = useDockedClearance();
-  const [toast, setToast] = useState<Toast | null>(null);
-  const show = useMemo<ShowToast>(() => (text, tone = 'done', extra = {}) => setToast({ ...extra, id: Date.now(), text, tone }), []);
+  const reading = useScreenReader();
+  const [toasts, setToasts] = useState<ShownToast[]>([]);
+  const nextId = useRef(0);
+  const timer = useRef<ToastTimer | null>(null);
 
+  const show = useCallback<ShowToast>((text, tone = 'done', extra = {}) => {
+    nextId.current += 1;
+    const id = nextId.current;
+    setToasts((list) => showToast(list, { ...extra, id, text, tone }));
+  }, []);
+  const leave = useCallback((id: number, exit: ToastExit) => setToasts((list) => leaveToast(list, id, exit)), []);
+  const gone = useCallback((id: number) => setToasts((list) => dropToast(list, id)), []);
+  const pause = useCallback(() => timer.current?.pause(), []);
+  const resume = useCallback(() => timer.current?.resume(), []);
+
+  const live = liveToast(toasts);
+  const stays = live !== null && reading && live.action !== undefined;
   useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => setToast(null), SHOWN_MS);
-    return () => clearTimeout(timer);
-  }, [toast]);
+    if (!live || stays) return;
+    const running = startToastTimer(shownFor(live), () => leave(live.id, 'timeout'));
+    timer.current = running;
+    return () => {
+      running.cancel();
+      timer.current = null;
+    };
+  }, [leave, live, stays]);
 
+  const bottom = insets.bottom + TAB_BAR_CLEARANCE + docked;
   return (
     <ToastContext value={show}>
       {children}
-      <View pointerEvents="none" style={{ bottom: insets.bottom + TAB_BAR_CLEARANCE + docked, left: theme.frame, position: 'absolute', right: theme.frame }}>
-        {toast ? (
-          <Animated.View
-            accessibilityLiveRegion="polite"
-            accessibilityRole="alert"
-            entering={ENTER}
-            exiting={EXIT}
-            key={toast.id}
-            style={[
-              styles.toast,
-              {
-                backgroundColor: theme.color.card,
-                borderColor: theme.color.border,
-                borderRadius: theme.radius.surface,
-                boxShadow: `0 6px 20px ${theme.color.lift}`,
-              },
-            ]}
-          >
-            <Lead toast={toast} />
-            <View style={styles.words}>
-              <Text variant="bodyStrong">{toast.text}</Text>
-              {toast.detail ? (
-                <Text tabular tone="muted" variant="secondary">
-                  {toast.detail}
-                </Text>
-              ) : null}
-            </View>
-          </Animated.View>
-        ) : null}
-      </View>
+      {toasts.length > 0 ? (
+        <GestureHandlerRootView pointerEvents="box-none" style={[styles.layer, { bottom, left: theme.frame, right: theme.frame }]}>
+          {toasts.map((toast) => (
+            <ToastCard below={bottom} key={toast.id} onGone={gone} onLeave={leave} onPause={pause} onResume={resume} toast={toast} />
+          ))}
+        </GestureHandlerRootView>
+      ) : null}
     </ToastContext>
   );
 }
@@ -156,10 +348,13 @@ export function useToast() {
 }
 
 const styles = StyleSheet.create({
+  action: { alignItems: 'center', justifyContent: 'center', marginRight: -space.sm, paddingHorizontal: space.sm },
   badge: { alignItems: 'center', borderRadius: 16, height: 32, justifyContent: 'center', width: 32 },
   cell: { borderRadius: 2, height: 7, width: 7 },
   dot: { borderRadius: 5, borderWidth: 1.5, height: 10, width: 10 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 2 },
+  layer: { position: 'absolute' },
+  leaving: { bottom: 0, position: 'absolute' },
   link: { height: 1.5, width: 8 },
   stepPair: { alignItems: 'center', flexDirection: 'row' },
   steps: { alignItems: 'center', flexDirection: 'row' },

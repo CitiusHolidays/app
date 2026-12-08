@@ -1,9 +1,11 @@
-import { EASE_IN_OUT, EASE_OUT, Icon, MORPH, motion, space, Text, useAppTheme } from '@citius/ui';
-import { useCallback, useEffect, useState } from 'react';
+import { CSS_EASE_OUT, EASE_OUT, Icon, MORPH, motion, space, Text, useAppTheme } from '@citius/ui';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { type LayoutChangeEvent, Platform, StyleSheet, View } from 'react-native';
 import Animated, {
+  type CSSTransitionProperties,
   FadeIn,
   FadeOut,
+  ReduceMotion,
   type SharedValue,
   useAnimatedStyle,
   useReducedMotion,
@@ -23,6 +25,7 @@ import { APP_LOCALE, CLOCK_OPTIONS } from '@/lib/dates';
 
 import { type FieldStatus, fieldStatus, type IslandState, islandState, orbState } from './field-status';
 import { useFieldSync } from './field-sync-context';
+import { islandIn, placeRoom, ROOM_GAP } from './island-motion';
 
 /**
  * Where the phone stands with the office, as floating status:
@@ -35,20 +38,29 @@ import { useFieldSync } from './field-sync-context';
 const CLOCK = new Intl.DateTimeFormat(APP_LOCALE, CLOCK_OPTIONS);
 /** How long "Synced" stays after a send lands. */
 const SYNCED_MS = 2400;
-/** The island arrives from a slightly smaller capsule, fading in: never from nothing. */
-const ISLAND_IN = () => {
+/** One corner for the compact capsule and the upload card, so the morph has no radius to jump (I11). */
+const ISLAND_RADIUS = 22;
+/** The island leaving mirrors its arrival: it fades and shrinks to 0.96 into the top centre, quicker. */
+const OUT_TIMING = { duration: motion.stateChange, easing: EASE_OUT };
+const ISLAND_OUT = () => {
   'worklet';
   return {
     animations: {
-      opacity: withTiming(1, { duration: motion.contentInsert, easing: EASE_OUT }),
-      transform: [{ scale: withTiming(1, { duration: motion.surfaceIn, easing: EASE_OUT }) }],
+      opacity: withTiming(0, OUT_TIMING),
+      transform: [{ scale: withTiming(motion.scale.surface, OUT_TIMING) }],
     },
-    initialValues: { opacity: 0, transform: [{ scale: 0.92 }] },
+    initialValues: { opacity: 1, transform: [{ scale: 1 }] },
   };
 };
-const CONTENT_IN = FadeIn.duration(motion.stateChange).delay(80);
-/** The content making room slides with the capsule's morph: on screen, so ease-in-out. */
-const ROOM_TIMING = { duration: motion.morph, easing: EASE_IN_OUT };
+const ISLAND_OUT_REDUCED = FadeOut.duration(motion.exit).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
+
+/**
+ * A state's content inside the morph (CH2): the old leaves at once (100 ms), the new fades in from
+ * 80 ms into the 280 ms morph, so it lands before the capsule settles. Opacity only, so reduced
+ * motion keeps the crossfade (and drops the morph).
+ */
+const CONTENT_AFTER = 80;
+const CONTENT_IN = FadeIn.duration(motion.stateChange).delay(CONTENT_AFTER).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
 
 /**
  * Android has no camera island for the capsule to hang from, so there it takes its own room at
@@ -57,13 +69,16 @@ const ROOM_TIMING = { duration: motion.morph, easing: EASE_IN_OUT };
  * content, from the top of the screen like the system's own.
  */
 const islandTakesRoom = () => Platform.OS === 'android';
-/** Between the island and the first block under it, when it takes room. */
-const ROOM_GAP = space.md;
-const CONTENT_OUT = FadeOut.duration(motion.swapOut);
-const ISLAND_OUT = FadeOut.duration(motion.stateChange);
-/** The orb pill arriving and leaving. */
-const PILL_IN = FadeIn.duration(motion.contentInsert);
-const PILL_OUT = FadeOut.duration(motion.quick);
+const CONTENT_OUT = FadeOut.duration(motion.swapOut).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
+/** The orb pill arriving and leaving: opacity only, so the same under reduced motion. */
+const PILL_IN = FadeIn.duration(motion.contentInsert).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
+/**
+ * The connection dropping mid-upload: the island and the pill would change together, two status
+ * surfaces moving at once. The pill waits out the island's arrival (RV6). Only its entrance waits;
+ * a close never does.
+ */
+const PILL_IN_AFTER_ISLAND = FadeIn.duration(motion.contentInsert).delay(motion.surfaceIn).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
+const PILL_OUT = FadeOut.duration(motion.exit).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
 
 const FAKE_STATUS: Record<Exclude<FakeOf<'island'>, 'real'>, IslandState> = {
   sending: { kind: 'sending', label: 'Sending 3 to the office' },
@@ -127,7 +142,7 @@ export function Orb({ kind, size = 18 }: { kind: 'offline' | 'connecting' | 'bus
           style={[
             StyleSheet.absoluteFill,
             {
-              animationDuration: motion.shipped.orbSpin,
+              animationDuration: motion.spin,
               animationIterationCount: 'infinite',
               animationName: SPIN,
               animationPlayState: turning ? 'running' : 'paused',
@@ -147,20 +162,34 @@ export function Orb({ kind, size = 18 }: { kind: 'offline' | 'connecting' | 'bus
 
 const SPIN = { from: { transform: [{ rotate: '0deg' }] }, to: { transform: [{ rotate: '360deg' }] } };
 
-/** A receipt's four steps on the dark layer: done filled, the current one ringed, the rest dim. */
+/** A step's dot and link fading to their new colour: Reanimated CSS transition, on the UI thread. */
+const COLOR_FADE: CSSTransitionProperties = {
+  transitionDuration: motion.quick,
+  transitionProperty: ['backgroundColor', 'borderColor'],
+  transitionTimingFunction: CSS_EASE_OUT,
+};
+
+/**
+ * A receipt's four steps on the dark layer: done filled, the current one ringed, the rest dim. As
+ * a step lands its dot and link fade to their new colour (150 ms, I12) rather than snap; colour,
+ * so reduced motion keeps it.
+ */
 function StepDots({ step, steps }: { step: number; steps: number }) {
   const theme = useAppTheme();
   return (
     <View style={styles.dots}>
       {Array.from({ length: steps }, (_, index) => (
         <View key={index} style={styles.dotPair}>
-          {index > 0 ? <View style={[styles.link, { backgroundColor: index <= step ? theme.color.onDarkSuccess : theme.color.onDarkTrack }]} /> : null}
-          <View
+          {index > 0 ? (
+            <Animated.View style={[styles.link, COLOR_FADE, { backgroundColor: index <= step ? theme.color.onDarkSuccess : theme.color.onDarkTrack }]} />
+          ) : null}
+          <Animated.View
             style={[
               styles.dot,
+              COLOR_FADE,
               index < step
                 ? { backgroundColor: theme.color.onDarkSuccess, borderColor: theme.color.onDarkSuccess }
-                : { borderColor: index === step ? theme.color.onDarkAccent : theme.color.onDarkTrack },
+                : { backgroundColor: 'transparent', borderColor: index === step ? theme.color.onDarkAccent : theme.color.onDarkTrack },
             ]}
           />
         </View>
@@ -214,17 +243,25 @@ function Island({ island, room, top }: { island: IslandState | null; room?: Isla
   const reduced = useReducedMotion();
   const gone = !island;
   const place = room?.place;
+  const roomHeight = room?.height;
+  const roomShift = room?.shift;
+  // The entrance opens the room itself, from the capsule's size, in the frame it starts (see `islandIn`).
+  const entering = useMemo(
+    () => islandIn(roomHeight && roomShift ? { height: roomHeight, shift: roomShift } : undefined, reduced),
+    [reduced, roomHeight, roomShift]
+  );
   useEffect(() => {
     if (gone && place) place(0);
   }, [gone, place]);
   if (!island) return null;
+  // Later changes of size (compact to upload and back) reach the room from layout.
   const measure = place ? (event: LayoutChangeEvent) => place(event.nativeEvent.layout.height + ROOM_GAP) : undefined;
   const capsule = (
     <Animated.View
-      entering={reduced ? FadeIn : ISLAND_IN}
-      exiting={ISLAND_OUT}
+      entering={entering}
+      exiting={reduced ? ISLAND_OUT_REDUCED : ISLAND_OUT}
       layout={reduced ? undefined : MORPH}
-      style={[styles.island, { backgroundColor: theme.color.dark, borderColor: theme.color.darkEdge, borderRadius: island.kind === 'upload' ? 26 : 20 }]}
+      style={[styles.island, { backgroundColor: theme.color.dark, borderColor: theme.color.darkEdge }]}
     >
       <Animated.View entering={CONTENT_IN} exiting={CONTENT_OUT} key={island.kind}>
         <IslandContent island={island} />
@@ -244,14 +281,14 @@ function Island({ island, room, top }: { island: IslandState | null; room?: Isla
 export const PILL_HEIGHT = 44;
 
 /** The orb pill, docked at the bottom. */
-function OrbPill({ bottom, orb }: { bottom: number; orb: NonNullable<ReturnType<typeof orbState>> }) {
+function OrbPill({ afterIsland, bottom, orb }: { afterIsland: boolean; bottom: number; orb: NonNullable<ReturnType<typeof orbState>> }) {
   const theme = useAppTheme();
   // Reduced motion: the pill only fades; its size snaps as the words change (R7).
   const reduced = useReducedMotion();
   useDockedHeight(PILL_HEIGHT + space.sm, true);
   const pill = (
     <Animated.View
-      entering={PILL_IN}
+      entering={afterIsland ? PILL_IN_AFTER_ISLAND : PILL_IN}
       exiting={PILL_OUT}
       layout={reduced ? undefined : MORPH}
       style={[styles.pill, { backgroundColor: theme.color.dark, borderColor: theme.color.darkEdge, borderRadius: theme.radius.chip, boxShadow: `0 6px 18px ${theme.color.lift}` }]}
@@ -282,12 +319,24 @@ export function StatusLayer({ bottom, orbHosted = false, room, top }: { bottom: 
   const transient = useTransientSynced(raw);
   const island = faked ? raw : transient;
   const pill = orbHosted ? null : orb;
+  const afterIsland = useUploadJustShown(island);
   return (
     <>
       <Island island={island} room={islandTakesRoom() ? room : undefined} top={top} />
-      {pill ? <OrbPill bottom={bottom} orb={pill} /> : null}
+      {pill ? <OrbPill afterIsland={afterIsland} bottom={bottom} orb={pill} /> : null}
     </>
   );
+}
+
+/**
+ * Whether the island is in its upload card, or has just left it: the connection dropping mid-send
+ * takes the island away in the same change that brings the orb pill, so the pill waits (RV6).
+ */
+function useUploadJustShown(island: IslandState | null) {
+  const kind = island?.kind ?? null;
+  const [last, setLast] = useState({ kind, left: null as IslandState['kind'] | null });
+  if (last.kind !== kind) setLast({ kind, left: last.kind });
+  return kind === 'upload' || last.left === 'upload';
 }
 
 /**
@@ -327,18 +376,9 @@ export function useIslandRoom(): IslandRoomState {
   const reduced = useReducedMotion();
   const place = useCallback(
     (next: number) => {
-      const target = Math.round(next);
       scheduleOnUI(() => {
         'worklet';
-        const change = target - height.get();
-        if (change === 0) return;
-        height.set(target);
-        if (reduced) {
-          shift.set(0);
-          return;
-        }
-        shift.set(shift.get() - change);
-        shift.set(withTiming(0, ROOM_TIMING));
+        placeRoom(height, shift, next, reduced);
       });
     },
     [height, reduced, shift]
@@ -361,7 +401,7 @@ const styles = StyleSheet.create({
   dotPair: { alignItems: 'center', flexDirection: 'row' },
   dots: { alignItems: 'center', flexDirection: 'row' },
   expanded: { alignItems: 'center', flexDirection: 'row', gap: space.md, minHeight: 60, minWidth: 300, paddingHorizontal: space.lg },
-  island: { borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  island: { borderRadius: ISLAND_RADIUS, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden', transformOrigin: 'top' },
   link: { height: 1.5, width: 10 },
   pill: { alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, flexDirection: 'row', gap: space.sm, maxWidth: 340, minHeight: PILL_HEIGHT, paddingHorizontal: space.lg },
   top: { alignItems: 'center', left: 0, paddingHorizontal: space.lg, position: 'absolute', right: 0 },

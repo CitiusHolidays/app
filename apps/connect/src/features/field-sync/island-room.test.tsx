@@ -3,6 +3,7 @@ import { Platform, StyleSheet } from 'react-native';
 
 import { renderWithTheme } from '@/test/render';
 
+import { islandIn } from './island-motion';
 import { IslandRoom, useIslandRoom } from './status-layer';
 
 // The status layer reads the session, the outbox, the sync queue and the trip; none matter here.
@@ -42,6 +43,31 @@ describe('the island room', () => {
     set.mockClear();
     await act(async () => result.current.place(60));
     expect(set).not.toHaveBeenCalled();
+  });
+
+  it('opens the room as the island starts to draw, from the size its entrance is handed', async () => {
+    const { result } = await renderHook(() => useIslandRoom());
+    const { height, shift } = result.current;
+    const shifts = jest.spyOn(shift!, 'set');
+    const entrance = islandIn({ height, shift: shift! }, false)({ targetHeight: 44.4 } as Parameters<ReturnType<typeof islandIn>>[0]);
+    // The capsule's height and the gap under it, in the same UI-thread call that starts the entrance.
+    expect(height.get()).toBe(Math.round(44.4 + 12));
+    expect(shifts.mock.calls[0]?.[0]).toBe(-height.get());
+    // It grows from 0.92 and fades in: never from nothing.
+    expect(entrance.initialValues).toMatchObject({ opacity: 0, transform: [{ scale: 0.92 }] });
+    // Its layout then reports the same room: nothing moves twice.
+    shifts.mockClear();
+    await act(async () => result.current.place(44.4 + 12));
+    expect(shifts).not.toHaveBeenCalled();
+  });
+
+  it('opens the room at once under reduced motion, and only fades the island in', async () => {
+    const { result } = await renderHook(() => useIslandRoom());
+    const { height, shift } = result.current;
+    const entrance = islandIn({ height, shift: shift! }, true)({ targetHeight: 40 } as Parameters<ReturnType<typeof islandIn>>[0]);
+    expect(height.get()).toBe(52);
+    expect(shift!.get()).toBe(0);
+    expect(entrance.initialValues).toEqual({ opacity: 0 });
   });
 
   it('takes no room and moves nothing on iOS, where the island hangs over the content', async () => {

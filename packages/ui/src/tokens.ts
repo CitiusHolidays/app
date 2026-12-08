@@ -125,11 +125,6 @@ export const motion = {
     signInStateOut: 120,
     /** M5: a new expense's photo and an expense row arriving. */
     expenseIn: 240,
-    /** I14 (M3): toast in and out (`toastIn`, `toastOut` replace them). */
-    toastIn: 240,
-    toastOut: 180,
-    /** I13 (M3): the orb's turn (`spin` replaces it). */
-    orbSpin: 1200,
     /** I8 (M4): the everyone-here seal, zooming from 0.6 with a strong overshoot (`usePop` replaces it). */
     sealIn: 320,
     sealFrom: 0.6,
