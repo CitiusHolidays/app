@@ -1,7 +1,5 @@
 import type { RosterEntry, TripPack } from '@/features/trip-pack/trip-pack';
 
-import type { HeadcountStop } from './headcount';
-
 /** One bus at the current stop: who is marked here out of who is travelling in it. */
 export interface BusTally {
   /** The batch id; '' for travellers the office has not put on a bus. */
@@ -79,13 +77,4 @@ export function rosterItems(people: readonly RosterEntry[], tallies: readonly Bu
     items.push({ entry, first: opens, key: entry.id, kind: 'person', last: closes });
   });
   return items;
-}
-
-/**
- * One traveller over today's last `size` stops, oldest first: '1' marked here, '0' not, '·' for a
- * stop the day has not had. A short string, so a row can take it as one plain prop.
- */
-export function stopTrail(stops: readonly Pick<HeadcountStop, 'present'>[], travellerId: string, size = 3) {
-  const recent = stops.slice(-size).map((stop) => (stop.present.includes(travellerId) ? '1' : '0'));
-  return '·'.repeat(size - recent.length) + recent.join('');
 }

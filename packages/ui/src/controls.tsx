@@ -224,6 +224,8 @@ export function TextField({
             setFocused(true);
             onFocus?.(event);
           }}
+          // iOS: the keyboard follows the theme, so a dark screen opens a dark keyboard.
+          keyboardAppearance={theme.scheme}
           placeholderTextColor={theme.color.muted}
           style={[
             {

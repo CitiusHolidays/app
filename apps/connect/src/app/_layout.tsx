@@ -4,6 +4,7 @@ import { Observe, ObserveRoot } from 'expo-observe';
 import { face, staffThemes, Text, ThemeProvider, useAppFonts, useAppTheme, useSchemeTheme } from '@citius/ui';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import * as SystemUI from 'expo-system-ui';
 import { StatusBar } from 'expo-status-bar';
 import { type ReactNode, useEffect } from 'react';
 import { ActivityIndicator, LogBox, View } from 'react-native';
@@ -123,6 +124,7 @@ function Shell() {
           <Stack.Screen name="expense-new" options={{ presentation: 'modal', title: 'New expense' }} />
           <Stack.Screen name="passport/[id]" options={{ headerShown: false, presentation: 'fullScreenModal', title: 'Passport' }} />
           <Stack.Screen name="notification/[id]" options={{ title: 'Notification' }} />
+          <Stack.Screen name="licences" options={{ title: 'Licences' }} />
         </Stack.Protected>
         {/* The design-system specimen, signed in or not: dev builds and EXPO_PUBLIC_SPECIMEN=1 only. */}
         <Stack.Protected guard={SPECIMEN}>
@@ -157,6 +159,11 @@ function RootLayout() {
   // Native builds carry their faces from the first frame; only the web preview loads them.
   const fontsReady = useAppFonts();
   const theme = useSchemeTheme(staffThemes);
+  // The window behind every screen takes the scheme's ground, so a transition, a sheet or the
+  // keyboard never flashes white in the dark (or night in the light).
+  useEffect(() => {
+    SystemUI.setBackgroundColorAsync(theme.color.ground).catch(() => undefined);
+  }, [theme.color.ground]);
   if (!fontsReady) {
     return null;
   }

@@ -7,7 +7,7 @@ import type { FieldPassports } from '@citius/backend';
 import TripPackScreen from '@/app/(app)/trip';
 import { batches, commandCenter, jobCard, tourManagers, travellers } from '@/features/trip-pack/fixtures';
 import { buildTripPack } from '@/features/trip-pack/trip-pack';
-import { renderWithTheme } from '@/test/render';
+import { darkTheme, lightColoursDrawn, renderWithTheme } from '@/test/render';
 
 const mockPack = buildTripPack({ batches, commandCenter, complete: true, savedAt: Date.now(), tourManagers, travellers });
 const mockParams: { view?: string } = {};
@@ -233,5 +233,10 @@ describe('trip screen', () => {
     await renderWithTheme(<TripPackScreen />);
     expect(screen.getByText('Passports open here only when you are online.')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: /^Passport,/ })).toBeNull();
+  });
+
+  it('draws from the dark tokens alone in the dark', async () => {
+    await renderWithTheme(<TripPackScreen />, darkTheme);
+    expect(lightColoursDrawn()).toEqual([]);
   });
 });

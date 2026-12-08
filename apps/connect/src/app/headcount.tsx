@@ -7,7 +7,7 @@ import { Screen, ScreenList } from '@/components/kit';
 import { useFieldSync } from '@/features/field-sync/field-sync-context';
 import { headcountStopPush } from '@/features/field-sync/pushes';
 import { type SyncItem, syncKey } from '@/features/field-sync/queue';
-import { PILL_HEIGHT, StatusLayer } from '@/features/field-sync/status-layer';
+import { IslandRoom, PILL_HEIGHT, StatusLayer, useIslandRoom } from '@/features/field-sync/status-layer';
 import { SyncLine } from '@/features/field-sync/sync-line';
 import { CountBlock, CountLabel } from '@/features/headcount/count-block';
 import {
@@ -21,10 +21,10 @@ import {
 import { EVERYONE, type HeadcountFilter, type Show, viewRoster } from '@/features/headcount/headcount-filter';
 import { HeroSkeleton, RowsSkeleton } from '@/features/headcount/headcount-skeleton';
 import { EarlierStops, NextStop } from '@/features/headcount/next-stop';
-import { busTallies, type BusTally, type RosterItem, rosterItems, stopTrail } from '@/features/headcount/roster-groups';
-import { BusCaption, TravellerCell } from '@/features/headcount/roster-variants';
+import { busTallies, type BusTally, type RosterItem, rosterItems } from '@/features/headcount/roster-groups';
+import { BusCaption, TravellerCell } from '@/features/headcount/roster-rows';
 import { useHeadcount } from '@/features/headcount/use-headcount';
-import { useFake, useVariant } from '@/features/specimens/variants';
+import { useFake } from '@/features/specimens/fakes';
 import type { RosterEntry, TripPack } from '@/features/trip-pack/trip-pack';
 import { useTrips } from '@/features/trips/trips-context';
 import { DAY_MONTH, parseDay } from '@/lib/dates';
@@ -138,7 +138,7 @@ function Count({
   const sync = useFieldSync();
   const toast = useToast();
   const insets = useSafeAreaInsets();
-  const variant = useVariant('roster');
+  const islandRoom = useIslandRoom();
   /** Queues the stop that just changed (always the current one) for the office. */
   const send = (next: HeadcountState | null) => {
     const stop = next?.stops.at(-1);
@@ -190,7 +190,6 @@ function Count({
 
   // Rows are drawn only near the screen (a virtualized list), so a 300-person group opens at once.
   const items = loaded && !view.empty ? rosterItems(view.people, tallies, true) : NOBODY;
-  const trailStops = variant === 'B' ? current.stops : null;
   return (
     <View style={styles.fill}>
       <ScreenList
@@ -209,7 +208,7 @@ function Count({
         keyExtractor={itemKey}
         renderItem={({ index, item }) =>
           item.kind === 'bus' ? (
-            <BusCaption first={index === 0} meter={item.meter} tally={item.tally} variant={variant} />
+            <BusCaption first={index === 0} meter={item.meter} tally={item.tally} />
           ) : (
             <TravellerCell
               entry={item.entry}
@@ -217,14 +216,15 @@ function Count({
               here={present.has(item.entry.id)}
               last={item.last}
               onToggle={onToggle}
-              trail={trailStops ? stopTrail(trailStops, item.entry.id) : ''}
-              variant={variant}
             />
           )
         }
         tabBar={false}
       >
-        {answer ? <HeadcountHero answer={answer} stopLabel={summary.stopLabel} tallies={tallies} updatedAt={stop?.updatedAt} /> : <HeroSkeleton />}
+        <View>
+          <IslandRoom room={islandRoom} />
+          {answer ? <HeadcountHero answer={answer} stopLabel={summary.stopLabel} tallies={tallies} updatedAt={stop?.updatedAt} /> : <HeroSkeleton />}
+        </View>
         {loaded ? (
           <SyncLine
             ignoredNote={ignoredNote}
@@ -255,7 +255,7 @@ function Count({
           </Surface>
         ) : null}
       </ScreenList>
-      <StatusLayer bottom={insets.bottom + space.lg} top={space.sm} />
+      <StatusLayer bottom={insets.bottom + space.lg} room={islandRoom} top={space.sm} />
     </View>
   );
 }

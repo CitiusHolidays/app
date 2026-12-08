@@ -6,12 +6,12 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Screen } from '@/components/kit';
-import { DEFAULTS, type Fake, FAKES, setChoices, type Surface as SurfaceName, SURFACES, useChoices } from '@/features/specimens/variants';
+import { type Fake, FAKES, REAL, setFakes, useFakes } from '@/features/specimens/fakes';
 import { SPECIMEN } from '@/lib/specimen';
 
-type Page = 'variants' | 'system';
+type Page = 'fakes' | 'system';
 const PAGES: { label: string; value: Page }[] = [
-  { label: 'Variants', value: 'variants' },
+  { label: 'Fake a state', value: 'fakes' },
   { label: 'Design system', value: 'system' },
 ];
 
@@ -27,28 +27,9 @@ const FAKE_WORDS: Record<string, string> = {
   upload: 'Receipt uploading',
 };
 
-/** Picks the take for one surface; the first take is the recommended default. */
-function SurfacePicker({ surface }: { surface: SurfaceName }) {
-  const choices = useChoices();
-  const { label, options } = SURFACES[surface];
-  const chosen = choices.variants[surface];
-  return (
-    <ChipRow label={label} showLabel>
-      {Object.entries(options).map(([key, name], index) => (
-        <Chip
-          key={key}
-          label={`${key} · ${name}${index === 0 ? ' ★' : ''}`}
-          onPress={() => setChoices((previous) => ({ ...previous, variants: { ...previous.variants, [surface]: key } }))}
-          selected={chosen === key}
-        />
-      ))}
-    </ChipRow>
-  );
-}
-
 /** Fakes one hard-to-reach state on this phone, for screenshots. */
 function FakePicker({ fake }: { fake: Fake }) {
-  const choices = useChoices();
+  const fakes = useFakes();
   const { label, options } = FAKES[fake];
   return (
     <ChipRow label={label} showLabel>
@@ -56,8 +37,8 @@ function FakePicker({ fake }: { fake: Fake }) {
         <Chip
           key={option}
           label={FAKE_WORDS[option] ?? option}
-          onPress={() => setChoices((previous) => ({ ...previous, fakes: { ...previous.fakes, [fake]: option } }))}
-          selected={choices.fakes[fake] === option}
+          onPress={() => setFakes((previous) => ({ ...previous, [fake]: option }))}
+          selected={fakes[fake] === option}
         />
       ))}
     </ChipRow>
@@ -65,12 +46,11 @@ function FakePicker({ fake }: { fake: Fake }) {
 }
 
 /**
- * The Phase 3 specimens: which take of each surface this phone shows, states to fake for
- * screenshots, and the design-system specimen. Dev builds, or a build made with
- * EXPO_PUBLIC_SPECIMEN=1, only. The choices are kept on this phone across launches.
+ * States to fake for screenshots, and the design-system specimen. Dev builds, or a build made with
+ * EXPO_PUBLIC_SPECIMEN=1, only. The fakes are kept on this phone across launches.
  */
 export default function SpecimenScreen() {
-  const [page, setPage] = useState<Page>('variants');
+  const [page, setPage] = useState<Page>('fakes');
   if (!SPECIMEN) return <Redirect href="/" />;
   const switcher = <Segmented label="Page" onChange={setPage} options={PAGES} value={page} />;
   if (page === 'system') {
@@ -82,17 +62,8 @@ export default function SpecimenScreen() {
     );
   }
   return (
-    <Screen kicker="Phase 3 · Connect" tabBar={false} title="Specimens">
+    <Screen kicker="Connect" tabBar={false} title="Specimens">
       {switcher}
-      <Surface style={styles.card}>
-        <Text variant="section">Takes</Text>
-        <Text tone="muted" variant="secondary">
-          The first take of each surface (★) is the recommended one, and what every other build shows.
-        </Text>
-        {(Object.keys(SURFACES) as SurfaceName[]).map((surface) => (
-          <SurfacePicker key={surface} surface={surface} />
-        ))}
-      </Surface>
       <Surface style={styles.card}>
         <Text variant="section">Fake a state</Text>
         <Text tone="muted" variant="secondary">
@@ -105,7 +76,7 @@ export default function SpecimenScreen() {
       <View style={styles.actions}>
         <Button label="Open Today" onPress={() => router.navigate('/')} />
         <Button label="Open Headcount" onPress={() => router.push('/headcount')} variant="secondary" />
-        <Button label="Back to the recommended takes" onPress={() => setChoices(() => DEFAULTS)} variant="secondary" />
+        <Button label="Back to the real states" onPress={() => setFakes(() => REAL)} variant="secondary" />
       </View>
     </Screen>
   );

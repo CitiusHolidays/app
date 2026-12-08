@@ -28,8 +28,6 @@ import { useAnnounce } from '@/lib/use-announce';
 const artwork = require('@/assets/images/sign-in-udaipur.webp');
 const mark = require('@/assets/images/icon.png');
 
-const NIGHT = '#0c1124';
-
 /**
  * One entrance as the screen opens, never again: the photo settles from slightly close, then the
  * mark and the form rise 28pt into place. The form lands by about 420ms, so the first tap is never
@@ -101,7 +99,7 @@ export default function SignIn() {
 
   const photoHeight = Math.round(height * 0.56);
   return (
-    <View style={{ backgroundColor: NIGHT, flex: 1 }}>
+    <View style={{ backgroundColor: theme.color.photoGround, flex: 1 }}>
       {/* White status bar over the photo. Mounting pushes it and leaving pops it, so the app's dark
           bar comes back on the next screen. */}
       <StatusBar style="light" />
@@ -113,7 +111,7 @@ export default function SignIn() {
       >
         <Image contentFit="cover" source={artwork} style={StyleSheet.absoluteFill} />
         <LinearGradient
-          colors={['rgba(12,17,36,0.45)', 'rgba(12,17,36,0)', 'rgba(12,17,36,0.55)', NIGHT]}
+          colors={[theme.color.scrimTop, theme.color.scrimClear, theme.color.scrimTitle, theme.color.photoGround]}
           locations={[0, 0.3, 0.72, 1]}
           style={StyleSheet.absoluteFill}
         />
@@ -131,7 +129,7 @@ export default function SignIn() {
           <Animated.View accessibilityRole="header" accessible entering={MARK_IN} style={{ gap: space.md }}>
             <Image accessibilityIgnoresInvertColors source={mark} style={{ borderRadius: 14, height: 56, width: 56 }} />
             <View style={{ gap: space.xs }}>
-              <Text style={{ color: '#ffffff', fontSize: 40, lineHeight: 44 }} variant="display">
+              <Text style={{ color: theme.color.onGlass, fontSize: 40, lineHeight: 44 }} variant="display">
                 Citius Connect
               </Text>
               <Text style={{ color: theme.color.onDarkMuted }} variant="secondary">

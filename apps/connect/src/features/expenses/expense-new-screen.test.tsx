@@ -2,7 +2,7 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import { Alert, type AlertButton } from 'react-native';
 
 import NewExpense from '@/app/expense-new';
-import { renderWithTheme } from '@/test/render';
+import { darkTheme, lightColoursDrawn, renderWithTheme } from '@/test/render';
 
 const tripA = { clientName: 'Client A', destination: 'Bali', id: 'jc_a', jobCode: 'JC-A', status: 'Confirmed', travelBatchCount: 1, travelEndDate: '2026-11-10', travelStartDate: '2026-11-04' };
 const tripB = { ...tripA, clientName: 'Client B', id: 'jc_b', jobCode: 'JC-B' };
@@ -107,5 +107,10 @@ describe('new expense screen', () => {
     expect(mockAllowLeave).toHaveBeenCalled();
     expect(mockAllowLeave.mock.invocationCallOrder[0]).toBeLessThan(mockBack.mock.invocationCallOrder[0] ?? 0);
     expect(mockDeleteReceipt).not.toHaveBeenCalled();
+  });
+
+  it('draws from the dark tokens alone in the dark', async () => {
+    await renderWithTheme(<NewExpense />, darkTheme);
+    expect(lightColoursDrawn()).toEqual([]);
   });
 });

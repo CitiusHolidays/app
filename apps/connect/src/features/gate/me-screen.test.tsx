@@ -2,13 +2,15 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 
 import Me from '@/app/(app)/me';
-import { renderWithTheme } from '@/test/render';
+import { darkTheme, lightColoursDrawn, renderWithTheme } from '@/test/render';
 
 const mockSession = {
   gate: { kind: 'staff', offline: false, staff: { name: 'Test Tour Manager', roles: ['Tour Manager'], staffId: 'staff_1' } },
   online: true,
   signOut: jest.fn(async () => undefined),
 };
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({ router: { push: (href: string) => mockPush(href) } }));
 const mockField = { items: [] as { kind: string; status: string }[] };
 const mockOutbox = { items: [] as { status: string }[] };
 
@@ -54,5 +56,16 @@ describe('me screen', () => {
     mockField.items = [{ kind: 'headcountStop', status: 'pending' }];
     await renderWithTheme(<Me />);
     expect(screen.getByText('Waiting to send: 1 headcount.')).toBeOnTheScreen();
+  });
+
+  it('draws from the dark tokens alone in the dark', async () => {
+    await renderWithTheme(<Me />, darkTheme);
+    expect(lightColoursDrawn()).toEqual([]);
+  });
+
+  it('opens the font licences', async () => {
+    await renderWithTheme(<Me />);
+    await fireEvent.press(screen.getByRole('button', { name: /^Licences/ }));
+    expect(mockPush).toHaveBeenCalledWith('/licences');
   });
 });

@@ -1,7 +1,7 @@
 import { headcountAnswer, summarize } from '@/features/headcount/headcount';
 import { busTallies } from '@/features/headcount/roster-groups';
 import { useHeadcount } from '@/features/headcount/use-headcount';
-import { useFake } from '@/features/specimens/variants';
+import { useFake } from '@/features/specimens/fakes';
 import type { TripPack } from '@/features/trip-pack/trip-pack';
 
 /**
