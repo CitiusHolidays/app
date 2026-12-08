@@ -1,15 +1,18 @@
-import { Avatar, Button, face, haptic, Icon, ListCard, PageTitle, PressableScale, QuietState, SectionTitle, space, StatusPill, Surface, Text, Ticker, useAppTheme } from '@citius/ui';
+import { Button, face, haptic, Icon, ListCard, PageTitle, QuietState, SectionTitle, space, Surface, Text, Ticker, useAppTheme } from '@citius/ui';
 import { useLocalSearchParams } from 'expo-router';
 import { Share, StyleSheet, View } from 'react-native';
 
-import { EveryoneSeal, Screen, TickStrip } from '@/components/kit';
+import { EveryoneSeal, Screen } from '@/components/kit';
+import { TickBar } from '@/components/tick-bar';
 import { type Announcement, ackSummary, composeShareText } from '@/features/announcements/announcements';
+import { SentMessage } from '@/features/announcements/sent-message';
 import { useAnnouncementDetail } from '@/features/announcements/use-announcement-detail';
 import { useFieldSync } from '@/features/field-sync/field-sync-context';
 import { announcementPush } from '@/features/field-sync/pushes';
 import { syncKey } from '@/features/field-sync/queue';
 import { SyncLine } from '@/features/field-sync/sync-line';
 import { useStaff } from '@/features/gate/session';
+import { MarkRow } from '@/features/headcount/roster-rows';
 import { APP_LOCALE, CLOCK_OPTIONS } from '@/lib/dates';
 import { logEvent } from '@/lib/safe-log';
 
@@ -19,7 +22,12 @@ const ignoredNote = (count: number) =>
 /** "6 Nov, 08:15", built once: an Intl formatter is slow to construct. */
 const SHARED_AT = new Intl.DateTimeFormat(APP_LOCALE, { ...CLOCK_OPTIONS, day: 'numeric', month: 'short' });
 
-/** The acknowledgement checklist the tour manager keeps for one announcement, shared with the office. */
+/**
+ * One announcement as a thread (board pick 28): the message as it went out, how many have seen it
+ * on the tick bar (pick 20, one thin tick per recipient), and the checklist the tour manager keeps,
+ * shared with the office. Ticking is occasional, so the ticks and marks fade over 150 ms (F13);
+ * the last one to confirm gets the headcount's everyone-here moment (seal, success buzz, sheen).
+ */
 export default function AnnouncementDetail() {
   const theme = useAppTheme();
   // `trip` names the trip the announcement was shared on; older links carry only the id.
@@ -48,13 +56,9 @@ export default function AnnouncementDetail() {
   const syncItems = sync.items.filter((item) => item.key === officeKey);
   return (
     <Screen tabBar={false}>
-      <PageTitle
-        kicker={`Shared ${sharedAt}`}
-        meta={`${acks.total} ${acks.total === 1 ? 'traveller' : 'travellers'}`}
-        title={`To ${announcement.audienceLabel}`}
-      />
-      <Surface style={{ gap: space.lg }}>
-        <Text selectable>{announcement.body}</Text>
+      <PageTitle kicker={tripLabel} meta={`${acks.total} ${acks.total === 1 ? 'traveller' : 'travellers'}`} title={`To ${announcement.audienceLabel}`} />
+      <View style={{ gap: space.md }}>
+        <SentMessage body={announcement.body} sender={staff.name} sentAt={sharedAt} />
         <Button
           icon={<Icon ios="square.and.arrow.up" md="share" size={15} />}
           label="Share again"
@@ -65,17 +69,17 @@ export default function AnnouncementDetail() {
           }
           variant="secondary"
         />
-      </Surface>
-      <Surface style={{ gap: space.md }} variant="hero">
+      </View>
+      <Surface style={{ gap: space.lg }} variant="hero">
         <View accessibilityLabel={answer} accessibilityLiveRegion="polite" accessible style={{ gap: space.md }}>
-          <View style={{ alignItems: 'baseline', flexDirection: 'row', gap: 6 }}>
-            <Ticker accessible={false} preset="frequent" value={String(acks.acknowledged)} variant="answer" />
+          <View style={styles.answer}>
+            <Ticker accessible={false} value={String(acks.acknowledged)} variant="answer" />
             <Text style={face(theme, 'medium')} tabular tone="muted" variant="section">
-              / {acks.total} have seen it
+              of {acks.total} have seen it
             </Text>
             <EveryoneSeal shown={acks.total > 0 && acks.acknowledged >= acks.total} />
           </View>
-          <TickStrip marked={acks.acknowledged} total={acks.total} />
+          <TickBar animate groups={[{ marked: acks.acknowledged, total: acks.total }]} label="have seen it" />
         </View>
         <SyncLine ignoredNote={ignoredNote} items={syncItems} onDiscard={sync.discard} onRetry={sync.retry} />
       </Surface>
@@ -97,7 +101,6 @@ function SeenBy({
   nameOf: (travellerId: string) => string;
   onToggle: (travellerId: string) => void;
 }) {
-  const theme = useAppTheme();
   const { recipientIds } = announcement;
   if (recipientIds.length === 0) {
     return (
@@ -116,33 +119,21 @@ function SeenBy({
       <ListCard>
         {recipientIds.map((travellerId, index) => {
           const seen = acknowledged.has(travellerId);
-          const name = nameOf(travellerId);
           return (
-            <PressableScale
-              accessibilityLabel={name}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: seen }}
+            <MarkRow
+              animate
+              here={seen}
               key={travellerId}
+              last={index === recipientIds.length - 1}
+              name={nameOf(travellerId)}
               onPress={() => {
-                // One buzz per tick; the last one to confirm gets the success buzz with the seal.
-                if (!seen && acks.acknowledged === acks.total - 1) haptic('success');
-                else haptic('tick');
+                // The headcount's buzzes, in the frame of the tap: one tick a mark, and the last
+                // one to confirm gets the success buzz in its place, with the seal.
+                haptic(!seen && acks.acknowledged === acks.total - 1 ? 'success' : 'tick');
                 onToggle(travellerId);
               }}
-            >
-              <View
-                style={[
-                  styles.row,
-                  { borderBottomColor: theme.color.rule, borderBottomWidth: index === recipientIds.length - 1 ? 0 : StyleSheet.hairlineWidth },
-                ]}
-              >
-                <Avatar checked={seen} name={name} />
-                <Text numberOfLines={2} style={{ flex: 1 }} variant="rowTitle">
-                  {name}
-                </Text>
-                <StatusPill kind={seen ? 'good' : 'neutral'} label={seen ? 'Seen' : 'Not yet'} />
-              </View>
-            </PressableScale>
+              status={seen ? 'Seen' : 'Not yet'}
+            />
           );
         })}
       </ListCard>
@@ -151,5 +142,5 @@ function SeenBy({
 }
 
 const styles = StyleSheet.create({
-  row: { alignItems: 'center', flexDirection: 'row', gap: space.md, minHeight: 64, paddingVertical: space.md },
+  answer: { alignItems: 'baseline', flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
 });

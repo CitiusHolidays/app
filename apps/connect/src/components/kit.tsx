@@ -7,6 +7,7 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import Animated, { LayoutAnimationConfig, type SharedValue, useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { clearOf } from '@/lib/clear';
 import { logEvent } from '@/lib/safe-log';
 
 /**
@@ -29,11 +30,6 @@ const SCREEN_GAP = space.lg + 4;
  * first block (8pt on iOS, 12 on Android), so at rest the backdrop covers only empty ground.
  */
 const BACKDROP_FADE = space.sm;
-
-/** A colour with no alpha, for a gradient's clear end (a plain `transparent` greys the fade on Android). */
-export function clearOf(colour: string) {
-  return /^#[0-9a-f]{6}$/i.test(colour) ? `${colour}00` : 'transparent';
-}
 
 /**
  * The ground behind the status bar on the tab screens, which run edge to edge: content scrolling
@@ -260,47 +256,6 @@ export function CallButton({ name, phone }: { name: string; phone: string }) {
         void Linking.openURL(`tel:${phone.replace(/[^\d+]/g, '')}`).catch((error: unknown) => logEvent('call.open-failed', error))
       }
     />
-  );
-}
-
-/** The longest the everyone-here sweep across the tick strip may take, first tick to last. */
-const TICK_SWEEP_MS = 240;
-
-/**
- * One tick per traveller: filled Citius blue when marked here, stone when not. Reads as one
- * figure to VoiceOver ("9 of 14 marked here").
- */
-export function TickStrip({ marked, total }: { marked: number; total: number }) {
-  const theme = useAppTheme();
-  const reduced = useReducedMotion();
-  const shown = Math.min(total, 60);
-  const filled = total > shown ? Math.round((marked / total) * shown) : marked;
-  // Everyone here: the strip turns green in one quick sweep, the one moment of colour change on the
-  // count. The whole sweep stays within TICK_SWEEP_MS however many ticks there are; reduced motion
-  // turns them all at once.
-  const complete = total > 0 && marked >= total;
-  const step = complete && !reduced && shown > 1 ? TICK_SWEEP_MS / (shown - 1) : 0;
-  return (
-    <View
-      accessibilityLabel={`${marked} of ${total} marked here`}
-      accessible
-      style={{ flexDirection: 'row', gap: shown > 30 ? 2 : 5, height: 24 }}
-    >
-      {Array.from({ length: shown }, (_, index) => (
-        // A Reanimated view runs the colour change as a CSS transition on the UI thread.
-        <Animated.View
-          key={index}
-          style={{
-            backgroundColor: index < filled ? (complete ? theme.color.success : theme.color.accent) : theme.color.tickOff,
-            borderRadius: 2,
-            flex: 1,
-            transitionDelay: Math.round(index * step),
-            transitionDuration: motion.stateChange,
-            transitionProperty: 'backgroundColor',
-          }}
-        />
-      ))}
-    </View>
   );
 }
 

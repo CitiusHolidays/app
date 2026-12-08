@@ -4,8 +4,8 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 
-import { clearOf } from '@/components/kit';
 import { layoutTicks, TICK_LINE_GAP, type TickGroup, type TickRun } from '@/features/headcount/tick-layout';
+import { clearOf } from '@/lib/clear';
 
 const SWEEP_WIDTH = 48;
 /** How strongly the sheen lightens the ticks it crosses, at its middle. */
