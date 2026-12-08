@@ -1,5 +1,7 @@
 import type { RosterEntry, TripPack } from '@/features/trip-pack/trip-pack';
 
+import { type BusTally, type RosterItem, rosterItems } from './roster-groups';
+
 export type Show = 'all' | 'missing';
 
 /** What the headcount list shows: one batch or everyone, and everyone or only who is not marked. */
@@ -43,4 +45,19 @@ function emptyCopy(show: Show, batch: HeadcountView['batch']): NonNullable<Headc
     return { good: true, text: batch ? `Everyone in ${batch.label} is marked.` : 'Everyone here is marked.' };
   }
   return { good: false, text: batch ? `Nobody in ${batch.label} is travelling.` : 'Nobody on this trip is travelling.' };
+}
+
+/** An item of the headcount list: a bus caption, a traveller, or the words for a list with nobody in it. */
+export type HeadcountItem = RosterItem | { empty: NonNullable<HeadcountView['empty']>; key: 'empty'; kind: 'empty'; room: number };
+
+/**
+ * The list the screen draws. A view with nobody in it is still one item, its words, drawn where the
+ * rows were: what is above the rows keeps its height when the last row leaves, and the list is
+ * never empty (FlashList keeps the scroll anchored only while it has items). `room` is the height
+ * the rows had when the last of them was marked, which the words hold, so the list never gets
+ * shorter under the place the screen is scrolled to.
+ */
+export function headcountItems(view: HeadcountView, tallies: readonly BusTally[], room: number): HeadcountItem[] {
+  if (view.empty) return [{ empty: view.empty, key: 'empty', kind: 'empty', room }];
+  return rosterItems(view.people, tallies, true);
 }

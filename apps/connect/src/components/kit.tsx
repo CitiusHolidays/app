@@ -1,5 +1,5 @@
 import { EASE_OUT, haptic, Icon, motion, PageTitle, RoundButton, space, Spacer, TAB_BAR_CLEARANCE, useAppTheme, usePop, useReducedMotion, useReducedTransparency } from '@citius/ui';
-import { FlashList, type ListRenderItem } from '@shopify/flash-list';
+import { FlashList, type FlashListRef, type ListRenderItem } from '@shopify/flash-list';
 import { type ComponentProps, type ComponentRef, type ReactNode, type Ref, useEffect, useState } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Linking, Platform, RefreshControl, type ScrollViewProps, StyleSheet, View } from 'react-native';
@@ -248,6 +248,7 @@ export function ScreenList<T>({
   keyExtractor,
   kicker,
   onRefresh,
+  ref,
   refreshing,
   renderItem,
   shift,
@@ -259,6 +260,8 @@ export function ScreenList<T>({
   footer?: ReactNode;
   getItemType?: (item: T) => string;
   keyExtractor: (item: T) => string;
+  /** Reaches the list (its measured layout). */
+  ref?: Ref<FlashListRef<T>>;
   renderItem: ListRenderItem<T>;
 }) {
   const { bottom, opening, scroll, top } = useScreenChrome({ header, kicker, onRefresh, refreshing, tabBar, title });
@@ -290,6 +293,7 @@ export function ScreenList<T>({
         data={data}
         getItemType={getItemType}
         keyExtractor={keyExtractor}
+        ref={ref}
         renderItem={renderItem}
         renderScrollComponent={KeyboardListScroll}
       />

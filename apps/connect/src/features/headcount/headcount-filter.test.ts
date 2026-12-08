@@ -1,6 +1,7 @@
 import type { RosterEntry } from '@/features/trip-pack/trip-pack';
 
-import { EVERYONE, viewRoster } from './headcount-filter';
+import { EVERYONE, headcountItems, viewRoster } from './headcount-filter';
+import { busTallies } from './roster-groups';
 
 function entry(id: string, batchId: string, travelling = true): RosterEntry {
   return { batchId, batchLabel: batchId, callingStatus: '', guestType: 'Client', id, name: `Name ${id}`, passportStatus: '', phone: '', travelling, visaStatus: '' };
@@ -40,5 +41,17 @@ describe('headcount filter', () => {
     const view = viewRoster(pack, { batchId: 'gone', show: 'all' }, new Set());
     expect(view.batch).toBeNull();
     expect(ids(view)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('draws an empty view as its words in the rows\' place, holding the room it is given, so the list never empties', () => {
+    const missing = { batchId: 'b2', show: 'missing' as const };
+    const before = viewRoster(pack, missing, new Set());
+    expect(headcountItems(before, busTallies(pack, new Set(), 'b2'), 0).map((item) => item.key)).toEqual(['bus:b2', 'c']);
+
+    const everyoneHere = new Set(['c']);
+    const after = viewRoster(pack, missing, everyoneHere);
+    expect(headcountItems(after, busTallies(pack, everyoneHere, 'b2'), 180)).toEqual([
+      { empty: { good: true, text: 'Everyone in Bus 2 is marked.' }, key: 'empty', kind: 'empty', room: 180 },
+    ]);
   });
 });
