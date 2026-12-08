@@ -194,6 +194,10 @@ function PagerBody<T>({
         disableIntervalMomentum
         horizontal
         initialScrollIndex={initialIndex}
+        // FlashList scrolls to the page's x plus the list's leading padding (its first item
+        // offset), which would open every pager one frame past its page: the card off its inset
+        // and the ring that far toward the next stop. Take the padding back off.
+        initialScrollIndexParams={{ viewOffset: -theme.frame }}
         keyExtractor={pageKey}
         onScroll={onScroll}
         ref={list}
