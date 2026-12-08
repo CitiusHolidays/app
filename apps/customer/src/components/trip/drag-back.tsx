@@ -159,6 +159,7 @@ export function DragBack({
     manualActivation: true,
     onActivate: () => {
       'worklet';
+      if (going.get()) return;
       cancelAnimation(drag);
       taken.set(true);
       // A page caught past the line counts as crossed, without a tick: it has not crossed now.
@@ -168,6 +169,8 @@ export function DragBack({
     },
     onDeactivate: (event) => {
       'worklet';
+      // Released once already: the page is leaving, and a second release would close twice.
+      if (going.get()) return;
       const d = drag.get();
       if (pastLine(crossed.get(), d, event.velocityY)) {
         going.set(true);
@@ -198,13 +201,19 @@ export function DragBack({
     },
     onTouchesDown: (event) => {
       'worklet';
+      // A page on its way out is never taken again: a touch now would move its grab point (the
+      // fading page jumps) or start a second release.
+      if (going.get()) {
+        GestureStateManager.fail(event.handlerTag);
+        return;
+      }
       const touch = event.changedTouches[0];
       // A second finger never moves the grab point (the page would jump to it).
       if (!touch || event.numberOfTouches > 1) return;
       taken.set(false);
       startX.set(touch.absoluteX);
       const at = drag.get();
-      if (Math.abs(at) > 0.5 && !going.get()) {
+      if (Math.abs(at) > 0.5) {
         // Grabbed again on its way back: caught where it is, at once, with no slop to pull through.
         // It keeps shrinking around the point first grabbed, so nothing on it moves as it is caught.
         cancelAnimation(drag);
@@ -218,7 +227,7 @@ export function DragBack({
     onTouchesMove: (event) => {
       'worklet';
       const touch = event.changedTouches[0];
-      if (!touch) return;
+      if (!touch || going.get()) return;
       // Once it has the page, pushing back up past the start is the rubber band, not a scroll.
       if (taken.get()) return;
       const dy = touch.absoluteY - originY.get();

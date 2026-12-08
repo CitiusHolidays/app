@@ -1,5 +1,5 @@
 diff --git a/android/src/main/java/expo/modules/splashscreen/SplashScreenManager.kt b/android/src/main/java/expo/modules/splashscreen/SplashScreenManager.kt
-index bc44b70db9510294ff487d8f458346c36f319e9d..41363ddf5613c7865b917796126e5baadae210e1 100644
+index bc44b70db9510294ff487d8f458346c36f319e9d..ee1388947ed570c8609c99b926b97c57fa9a8201 100644
 --- a/android/src/main/java/expo/modules/splashscreen/SplashScreenManager.kt
 +++ b/android/src/main/java/expo/modules/splashscreen/SplashScreenManager.kt
 @@ -1,5 +1,7 @@
@@ -21,18 +21,23 @@ index bc44b70db9510294ff487d8f458346c36f319e9d..41363ddf5613c7865b917796126e5baa
  
    private val contentAppearedListener = ReactMarker.MarkerListener { name, _, _ ->
      if (name == ReactMarkerConstants.CONTENT_APPEARED) {
-@@ -24,6 +30,10 @@ object SplashScreenManager {
+@@ -24,6 +30,15 @@ object SplashScreenManager {
    }
  
    fun registerOnActivity(mainActivity: Activity) {
 +    // A new activity: any splash an earlier one showed has gone with it, so what waited for that
-+    // splash is settled, and hides from here wait for this activity's own.
-+    settle()
-+    synchronized(onExited) { exited = false }
++    // splash is settled. Hides from here wait for this activity's own splash, but only while one can
++    // still be held up: once the app has hidden it, a recreated activity (warm start, config change)
++    // may never call the exit listener, and a hide would wait for good.
++    val waiting = synchronized(onExited) {
++      exited = !keepSplashScreenOnScreen
++      onExited.toList().also { onExited.clear() }
++    }
++    waiting.forEach { it() }
      val splashScreen = mainActivity.installSplashScreen()
      ReactMarker.addListener(contentAppearedListener)
  
-@@ -43,24 +53,54 @@ object SplashScreenManager {
+@@ -43,24 +58,54 @@ object SplashScreenManager {
  
      splashScreen.setOnExitAnimationListener { splashScreenViewProvider ->
        val splashScreenView = splashScreenViewProvider.view

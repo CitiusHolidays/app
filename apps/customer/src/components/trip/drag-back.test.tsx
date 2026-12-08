@@ -219,14 +219,25 @@ describe('the trip page that drags back into its card', () => {
     expect(rect.height).toBeCloseTo(expected.height, 6);
   });
 
-  it('lets a page on its way home go: a touch as it leaves does not catch it', async () => {
+  it('lets a page on its way out go: a touch or a second pull as it leaves never takes it, moves it or closes twice', async () => {
     reanimated.useReducedMotion = () => true;
-    await page();
+    const onRelease = jest.fn();
+    await page({ onRelease });
     drag([[LET_GO + 20, 0]]);
     on('onDeactivate')({ velocityY: 0 });
+    expect(onRelease).toHaveBeenCalledTimes(1);
     jest.mocked(GestureStateManager.activate).mockClear();
-    on('onTouchesDown')({ changedTouches: [{ absoluteX: 180, absoluteY: 400 }], handlerTag: 1, numberOfTouches: 1 });
+    jest.mocked(GestureStateManager.fail).mockClear();
+
+    on('onTouchesDown')({ changedTouches: [{ absoluteX: 180, absoluteY: 500 }], handlerTag: 1, numberOfTouches: 1 });
+    expect(GestureStateManager.fail).toHaveBeenCalledWith(1);
+    on('onTouchesMove')({ changedTouches: [{ absoluteX: 180, absoluteY: 600 }], handlerTag: 1, numberOfTouches: 1 });
     expect(GestureStateManager.activate).not.toHaveBeenCalled();
+    // Even if the pan does get through, the page has been released once and is not released again.
+    on('onActivate')({});
+    on('onUpdate')({ absoluteY: 700, translationY: 200, velocityY: 0 });
+    on('onDeactivate')({ velocityY: 0 });
+    expect(onRelease).toHaveBeenCalledTimes(1);
   });
 
   it('ticks as the page reaches the line, not as a brisk pull begins, so a pull eased to a stop short of it springs back untold', async () => {
