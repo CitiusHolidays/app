@@ -1,4 +1,4 @@
-import { CSS_EASE_OUT, EASE_OUT, Icon, MORPH, motion, space, Text, useAppTheme } from '@citius/ui';
+import { CSS_EASE_OUT, EASE_OUT, Icon, MORPH, motion, space, Text, useAppTheme, useReducedMotion } from '@citius/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { type LayoutChangeEvent, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
@@ -8,7 +8,6 @@ import Animated, {
   ReduceMotion,
   type SharedValue,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';

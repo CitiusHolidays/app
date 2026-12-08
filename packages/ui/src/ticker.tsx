@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
 import { type LayoutChangeEvent, type StyleProp, StyleSheet, type TextStyle, View } from "react-native";
-import Animated, { type CSSAnimationKeyframes, useReducedMotion } from "react-native-reanimated";
+import Animated, { type CSSAnimationKeyframes } from "react-native-reanimated";
 
 import { CSS_EASE_OUT } from "./entrances";
 import { Text, type TextProps, useAppTheme } from "./primitives";
+import { useReducedMotion } from "./reduced-motion";
 import { motion } from "./tokens";
 
 /** One character of a ticker and the key that keeps it in place while its neighbours change. */

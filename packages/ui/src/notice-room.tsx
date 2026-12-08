@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
 import { type LayoutChangeEvent, StyleSheet } from "react-native";
-import Animated, { type SharedValue, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
+import Animated, { type SharedValue, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { scheduleOnUI } from "react-native-worklets";
 
 import { EASE_OUT } from "./entrances";
+import { useReducedMotion } from "./reduced-motion";
 import { motion } from "./tokens";
 
 /** The room opening (as a notice fades in) and closing (quicker, as it fades out). */

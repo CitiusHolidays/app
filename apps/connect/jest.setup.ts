@@ -36,6 +36,8 @@ jest.mock('react-native-reanimated', () => {
       }
     },
     ReduceMotion: { Always: 'always', Never: 'never', System: 'system' },
+    // Draws nothing; records what the app tells Reanimated about Reduce Motion.
+    ReducedMotionConfig: jest.fn(() => null),
     LayoutAnimationConfig: Fragment,
     useAnimatedReaction: () => undefined,
     useAnimatedScrollHandler: () => undefined,

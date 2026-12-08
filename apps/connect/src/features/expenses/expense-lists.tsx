@@ -1,8 +1,8 @@
 import type { ExpenseRow } from '@citius/backend';
-import { Arrive, Button, CLOSE_UP, EASE_OUT, FADE_IN, type IconNames, IconTile, ListCard, ListCardCell, motion, QuietState, Row, ROW_OUT, SectionTitle, SkeletonBlock, SkeletonLine, space, StatusPill, type StatusPillProps, Surface, Text, useAppTheme } from '@citius/ui';
+import { Arrive, Button, CLOSE_UP, EASE_OUT, FADE_IN, type IconNames, IconTile, ListCard, ListCardCell, motion, QuietState, Row, ROW_OUT, SectionTitle, SkeletonBlock, SkeletonLine, space, StatusPill, type StatusPillProps, Surface, Text, useAppTheme, useReducedMotion } from '@citius/ui';
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, FadeInUp, LayoutAnimationConfig, useReducedMotion } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInUp, LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { formatDateRange } from '@/lib/dates';
 import { useUndoable } from '@/lib/undo';

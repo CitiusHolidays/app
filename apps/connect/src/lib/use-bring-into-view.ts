@@ -1,8 +1,7 @@
-import { motion } from '@citius/ui';
+import { motion, useReducedMotion } from '@citius/ui';
 import { useCallback, useRef } from 'react';
 import type { HostInstance } from 'react-native';
 import { KeyboardController } from 'react-native-keyboard-controller';
-import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SCREEN_GAP, type ScreenScroll } from '@/components/kit';

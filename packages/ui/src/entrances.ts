@@ -10,12 +10,12 @@ import {
   LinearTransition,
   ReduceMotion,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withDelay,
   withTiming,
 } from "react-native-reanimated";
 
+import { useReducedMotion } from "./reduced-motion";
 import { motion, staggerDelay } from "./tokens";
 
 /**

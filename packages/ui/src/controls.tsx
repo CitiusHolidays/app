@@ -1,13 +1,14 @@
 import { type ComponentRef, type ReactNode, type Ref, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, type AccessibilityActionEvent, StyleSheet, TextInput, type TextInputProps, View } from "react-native";
 import { GestureDetector, GestureHandlerRootView, useLongPressGesture } from "react-native-gesture-handler";
-import Animated, { Easing, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
+import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
 import { CSS_EASE_OUT, EASE_OUT } from "./entrances";
 import { haptic } from "./haptics";
 import { Icon, type IconNames } from "./icon";
 import { Button, face, PressableScale, type PressableScaleProps, Text, useAppTheme } from "./primitives";
+import { useReducedMotion } from "./reduced-motion";
 import { motion, space } from "./tokens";
 
 /** A read-only outlined pill: trip facts in a header chip row, roles on the dark profile card. */

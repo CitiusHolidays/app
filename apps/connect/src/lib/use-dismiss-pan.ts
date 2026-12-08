@@ -1,4 +1,4 @@
-import { EASE_OUT, motion } from '@citius/ui';
+import { EASE_OUT, motion, useReducedMotion } from '@citius/ui';
 import { useWindowDimensions } from 'react-native';
 import { GestureStateManager, usePanGesture } from 'react-native-gesture-handler';
 import {
@@ -8,7 +8,6 @@ import {
   type SharedValue,
   useAnimatedReaction,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withSpring,
   withTiming,

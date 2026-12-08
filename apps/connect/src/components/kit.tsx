@@ -1,10 +1,10 @@
-import { haptic, Icon, motion, PageTitle, RoundButton, space, Spacer, TAB_BAR_CLEARANCE, useAppTheme, usePop, useReducedTransparency } from '@citius/ui';
+import { haptic, Icon, motion, PageTitle, RoundButton, space, Spacer, TAB_BAR_CLEARANCE, useAppTheme, usePop, useReducedMotion, useReducedTransparency } from '@citius/ui';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { type ComponentProps, type ComponentRef, type ReactNode, type Ref, useState } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Linking, Platform, RefreshControl, type ScrollViewProps, StyleSheet, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
-import Animated, { LayoutAnimationConfig, type SharedValue, useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
+import Animated, { LayoutAnimationConfig, type SharedValue, useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { clearOf } from '@/lib/clear';

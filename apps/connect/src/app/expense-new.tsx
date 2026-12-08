@@ -12,12 +12,13 @@ import {
   Surface,
   Text,
   TextField,
+  useReducedMotion,
   useShake,
 } from '@citius/ui';
 import { router, usePreventRemove } from 'expo-router';
 import { type ComponentRef, useRef, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, ReduceMotion } from 'react-native-reanimated';
 
 import { Screen } from '@/components/kit';
 import { DateField } from '@/features/expenses/date-field';

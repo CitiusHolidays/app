@@ -7,7 +7,6 @@ import Animated, {
   ReduceMotion,
   type SharedValue,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withRepeat,
   withTiming,
@@ -15,6 +14,7 @@ import Animated, {
 
 import { EASE_IN_OUT, EASE_OUT } from "./entrances";
 import { Text, useAppTheme } from "./primitives";
+import { useReducedMotion } from "./reduced-motion";
 import { ListCard, useRowStyle } from "./rows";
 import { useShowAfter } from "./show-after";
 import { motion, type TypeScale } from "./tokens";
