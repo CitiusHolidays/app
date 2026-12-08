@@ -1,4 +1,4 @@
-import { NOTICE_IN, NOTICE_OUT, TEXT_SWAP_IN, TEXT_SWAP_OUT } from '@citius/ui';
+import { FADE_IN, NOTICE_IN, NOTICE_OUT, ROW_OUT, TEXT_SWAP_IN, TEXT_SWAP_OUT } from '@citius/ui';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { AccessibilityInfo, StyleSheet } from 'react-native';
 
@@ -168,6 +168,14 @@ describe('freshness line under reduced motion', () => {
     // The notice presets are opacity only and set ReduceMotion.Never, so they play under reduced motion.
     expect(line.props.entering).toBe(NOTICE_IN);
     expect(line.props.exiting).toBe(NOTICE_OUT);
+    // The notice's own fade (200 in, 150 out), not the quicker content fade beside it in the kit.
+    expect(line.props.entering).toMatchObject({ animation: 'FadeIn', calls: expect.arrayContaining([['duration', [200]], ['reduceMotion', ['never']]]) });
+    expect(line.props.exiting).toMatchObject({ animation: 'FadeOut', calls: expect.arrayContaining([['duration', [150]], ['reduceMotion', ['never']]]) });
+  });
+
+  it('can tell the kit’s fades apart, so the checks above name the one the line uses', () => {
+    expect(NOTICE_IN).not.toBe(FADE_IN);
+    expect(NOTICE_OUT).not.toBe(ROW_OUT);
   });
 
   describe('when Reduce Motion is changed with the app open', () => {

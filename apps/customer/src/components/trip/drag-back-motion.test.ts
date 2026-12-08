@@ -1,4 +1,4 @@
-import { crossLine, follow, heroRectAt, LET_GO, pageTransform, pastLine, project, REARM_BY, rubberBand, scaleFor, slopFor } from './drag-back-motion';
+import { crossLine, follow, heroRectAt, LET_GO, pageTransform, pastLine, project, REARM_BY, rubberBand, scaleFor, slopFor, unfollow } from './drag-back-motion';
 
 /** Whether the page has crossed the line after these drags, and how many times the haptic played on the way. */
 function walk(drags: number[]) {
@@ -28,6 +28,14 @@ describe('the drag-back gesture', () => {
         expect(drawnAt(grab, pageTransform(drag, grab, SCREEN.height))).toBeCloseTo(grab + drag, 6);
       }
     }
+  });
+
+  it('finds the finger travel that puts the page where it is, so a page caught on its way back carries on from there', () => {
+    for (const drag of [-300, -40, -0.5, 0, 12, 140, 600]) {
+      expect(follow(unfollow(drag, SCREEN.height), SCREEN.height)).toBeCloseTo(drag, 6);
+    }
+    // Under the band the finger is further from the start than the page.
+    expect(unfollow(-20, SCREEN.height)).toBeLessThan(-20);
   });
 
   it('shrinks as it is pulled, to three quarters by half the screen, and never grows', () => {

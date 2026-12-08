@@ -1,7 +1,7 @@
 import { FADE_IN, haptic, space, useAppTheme, useReducedMotion } from '@citius/ui';
 import type { FlashListRef } from '@shopify/flash-list';
 import { type ReactElement, type Ref, useImperativeHandle, useRef, useState } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Extrapolation,
   interpolate,
@@ -14,7 +14,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { AnimatedFlashList } from '@/components/journeys/animated-list';
 
-import { onPage, pageAt, ringTrack, stopCentres, stopSize, stopTarget, trailingRoom } from './pager-dots';
+import { onPage, pageAt, releaseCorrection, ringTrack, stopCentres, stopSize, stopTarget, trailingRoom } from './pager-dots';
 
 /** The route's height: the stops and the ring sit on its middle. */
 const ROUTE_HEIGHT = 22;
@@ -56,6 +56,9 @@ export interface MapPagerProps<T> {
   stopLabel?: (stop: number) => string;
   ref?: Ref<MapPagerHandle>;
 }
+
+/** Read once: a worklet takes plain values, not `Platform` itself. */
+const OS = Platform.OS;
 
 /**
  * A card pager on the map palette (board picks 16 and 17). The app ships no map and the plans
@@ -123,10 +126,23 @@ function PagerBody<T>({
     settled.set(page);
     scheduleOnRN(haptic, 'selection');
   };
+  // The page a drag began on, so a release turns at most one page from it.
+  const begun = useSharedValue(initialIndex);
+  const turnTo = (page: number) => list.current?.scrollToOffset({ animated: !reduced, offset: page * interval });
   const onScroll = useAnimatedScrollHandler({
+    onBeginDrag: (event) => begun.set(pageAt(event.contentOffset.x, interval, pageCount)),
     onEndDrag: (event) => {
+      const x = event.contentOffset.x;
+      // Android's snap turns the page for any speed, however slight the drag: a slow nudge goes
+      // where the release was heading instead (`releaseCorrection`). Settled first, like `show`.
+      const page = releaseCorrection(OS, begun.get(), x, event.velocity?.x ?? 0, interval, pageCount);
+      if (page !== null) {
+        settle(page * interval);
+        scheduleOnRN(turnTo, page);
+        return;
+      }
       // Let go without a fling, right on a card: no momentum follows, so it has settled here.
-      if (onPage(event.contentOffset.x, interval)) settle(event.contentOffset.x);
+      if (onPage(x, interval)) settle(x);
     },
     onMomentumEnd: (event) => settle(event.contentOffset.x),
     onScroll: (event) => scrollX.set(event.contentOffset.x),

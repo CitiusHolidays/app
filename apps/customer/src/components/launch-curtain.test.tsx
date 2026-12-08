@@ -363,7 +363,7 @@ describe('launch curtain', () => {
     expect(screen.getByText('Entrance started')).toBeOnTheScreen();
   });
 
-  it('over the curtain, starts the first screen\'s entrance only once the curtain\'s fade has finished, however late (C-1)', async () => {
+  it('over the curtain, starts the first screen\'s entrance as the curtain begins to fade, so the photo never waits on an empty sheet (#91 F5)', async () => {
     const view = await render(
       <LaunchCurtain>
         <EntranceWhen ready={false} />
@@ -372,6 +372,7 @@ describe('launch curtain', () => {
     await act(async () => showTexture());
     await nextTask();
     expect(screen.getByLabelText('Citius')).toBeOnTheScreen();
+    expect(screen.getByText('Entrance held')).toBeOnTheScreen();
     // The UI thread is busy with the first screen's mount: the fade's end comes late.
     mockHeld.hold = true;
     await view.rerender(
@@ -379,15 +380,18 @@ describe('launch curtain', () => {
         <EntranceWhen ready />
       </LaunchCurtain>
     );
+    // In the commit that starts the curtain's fade: the two overlap rather than run one after the other.
+    expect(mockTimings).toContain(CURTAIN_OUT_MS);
+    expect(screen.getByText('Entrance started')).toBeOnTheScreen();
+    // The curtain itself stays until its fade has finished, however late.
     await act(async () => jest.advanceTimersByTime(CURTAIN_OUT_MS * 4));
     expect(screen.getByLabelText('Citius')).toBeOnTheScreen();
-    expect(screen.getByText('Entrance held')).toBeOnTheScreen();
     await act(async () => mockHeld.ends.forEach((end) => end(true)));
     expect(screen.queryByLabelText('Citius')).not.toBeOnTheScreen();
     expect(screen.getByText('Entrance started')).toBeOnTheScreen();
   });
 
-  it('never holds the entrance for good when the curtain\'s fade does not report its end', async () => {
+  it('never leaves the curtain up for good when its fade does not report its end', async () => {
     const view = await render(
       <LaunchCurtain>
         <EntranceWhen ready={false} />
@@ -402,11 +406,11 @@ describe('launch curtain', () => {
       </LaunchCurtain>
     );
     await act(async () => jest.advanceTimersByTime(CURTAIN_GONE_LIMIT_MS - 1));
-    expect(screen.getByText('Entrance held')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Citius')).toBeOnTheScreen();
     await act(async () => jest.advanceTimersByTime(1));
-    expect(screen.getByText('Entrance started')).toBeOnTheScreen();
-    // The curtain goes with it: a blue left over the started entrance would hide it.
+    // A blue left over the started entrance would hide it.
     expect(screen.queryByLabelText('Citius')).not.toBeOnTheScreen();
+    expect(screen.getByText('Entrance started')).toBeOnTheScreen();
   });
 
   it('fades the planes where they are on the way out, with no lift (F14)', () => {

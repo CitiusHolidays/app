@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react-native';
 import { GestureStateManager } from 'react-native-gesture-handler';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Dimensions, Platform, StyleSheet, View } from 'react-native';
 
 import { customerTheme, ThemeProvider } from '@citius/ui';
 import { haptic } from '@citius/ui/src/haptics';
@@ -8,7 +8,7 @@ import { haptic } from '@citius/ui/src/haptics';
 import { flightMotion } from '@/components/journeys/flight';
 
 import { DragBack } from './drag-back';
-import { LET_GO } from './drag-back-motion';
+import { follow, heroRectAt, LET_GO, unfollow } from './drag-back-motion';
 
 type Handler = (event: Record<string, unknown>) => void;
 const gesture: { config: Record<string, unknown> } = { config: {} };
@@ -179,6 +179,68 @@ describe('the trip page that drags back into its card', () => {
     drag([[60, 0]]);
     on('onDeactivate')({ velocityY: -300 });
     expect(spring).toHaveBeenCalledWith(0, expect.objectContaining({ velocity: -300 }), expect.any(Function));
+  });
+
+  it('catches the page where it is when grabbed again on its way back, and carries on from there', async () => {
+    // The spring home is under way: the page is still 60 down when the finger comes down on it again.
+    reanimated.withSpring = jest.fn<number, Parameters<Animate>>(() => 60);
+    const onRelease = jest.fn();
+    await page({ onRelease });
+    drag([[100, 0]]);
+    on('onDeactivate')({ velocityY: 0 });
+    jest.mocked(GestureStateManager.activate).mockClear();
+
+    on('onTouchesDown')({ changedTouches: [{ absoluteX: 180, absoluteY: 520 }], handlerTag: 1, numberOfTouches: 1 });
+    // A moving page is caught as the finger lands, with no slop to pull through first.
+    expect(GestureStateManager.activate).toHaveBeenCalledWith(1);
+    on('onActivate')({});
+    // 90 further down from 60 is past the line: one tick as it crosses, and home on release.
+    on('onUpdate')({ absoluteY: 520 + 90, translationY: 90, velocityY: 0 });
+    expect(haptic).toHaveBeenCalledTimes(1);
+    on('onDeactivate')({ velocityY: 0 });
+    // Still shrunk around the point first grabbed (y 300), so the photo flies home from where it is drawn.
+    expect(onRelease).toHaveBeenCalledWith(heroRectAt(150, 300, Dimensions.get('window'), 600), 0);
+  });
+
+  it('catches a page that sprang back past its start where it is, still under the rubber band', async () => {
+    const window = Dimensions.get('window');
+    reanimated.withSpring = jest.fn<number, Parameters<Animate>>(() => -20);
+    const onRelease = jest.fn();
+    await page({ onRelease });
+    drag([[100, 0]]);
+    on('onDeactivate')({ velocityY: 0 });
+    on('onTouchesDown')({ changedTouches: [{ absoluteX: 180, absoluteY: 400 }], handlerTag: 1, numberOfTouches: 1 });
+    on('onActivate')({});
+    // The finger carries on from where the page's -20 puts it under the band, 200 further down.
+    on('onUpdate')({ absoluteY: 600, translationY: 200, velocityY: 0 });
+    on('onDeactivate')({ velocityY: 0 });
+    const at = follow(unfollow(-20, window.height) + 200, window.height);
+    expect(at).toBeGreaterThan(LET_GO);
+    const rect = onRelease.mock.calls[0]?.[0] as ReturnType<typeof heroRectAt>;
+    const expected = heroRectAt(at, 300, window, 600);
+    expect(rect.y).toBeCloseTo(expected.y, 6);
+    expect(rect.height).toBeCloseTo(expected.height, 6);
+  });
+
+  it('lets a page on its way out go: a touch or a second pull as it leaves never takes it, moves it or closes twice', async () => {
+    reanimated.useReducedMotion = () => true;
+    const onRelease = jest.fn();
+    await page({ onRelease });
+    drag([[LET_GO + 20, 0]]);
+    on('onDeactivate')({ velocityY: 0 });
+    expect(onRelease).toHaveBeenCalledTimes(1);
+    jest.mocked(GestureStateManager.activate).mockClear();
+    jest.mocked(GestureStateManager.fail).mockClear();
+
+    on('onTouchesDown')({ changedTouches: [{ absoluteX: 180, absoluteY: 500 }], handlerTag: 1, numberOfTouches: 1 });
+    expect(GestureStateManager.fail).toHaveBeenCalledWith(1);
+    on('onTouchesMove')({ changedTouches: [{ absoluteX: 180, absoluteY: 600 }], handlerTag: 1, numberOfTouches: 1 });
+    expect(GestureStateManager.activate).not.toHaveBeenCalled();
+    // Even if the pan does get through, the page has been released once and is not released again.
+    on('onActivate')({});
+    on('onUpdate')({ absoluteY: 700, translationY: 200, velocityY: 0 });
+    on('onDeactivate')({ velocityY: 0 });
+    expect(onRelease).toHaveBeenCalledTimes(1);
   });
 
   it('ticks as the page reaches the line, not as a brisk pull begins, so a pull eased to a stop short of it springs back untold', async () => {

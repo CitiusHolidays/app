@@ -184,6 +184,12 @@ function wordsWithout(text: string, clock: Clock | undefined) {
   if (/[,;(\-–—]\s*$/.test(before) && /^[\s).!?,;]*$/.test(after)) {
     return `${before.replace(/[\s,;(\-–—]+$/, '')}${after.replace(/[\s),;]/g, '')}`;
   }
+  // A time that closes its sentence after "at" or "from" ("Coach leaves the lobby at 07:15."): the
+  // card shows the time, so the words end before it. With nothing else in the sentence they stay.
+  const lead = /\s+(?:at|from)\s*$/i;
+  if (lead.test(before) && /\w/.test(before.replace(lead, '')) && /^[\s.!?]*$/.test(after)) {
+    return `${before.replace(lead, '')}${after.trim()}`;
+  }
   return text;
 }
 

@@ -2,15 +2,24 @@
 import 'react-native-gesture-handler/jestSetup';
 
 // Reanimated 4.7's own mock initialises the native CSS runtime and throws under Jest, so the app
-// tests use a stand-in for the exports the app touches: entrance builders chain to themselves (one
-// object per builder, so a test can tell a fade from a rise), animated components are plain ones,
+// tests use a stand-in for the exports the app touches: entrance builders record their chain (each
+// call makes a new object holding the builder's name and every call made on it, so a test can tell
+// two fades of different lengths apart, NOTICE_IN from FADE_IN), animated components are plain ones,
 // and animations jump to their end. Motion is checked on device.
 jest.mock('react-native-reanimated', () => {
   const RN = jest.requireActual('react-native');
-  const builder = (): object => {
-    const chain: object = new Proxy({}, { get: () => () => chain });
-    return chain;
-  };
+  /** What a test may read off a builder: `animation` (FadeIn, …) and `calls` ([['duration', [200]], …]). */
+  const builder = (animation: string, calls: readonly (readonly [string, readonly unknown[]])[] = []): object =>
+    new Proxy(
+      { animation, calls },
+      {
+        // Jest and React probe objects for these; a builder has none of them.
+        get: (target, key) =>
+          typeof key === 'symbol' || key in target || ['$$typeof', 'asymmetricMatch', 'nodeType', 'then', 'toJSON'].includes(key)
+            ? (target as Record<string | symbol, unknown>)[key]
+            : (...args: unknown[]) => builder(animation, [...calls, [key, args]]),
+      }
+    );
   const curve = () => () => 0;
   return {
     __esModule: true,
@@ -19,14 +28,14 @@ jest.mock('react-native-reanimated', () => {
     default: { createAnimatedComponent: (component: unknown) => component, FlatList: RN.FlatList, ScrollView: RN.ScrollView, Text: RN.Text, View: RN.View },
     Extrapolation: { CLAMP: 'clamp', EXTEND: 'extend', IDENTITY: 'identity' },
     Easing: { bezier: curve, ease: () => 0, in: curve, inOut: curve, linear: () => 0, out: curve },
-    FadeIn: builder(),
+    FadeIn: builder('FadeIn'),
     isSharedValue: () => false,
-    FadeInDown: builder(),
-    FadeInRight: builder(),
-    FadeInUp: builder(),
-    FadeOut: builder(),
-    FadeOutDown: builder(),
-    FadeOutUp: builder(),
+    FadeInDown: builder('FadeInDown'),
+    FadeInRight: builder('FadeInRight'),
+    FadeInUp: builder('FadeInUp'),
+    FadeOut: builder('FadeOut'),
+    FadeOutDown: builder('FadeOutDown'),
+    FadeOutUp: builder('FadeOutUp'),
     Keyframe: class {
       duration() {
         return this;
@@ -35,11 +44,11 @@ jest.mock('react-native-reanimated', () => {
         return this;
       }
     },
-    LinearTransition: builder(),
+    LinearTransition: builder('LinearTransition'),
     ReduceMotion: { Always: 'always', Never: 'never', System: 'system' },
     // Draws nothing; records what the app tells Reanimated about Reduce Motion.
     ReducedMotionConfig: jest.fn(() => null),
-    ZoomIn: builder(),
+    ZoomIn: builder('ZoomIn'),
     // Linear between the first and last stops, clamped: enough for a style at rest.
     interpolate: (value: number, input: number[], output: number[]) => {
       const t = Math.min(1, Math.max(0, (value - input[0]!) / (input[input.length - 1]! - input[0]! || 1)));
