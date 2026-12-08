@@ -93,7 +93,7 @@ export function DestinationCover({ photo }: { photo: DestinationPhoto | null }) 
         />
       ) : null}
       <LinearGradient
-        colors={[theme.color.scrimTop, theme.color.scrimClear, theme.color.scrimFoot, theme.color.scrimDeep]}
+        colors={[theme.color.scrimTop, theme.color.scrimClear, theme.color.scrimTitle, theme.color.scrimFoot]}
         locations={[0, 0.26, 0.55, 1]}
         style={StyleSheet.absoluteFill}
       />

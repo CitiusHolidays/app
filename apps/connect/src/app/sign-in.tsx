@@ -111,7 +111,7 @@ export default function SignIn() {
       >
         <Image contentFit="cover" source={artwork} style={StyleSheet.absoluteFill} />
         <LinearGradient
-          colors={[theme.color.scrimTop, theme.color.scrimClear, theme.color.scrimFoot, theme.color.photoGround]}
+          colors={[theme.color.scrimTop, theme.color.scrimClear, theme.color.scrimTitle, theme.color.photoGround]}
           locations={[0, 0.3, 0.72, 1]}
           style={StyleSheet.absoluteFill}
         />
