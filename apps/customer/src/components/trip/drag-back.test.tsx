@@ -178,6 +178,30 @@ describe('the trip page that drags back into its card', () => {
     expect(spring).toHaveBeenCalledWith(0, expect.objectContaining({ velocity: -300 }), expect.any(Function));
   });
 
+  it('re-arms after a pull that crossed early on its speed, so the real crossing ticks and a short let-go stays', async () => {
+    const onRelease = jest.fn();
+    await page({ onRelease });
+    // Crossed at 45 on its speed, on past the line, brought well back above it, let go 10 short.
+    drag([
+      [45, 200],
+      [170, 0],
+      [80, -100],
+      [LET_GO - 10, 0],
+    ]);
+    expect(haptic).toHaveBeenCalledTimes(1);
+    on('onDeactivate')({ velocityY: 0 });
+    expect(onRelease).not.toHaveBeenCalled();
+
+    jest.mocked(haptic).mockClear();
+    drag([
+      [45, 200],
+      [170, 0],
+      [80, -100],
+      [LET_GO + 10, 0],
+    ]);
+    expect(haptic).toHaveBeenCalledTimes(2);
+  });
+
   it('ticks once for a flick whose speed dips for a frame on the way', async () => {
     await page();
     drag([

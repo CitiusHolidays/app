@@ -218,10 +218,12 @@ export function DragBack({
       drag.set(d);
       const was = crossing.get();
       const next = crossLine(was, d, event.velocityY);
-      if (next.past === was.past) return;
+      // `crossLine` hands back the same crossing when nothing changed; past the line it still moves
+      // its re-arm mark on as the drag goes further, and that must be kept.
+      if (next === was) return;
       crossing.set(next);
       // Once per crossing, in the frame it crosses (never per frame, never on release).
-      if (next.past) scheduleOnRN(haptic, 'selection');
+      if (next.past && !was.past) scheduleOnRN(haptic, 'selection');
     },
   });
 
