@@ -1,3 +1,6 @@
+// Gesture Handler's own Jest setup: a mocked native module, so gestures can be fired from tests.
+import 'react-native-gesture-handler/jestSetup';
+
 // Reanimated 4.7's own mock initialises the native CSS runtime and throws under Jest, so the app
 // tests use a stand-in for the exports the app touches: entrance builders chain to themselves,
 // animated components are plain ones, and animations jump to their end. Motion is checked on device.
@@ -13,6 +16,7 @@ jest.mock('react-native-reanimated', () => {
     Extrapolation: { CLAMP: 'clamp', EXTEND: 'extend', IDENTITY: 'identity' },
     Easing: { bezier: curve, ease: () => 0, in: curve, inOut: curve, linear: () => 0, out: curve },
     FadeIn: chain,
+    isSharedValue: () => false,
     FadeInDown: chain,
     FadeInRight: chain,
     FadeInUp: chain,

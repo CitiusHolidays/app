@@ -89,6 +89,14 @@ export interface AppTheme {
     muted: string;
     onDark: string;
     onDarkMuted: string;
+    /** Data and progress marks on the dark layer (the island's progress, the departure widget). */
+    onDarkAccent: string;
+    /** Done and synced on the dark layer (the island's check, a toast's tick grid on night). */
+    onDarkSuccess: string;
+    /** Unlit segments and tracks on the dark layer. */
+    onDarkTrack: string;
+    /** Needs a look, on the dark layer (a refused stop in the island). */
+    onDarkWarning: string;
     /** Glyphs on a glass control over a photo. */
     onGlass: string;
     /** A bright pill over a photo (a trip's timing), and its text. */
@@ -124,6 +132,8 @@ export interface AppTheme {
     mapRoad: string;
     mapBlock: string;
     mapGround: string;
+    /** Secondary words over a photo, under a scrim. */
+    onGlassMuted: string;
     onPrimary: string;
     /** Placeholder bars on the dark layer (a trip card loading). */
     placeholderOnDark: string;
@@ -308,7 +318,12 @@ const overDark = {
   darkRaised: "#1a2035",
   glass: "rgba(11, 16, 38, 0.45)",
   glassEdge: "rgba(255, 255, 255, 0.35)",
+  onDarkAccent: palette.blue[300],
+  onDarkSuccess: palette.sage[300],
+  onDarkTrack: "rgba(255, 255, 255, 0.18)",
+  onDarkWarning: palette.amber[300],
   onGlass: "#ffffff",
+  onGlassMuted: "rgba(255, 255, 255, 0.84)",
   placeholderOnDark: "rgba(255, 255, 255, 0.14)",
   glassLight: "rgba(255, 255, 255, 0.94)",
   onGlassLight: palette.amber[700],

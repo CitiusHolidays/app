@@ -1,42 +1,26 @@
-import { Button, Icon, ListCard, Row, SectionTitle, space, Surface, Text, useAppTheme } from '@citius/ui';
+import { ListCard, Row, SectionTitle, space, Spacer } from '@citius/ui';
 import { usePerfMark } from '@citius/core/perf';
 import { router } from 'expo-router';
 import { ObserveInteractiveMarker } from 'expo-observe';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Screen } from '@/components/kit';
+import { StatusLayer, useIslandTop } from '@/features/field-sync/status-layer';
 import { notificationHref } from '@/features/inbox/notification-href';
 import { useInbox } from '@/features/inbox/use-inbox';
+import { useVariant } from '@/features/specimens/variants';
+import { ACCESSORY_CLEARANCE, dockBottoms, NATIVE_ACCESSORY } from '@/features/trips/accessory-metrics';
+import { TabDock, useBarTop } from '@/features/trips/tab-dock';
+import { type AccessoryWords, FloatingAccessory, useAccessoryWords } from '@/features/trips/today-accessory';
 import { HeadcountCard } from '@/features/trips/today-headcount';
 import { TripHero } from '@/features/trips/today-hero';
+import { TodayNext } from '@/features/trips/today-next-variants';
 import { YourTrips } from '@/features/trips/today-trips';
 import { useTrips } from '@/features/trips/trips-context';
 import { TripsStatus } from '@/features/trips/trips-status';
 import { useToast } from '@/lib/toast';
 
 const INBOX_SHOWN = 2;
-
-/** The start of the trip's programme, with a way into the full schedule on the Trip tab. */
-function ProgrammeCard({ text, onOpen }: { onOpen: () => void; text: string }) {
-  const theme = useAppTheme();
-  return (
-    <Surface style={{ gap: space.md }}>
-      <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Text variant="label">Programme</Text>
-        <Icon color={theme.color.muted} ios="calendar" md="calendar_today" size={17} />
-      </View>
-      <Text numberOfLines={3} variant="section">
-        {text}
-      </Text>
-      <Button
-        icon={<Icon ios="list.bullet" md="list" size={15} />}
-        label="Open schedule"
-        onPress={onOpen}
-        variant="secondary"
-      />
-    </Surface>
-  );
-}
 
 function InboxPreview() {
   const { rows } = useInbox();
@@ -64,33 +48,63 @@ function InboxPreview() {
   );
 }
 
-/** "Is everyone here, and what's next?" for the trip on tour, then the tour manager's trips. */
+/** What floats over Today, docked just above the tab bar as measured from the screen. */
+function TodayDock({ accessoryShown, floating, islandTop }: { accessoryShown: boolean; floating: AccessoryWords | null; islandTop: number }) {
+  const dock = dockBottoms(useBarTop(), accessoryShown);
+  return (
+    <>
+      {floating ? <FloatingAccessory bottom={dock.accessory} words={floating} /> : null}
+      <StatusLayer bottom={dock.pill} orbHosted={accessoryShown} top={islandTop} />
+    </>
+  );
+}
+
+/**
+ * "What's next, and is everyone here?" for the trip on tour, then the tour manager's trips. Over
+ * it float the sync status (island and orb) and, where iOS does not draw it natively, the tab
+ * accessory with the next departure and the count.
+ */
 export default function Today() {
   const { canRefresh, pack, refreshPack, refreshTrips, refreshing } = useTrips('canRefresh', 'pack', 'refreshPack', 'refreshTrips', 'refreshing');
   const toast = useToast();
+  const islandTop = useIslandTop(true);
+  const accessory = useVariant('accessory');
+  const words = useAccessoryWords();
+  // The accessory shows the connection itself (the orb), so the orb pill stays away while it shows.
+  const accessoryShown = accessory === 'A' && words !== null;
+  const floating = accessoryShown && !NATIVE_ACCESSORY ? words : null;
   usePerfMark('connect', 'today-ready', pack != null);
   return (
-    <Screen
-      header={<TripHero />}
-      onRefresh={() => {
-        if (!canRefresh) {
-          // Nothing can be fetched; say so rather than let the pull snap back silently.
-          toast('Offline. Showing what is saved on this phone.', 'saved');
-          return;
-        }
-        void refreshTrips();
-        void refreshPack();
-      }}
-      refreshing={refreshing}
-    >
-      <HeadcountCard />
-      {pack?.schedule.itineraryText ? (
-        <ProgrammeCard onOpen={() => router.push({ params: { view: 'schedule' }, pathname: '/trip' })} text={pack.schedule.itineraryText} />
-      ) : null}
-      <InboxPreview />
-      <TripsStatus />
-      <YourTrips />
-      {pack != null ? <ObserveInteractiveMarker /> : null}
-    </Screen>
+    <View style={styles.fill}>
+      <Screen
+        header={<TripHero />}
+        onRefresh={() => {
+          if (!canRefresh) {
+            // Nothing can be fetched; say so rather than let the pull snap back silently.
+            toast('Offline. Showing what is saved on this phone.', 'saved', {
+              detail: 'Pull again once there is a connection',
+              graphic: { kind: 'steps', stalled: true, step: 1, steps: 3 },
+            });
+            return;
+          }
+          void refreshTrips();
+          void refreshPack();
+        }}
+        refreshing={refreshing}
+      >
+        <TodayNext />
+        <HeadcountCard />
+        <InboxPreview />
+        <TripsStatus />
+        <YourTrips />
+        {floating ? <Spacer height={ACCESSORY_CLEARANCE} /> : null}
+        {pack != null ? <ObserveInteractiveMarker /> : null}
+      </Screen>
+      <TabDock>
+        <TodayDock accessoryShown={accessoryShown} floating={floating} islandTop={islandTop} />
+      </TabDock>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({ fill: { flex: 1 } });

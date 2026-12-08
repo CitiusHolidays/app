@@ -33,6 +33,54 @@ describe('schedule steps', () => {
   });
 });
 
+describe('schedule steps with the date after the day', () => {
+  // As the test server writes the programme: the date in brackets after the day number.
+  const SERVER = [
+    'Day 1 (2026-12-06): Arrival in Jaipur, traditional welcome at the hotel.',
+    'Day 2 (2026-12-07): 07:30 coaches leave for Amber Fort, 16:00 bazaar walk.',
+    'Day 3 (2026-12-08): 09:00 team-building at the resort, 15:30 Hawa Mahal visit, 20:00 awards night.',
+  ].join('\n');
+
+  it('takes the bracketed date out of the text and dates the step by it', () => {
+    const steps = scheduleSteps(SERVER, '2026-12-06', at(2026, 12, 7));
+    expect(steps.map((step) => [step.dayLabel, step.text, step.state])).toEqual([
+      ['Day 1', 'Arrival in Jaipur, traditional welcome at the hotel.', 'done'],
+      ['Day 2', '07:30 coaches leave for Amber Fort, 16:00 bazaar walk.', 'current'],
+      ['Day 3', '09:00 team-building at the resort, 15:30 Hawa Mahal visit, 20:00 awards night.', 'upcoming'],
+    ]);
+    expect(steps[2]?.date).toBe(new Date(2026, 11, 8).getTime());
+  });
+
+  it("goes by the line's date when the day numbers disagree with the travel start", () => {
+    // The trip starts a day later than the programme counts.
+    const steps = scheduleSteps(SERVER, '2026-12-07', at(2026, 12, 7));
+    expect(steps.map((step) => step.date)).toEqual([new Date(2026, 11, 6).getTime(), new Date(2026, 11, 7).getTime(), new Date(2026, 11, 8).getTime()]);
+    expect(steps[1]?.state).toBe('current');
+  });
+
+  it('reads "(7 Dec)" and "[Dec 7, 2026]", and days written on one line', () => {
+    const steps = scheduleSteps('Day 1 (6 Dec): Arrive. Day 2 [Dec 7, 2026] - Amber Fort.', '', at(2026, 12, 7));
+    expect(steps.map((step) => [step.text, step.date, step.state])).toEqual([
+      ['Arrive.', new Date(2026, 11, 6).getTime(), 'done'],
+      ['Amber Fort.', new Date(2026, 11, 7).getTime(), 'current'],
+    ]);
+  });
+
+  it('puts a yearless date in the new year when the trip crosses it', () => {
+    const steps = scheduleSteps('Day 1 (30 Dec): Arrive\nDay 4 (2 Jan): Fly home', '2026-12-30', at(2026, 12, 7));
+    expect(steps[1]?.date).toBe(new Date(2027, 0, 2).getTime());
+  });
+
+  it('keeps a bracket that is no date, and reads day ranges', () => {
+    const steps = scheduleSteps('Day 2 (Jaipur): Fort\nDay 4-5: Udaipur\nDay 6 - 08:00 checkout', '2026-12-06', at(2026, 12, 7));
+    expect(steps.map((step) => [step.dayLabel, step.text])).toEqual([
+      ['Day 2', '(Jaipur) Fort'],
+      ['Day 4–5', 'Udaipur'],
+      ['Day 6', '08:00 checkout'],
+    ]);
+  });
+});
+
 describe('tripSchedule', () => {
   const at = (y: number, m: number, d: number) => new Date(y, m - 1, d, 10).getTime();
 

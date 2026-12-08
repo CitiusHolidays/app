@@ -20,7 +20,9 @@ jest.mock('react-native-reanimated', () => {
     FadeInRight: layoutAnimation,
     FadeOut: layoutAnimation,
     cubicBezier: () => 'ease-out',
-    default: { View },
+    // Gesture Handler (under the shared press feedback) wraps components and checks values at load.
+    default: { createAnimatedComponent: (component: unknown) => component, View },
+    isSharedValue: () => false,
     useAnimatedStyle: () => ({}),
     useReducedMotion: () => false,
     // Stable across renders, as the real shared value is.

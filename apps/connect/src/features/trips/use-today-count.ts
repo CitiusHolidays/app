@@ -1,0 +1,36 @@
+import { headcountAnswer, summarize } from '@/features/headcount/headcount';
+import { busTallies } from '@/features/headcount/roster-groups';
+import { useHeadcount } from '@/features/headcount/use-headcount';
+import { useFake } from '@/features/specimens/variants';
+import type { TripPack } from '@/features/trip-pack/trip-pack';
+
+/**
+ * Today's count at the current stop for one trip, as Today's cards show it: the answer, each bus's
+ * tally, and who is still to mark. Null until today's record is read, so nothing shows a false 0.
+ * A count faked on the specimen screen (everyone, or half) is applied here, for display only.
+ */
+export function useTodayCount(pack: TripPack | null, jobCardId: string | null) {
+  const { loaded, state } = useHeadcount(jobCardId);
+  const fake = useFake('headcount');
+  if (!pack || !loaded || !state) return null;
+  const travelling = pack.roster.filter((entry) => entry.travelling);
+  const stop = state.stops.at(-1);
+  const present: ReadonlySet<string> =
+    fake === 'real'
+      ? new Set(stop?.present ?? [])
+      : new Set((fake === 'allClear' ? travelling : travelling.filter((_, index) => index % 2 === 0)).map((entry) => entry.id));
+  const summary = summarize({ ...state, stops: [...state.stops.slice(0, -1), { ...stop!, present: [...present] }] }, pack.roster);
+  const answer = headcountAnswer(summary, pack);
+  return {
+    answer,
+    everyone: answer.startsWith('All'),
+    missing: summary.missing,
+    present: summary.present,
+    expected: summary.expected,
+    stopLabel: summary.stopLabel,
+    tallies: busTallies(pack, present),
+    updatedAt: stop?.updatedAt,
+  };
+}
+
+export type TodayCount = NonNullable<ReturnType<typeof useTodayCount>>;

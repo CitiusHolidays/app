@@ -20,12 +20,13 @@ import { useTrips } from './trips-context';
 
 /** A fact on the photo: white on a dark glass pill, so it reads on any picture. */
 function HeroTag({ icon, label, tone = 'plain', trailing }: { icon?: ReactNode; label: string; tone?: 'plain' | 'live' | 'waiting'; trailing?: ReactNode }) {
+  const theme = useAppTheme();
   return (
     <View
       style={{
         alignItems: 'center',
-        backgroundColor: 'rgba(12,17,36,0.5)',
-        borderColor: 'rgba(255,255,255,0.18)',
+        backgroundColor: theme.color.glass,
+        borderColor: theme.color.glassEdge,
         borderRadius: 999,
         borderStyle: tone === 'waiting' ? 'dashed' : 'solid',
         borderWidth: 1,
@@ -35,8 +36,8 @@ function HeroTag({ icon, label, tone = 'plain', trailing }: { icon?: ReactNode; 
         paddingHorizontal: 12,
       }}
     >
-      {tone === 'live' ? <View style={{ backgroundColor: '#86efac', borderRadius: 4, height: 7, width: 7 }} /> : icon}
-      <Text numberOfLines={1} style={{ color: '#ffffff' }} tabular variant="label">
+      {tone === 'live' ? <View style={{ backgroundColor: theme.color.onDarkSuccess, borderRadius: 4, height: 7, width: 7 }} /> : icon}
+      <Text numberOfLines={1} style={{ color: theme.color.onGlass }} tabular variant="label">
         {label}
       </Text>
       {trailing}
@@ -56,6 +57,7 @@ const PLACES: Record<WaitingPlace, { href: '/headcount' | '/announce' | '/expens
  * invisible. Tapping it opens the screen where that work is.
  */
 function WaitingTag({ jobCardId }: { jobCardId: string }) {
+  const theme = useAppTheme();
   const sync = useFieldSync();
   const outbox = useOutbox();
   const waiting = waitingWork(sync.items, outbox.items, jobCardId);
@@ -70,13 +72,14 @@ function WaitingTag({ jobCardId }: { jobCardId: string }) {
       hitSlop={{ bottom: 7, top: 7 }}
       onPress={() => router.navigate(place.href)}
     >
-      <HeroTag label={label} tone="waiting" trailing={<Icon color="#ffffff" ios="chevron.right" md="chevron_right" size={11} />} />
+      <HeroTag label={label} tone="waiting" trailing={<Icon color={theme.color.onGlass} ios="chevron.right" md="chevron_right" size={11} />} />
     </PressableScale>
   );
 }
 
 /** The trip's facts as pills on the photo: code, batches, work waiting to send, and freshness. */
 function HeroFacts({ jobCardId, jobCode }: { jobCardId: string; jobCode: string }) {
+  const theme = useAppTheme();
   const canReachServer = useCanReachServer();
   // The label only names the day when the save was on an earlier one, so it changes at midnight.
   const today = useToday();
@@ -88,7 +91,7 @@ function HeroFacts({ jobCardId, jobCode }: { jobCardId: string; jobCode: string 
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs + 2 }}>
       <HeroTag label={jobCode} />
       {batches > 0 ? (
-        <HeroTag icon={<Icon color="#ffffff" ios="bus" md="directions_bus" size={13} />} label={`${batches} ${batches === 1 ? 'batch' : 'batches'}`} />
+        <HeroTag icon={<Icon color={theme.color.onGlass} ios="bus" md="directions_bus" size={13} />} label={`${batches} ${batches === 1 ? 'batch' : 'batches'}`} />
       ) : null}
       <WaitingTag jobCardId={jobCardId} />
       {fresh ? <HeroTag label={freshnessLabel(fresh, today).replace('Saved, updated', 'Updated')} tone="live" /> : null}
@@ -128,14 +131,14 @@ export function TripHero() {
         <View style={{ flex: 1, justifyContent: 'space-between', padding: space.lg + 2 }}>
           {/* The words are one heading; the pills under them stay separate, so the waiting one can be tapped. */}
           <View accessibilityLabel={[title, kicker, where].join('. ')} accessibilityRole="header" accessible style={{ flex: 1, justifyContent: 'space-between' }}>
-            <Text style={{ color: 'rgba(255,255,255,0.86)' }} variant="mono">
+            <Text style={{ color: theme.color.onGlassMuted }} variant="mono">
               {kicker}
             </Text>
             <View style={{ gap: space.xs, paddingBottom: space.sm + 2 }}>
-              <Text numberOfLines={3} style={{ color: '#ffffff' }} variant="display">
+              <Text numberOfLines={3} style={{ color: theme.color.onGlass }} variant="display">
                 {title}
               </Text>
-              <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.82)' }} variant="secondary">
+              <Text numberOfLines={1} style={{ color: theme.color.onGlassMuted }} variant="secondary">
                 {where}
               </Text>
             </View>
