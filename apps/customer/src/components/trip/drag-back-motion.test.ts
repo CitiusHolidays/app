@@ -1,16 +1,17 @@
-import { crossLine, follow, heroRectAt, LET_GO, pageTransform, pastLine, project, REARM_BY, rubberBand, scaleFor, SHORT, slopFor } from './drag-back-motion';
+import { crossLine, follow, heroRectAt, LET_GO, pageTransform, pastLine, project, REARM_BY, rubberBand, scaleFor, slopFor } from './drag-back-motion';
 
-/** How many times the crossing haptic plays over pan updates of [drag, velocity]. */
-function ticks(updates: [number, number][]) {
-  let crossing = SHORT;
-  let count = 0;
-  for (const [drag, velocityY] of updates) {
-    const next = crossLine(crossing, drag, velocityY);
-    if (next.past && !crossing.past) count += 1;
-    crossing = next;
+/** Whether the page has crossed the line after these drags, and how many times the haptic played on the way. */
+function walk(drags: number[]) {
+  let crossed = false;
+  let ticks = 0;
+  for (const drag of drags) {
+    const next = crossLine(crossed, drag);
+    if (next && !crossed) ticks += 1;
+    crossed = next;
   }
-  return count;
+  return { crossed, ticks };
 }
+const ticks = (drags: number[]) => walk(drags).ticks;
 
 const SCREEN = { height: 800, width: 400 };
 
@@ -68,39 +69,40 @@ describe('the drag-back gesture', () => {
   });
 
   it('crosses the line once for a finger resting on it, and again only after coming back above it', () => {
-    const resting = [100, 139, 141, 138, 142, 130, 141, LET_GO - REARM_BY - 1, 150].map((drag): [number, number] => [drag, 0]);
-    expect(ticks(resting)).toBe(2);
+    expect(ticks([100, 139, 141, 138, 142, 130, 141, LET_GO - REARM_BY - 1, 150])).toBe(2);
   });
 
-  it('ticks once for a flick whose speed dips for a frame on the way (Android: two ticks 33 ms apart)', () => {
-    // Flung past the line from 40, one slow sample, then the speed again.
-    expect(ticks([[20, 300], [40, 2400], [70, 60], [100, 2000], [150, 1800]])).toBe(1);
+  it('ticks when the page reaches the line, not as a brisk pull begins far above it', () => {
+    // An ordinary pull (13 pt in at 400 pt/s projects past the line) easing to a stop at 100.
+    expect(pastLine(false, 13, 400)).toBe(true);
+    expect(walk([13, 60, 100])).toEqual({ crossed: false, ticks: 0 });
+    // Let go there, it springs back: no tick said it would go.
+    expect(pastLine(false, 100, 0)).toBe(false);
+    // On down to the line, the tick.
+    expect(ticks([13, 60, 100, LET_GO + 1])).toBe(1);
   });
 
-  it('ticks once for a slow drag that pauses after crossing, the speed falling to nothing and coming back', () => {
-    // A calm pull: crossed on its speed at 90, held still a moment at 100, then on down.
-    expect(ticks([[60, 120], [90, 140], [100, 0], [100, -20], [104, 0], [118, 160], [150, 120], [170, 0]])).toBe(1);
+  it('ticks once for a flick, whatever its speed does on the way', () => {
+    // Flung from 20 past the line, one slow sample on the way (Android: two ticks 33 ms apart).
+    expect(ticks([20, 40, 70, 100, 150, 170])).toBe(1);
   });
 
-  it('ticks again only when the page is brought back up past where it ticked and dragged across again', () => {
-    expect(ticks([[90, 140], [100, 0], [60, -400], [40, -100], [80, 200], [120, 180]])).toBe(2);
+  it('ticks again only when the page is brought back up past the re-arm mark and dragged across again', () => {
+    expect(ticks([150, 100, 60, 150])).toBe(2);
     // Brought back, but not far enough to count: no second tick.
-    expect(ticks([[90, 140], [80, -60], [95, 200]])).toBe(1);
+    expect(ticks([150, LET_GO - REARM_BY, 155])).toBe(1);
   });
 
-  it('re-arms after a pull that crossed early on its speed, once the page comes back', () => {
-    // Crossed at 14 on a brisk start, brought all the way back to the top, then dragged past the line.
-    expect(ticks([[14, 300], [0, 0], [LET_GO + 10, 0]])).toBe(2);
-    // Crossed at 45, dragged on past the line, brought back well above it, then across again.
-    expect(ticks([[45, 200], [170, 0], [80, -100], [150, 0]])).toBe(2);
-  });
-
-  it('counts a drag brought back to the start after an early crossing as short again', () => {
-    const samples: [number, number][] = [[14, 300], [0, 0], [LET_GO - 15, 0]];
-    let crossing = SHORT;
-    for (const [drag, velocity] of samples) crossing = crossLine(crossing, drag, velocity);
-    // Letting go here, 15 pt short of the line, must not send the trip home.
-    expect(crossing.past).toBe(false);
+  it('sends it home when let go anywhere it ticked and has not re-armed, unless flung back up', () => {
+    const { crossed } = walk([150, LET_GO - REARM_BY + 1]);
+    expect(crossed).toBe(true);
+    expect(pastLine(crossed, LET_GO - REARM_BY + 1, 0)).toBe(true);
+    // Flung back up hard from there, it stays.
+    expect(pastLine(crossed, LET_GO - REARM_BY + 1, -800)).toBe(false);
+    // Re-armed: short again.
+    const back = walk([150, LET_GO - REARM_BY - 1]).crossed;
+    expect(back).toBe(false);
+    expect(pastLine(back, LET_GO - REARM_BY - 1, 0)).toBe(false);
   });
 
   it("takes the pull on Android before the page's ScrollView does (8 dp system slop)", () => {

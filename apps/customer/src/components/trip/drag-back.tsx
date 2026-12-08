@@ -20,7 +20,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { flightMotion, hideFlight, type Rect, showFlightAt } from '../journeys/flight';
 import { dragBackExit, GROW_MS, hasLanded, LANDING_WAIT_MS, REVEAL_MS } from '../journeys/grown-trip';
-import { type Crossing, crossLine, follow, heroRectAt, pageTransform, pastLine, SHORT, slopFor } from './drag-back-motion';
+import { crossLine, follow, heroRectAt, pageTransform, pastLine, slopFor } from './drag-back-motion';
 
 /** How far down the pull goes before the page takes it from the scroll (`slopFor`). */
 const ACTIVATE_AT = slopFor(Platform.OS);
@@ -67,9 +67,9 @@ const STARTED = 2;
  * the whole page under the finger. It shrinks around the point it was grabbed, so that point stays
  * under the finger, and follows 1:1, rounded like a card, over Journeys (still drawn under the
  * trip: see the trip route's options in `app-shell.tsx`) with a dimming veil, the card's slot
- * empty. Pushed back up past where it was grabbed, it resists (rubber band). The moment the drag
- * would send it home if let go (past the line, or flung past it), one `selection` tick; another if
- * it comes back and crosses again, none on release (`pastLine`).
+ * empty. Pushed back up past where it was grabbed, it resists (rubber band). The moment the page
+ * crosses the line, one `selection` tick; another if it comes back and crosses again (`crossLine`),
+ * none on release. Let go past it, or flung past it, and it goes home (`pastLine`).
  *
  * Let go past the line and, in the same UI frame, the page goes and Journeys' copy of the photo
  * takes its place at the same rect (`flying`); the page then hands that rect and the finger's speed
@@ -108,8 +108,8 @@ export function DragBack({
   const { height, width } = useWindowDimensions();
   const exit = dragBackExit(Platform.OS, reduced, flying);
   const drag = useSharedValue(0);
-  /** Whether the drag has crossed the line, for the one haptic per crossing (`crossLine`). */
-  const crossing = useSharedValue<Crossing>(SHORT);
+  /** Whether the page has crossed the line, for the one haptic per crossing (`crossLine`). */
+  const crossed = useSharedValue(false);
   const rounded = useSharedValue(0);
   const released = useSharedValue(0);
   const startX = useSharedValue(0);
@@ -154,14 +154,14 @@ export function DragBack({
       'worklet';
       cancelAnimation(drag);
       taken.set(true);
-      crossing.set(SHORT);
+      crossed.set(false);
       rounded.set(1);
       if (flying) hideFlight();
     },
     onDeactivate: (event) => {
       'worklet';
       const d = drag.get();
-      if (pastLine(crossing.get().past, d, event.velocityY)) {
+      if (pastLine(crossed.get(), d, event.velocityY)) {
         const rect = heroRectAt(d, startY.get(), { height, width }, heroHeight);
         if (exit === 'fly') {
           showFlightAt(rect);
@@ -178,7 +178,7 @@ export function DragBack({
         }
         return;
       }
-      crossing.set(SHORT);
+      crossed.set(false);
       const spring = reduced ? SETTLE_HOME : { ...motion.spring.release, velocity: event.velocityY };
       drag.set(
         withSpring(0, spring, (finished) => {
@@ -216,14 +216,12 @@ export function DragBack({
       // activates, past the slop, and the page would trail the finger by the slop all the way.
       const d = follow(event.absoluteY - startY.get(), height);
       drag.set(d);
-      const was = crossing.get();
-      const next = crossLine(was, d, event.velocityY);
-      // `crossLine` hands back the same crossing when nothing changed; past the line it still moves
-      // its re-arm mark on as the drag goes further, and that must be kept.
+      const was = crossed.get();
+      const next = crossLine(was, d);
       if (next === was) return;
-      crossing.set(next);
+      crossed.set(next);
       // Once per crossing, in the frame it crosses (never per frame, never on release).
-      if (next.past && !was.past) scheduleOnRN(haptic, 'selection');
+      if (next) scheduleOnRN(haptic, 'selection');
     },
   });
 

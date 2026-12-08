@@ -1,7 +1,7 @@
 import type { TripDetail, TripSummary } from '@citius/backend/customer';
 import { useToday } from '@citius/core/clock';
 import { SkeletonReveal, space, useAppTheme } from '@citius/ui';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { Platform, useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -105,7 +105,8 @@ export default function TripScreen() {
 
   const letGo = (rect: Rect, velocityY: number) => {
     releaseFlight(tripId, rect, velocityY);
-    router.back();
+    // A trip opened cold from a link has nothing under it to go back to: Journeys, then.
+    closeScreen();
   };
 
   if (detail === null) return <TripUnavailable />;

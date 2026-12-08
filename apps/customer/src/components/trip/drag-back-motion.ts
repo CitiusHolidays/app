@@ -81,8 +81,9 @@ export function heroRectAt(drag: number, grabY: number, screen: { height: number
 
 /**
  * Whether letting go now would send the trip home: the drag, carried on by the finger's speed,
- * ends past the line. `wasPast` is whether the drag had crossed it (`crossLine`); once past, the
- * line sits `REARM_BY` higher, so a release just short of where it ticked still goes home.
+ * ends past the line. `wasPast` is whether the page had crossed it (`crossLine`); once past, the
+ * line sits `REARM_BY` higher, so a release anywhere it has not re-armed still goes home: a tick
+ * always means letting go sends it home, unless the finger flings it back up.
  */
 export function pastLine(wasPast: boolean, drag: number, velocityY: number) {
   'worklet';
@@ -91,33 +92,17 @@ export function pastLine(wasPast: boolean, drag: number, velocityY: number) {
 }
 
 /**
- * Where the drag stands against the line, for the haptic that marks crossing it: `past`, and the
- * furthest the drag has gone since it crossed, up to the line (`at`).
+ * Whether the page has crossed the line, for the haptic that marks it (G3: one `selection` per
+ * crossing, re-armed when it comes back). It goes by the page's own position only: it crosses past
+ * the line, and crosses back once the page has come `REARM_BY` back above it. The finger's speed
+ * stays out of it. A projection ticked as a brisk pull began, far from the line (13 pt at 400 pt/s),
+ * and the page then sprang back when the finger eased to a stop short of it, after the tick had said
+ * it would go. Speed also comes in noisy: a pause, or one slow sample in a flick, dropped the
+ * projection for a frame, and re-arming on it ticked again (Android: 4 ticks for 2 crossings). A
+ * flick that sends the trip home before the page reaches the line goes without a tick, as no
+ * haptic plays on release.
  */
-export interface Crossing {
-  at: number;
-  past: boolean;
-}
-
-/** A drag that has not crossed the line. */
-export const SHORT: Crossing = { at: 0, past: false };
-
-/**
- * The crossing after a pan update (G3: one `selection` per crossing, re-armed when it crosses
- * back). It crosses when letting go would send the trip home (`pastLine`), and crosses back only
- * once the page itself has come `REARM_BY` back up from the furthest it went since crossing (capped
- * at the line), or all the way back to the start, with the release short again. Measuring from the
- * furthest point, not the crossing, keeps a flick that crossed early on its speed (at 14 pt, say)
- * from never re-arming. The finger's speed, which carries a flick past the line, comes in
- * noisy: a pause, or one slow sample in a flick, drops the projection for a frame, and re-arming on
- * the projection alone ticked again as it came back (Android: 4 ticks for 2 crossings, 2 for one
- * flick). The page's own position does not jump about like that.
- */
-export function crossLine(was: Crossing, drag: number, velocityY: number): Crossing {
+export function crossLine(crossed: boolean, drag: number) {
   'worklet';
-  if (!was.past) return pastLine(false, drag, velocityY) ? { at: Math.min(drag, LET_GO), past: true } : was;
-  const furthest = Math.max(was.at, Math.min(drag, LET_GO));
-  const back = (drag <= 0 || drag < furthest - REARM_BY) && !pastLine(true, drag, velocityY);
-  if (back) return SHORT;
-  return furthest === was.at ? was : { at: furthest, past: true };
+  return crossed ? drag >= LET_GO - REARM_BY : drag > LET_GO;
 }

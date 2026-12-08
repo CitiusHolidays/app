@@ -178,38 +178,42 @@ describe('the trip page that drags back into its card', () => {
     expect(spring).toHaveBeenCalledWith(0, expect.objectContaining({ velocity: -300 }), expect.any(Function));
   });
 
-  it('re-arms after a pull that crossed early on its speed, so the real crossing ticks and a short let-go stays', async () => {
+  it('ticks as the page reaches the line, not as a brisk pull begins, so a pull eased to a stop short of it springs back untold', async () => {
     const onRelease = jest.fn();
     await page({ onRelease });
-    // Crossed at 45 on its speed, on past the line, brought well back above it, let go 10 short.
+    // An ordinary pull: 13 in at 400 pt/s (its projection is past the line), easing to a stop at 100.
     drag([
-      [45, 200],
-      [170, 0],
-      [80, -100],
+      [13, 400],
+      [60, 300],
+      [100, 0],
+    ]);
+    expect(haptic).not.toHaveBeenCalled();
+    on('onDeactivate')({ velocityY: 0 });
+    expect(onRelease).not.toHaveBeenCalled();
+
+    // On to the line this time: the tick, and letting go a little back from it still sends it home.
+    drag([
+      [13, 400],
+      [100, 300],
+      [LET_GO + 5, 100],
       [LET_GO - 10, 0],
     ]);
     expect(haptic).toHaveBeenCalledTimes(1);
     on('onDeactivate')({ velocityY: 0 });
-    expect(onRelease).not.toHaveBeenCalled();
-
-    jest.mocked(haptic).mockClear();
-    drag([
-      [45, 200],
-      [170, 0],
-      [80, -100],
-      [LET_GO + 10, 0],
-    ]);
-    expect(haptic).toHaveBeenCalledTimes(2);
+    expect(onRelease).toHaveBeenCalledTimes(1);
   });
 
-  it('ticks once for a flick whose speed dips for a frame on the way', async () => {
-    await page();
+  it('sends a flick home before the page reaches the line, without a tick (none on release)', async () => {
+    const onRelease = jest.fn();
+    await page({ onRelease });
     drag([
       [20, 300],
       [40, 2400],
       [70, 60],
       [100, 2000],
     ]);
-    expect(haptic).toHaveBeenCalledTimes(1);
+    on('onDeactivate')({ velocityY: 2000 });
+    expect(onRelease).toHaveBeenCalledTimes(1);
+    expect(haptic).not.toHaveBeenCalled();
   });
 });
