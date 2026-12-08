@@ -33,6 +33,11 @@ describe('the trip grown from its card', () => {
     expect(grownTripOptions('android')).toMatchObject({ animation: 'none', gestureEnabled: false, headerShown: false, presentation: 'transparentModal' });
   });
 
+  it('under reduced motion, cross-fades in and out on Android rather than cutting, as no photo flies to cover it', () => {
+    expect(grownTripOptions('android', true)).toMatchObject({ animation: 'fade', presentation: 'transparentModal' });
+    expect(grownTripOptions('ios', true)).toMatchObject({ animation: 'fade', presentation: 'card' });
+  });
+
   it('on iOS, stays a card on the plain stack and fades in, so the plan and updates keep their headers', () => {
     expect(grownTripOptions('ios')).toMatchObject({ animation: 'fade', animationDuration: 220, presentation: 'card' });
   });
