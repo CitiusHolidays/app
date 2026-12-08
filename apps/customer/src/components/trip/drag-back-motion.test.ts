@@ -1,4 +1,17 @@
-import { follow, heroRectAt, LET_GO, pageTransform, pastLine, project, REARM_BY, rubberBand, scaleFor, slopFor } from './drag-back-motion';
+import { crossLine, follow, heroRectAt, LET_GO, pageTransform, pastLine, project, REARM_BY, rubberBand, scaleFor, slopFor } from './drag-back-motion';
+
+/** Whether the page has crossed the line after these drags, and how many times the haptic played on the way. */
+function walk(drags: number[]) {
+  let crossed = false;
+  let ticks = 0;
+  for (const drag of drags) {
+    const next = crossLine(crossed, drag);
+    if (next && !crossed) ticks += 1;
+    crossed = next;
+  }
+  return { crossed, ticks };
+}
+const ticks = (drags: number[]) => walk(drags).ticks;
 
 const SCREEN = { height: 800, width: 400 };
 
@@ -56,14 +69,44 @@ describe('the drag-back gesture', () => {
   });
 
   it('crosses the line once for a finger resting on it, and again only after coming back above it', () => {
-    let past = false;
-    let ticks = 0;
-    for (const drag of [100, 139, 141, 138, 142, 130, 141, LET_GO - REARM_BY - 1, 150]) {
-      const next = pastLine(past, drag, 0);
-      if (next && !past) ticks += 1;
-      past = next;
+    expect(ticks([100, 139, 141, 138, 142, 130, 141, LET_GO - REARM_BY - 1, 150])).toBe(2);
+  });
+
+  it('ticks when the page reaches the line, not as a brisk pull begins far above it', () => {
+    // An ordinary pull (13 pt in at 400 pt/s projects past the line) easing to a stop at 100.
+    expect(pastLine(false, 13, 400)).toBe(true);
+    expect(walk([13, 60, 100])).toEqual({ crossed: false, ticks: 0 });
+    // Let go there, it springs back: no tick said it would go.
+    expect(pastLine(false, 100, 0)).toBe(false);
+    // On down to the line, the tick.
+    expect(ticks([13, 60, 100, LET_GO + 1])).toBe(1);
+  });
+
+  it('ticks once for a flick, whatever its speed does on the way', () => {
+    // The page's positions through a flick from 20 past the line; its speed (one slow sample on the
+    // way gave Android two ticks 33 ms apart) no longer plays any part.
+    expect(ticks([20, 40, 70, 100, 150, 170])).toBe(1);
+  });
+
+  it('ticks again only when the page is brought back up past the re-arm mark and dragged across again', () => {
+    expect(ticks([150, 100, 60, 150])).toBe(2);
+    // Brought back, but not far enough to count: no second tick.
+    expect(ticks([150, LET_GO - REARM_BY + 1, 155])).toBe(1);
+  });
+
+  it('sends it home when let go anywhere it ticked and has not re-armed, unless flung back up', () => {
+    const { crossed } = walk([150, LET_GO - REARM_BY + 1]);
+    expect(crossed).toBe(true);
+    expect(pastLine(crossed, LET_GO - REARM_BY + 1, 0)).toBe(true);
+    // Flung back up hard from there, it stays.
+    expect(pastLine(crossed, LET_GO - REARM_BY + 1, -800)).toBe(false);
+    // Re-armed: short again, right from the mark itself, where the release springs back too.
+    for (const at of [LET_GO - REARM_BY, LET_GO - REARM_BY - 1]) {
+      const back = walk([150, at]).crossed;
+      expect(back).toBe(false);
+      expect(pastLine(back, at, 0)).toBe(false);
+      expect(pastLine(true, at, 0)).toBe(false);
     }
-    expect(ticks).toBe(2);
   });
 
   it("takes the pull on Android before the page's ScrollView does (8 dp system slop)", () => {

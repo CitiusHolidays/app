@@ -75,9 +75,12 @@ describe('the trip grown from its card', () => {
     expect(dragBackExit('ios', false, true)).toBe('fly');
     // No card: Android's route leaves with no animation of its own, so the page fades itself.
     expect(dragBackExit('android', false, false)).toBe('fade');
-    // The route's own fade carries the page: iOS always, Android under reduced motion.
+    // The route's own fade carries the page on iOS, where Journeys is drawn only once the pop starts.
     expect(dragBackExit('ios', false, false)).toBe('native');
-    expect(dragBackExit('android', true, true)).toBe('native');
+    expect(dragBackExit('ios', true, true)).toBe('native');
     expect(dragBackExit('ios', true, false)).toBe('native');
+    // Reduced motion on Android: the page fades itself out (G1), as the route alone leaves as a cut.
+    expect(dragBackExit('android', true, true)).toBe('fade');
+    expect(dragBackExit('android', true, false)).toBe('fade');
   });
 });

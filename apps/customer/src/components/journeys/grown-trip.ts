@@ -60,16 +60,19 @@ export function grownTripOptions(os: PlatformOSType, reduced = false): NativeSta
 }
 
 /**
- * How a trip dragged past the line leaves (`DragBack`).
+ * How a trip dragged past the line leaves (`DragBack`). No photo flies under reduced motion; the
+ * trip fades out (G1: "on commit, the trip fades out over 150 (no fly home)").
  * - fly: its photo flies home into the card it grew from (the page goes in the same frame).
- * - fade: the page fades out (`motion.exit`), then the route goes: Android with motion on and no
- *   card to fly into, where the route leaves with no animation of its own over Journeys.
- * - native: the route goes at once and its own fade carries the page out: iOS, and Android under
- *   reduced motion (see `grownTripOptions`). No photo flies under reduced motion.
+ * - fade: the page fades out where it was let go (`motion.exit`, 150), over Journeys drawn under
+ *   it, then the route goes: Android whenever no photo flies. Its transparent modal leaves as a cut
+ *   even under reduced motion, where the route has a fade of its own only coming in.
+ * - native: the route goes at once and its own fade carries the page out: iOS whenever no photo
+ *   flies. iOS draws Journeys only once the pop starts, so fading the page first would leave a
+ *   blank screen behind it for the length of the fade.
  */
 export function dragBackExit(os: PlatformOSType, reduced: boolean, flying: boolean): 'fly' | 'fade' | 'native' {
   if (flying && !reduced) return 'fly';
-  return os === 'android' && !reduced ? 'fade' : 'native';
+  return os === 'android' ? 'fade' : 'native';
 }
 
 /**

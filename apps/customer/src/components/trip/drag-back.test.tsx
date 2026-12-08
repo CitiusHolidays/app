@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react-native';
 import { GestureStateManager } from 'react-native-gesture-handler';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { customerTheme, ThemeProvider } from '@citius/ui';
 import { haptic } from '@citius/ui/src/haptics';
@@ -16,6 +16,7 @@ const gesture: { config: Record<string, unknown> } = { config: {} };
 jest.mock('react-native-gesture-handler', () => ({
   GestureDetector: ({ children }: { children: React.ReactNode }) => children,
   GestureStateManager: { activate: jest.fn(), fail: jest.fn() },
+  useNativeGesture: () => ({}),
   usePanGesture: (config: Record<string, unknown>) => {
     gesture.config = config;
     return {};
@@ -23,7 +24,10 @@ jest.mock('react-native-gesture-handler', () => ({
 }));
 jest.mock('@citius/ui/src/haptics', () => ({ haptic: jest.fn() }));
 
-const reanimated = jest.requireMock('react-native-reanimated') as { useReducedMotion: () => boolean };
+type Animate = (to: number, config?: object, done?: (finished: boolean) => void) => number;
+const reanimated = jest.requireMock('react-native-reanimated') as { useReducedMotion: () => boolean; withSpring: Animate; withTiming: Animate };
+/** An animation that records how it was asked to run and finishes at once. */
+const finishing = () => jest.fn<number, Parameters<Animate>>((to, _config, done) => (done?.(true), to));
 const scrollY = { get: () => 0, set: () => undefined } as never;
 
 async function page({ onRelease = jest.fn(), revealOnLanding }: { onRelease?: jest.Mock; revealOnLanding?: boolean } = {}) {
@@ -51,10 +55,12 @@ function drag(moves: [number, number][]) {
 }
 
 describe('the trip page that drags back into its card', () => {
-  const realReduced = reanimated.useReducedMotion;
+  const real = { ...reanimated };
+  const os = Platform.OS;
   afterEach(() => {
     flightMotion.progress.set(0);
-    reanimated.useReducedMotion = realReduced;
+    Object.assign(reanimated, real);
+    Platform.OS = os;
     jest.mocked(haptic).mockClear();
   });
 
@@ -123,15 +129,91 @@ describe('the trip page that drags back into its card', () => {
     expect(haptic).not.toHaveBeenCalled();
   });
 
-  it('still drags back under reduced motion, leaving with the route’s fade rather than a flight home', async () => {
+  it('still drags back under reduced motion, the page fading out over 150 rather than flying home, then going (Android)', async () => {
     reanimated.useReducedMotion = () => true;
+    Platform.OS = 'android';
+    const fade = finishing();
+    reanimated.withTiming = fade;
     const onRelease = jest.fn();
     await page({ onRelease });
     expect(gesture.config.enabled).not.toBe(false);
     flightMotion.shown.set(0);
     drag([[LET_GO + 20, 0]]);
     on('onDeactivate')({ velocityY: 0 });
+    // A fade Reanimated would otherwise skip under reduced motion, leaving a cut (G1, T-3 reduced).
+    expect(fade).toHaveBeenCalledWith(1, expect.objectContaining({ duration: 150, reduceMotion: 'never' }), expect.any(Function));
     expect(onRelease).toHaveBeenCalledTimes(1);
     expect(flightMotion.shown.get()).toBe(0);
+  });
+
+  it('leaves at once under reduced motion on iOS, the route’s own fade carrying it, as Journeys is drawn only once the pop starts', async () => {
+    reanimated.useReducedMotion = () => true;
+    const fade = finishing();
+    reanimated.withTiming = fade;
+    const onRelease = jest.fn();
+    await page({ onRelease });
+    drag([[LET_GO + 20, 0]]);
+    on('onDeactivate')({ velocityY: 0 });
+    expect(fade).not.toHaveBeenCalledWith(1, expect.anything(), expect.anything());
+    expect(onRelease).toHaveBeenCalledTimes(1);
+  });
+
+  it('settles home under reduced motion when let go short: no overshoot, no fling, never a one-frame snap', async () => {
+    reanimated.useReducedMotion = () => true;
+    const spring = finishing();
+    reanimated.withSpring = spring;
+    await page();
+    drag([[60, 0]]);
+    on('onDeactivate')({ velocityY: -400 });
+    expect(spring).toHaveBeenCalledWith(0, expect.objectContaining({ dampingRatio: 1, overshootClamping: true, reduceMotion: 'never' }), expect.any(Function));
+    expect(spring.mock.calls[0]?.[1]).not.toHaveProperty('velocity');
+  });
+
+  it('springs home with the finger’s speed when let go short with motion on', async () => {
+    const spring = finishing();
+    reanimated.withSpring = spring;
+    await page();
+    drag([[60, 0]]);
+    on('onDeactivate')({ velocityY: -300 });
+    expect(spring).toHaveBeenCalledWith(0, expect.objectContaining({ velocity: -300 }), expect.any(Function));
+  });
+
+  it('ticks as the page reaches the line, not as a brisk pull begins, so a pull eased to a stop short of it springs back untold', async () => {
+    const onRelease = jest.fn();
+    await page({ onRelease });
+    // An ordinary pull: 13 in at 400 pt/s (its projection is past the line), easing to a stop at 100.
+    drag([
+      [13, 400],
+      [60, 300],
+      [100, 0],
+    ]);
+    expect(haptic).not.toHaveBeenCalled();
+    on('onDeactivate')({ velocityY: 0 });
+    expect(onRelease).not.toHaveBeenCalled();
+
+    // On to the line this time: the tick, and letting go a little back from it still sends it home.
+    drag([
+      [13, 400],
+      [100, 300],
+      [LET_GO + 5, 100],
+      [LET_GO - 10, 0],
+    ]);
+    expect(haptic).toHaveBeenCalledTimes(1);
+    on('onDeactivate')({ velocityY: 0 });
+    expect(onRelease).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends a flick home before the page reaches the line, without a tick (none on release)', async () => {
+    const onRelease = jest.fn();
+    await page({ onRelease });
+    drag([
+      [20, 300],
+      [40, 2400],
+      [70, 60],
+      [100, 2000],
+    ]);
+    on('onDeactivate')({ velocityY: 2000 });
+    expect(onRelease).toHaveBeenCalledTimes(1);
+    expect(haptic).not.toHaveBeenCalled();
   });
 });

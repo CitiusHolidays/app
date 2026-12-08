@@ -1,7 +1,7 @@
 import type { TripDetail, TripSummary } from '@citius/backend/customer';
 import { useToday } from '@citius/core/clock';
 import { SkeletonReveal, space, useAppTheme } from '@citius/ui';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { Platform, useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,11 +10,12 @@ import { releaseFlight, type Rect, useFlight } from '@/components/journeys/fligh
 import { StatusBarBackdrop } from '@/components/journeys/top-backdrop';
 import { revealsOnLanding } from '@/components/journeys/grown-trip';
 import { RoundBackButton } from '@/components/round-button';
+import { closeScreen } from '@/lib/navigation';
 import { TripHeroSkeleton, TripSheetSkeleton } from '@/components/skeletons';
 import { statusBarStyleOver, statusVeilRange, veilIn } from '@/components/status-veil';
 import { ActionTray } from '@/components/trip/actions';
 import { CompactBar } from '@/components/trip/compact-bar';
-import { DragBack } from '@/components/trip/drag-back';
+import { DragBack, DragBackScroll } from '@/components/trip/drag-back';
 import { ACTIONS_CLEARANCE, HERO_TOP_GAP, heroHeight } from '@/components/trip/hero-size';
 import { PosterHero } from '@/components/trip/poster-hero';
 import { TripSheet } from '@/components/trip/sheet';
@@ -104,7 +105,8 @@ export default function TripScreen() {
 
   const letGo = (rect: Rect, velocityY: number) => {
     releaseFlight(tripId, rect, velocityY);
-    router.back();
+    // A trip opened cold from a link has nothing under it to go back to: Journeys, then.
+    closeScreen();
   };
 
   if (detail === null) return <TripUnavailable />;
@@ -116,51 +118,55 @@ export default function TripScreen() {
       revealOnLanding={heldPixelWidth !== undefined && flight?.phase === 'open' && revealsOnLanding(Platform.OS)}
       scrollY={scrollY}
     >
-      <View style={{ backgroundColor: theme.color.ground, flex: 1 }}>
-        <Animated.ScrollView
-          bounces={false}
-          contentInsetAdjustmentBehavior="never"
-          onScroll={onScroll}
-          scrollEventThrottle={16}
-          style={{ backgroundColor: theme.color.ground }}
-        >
-          {/* The icons follow the surface under them: light over the photo and its night band, the
-              scheme's once the paper bar is in (Journeys under this screen holds its own still). */}
-          <Stack.Screen options={{ statusBarStyle: statusBarStyleOver(onSheet ? 'paper' : 'photo', theme.scheme) }} />
-          <View
-            onLayout={(event) => {
-              sheetTop.set(event.nativeEvent.layout.height - theme.radius.hero - space.sm - insets.top);
-            }}
+      {/* The edge swipe is off here (drag-back is the way out), so VoiceOver's escape scrub leaves too. */}
+      <View onAccessibilityEscape={closeScreen} style={{ backgroundColor: theme.color.ground, flex: 1 }}>
+        {/* On iOS its scrolling waits for the drag-back to decide (B2). */}
+        <DragBackScroll>
+          <Animated.ScrollView
+            bounces={false}
+            contentInsetAdjustmentBehavior="never"
+            onScroll={onScroll}
+            scrollEventThrottle={16}
+            style={{ backgroundColor: theme.color.ground }}
           >
-            {summary ? (
-              <PosterHero
-                chips={yourChips(i18n, summary, detail)}
-                height={hero}
-                heldPixelWidth={heldPixelWidth}
-                now={today}
-                scrollY={scrollY}
-                trip={summary}
-              />
-            ) : (
-              <TripHeroSkeleton back={<RoundBackButton />} height={hero} />
-            )}
-          </View>
-          <View
-            style={{
-              backgroundColor: theme.color.ground,
-              borderTopLeftRadius: theme.radius.hero,
-              borderTopRightRadius: theme.radius.hero,
-              gap: space.lg + 4,
-              marginTop: -theme.radius.hero - space.sm,
-              paddingHorizontal: theme.frame,
-              paddingTop: space.xl,
-            }}
-          >
-            <SheetBody detail={detail} offline={offline} summary={summary} today={today} trip={trip} tripId={tripId} />
-          </View>
-          {/* Room for the last block to clear the actions and the home indicator. */}
-          <View style={{ height: insets.bottom + ACTIONS_CLEARANCE }} />
-        </Animated.ScrollView>
+            {/* The icons follow the surface under them: light over the photo and its night band, the
+                scheme's once the paper bar is in (Journeys under this screen holds its own still). */}
+            <Stack.Screen options={{ statusBarStyle: statusBarStyleOver(onSheet ? 'paper' : 'photo', theme.scheme) }} />
+            <View
+              onLayout={(event) => {
+                sheetTop.set(event.nativeEvent.layout.height - theme.radius.hero - space.sm - insets.top);
+              }}
+            >
+              {summary ? (
+                <PosterHero
+                  chips={yourChips(i18n, summary, detail)}
+                  height={hero}
+                  heldPixelWidth={heldPixelWidth}
+                  now={today}
+                  scrollY={scrollY}
+                  trip={summary}
+                />
+              ) : (
+                <TripHeroSkeleton back={<RoundBackButton />} height={hero} />
+              )}
+            </View>
+            <View
+              style={{
+                backgroundColor: theme.color.ground,
+                borderTopLeftRadius: theme.radius.hero,
+                borderTopRightRadius: theme.radius.hero,
+                gap: space.lg + 4,
+                marginTop: -theme.radius.hero - space.sm,
+                paddingHorizontal: theme.frame,
+                paddingTop: space.xl,
+              }}
+            >
+              <SheetBody detail={detail} offline={offline} summary={summary} today={today} trip={trip} tripId={tripId} />
+            </View>
+            {/* Room for the last block to clear the actions and the home indicator. */}
+            <View style={{ height: insets.bottom + ACTIONS_CLEARANCE }} />
+          </Animated.ScrollView>
+        </DragBackScroll>
         {/* The photo's own night under the clock as the hero scrolls up, so its words never sit under it. */}
         <StatusBarBackdrop colour={theme.color.photoBase} scrollY={scrollY} stops={veil} />
         {summary ? <CompactBar onSheet={onSheet} scrollY={scrollY} sheetTop={sheetTop} title={summary.destination} /> : null}
