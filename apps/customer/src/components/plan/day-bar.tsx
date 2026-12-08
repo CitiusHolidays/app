@@ -1,0 +1,96 @@
+import type { ScheduleStep } from '@citius/core/src/schedule';
+import { EASE_OUT, motion, PressableScale, space, Text, TEXT_SWAP_IN, useAppTheme } from '@citius/ui';
+import type { ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
+import Animated, {
+  Extrapolation,
+  FadeIn,
+  interpolate,
+  LayoutAnimationConfig,
+  ReduceMotion,
+  type SharedValue,
+  useAnimatedStyle,
+  useReducedMotion,
+} from 'react-native-reanimated';
+
+import { VEIL_FADE } from '@/components/status-veil';
+import type { NextStop } from '@/features/plan/day-plan';
+import { dayAndDate } from '@/features/trips/card-text';
+import { useI18n } from '@/i18n/i18n';
+
+/** Reduced motion: the day's name crossfades in place, with no rise. */
+const SWAP_FADE = FadeIn.duration(motion.colorChange).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
+
+/**
+ * The bar over the day plan (board pick 12's sticky bar): the day at the top of the list, with
+ * a live dot on today, and the next stop, which brings it into view. It never scrolls; the list
+ * passes under it, and its hairline comes in over the first 16 pt of that (as the status veils
+ * do). A new day's name swaps in with a 4 pt rise; the first one is simply there. `footer` holds
+ * the plan's freshness line, so it stays in sight wherever the list opened.
+ */
+export function DayBar({
+  day,
+  footer,
+  next,
+  onNext,
+  scrollY,
+}: {
+  day: ScheduleStep | null;
+  footer?: ReactNode;
+  next: NextStop | null;
+  onNext: () => void;
+  scrollY: SharedValue<number>;
+}) {
+  const theme = useAppTheme();
+  const i18n = useI18n();
+  const reduced = useReducedMotion();
+  const veil = useAnimatedStyle(() => ({
+    opacity: interpolate(scrollY.get(), [0, VEIL_FADE], [0, 1], Extrapolation.CLAMP),
+  }));
+  const nextWords = next ? [next.stop.time, next.stop.place].filter(Boolean).join(' · ') : null;
+  return (
+    <View style={[styles.bar, { backgroundColor: theme.color.ground, paddingHorizontal: theme.frame }]}>
+      {day ? (
+        <LayoutAnimationConfig skipEntering>
+          <Animated.View entering={reduced ? SWAP_FADE : TEXT_SWAP_IN} key={day.key} style={styles.day}>
+            {day.state === 'current' ? <View style={[styles.dot, { backgroundColor: theme.color.live }]} /> : null}
+            <Text numberOfLines={1} style={styles.grow} variant="bodyStrong">
+              {dayAndDate(i18n, day)}
+            </Text>
+          </Animated.View>
+        </LayoutAnimationConfig>
+      ) : null}
+      {next && nextWords ? (
+        <PressableScale
+          accessibilityHint={i18n.t('plan.showNext')}
+          accessibilityLabel={i18n.t('plan.nextStop', { stop: nextWords })}
+          accessibilityRole="button"
+          hitSlop={{ bottom: 8, top: 8 }}
+          onPress={onNext}
+          style={styles.next}
+        >
+          <Text numberOfLines={1} style={styles.grow} tone="muted" variant="meta">
+            <Text tone="warning" variant="meta">
+              {i18n.t('plan.next')}
+            </Text>
+            {'  '}
+            <Text tabular tone="ink" variant="meta">
+              {nextWords}
+            </Text>
+          </Text>
+        </PressableScale>
+      ) : null}
+      {footer}
+      <Animated.View pointerEvents="none" style={[styles.veil, { backgroundColor: theme.color.border }, veil]} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  bar: { gap: 2, paddingBottom: space.sm, paddingTop: space.sm, zIndex: 1 },
+  day: { alignItems: 'center', flexDirection: 'row', gap: space.sm },
+  dot: { borderRadius: 4, height: 8, width: 8 },
+  grow: { flexShrink: 1 },
+  next: { alignItems: 'center', flexDirection: 'row', minHeight: 32 },
+  veil: { bottom: 0, height: StyleSheet.hairlineWidth * 2, left: 0, position: 'absolute', right: 0 },
+});

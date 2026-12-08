@@ -114,6 +114,13 @@ export const en = {
   'countdown.today': 'Starts today',
   'countdown.tomorrow': 'Starts tomorrow',
   'plan.day': 'Day {day}',
+  'plan.map': 'Map',
+  'plan.mapLabel': 'Find {place} in Maps',
+  'plan.next': 'Next',
+  'plan.now': 'Now',
+  'plan.nextStop': 'Next stop: {stop}',
+  'plan.showNext': 'Shows it in the plan',
+  'plan.stay': 'Stay',
   'progress.day': 'Day {day} of {total}',
 
   'trip.consentFailed': 'Your consent could not be saved. Try again.',
