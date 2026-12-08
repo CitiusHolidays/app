@@ -1,7 +1,7 @@
 import { Button, Chip, ChipRow, haptic, Icon, ListCard, ProblemBanner, QuietState, Row, SectionTitle, space, StatusPill, Surface, Text, TextField, useAppTheme } from '@citius/ui';
 import { router, usePreventRemove } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Share, View } from 'react-native';
+import { Alert, Platform, Share, View } from 'react-native';
 
 import { Screen } from '@/components/kit';
 import {
@@ -24,6 +24,12 @@ import { useTrips } from '@/features/trips/trips-context';
 import { localId } from '@/lib/ids';
 import { useFullSheetWhileTyping } from '@/lib/use-full-sheet-while-typing';
 import { logEvent } from '@/lib/safe-log';
+
+/**
+ * iOS: the compose sheet's native header floats over the page (a form sheet lays the page out from
+ * its top edge), so the page takes the system's inset for it rather than starting under the title.
+ */
+const SHEET_INSET = Platform.OS === 'ios' ? ({ contentInsetAdjustmentBehavior: 'automatic' } as const) : {};
 
 /** The office records announcements of up to this many characters. */
 const MAX_ANNOUNCEMENT_LENGTH = 4000;
@@ -61,7 +67,7 @@ export default function Announce() {
 
   if (!pack || !selected) {
     return (
-      <Screen tabBar={false}>
+      <Screen tabBar={false} {...SHEET_INSET}>
         <Surface>
           <QuietState text="Save the trip pack first (Trip tab), then write an announcement." />
         </Surface>
@@ -102,7 +108,7 @@ export default function Announce() {
   };
 
   return (
-    <Screen tabBar={false}>
+    <Screen tabBar={false} {...SHEET_INSET}>
       <View style={{ gap: space.sm }}>
         <ChipRow label="Send to" showLabel>
           <Chip label="Your group" onPress={() => setAudience({ kind: 'trip' })} selected={audience.kind === 'trip'} />
