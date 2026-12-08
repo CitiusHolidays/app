@@ -1,7 +1,7 @@
 import type { TripSummary } from '@citius/backend/customer';
 import { perfMark } from '@citius/core/perf';
 import { PageTitle, PressableScale, space, Spacer, TAB_BAR_CLEARANCE, Text, useAppTheme } from '@citius/ui';
-import { useMemo } from 'react';
+import { type ReactNode, useMemo } from 'react';
 import { Platform, RefreshControl, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,10 +10,10 @@ import { DestinationCover } from '@/components/destination-cover';
 import { GlassChip, RoundChevron, TimingPill, TripProgress } from '@/components/photo-chrome';
 import { partyChips, tripTimingText } from '@/features/trips/card-text';
 import { datesAndNights } from '@/features/trips/labels';
+import type { JourneyRow } from '@/features/trips/model';
 import { useI18n } from '@/i18n/i18n';
 
 import { AnimatedFlashList } from './animated-list';
-import type { JourneysLayoutProps } from './layout-props';
 import { type CardOpen, useCardOpen } from './photo-card';
 import { JourneyRail } from './rail';
 import { journeyRails } from './rails';
@@ -95,12 +95,29 @@ function LeadCover({ height, kicker, now, onOpen, onPressIn, title, trip }: { he
   );
 }
 
+/** What the Journeys cover draws from; `app/(tabs)/index.tsx` builds it. */
+interface JourneysCoverProps {
+  /** The invite pass under the trips (or alone, under the empty state). */
+  footer: ReactNode;
+  kicker: string;
+  /** Asking for the first answer: draw the cover's placeholder. */
+  loading: boolean;
+  onOpen: (open: CardOpen) => void;
+  onPressIn: (trip: TripSummary) => void;
+  refresh: { onRefresh: () => void; refreshing: boolean };
+  rows: JourneyRow[];
+  /** Freshness, "not saved", the empty state and the interactive marker: what sits above the trips. */
+  status: ReactNode;
+  title: string;
+  today: number;
+}
+
 /**
- * Journeys C, the cover: the lead trip full-bleed at the top, then the other trips as rails of
- * peek cards, and the pass. Without a lead trip (none yet, or nothing saved) the title sits on
- * paper as in the other layouts. The status bar is light while the photo is under it.
+ * Journeys as a cover: the lead trip full-bleed at the top, then the other trips as rails of peek
+ * cards (board pick 10), and the pass. Without a lead trip (none yet, or nothing saved) the title
+ * sits on the ground. The status bar is light while the photo is under it.
  */
-export function JourneysCover({ footer, kicker, loading, onOpen, onPressIn, refresh, rows, status, title, today }: JourneysLayoutProps) {
+export function JourneysCover({ footer, kicker, loading, onOpen, onPressIn, refresh, rows, status, title, today }: JourneysCoverProps) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const { t } = useI18n();
@@ -110,7 +127,7 @@ export function JourneysCover({ footer, kicker, loading, onOpen, onPressIn, refr
     const row = rows.find((item) => item.kind === 'lead');
     return row && row.kind === 'lead' ? row.trip : null;
   }, [rows]);
-  const rails = useMemo(() => journeyRails(rows, true), [rows]);
+  const rails = useMemo(() => journeyRails(rows), [rows]);
   // The cover's edge, where the paper takes over under the status bar.
   const edge = sizes.cover - insets.top - theme.radius.hero;
   // Light status icons while the lead trip's photo is under them; the scheme's on paper (and over

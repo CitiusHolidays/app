@@ -3,7 +3,6 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect } from 'react';
 import { Platform, StyleSheet, useWindowDimensions } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, withSpring, withTiming } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { CoverScrim, DestinationCover } from '@/components/destination-cover';
@@ -48,11 +47,10 @@ function lerpRect(a: Rect, b: Rect, t: number): Rect {
  * when the card is pressed (`primeStore`), from the card's own file, so it is there from the
  * flight's first frame instead of a blank rounded block.
  */
-export function FlightOverlay({ hero }: { hero: 'A' | 'B' }) {
+export function FlightOverlay() {
   const theme = useAppTheme();
-  const insets = useSafeAreaInsets();
   const { height: screenHeight, width } = useWindowDimensions();
-  const target = heroHeight(hero, screenHeight, insets.top);
+  const target = heroHeight(screenHeight);
   const flight = useFlight();
   const prime = useFlightPrime();
 
@@ -147,7 +145,7 @@ export function FlightOverlay({ hero }: { hero: 'A' | 'B' }) {
         <CoverScrim kind="bottom" />
       </Animated.View>
       <Animated.View style={[StyleSheet.absoluteFill, heroScrim]}>
-        <CoverScrim kind={hero === 'A' ? 'top' : 'full'} />
+        <CoverScrim kind="top" />
       </Animated.View>
     </Animated.View>
   );

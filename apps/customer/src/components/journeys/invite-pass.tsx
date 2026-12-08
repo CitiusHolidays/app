@@ -1,97 +1,73 @@
 import { Icon, PressableScale, space, Text, useAppTheme } from '@citius/ui';
-import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, View } from 'react-native';
 
 import { useI18n } from '@/i18n/i18n';
 
 /**
- * The way into a trip, drawn as a pass (board pick 14): a badge-like card with a lanyard slot,
- * the Citius mark, a round seal, the title in the serif, mono facts in outlined chips, a dotted
- * rule and a pill. Two finishes for the owner to pick from: paper (A) and night (B). `waiting` is
+ * The way into a trip, drawn as a pass (board pick 14): a paper card with a lanyard slot, the
+ * Citius mark, a round seal, the title in the serif, mono facts in outlined chips, a dotted rule
+ * and a pill, in Citius blue ink on the card fill with a hairline. In the dark the paper is the
+ * dark card and the ink the light Citius blue, so it reads as the same pass at night. `waiting` is
  * an invite link that arrived before sign-in and has not been opened yet.
  */
 export type PassKind = 'entry' | 'waiting';
 
-function Seal({ onDark }: { onDark: boolean }) {
+function Seal() {
   const theme = useAppTheme();
-  const ink = onDark ? theme.color.onDarkMuted : theme.color.accent;
   return (
-    <View importantForAccessibility="no-hide-descendants" style={[styles.seal, { borderColor: ink }]}>
-      <View style={[styles.sealInner, { borderColor: ink }]}>
-        <Icon color={ink} ios="airplane" md="flight" size={18} />
+    <View importantForAccessibility="no-hide-descendants" style={[styles.seal, { borderColor: theme.color.accent }]}>
+      <View style={[styles.sealInner, { borderColor: theme.color.accent }]}>
+        <Icon color={theme.color.accent} ios="airplane" md="flight" size={18} />
       </View>
     </View>
   );
 }
 
-function PassBody({ kind, onDark }: { kind: PassKind; onDark: boolean }) {
-  const theme = useAppTheme();
-  const { t } = useI18n();
-  const ink = onDark ? ('onDark' as const) : ('ink' as const);
-  const soft = onDark ? ('onDarkMuted' as const) : ('accent' as const);
-  const edge = onDark ? theme.color.glassEdge : theme.color.border;
-  return (
-    <View style={styles.body}>
-      <View style={[styles.slot, { backgroundColor: onDark ? theme.color.darkRaised : theme.color.inset, borderColor: edge }]} />
-      <View style={styles.head}>
-        <View style={[styles.mark, { backgroundColor: onDark ? theme.color.darkRaised : theme.color.accentSoft }]}>
-          <Icon color={onDark ? theme.color.onDark : theme.color.accent} ios="suitcase.rolling" md="luggage" size={18} />
-        </View>
-        <Seal onDark={onDark} />
-      </View>
-      <View style={{ gap: space.md }}>
-        <Text tone={soft} variant="mono">
-          {t('pass.kicker')}
-        </Text>
-        <Text tone={ink} variant="title">
-          {t(kind === 'waiting' ? 'pass.waitingTitle' : 'pass.entryTitle')}
-        </Text>
-        <View style={styles.chips}>
-          {[t('pass.link'), kind === 'waiting' ? t('pass.ready') : t('pass.seal')].map((label) => (
-            <View key={label} style={[styles.chip, { borderColor: edge, borderRadius: theme.radius.chip }]}>
-              <Text tone={soft} variant="mono">
-                {label}
-              </Text>
-            </View>
-          ))}
-        </View>
-      </View>
-      <View style={[styles.rule, { borderColor: edge }]} />
-      <Text tone={onDark ? 'onDarkMuted' : 'muted'} variant="secondary">
-        {t(kind === 'waiting' ? 'pass.waitingMeta' : 'pass.entryMeta')}
-      </Text>
-      <View style={[styles.action, { backgroundColor: onDark ? theme.color.onDark : theme.color.primary, borderRadius: theme.radius.chip, minHeight: theme.minTarget }]}>
-        <Text style={{ color: onDark ? theme.color.photoBase : theme.color.onPrimary }} variant="bodyStrong">
-          {t(kind === 'waiting' ? 'pass.waitingAction' : 'journeys.haveLink')}
-        </Text>
-      </View>
-    </View>
-  );
-}
-
-/** A: paper, the Citius blue ink on the card fill with a hairline (14, first shot). */
 function PaperPass({ kind }: { kind: PassKind }) {
   const theme = useAppTheme();
+  const { t } = useI18n();
+  const edge = theme.color.border;
   return (
-    <View style={[styles.pass, { backgroundColor: theme.color.card, borderColor: theme.color.border, borderRadius: theme.radius.hero }]}>
-      <PassBody kind={kind} onDark={false} />
+    <View style={[styles.pass, { backgroundColor: theme.color.card, borderColor: edge, borderRadius: theme.radius.hero }]}>
+      <View style={styles.body}>
+        {/* The lanyard slot is cut through the pass: it shows the ground behind it. */}
+        <View style={[styles.slot, { backgroundColor: theme.color.ground, borderColor: edge }]} />
+        <View style={styles.head}>
+          <View style={[styles.mark, { backgroundColor: theme.color.accentSoft }]}>
+            <Icon color={theme.color.accent} ios="suitcase.rolling" md="luggage" size={18} />
+          </View>
+          <Seal />
+        </View>
+        <View style={{ gap: space.md }}>
+          <Text tone="accent" variant="mono">
+            {t('pass.kicker')}
+          </Text>
+          <Text variant="title">{t(kind === 'waiting' ? 'pass.waitingTitle' : 'pass.entryTitle')}</Text>
+          <View style={styles.chips}>
+            {[t('pass.link'), kind === 'waiting' ? t('pass.ready') : t('pass.seal')].map((label) => (
+              <View key={label} style={[styles.chip, { borderColor: edge, borderRadius: theme.radius.chip }]}>
+                <Text tone="accent" variant="mono">
+                  {label}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </View>
+        <View style={[styles.rule, { borderColor: edge }]} />
+        <Text tone="muted" variant="secondary">
+          {t(kind === 'waiting' ? 'pass.waitingMeta' : 'pass.entryMeta')}
+        </Text>
+        <View style={[styles.action, { backgroundColor: theme.color.primary, borderRadius: theme.radius.chip, minHeight: theme.minTarget }]}>
+          <Text tone="onPrimary" variant="bodyStrong">
+            {t(kind === 'waiting' ? 'pass.waitingAction' : 'journeys.haveLink')}
+          </Text>
+        </View>
+      </View>
     </View>
   );
 }
 
-/** B: night, the Citius night with a low orange glow (14, the gradient shot). */
-function NightPass({ kind }: { kind: PassKind }) {
-  const theme = useAppTheme();
-  return (
-    <View style={[styles.pass, { backgroundColor: theme.color.photoBase, borderColor: theme.color.darkEdge, borderRadius: theme.radius.hero }]}>
-      <LinearGradient colors={[theme.color.posterSky, theme.color.photoBase]} end={{ x: 0.2, y: 1 }} start={{ x: 0.9, y: 0 }} style={StyleSheet.absoluteFill} />
-      <LinearGradient colors={[theme.color.posterGlowClear, theme.color.posterGlow]} end={{ x: 0.5, y: 1 }} start={{ x: 0.5, y: 0.3 }} style={StyleSheet.absoluteFill} />
-      <PassBody kind={kind} onDark />
-    </View>
-  );
-}
-
-export function InvitePass({ finish, kind, onPress }: { finish: 'A' | 'B'; kind: PassKind; onPress: () => void }) {
+export function InvitePass({ kind, onPress }: { kind: PassKind; onPress: () => void }) {
   const { t } = useI18n();
   return (
     <PressableScale
@@ -100,7 +76,7 @@ export function InvitePass({ finish, kind, onPress }: { finish: 'A' | 'B'; kind:
       accessibilityRole="button"
       onPress={onPress}
     >
-      {finish === 'B' ? <NightPass kind={kind} /> : <PaperPass kind={kind} />}
+      <PaperPass kind={kind} />
     </PressableScale>
   );
 }

@@ -29,13 +29,13 @@ function Poster() {
 }
 
 /**
- * The darkening that lets white type read on any photo. bottom: type low on a card. full: type
- * over the whole photo. top: type at the top and the foot (the poster hero).
+ * The darkening that lets white type read on any photo. bottom: type low on a card. top: type at
+ * the top and the foot (the poster hero, the Journeys cover).
  */
-export function CoverScrim({ kind }: { kind: 'bottom' | 'full' | 'top' }) {
+export function CoverScrim({ kind }: { kind: 'bottom' | 'top' }) {
   const theme = useAppTheme();
-  const { scrimClear: clear, scrimFaint: faint, scrimFoot: foot, scrimSoft: soft, scrimTop: top } = theme.color;
-  const colours = { bottom: [soft, clear, foot], full: [top, faint, foot], top: [top, clear, foot] }[kind] as [string, string, string];
+  const { scrimClear: clear, scrimFoot: foot, scrimSoft: soft, scrimTop: top } = theme.color;
+  const colours = { bottom: [soft, clear, foot], top: [top, clear, foot] }[kind] as [string, string, string];
   return <LinearGradient colors={colours} locations={kind === 'top' ? [0, 0.42, 1] : [0, 0.38, 1]} pointerEvents="none" style={StyleSheet.absoluteFill} />;
 }
 
@@ -98,11 +98,8 @@ export function DestinationCover({
   /** Load this pixel width rather than the cover's own (a card growing reuses the card's file). */
   pixelWidth?: number;
   priority?: 'low' | 'normal' | 'high';
-  /**
-   * bottom: text sits low. full: text over the whole photo (the trip header). top: text at the
-   * top and the foot (the poster hero). none: no darkening.
-   */
-  scrim?: 'bottom' | 'full' | 'top' | 'none';
+  /** bottom: text sits low. top: text at the top and the foot (the poster hero). none: no darkening. */
+  scrim?: 'bottom' | 'top' | 'none';
   style?: StyleProp<ViewStyle>;
 }) {
   const theme = useAppTheme();

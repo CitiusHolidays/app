@@ -19,13 +19,11 @@ export function HeroPhoto({
   height,
   heldPixelWidth,
   photo,
-  scrim,
   scrollY,
 }: {
   height: number;
   heldPixelWidth?: number;
   photo: DestinationPhoto | null;
-  scrim: 'full' | 'top';
   scrollY: SharedValue<number>;
 }) {
   const reduced = useReducedMotion();
@@ -42,7 +40,7 @@ export function HeroPhoto({
   });
   return (
     <Animated.View style={[StyleSheet.absoluteFill, style]}>
-      <DestinationCover holdPixelWidth={heldPixelWidth} photo={photo} priority="high" scrim={scrim} />
+      <DestinationCover holdPixelWidth={heldPixelWidth} photo={photo} priority="high" scrim="top" />
     </Animated.View>
   );
 }

@@ -1,6 +1,6 @@
 import type { DestinationPhoto, TripDetail, TripSummary } from '@citius/backend/customer';
 
-import type { Seed } from './variants';
+import type { Seed } from './seeds';
 
 /**
  * Fake trips for the specimen route's seed toggle (dev and EXPO_PUBLIC_SPECIMEN=1 builds only), so

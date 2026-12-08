@@ -3,9 +3,6 @@ import { render, screen } from '@testing-library/react-native';
 import { customerTheme, ThemeProvider } from '@citius/ui';
 
 import TripScreen from '@/app/trip/[id]/index';
-import { RECOMMENDED, type Variants } from '@/specimens/variants';
-
-let mockVariants: Variants = RECOMMENDED;
 const mockAddListener = jest.fn(() => () => undefined);
 
 jest.mock('expo-image', () => {
@@ -44,55 +41,38 @@ jest.mock('@/features/trips/use-trips', () => ({
   useTrip: () => ({ data: undefined, savedAt: null, status: 'loading' }),
   useTrips: () => ({ data: undefined, savedAt: null, status: 'loading' }),
 }));
-jest.mock('@/specimens/use-specimen', () => ({ useSeed: () => 'trips', useVariants: () => mockVariants }));
+jest.mock('@/specimens/use-specimen', () => ({ useSeed: () => 'trips' }));
 jest.mock('@citius/core/clock', () => ({ ...jest.requireActual('@citius/core/clock'), useToday: () => new Date(2026, 10, 9).getTime() }));
-jest.mock('@/lib/use-pull-refresh', () => ({ usePullRefresh: () => ({ onRefresh: jest.fn(), refreshing: false }) }));
 
-const show = (variants: Partial<Variants>) => {
-  mockVariants = { ...RECOMMENDED, ...variants };
-  return render(
+const show = () =>
+  render(
     <ThemeProvider theme={customerTheme}>
       <TripScreen />
     </ThemeProvider>
   );
-};
 
 describe('the trip screen', () => {
-  it.each(['A', 'B'] as const)('hero %s draws the destination as the header from the seed', async (hero) => {
-    await show({ hero });
+  it('draws the destination as the header from the seed', async () => {
+    await show();
     expect(screen.getAllByText('Kashmir').length).toBeGreaterThan(0);
     expect(screen.getByRole('header', { name: /Kashmir/ })).toBeOnTheScreen();
   });
 
   it('leads the sheet with today while the trip is under way, then the facts and the plan', async () => {
-    await show({});
+    await show();
     expect(screen.getAllByText('Today').length).toBeGreaterThan(0);
     expect(screen.getByText('Nights')).toBeOnTheScreen();
     expect(screen.getByText('Full plan')).toBeOnTheScreen();
   });
 
-  it.each(['A', 'B'] as const)('plan %s keeps the way to the whole plan', async (plan) => {
-    await show({ plan });
-    expect(screen.getByText('Full plan')).toBeOnTheScreen();
-  });
-
-  it('actions A float Call, Plan, Updates and Email', async () => {
-    await show({ actions: 'A' });
+  it('floats Call, Plan, Updates and Email in the tray', async () => {
+    await show();
     for (const label of ['Call', 'Plan', 'Updates', 'Email']) expect(screen.getByRole('button', { name: label })).toBeOnTheScreen();
   });
 
-  it('actions B call the tour manager by name', async () => {
-    await show({ actions: 'B' });
-    expect(screen.getByText('Your tour manager')).toBeOnTheScreen();
-    // The bar's own call, beside the contact row's.
-    expect(screen.getAllByRole('button', { name: 'Call Rahul Mehta' })).toHaveLength(2);
-  });
-
-  it('only the grow variant listens for the way back, to fly the card home', async () => {
+  it('listens for the way back on iOS, to fly the card home', async () => {
     mockAddListener.mockClear();
-    await show({ open: 'B' });
-    expect(mockAddListener).not.toHaveBeenCalled();
-    await show({ open: 'A' });
+    await show();
     expect(mockAddListener).toHaveBeenCalledWith('transitionStart', expect.any(Function));
   });
 });

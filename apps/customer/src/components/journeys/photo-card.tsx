@@ -1,5 +1,4 @@
 import type { TripSummary } from '@citius/backend/customer';
-import { perfMark } from '@citius/core/perf';
 import { PressableScale, space, Text, useAppTheme } from '@citius/ui';
 import { type ComponentRef, useRef } from 'react';
 import { PixelRatio, StyleSheet, View } from 'react-native';
@@ -13,10 +12,6 @@ import { photoWidth } from '@/features/trips/cover';
 import { useI18n } from '@/i18n/i18n';
 
 import { hiddenTrip, primeStore, type Rect } from './flight';
-
-function markLeadCoverSharp() {
-  perfMark('customer', 'lead-cover-sharp');
-}
 
 export interface CardOpen {
   /** The card on screen, in window points, and the pixel width of its photo file. */
@@ -54,7 +49,6 @@ export function useCardOpen(trip: TripSummary, width: number, onOpen: (open: Car
  */
 export function PhotoCard({
   height,
-  lead,
   now,
   onOpen,
   onPressIn,
@@ -62,7 +56,6 @@ export function PhotoCard({
   width,
 }: {
   height: number;
-  lead?: boolean;
   now: number;
   onOpen: (open: CardOpen) => void;
   onPressIn?: (trip: TripSummary) => void;
@@ -90,14 +83,14 @@ export function PhotoCard({
           ref={frame}
           style={[styles.card, { backgroundColor: theme.color.photoBase, borderRadius: theme.radius.hero, height, width }]}
         >
-          <DestinationCover onSharp={lead ? markLeadCoverSharp : undefined} photo={trip.cover} pixelWidth={pixelWidth} priority={lead ? 'high' : 'low'} />
-          <View style={[styles.body, { padding: lead ? space.xl : space.lg + 4 }]}>
+          <DestinationCover photo={trip.cover} pixelWidth={pixelWidth} priority="low" />
+          <View style={[styles.body, { padding: space.lg + 4 }]}>
             <View style={styles.top}>
               <TimingPill live={live} text={text} />
               <RoundChevron />
             </View>
             <View style={{ gap: space.xs + 2 }}>
-              <Text numberOfLines={2} tone="onDark" variant={lead ? 'poster' : 'title'}>
+              <Text numberOfLines={2} tone="onDark" variant="title">
                 {trip.destination}
               </Text>
               <Text numberOfLines={1} style={{ color: theme.color.onPhotoMuted }} variant="mono">

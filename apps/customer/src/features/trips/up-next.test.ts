@@ -1,6 +1,6 @@
 import { tripSchedule } from '@citius/core/src/schedule';
 
-import { planWindow, stepTitle, upNext } from './up-next';
+import { planStart, stepTitle, upNext } from './up-next';
 
 const PLAN = 'Day 1: Arrive in Srinagar.\nDay 2: Shikara on Dal Lake.\nDay 3: Gulmarg gondola\nLunch in the meadow.\nDay 4: Pahalgam.';
 const at = (y: number, m: number, d: number) => new Date(y, m - 1, d, 10).getTime();
@@ -46,22 +46,18 @@ describe('up next', () => {
   });
 });
 
-describe('plan window', () => {
-  const steps = (states: string[]) => states.map((state, index) => ({ key: String(index), state: state as 'current' | 'done' | 'upcoming' }));
+describe('where the plan opens', () => {
+  const steps = (states: string[]) => states.map((state) => ({ state: state as 'current' | 'done' | 'upcoming' }));
 
-  it('opens on today and shows three days from there', () => {
-    const window = planWindow(steps(['done', 'done', 'current', 'upcoming', 'upcoming', 'upcoming']), 'ongoing');
-    expect(window.start).toBe(2);
-    expect(window.preview.map((step) => step.key)).toEqual(['2', '3', '4']);
+  it('opens on today', () => {
+    expect(planStart(steps(['done', 'done', 'current', 'upcoming', 'upcoming', 'upcoming']), 'ongoing')).toBe(2);
   });
 
   it('opens on the first day of a trip not started yet', () => {
-    expect(planWindow(steps(['upcoming', 'upcoming']), 'upcoming')).toEqual({ preview: steps(['upcoming', 'upcoming']), start: 0 });
+    expect(planStart(steps(['upcoming', 'upcoming']), 'upcoming')).toBe(0);
   });
 
-  it('shows a finished trip from its first day', () => {
-    const window = planWindow(steps(['done', 'done', 'done', 'done']), 'past');
-    expect(window.start).toBe(0);
-    expect(window.preview).toHaveLength(3);
+  it('opens a finished trip on its first day', () => {
+    expect(planStart(steps(['done', 'done', 'done', 'done']), 'past')).toBe(0);
   });
 });

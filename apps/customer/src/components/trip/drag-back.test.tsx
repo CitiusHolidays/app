@@ -19,7 +19,7 @@ const scrollY = { get: () => 0, set: () => undefined } as never;
 async function page(revealOnLanding?: boolean) {
   await render(
     <ThemeProvider theme={customerTheme}>
-      <DragBack enabled flying heroHeight={600} onRelease={jest.fn()} revealOnLanding={revealOnLanding} scrollY={scrollY}>
+      <DragBack flying heroHeight={600} onRelease={jest.fn()} revealOnLanding={revealOnLanding} scrollY={scrollY}>
         <View testID="trip" />
       </DragBack>
     </ThemeProvider>

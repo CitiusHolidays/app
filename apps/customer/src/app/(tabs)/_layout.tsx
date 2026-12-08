@@ -14,11 +14,11 @@ import { featuredTrip } from '@/features/trips/model';
 import { useI18n } from '@/i18n/i18n';
 import { useStoredValue } from '@/lib/app-store';
 import { useJourneysData, useTripData } from '@/specimens/use-seeded-data';
-import { useVariants } from '@/specimens/use-specimen';
 
 /**
  * The trip the accessory shows: the one under way or next, with today's stop when the plan has
- * it (the trip's own query, which the trip screen shares), else when it starts. Null without one.
+ * it (the trip's own query, which the trip screen shares), else when it starts. Null without one,
+ * or signed out.
  */
 function useAccessoryTrip(enabled: boolean): AccessoryTrip | null {
   const i18n = useI18n();
@@ -48,9 +48,8 @@ export default function CustomerTabs() {
   const signedIn = gate.kind === 'signedIn';
   const [pendingInvite] = useStoredValue<string | null>(PENDING_INVITE_KEY, null);
   const resumed = useRef<string | null>(null);
-  const variants = useVariants();
-  const accessory = useAccessoryTrip(signedIn && variants.accessory === 'A');
-  // Light icons while Journeys' cover photo is under the status bar (layout C), the scheme's otherwise.
+  const accessory = useAccessoryTrip(signedIn);
+  // Light icons while Journeys' cover photo is under the status bar, the scheme's otherwise.
   const photoUnder = usePhotoUnderStatusBar();
   // An invite still waiting when the traveller reaches Journeys opens, once (after-sign-in.ts).
   useFocusEffect(

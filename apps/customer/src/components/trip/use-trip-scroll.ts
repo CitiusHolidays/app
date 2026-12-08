@@ -30,7 +30,7 @@ export function useTripScroll() {
 }
 
 /**
- * Back by the button or Android's back while the trip was grown from its card: the card flies
+ * Back by the button or Android's back: the card flies
  * home from wherever the photo is now (it drifts at a little over half the scroll speed). Scrolled
  * past it, the photo in flight is put away and Journeys simply shows the card again. A drag-back
  * has already said where it let go.
@@ -40,7 +40,7 @@ export function useTripScroll() {
  * straight back), and the trip goes without a native animation, so the photo flies home in its
  * place. iOS says it as the pop starts (see `closeEventFor`).
  */
-export function useFlyHomeOnClose(enabled: boolean, hero: number, scrollY: SharedValue<number>, tripId: string) {
+export function useFlyHomeOnClose(hero: number, scrollY: SharedValue<number>, tripId: string) {
   const navigation = useNavigation<NativeStackNavigationProp<Record<string, object | undefined>>>();
   const { width } = useWindowDimensions();
   const flyHome = useEffectEvent(() => {
@@ -52,10 +52,9 @@ export function useFlyHomeOnClose(enabled: boolean, hero: number, scrollY: Share
   });
   const onClose = closeEventFor(Platform.OS);
   useEffect(() => {
-    if (!enabled) return;
     if (onClose === 'unmount') return () => flyHome();
     return navigation.addListener('transitionStart', (event) => {
       if (event.data.closing) flyHome();
     });
-  }, [enabled, navigation, onClose]);
+  }, [navigation, onClose]);
 }

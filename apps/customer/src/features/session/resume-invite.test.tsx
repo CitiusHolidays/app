@@ -39,7 +39,6 @@ jest.mock('@/specimens/use-seeded-data', () => ({
   useJourneysData: () => ({ offline: false, pendingInvite: null, trips: { data: [], savedAt: null, status: 'live' } }),
   useTripData: () => ({ offline: false, summary: undefined, trip: { data: undefined, savedAt: null, status: 'loading' } }),
 }));
-jest.mock('@/specimens/use-specimen', () => ({ useVariants: () => jest.requireActual('@/specimens/variants').RECOMMENDED }));
 
 const routes = {
   '(tabs)/_layout': () => themed(<CustomerTabs />),

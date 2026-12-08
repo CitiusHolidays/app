@@ -9,19 +9,18 @@ import { Freshness } from '@/components/freshness';
 import { AnnouncementItem, ContactRow, DocumentsCard } from '@/components/trip-sections';
 import { CITIUS_EMAIL } from '@/features/support/contacts';
 import { tripStage } from '@/features/trips/model';
-import { planWindow, upNext } from '@/features/trips/up-next';
+import { planStart, upNext } from '@/features/trips/up-next';
 import { useI18n } from '@/i18n/i18n';
 import { openUrl } from '@/lib/open-url';
 
-import { DayList } from './day-list';
 import { DayPager } from './day-pager';
 import { TripFacts } from './trip-facts';
 import { UpNextCard } from './up-next-card';
 
 const openPlan = (tripId: string) => router.push({ params: { id: tripId }, pathname: '/trip/[id]/plan' });
 
-/** The day plan, as the map-palette pager (A) or rows (B), with the way to the whole plan. */
-function Plan({ detail, layout, now, tripId }: { detail: TripDetail; layout: 'A' | 'B'; now: number; tripId: string }) {
+/** The day plan as the map-palette pager (board picks 16 and 17), with the way to the whole plan. */
+function Plan({ detail, now, tripId }: { detail: TripDetail; now: number; tripId: string }) {
   const { date, t } = useI18n();
   if (!detail.plan?.content.trim()) {
     return (
@@ -34,11 +33,10 @@ function Plan({ detail, layout, now, tripId }: { detail: TripDetail; layout: 'A'
     );
   }
   const { steps } = tripSchedule(detail.plan.content, detail.trip.travelStartDate ?? '', detail.trip.travelEndDate ?? '', now);
-  const window = planWindow(steps, tripStage(detail.trip, now).phase);
   return (
     <View style={{ gap: space.sm }}>
       <SectionTitle action={{ label: t('trip.planFull'), onPress: () => openPlan(tripId) }}>{t('trip.plan')}</SectionTitle>
-      {layout === 'A' ? <DayPager initialIndex={window.start} steps={steps} /> : <DayList steps={window.preview} />}
+      <DayPager initialIndex={planStart(steps, tripStage(detail.trip, now).phase)} steps={steps} />
       <Text tone="muted" variant="label">
         {t('trip.planUpdated', { date: date(detail.plan.updatedAt, true), version: detail.plan.version })}
       </Text>
@@ -55,14 +53,12 @@ export function TripSheet({
   detail,
   now,
   offline,
-  plan,
   savedAt,
   tripId,
 }: {
   detail: TripDetail;
   now: number;
   offline: boolean;
-  plan: 'A' | 'B';
   savedAt: number | null;
   tripId: string;
 }) {
@@ -81,7 +77,7 @@ export function TripSheet({
       ) : null}
       {choice ? <UpNextCard choice={choice} onSeeDay={() => openPlan(tripId)} /> : null}
       <TripFacts detail={detail} trip={detail.trip} />
-      <Plan detail={detail} layout={plan} now={now} tripId={tripId} />
+      <Plan detail={detail} now={now} tripId={tripId} />
 
       <View style={{ gap: space.sm }}>
         <SectionTitle>{t('trip.contacts')}</SectionTitle>

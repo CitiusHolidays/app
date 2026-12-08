@@ -33,7 +33,7 @@ export function JourneyRail({
   const { height, width } = useWindowDimensions();
   const column = width - theme.frame * 2;
   const sizes = cardSizes(column, height);
-  const cardHeight = rail.lead ? sizes.lead : sizes.rail;
+  const cardHeight = sizes.rail;
   const single = rail.trips.length === 1;
   const cardWidth = single ? column : sizes.peek;
   return (
@@ -43,7 +43,7 @@ export function JourneyRail({
       </View>
       {single ? (
         <View style={{ paddingHorizontal: theme.frame }}>
-          <PhotoCard height={cardHeight} lead={rail.lead} now={now} onOpen={onOpen} onPressIn={onPressIn} trip={rail.trips[0]!} width={cardWidth} />
+          <PhotoCard height={cardHeight} now={now} onOpen={onOpen} onPressIn={onPressIn} trip={rail.trips[0]!} width={cardWidth} />
         </View>
       ) : (
         <FlashList
@@ -54,8 +54,8 @@ export function JourneyRail({
           disableIntervalMomentum
           horizontal
           keyExtractor={(trip) => trip.tripId}
-          renderItem={({ index, item }) => (
-            <PhotoCard height={cardHeight} lead={rail.lead && index === 0} now={now} onOpen={onOpen} onPressIn={onPressIn} trip={item} width={cardWidth} />
+          renderItem={({ item }) => (
+            <PhotoCard height={cardHeight} now={now} onOpen={onOpen} onPressIn={onPressIn} trip={item} width={cardWidth} />
           )}
           showsHorizontalScrollIndicator={false}
           snapToAlignment="start"
