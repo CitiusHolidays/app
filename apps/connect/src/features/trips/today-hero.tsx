@@ -1,5 +1,5 @@
 import { useToday } from '@citius/core/clock';
-import { Icon, PressableScale, space, Text, useAppTheme } from '@citius/ui';
+import { Icon, PressableScale, SkeletonReveal, space, Text, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
@@ -106,12 +106,22 @@ function HeroFacts({ jobCardId, jobCode }: { jobCardId: string; jobCode: string 
  * size holds its place.
  */
 export function TripHero() {
+  const { selected, tripsStatus } = useTrips('selected', 'tripsStatus');
+  // The card crossfades in over its placeholder when the trip list lands after the screen opened.
+  return (
+    <SkeletonReveal loading={!selected && tripsPending(tripsStatus)} skeleton={<TripHeroSkeleton />}>
+      <HeroCard />
+    </SkeletonReveal>
+  );
+}
+
+/** The card itself, or the plain "Today" heading when there is no trip to show. */
+function HeroCard() {
   const theme = useAppTheme();
   // The date and the trip day change at midnight, and only then does the clock re-render this.
   const today = useToday();
-  const { pack, packProblem, selected, tripsProblem, tripsSavedAt, tripsStatus } = useTrips('pack', 'packProblem', 'selected', 'tripsProblem', 'tripsSavedAt', 'tripsStatus');
+  const { pack, packProblem, selected, tripsProblem, tripsSavedAt } = useTrips('pack', 'packProblem', 'selected', 'tripsProblem', 'tripsSavedAt');
   if (!selected) {
-    if (tripsPending(tripsStatus)) return <TripHeroSkeleton />;
     return (
       <View accessible accessibilityRole="header" style={{ gap: space.xs + 2 }}>
         <Text tone="muted" variant="mono">
@@ -146,7 +156,7 @@ export function TripHero() {
           <HeroFacts jobCardId={selected.id} jobCode={selected.jobCode} />
         </View>
       </View>
-      <FreshnessStamp part="notice" problem={packProblem ?? tripsProblem} savedAt={pack?.savedAt ?? tripsSavedAt} />
+      <FreshnessStamp gap={space.md} part="notice" problem={packProblem ?? tripsProblem} savedAt={pack?.savedAt ?? tripsSavedAt} />
     </View>
   );
 }

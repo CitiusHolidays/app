@@ -189,6 +189,8 @@ export const hi: Messages = {
 
   'updates.empty': 'अभी कोई अपडेट नहीं। आपके टूर मैनेजरों के संदेश यहाँ दिखेंगे।',
   'updates.from': '{name} की ओर से',
+  'updates.newUpdate': 'नया अपडेट',
+  'updates.newUpdateHint': 'ऊपर ले जाता है',
   'updates.title': 'अपडेट',
 
   'me.delete': 'मेरा खाता हटाएँ',

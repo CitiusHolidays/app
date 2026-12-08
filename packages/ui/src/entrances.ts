@@ -97,9 +97,19 @@ export function useProblemIn() {
   );
 }
 
-/** A notice appearing (open) and leaving (close: faster and quieter than the open). */
-export const NOTICE_IN = FadeIn.duration(motion.contentInsert).easing(EASE_OUT);
-export const NOTICE_OUT = FadeOut.duration(motion.exit);
+/**
+ * A notice appearing (open) and leaving (close: faster and quieter than the open). Opacity only,
+ * so reduced motion keeps both: the room it takes snaps instead (F6).
+ */
+export const NOTICE_IN = FadeIn.duration(motion.contentInsert).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
+export const NOTICE_OUT = FadeOut.duration(motion.exit).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
+
+/**
+ * A placeholder leaving as its content arrives (F1): a 150 ms fade under the content's own
+ * entrance. Opacity only, so it plays under reduced motion too. `SkeletonReveal` does this for a
+ * block; this is for a screen whose content arrives some other way (a step of a flow).
+ */
+export const SKELETON_OUT = FadeOut.duration(motion.exit).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
 
 /** A row leaving a list: it fades out quickly. */
 export const ROW_OUT = FadeOut.duration(motion.colorChange);

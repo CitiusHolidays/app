@@ -7,6 +7,7 @@ import { Icon, type IconNames } from "./icon";
 import { FADE_IN } from "./entrances";
 import { PressableScale, Text, useAppTheme } from "./primitives";
 import { space } from "./tokens";
+import { useReducedTransparency } from "./use-reduced-transparency";
 
 /** Room under a tab screen's content for the floating tab bar. */
 export const TAB_BAR_CLEARANCE = 96;
@@ -64,10 +65,13 @@ const TINT_BANDS = Array.from({ length: 18 }, (_, index) => index);
 
 /**
  * A faint Citius-blue wash that fades into the ground from the top of the screen. Stacked bands
- * stand in for a gradient; at these opacities the steps do not show.
+ * stand in for a gradient; at these opacities the steps do not show. Under Reduce Transparency
+ * (A1) there is no wash: the screen is the plain, solid ground.
  */
 export function TopTint() {
   const theme = useAppTheme();
+  const solid = useReducedTransparency();
+  if (solid) return null;
   return (
     <View importantForAccessibility="no-hide-descendants" pointerEvents="none" style={styles.tint}>
       {TINT_BANDS.map((band) => (

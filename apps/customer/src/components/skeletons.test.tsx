@@ -29,6 +29,8 @@ jest.mock('@/i18n/i18n', () => {
 jest.mock('@/features/session/session', () => ({ useCustomerSession: () => ({ gate: { kind: 'signedIn', offline: false }, live: true, offline: false }) }));
 let mockTripsStatus = 'loading';
 jest.mock('@/features/trips/use-trips', () => ({
+  // A trip's detail: no trip asked for, nothing loading.
+  useTrip: () => ({ data: undefined, savedAt: null, status: 'live' }),
   useTrips: () => ({ data: undefined, savedAt: null, status: mockTripsStatus }),
 }));
 jest.mock('@/features/trips/prefetch-cover', () => ({ prefetchCover: jest.fn() }));

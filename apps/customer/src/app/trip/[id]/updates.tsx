@@ -1,4 +1,4 @@
-import { space, useAppTheme } from '@citius/ui';
+import { SkeletonReveal, space, useAppTheme } from '@citius/ui';
 import { FlashList } from '@shopify/flash-list';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
@@ -36,13 +36,10 @@ export default function TripUpdates() {
   return (
     <FlashList
       ListEmptyComponent={
-        trip.status === 'loading' ? (
-          <ThreadSkeleton label={t('common.loading')} />
-        ) : trip.status === 'unavailable' ? (
-          <NotSaved />
-        ) : (
-          <UpdatesEmpty text={t('trip.noUpdates')} />
-        )
+        // The messages are rows of a virtualized list and never animate; the placeholder fades out from over them (F1).
+        <SkeletonReveal loading={trip.status === 'loading'} skeleton={<ThreadSkeleton label={t('common.loading')} />}>
+          {trip.status === 'unavailable' ? <NotSaved /> : <UpdatesEmpty text={t('trip.noUpdates')} />}
+        </SkeletonReveal>
       }
       ListHeaderComponent={
         <View style={{ paddingBottom: space.sm }}>
