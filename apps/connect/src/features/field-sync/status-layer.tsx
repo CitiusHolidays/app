@@ -1,15 +1,17 @@
 import { EASE_IN_OUT, EASE_OUT, Icon, MORPH, motion, space, Text, useAppTheme } from '@citius/ui';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { type LayoutChangeEvent, Platform, StyleSheet, View } from 'react-native';
 import Animated, {
   FadeIn,
   FadeOut,
   type SharedValue,
+  useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { scheduleOnUI } from 'react-native-worklets';
 
 import { useOutbox } from '@/features/expenses/outbox-context';
 import { useStaffSession } from '@/features/gate/session';
@@ -300,8 +302,8 @@ export function useIslandTop(tabs: boolean) {
 
 /** The room the island takes at the top of a screen's content, from `useIslandRoom`. */
 export interface IslandRoomState {
-  /** The spacer's height: 0 on iOS and while the island is away. Set in one frame, never animated. */
-  height: number;
+  /** The spacer's height: 0 on iOS and while the island is away. It jumps once per change, never timed. */
+  height: SharedValue<number>;
   /** The island reports the room it needs here (its height and the gap under it), 0 as it goes. */
   place: (height: number) => void;
   /** The content's slide for `Screen` and `ScreenList`; undefined on iOS, where nothing moves. */
@@ -309,37 +311,47 @@ export interface IslandRoomState {
 }
 
 /**
- * The island's room, kept by the screen. Its height lands in one layout pass (no height animation:
+ * The island's room, kept by the screen. Its height changes once per change (no height animation:
  * that would lay out the whole screen every frame), and the content under it slides there as a
- * FLIP (E1): on the same commit the slide jumps to minus the change, so the content shows where it
- * was, then eases to 0 with the capsule's morph. A change mid-slide starts from where the content
- * is. Reduced motion: the room changes at once, with no slide.
+ * FLIP (E1): the slide jumps to minus the change, so the content shows where it was, then eases to
+ * 0 with the capsule's morph. A change mid-slide starts from where the content is. Reduced motion:
+ * the room changes at once, with no slide.
+ *
+ * The height and the slide are written together on the UI thread, so they reach the screen in the
+ * same frame. Set from React instead, the new height landed a frame or two before the slide and the
+ * content jumped to its end place and back as the island left.
  */
 export function useIslandRoom(): IslandRoomState {
-  const [height, setHeight] = useState(0);
+  const height = useSharedValue(0);
   const shift = useSharedValue(0);
   const reduced = useReducedMotion();
-  const shown = useRef(0);
-  useLayoutEffect(() => {
-    const change = height - shown.current;
-    shown.current = height;
-    if (change === 0) return;
-    if (reduced) {
-      shift.set(0);
-      return;
-    }
-    shift.set(shift.get() - change);
-    shift.set(withTiming(0, ROOM_TIMING));
-  }, [height, reduced, shift]);
-  const place = useCallback((next: number) => setHeight(Math.round(next)), []);
+  const place = useCallback(
+    (next: number) => {
+      const target = Math.round(next);
+      scheduleOnUI(() => {
+        'worklet';
+        const change = target - height.get();
+        if (change === 0) return;
+        height.set(target);
+        if (reduced) {
+          shift.set(0);
+          return;
+        }
+        shift.set(shift.get() - change);
+        shift.set(withTiming(0, ROOM_TIMING));
+      });
+    },
+    [height, reduced, shift]
+  );
   return { height, place, shift: islandTakesRoom() ? shift : undefined };
 }
 
 /** The island's room, above a screen's first block. Nothing on iOS, where the island hangs over the content. */
 export function IslandRoom({ room }: { room: IslandRoomState }) {
+  // The height jumps to each new room in one frame (see `useIslandRoom`); it is never timed.
+  const style = useAnimatedStyle(() => ({ height: room.height.get() }));
   if (!islandTakesRoom()) return null;
-  // A plain height, set in one frame: never an animated style.
-  return <View importantForAccessibility="no-hide-descendants" style={{ height: room.height }} testID="island-room" />;
+  return <Animated.View importantForAccessibility="no-hide-descendants" style={style} testID="island-room" />;
 }
 
 const styles = StyleSheet.create({

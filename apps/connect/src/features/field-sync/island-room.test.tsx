@@ -16,29 +16,32 @@ jest.mock('expo-sqlite/kv-store', () => ({ __esModule: true, default: { getItemS
 describe('the island room', () => {
   beforeEach(() => jest.replaceProperty(Platform, 'OS', 'android'));
 
-  it('is a plain spacer: its height lands in one frame, with no animated height', async () => {
-    const room = { height: 60, place: () => undefined, shift: undefined };
-    await renderWithTheme(<IslandRoom room={room} />);
+  it('is a spacer whose height jumps to the room, never timed', async () => {
+    const { result } = await renderHook(() => useIslandRoom());
+    await renderWithTheme(<IslandRoom room={result.current} />);
     const spacer = screen.getByTestId('island-room', { includeHiddenElements: true });
-    // A plain style object: not an animated style, no transition on height.
-    expect(spacer.props.style).toEqual({ height: 60 });
-    const style = StyleSheet.flatten(spacer.props.style) as Record<string, unknown>;
-    expect(style.transitionProperty).toBeUndefined();
-    expect(style.animationName).toBeUndefined();
+    expect(StyleSheet.flatten(spacer.props.style)).toMatchObject({ height: 0 });
+    const set = jest.spyOn(result.current.height, 'set');
+    await act(async () => result.current.place(60));
+    // One write of the final height: no timing, no steps.
+    expect(set.mock.calls).toEqual([[60]]);
+    expect(result.current.height.get()).toBe(60);
   });
 
-  it('slides the content from where it was (minus the change) back to rest as the room changes', async () => {
+  it('slides the content from where it was (minus the change) back to rest, with the new height', async () => {
     const { result } = await renderHook(() => useIslandRoom());
-    expect(result.current.height).toBe(0);
     const shift = result.current.shift;
     expect(shift).toBeDefined();
     const set = jest.spyOn(shift!, 'set');
     await act(async () => result.current.place(60));
-    expect(result.current.height).toBe(60);
-    // First on the same commit as the new height: the content back up by the 60 it moved down.
+    // First, in the same UI-thread write as the new height: the content back up by the 60 it moved down.
     expect(set.mock.calls[0]?.[0]).toBe(-60);
     // Then eased to rest (the test's withTiming jumps to its target).
     expect(set.mock.calls.at(-1)?.[0]).toBe(0);
+    // The same room again moves nothing.
+    set.mockClear();
+    await act(async () => result.current.place(60));
+    expect(set).not.toHaveBeenCalled();
   });
 
   it('takes no room and moves nothing on iOS, where the island hangs over the content', async () => {
