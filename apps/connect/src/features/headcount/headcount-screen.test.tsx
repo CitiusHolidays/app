@@ -1,6 +1,7 @@
 import type { KeyValueStore } from '@citius/data';
 import { type AppTheme, Avatar } from '@citius/ui';
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import * as Haptics from 'expo-haptics';
 import { AccessibilityInfo, Alert, type AlertButton } from 'react-native';
 
 import Headcount from '@/app/headcount';
@@ -165,8 +166,19 @@ describe('headcount screen', () => {
     placeCount(120);
     mockToast.mockReset();
     await renderHeadcount();
-    for (const name of ['Zed Example', 'Asha Example', 'Bina Example']) await fireEvent.press(await screen.findByRole('checkbox', { name }));
+    const selection = jest.mocked(Haptics.selectionAsync);
+    const notification = jest.mocked(Haptics.notificationAsync);
+    selection.mockClear();
+    notification.mockClear();
+    for (const name of ['Zed Example', 'Asha Example']) await fireEvent.press(await screen.findByRole('checkbox', { name }));
+    expect(screen.queryByTestId('everyone-seal', { includeHiddenElements: true })).toBeNull();
+    await fireEvent.press(await screen.findByRole('checkbox', { name: 'Bina Example' }));
     expect(await screen.findByLabelText('All 3 here')).toBeOnTheScreen();
+    // One tick a mark, and the last mark's success in its place (CH1): one buzz a tap.
+    expect(selection).toHaveBeenCalledTimes(2);
+    expect(notification).toHaveBeenCalledTimes(1);
+    expect(notification).toHaveBeenCalledWith(Haptics.NotificationFeedbackType.Success);
+    expect(screen.getByTestId('everyone-seal', { includeHiddenElements: true })).toBeOnTheScreen();
     await act(async () => undefined);
     expect(nativeMethods.measureInWindow).toHaveBeenCalled();
     expect(mockToast).not.toHaveBeenCalled();

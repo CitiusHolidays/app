@@ -1,12 +1,13 @@
 import { useClock } from '@citius/core/clock';
 import { usePerfMark } from '@citius/core/perf';
-import { Banner, Button, EASE_OUT, haptic, Icon, type IconNames, motion, PressableScale, space, Surface, Text, TextField, useAppTheme, useRiseIn } from '@citius/ui';
+import { Banner, Button, EASE_OUT, haptic, Icon, type IconNames, motion, PressableScale, space, Surface, Text, TextField, useAppTheme, useProblemIn, useShake } from '@citius/ui';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, ScrollView, View } from 'react-native';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut, LayoutAnimationConfig, ReduceMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useLaunchEntrance } from '@/components/launch-entrance';
 import { SignInHero } from '@/components/sign-in-hero';
 import { SHEET_OVERLAP } from '@/features/auth/sign-in-artwork';
 import { isEmail, requestEmailLink, type RequestResult, SIGN_IN_METHODS, type SignInMethodId, verifyEmailLink } from '@/features/auth/methods';
@@ -21,9 +22,12 @@ import { useRevealEndOnKeyboard } from '@/lib/use-reveal-end-on-keyboard';
 
 const RESEND_AFTER_MS = 30_000;
 
-/** Between the form, "check your email" and a failed link: a quick crossfade, no movement. */
-const stateEntering = FadeIn.duration(motion.shipped.signInStateIn).easing(EASE_OUT);
-const stateExiting = FadeOut.duration(motion.shipped.signInStateOut);
+/**
+ * Between the form, "check your email" and a failed link: a quick crossfade, no movement, the old
+ * state leaving faster than the new one arrives. Opacity only, so it stays under reduced motion.
+ */
+const stateEntering = FadeIn.duration(motion.contentInsert).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
+const stateExiting = FadeOut.duration(motion.swapOut).reduceMotion(ReduceMotion.Never);
 
 /** A sign-in method as a pill: filled when chosen, outlined with "Coming soon" when not yet open. */
 function MethodPill({
@@ -115,16 +119,19 @@ function LinkFailed({ onNewLink, onRetry, reason }: { onNewLink: () => void; onR
   );
 }
 
-/** Why the last request for a link did not go out. */
+/** Why the last request for a link did not go out; it rises in as it appears (F3). */
 function SendProblemBanner({ problem }: { problem: SendProblem | null }) {
   const { t } = useI18n();
+  const entering = useProblemIn();
   if (!problem) return null;
   return (
-    <Banner tone="danger">
-      <Text accessibilityLiveRegion="polite" variant="secondary">
-        {t(problem)}
-      </Text>
-    </Banner>
+    <Animated.View entering={entering} key={problem}>
+      <Banner tone="danger">
+        <Text accessibilityLiveRegion="polite" variant="secondary">
+          {t(problem)}
+        </Text>
+      </Banner>
+    </Animated.View>
   );
 }
 
@@ -187,6 +194,7 @@ function LinkSent({
 function EmailForm({
   busy,
   email,
+  fieldStyle,
   method,
   onChangeEmail,
   onMethod,
@@ -195,6 +203,8 @@ function EmailForm({
 }: {
   busy: boolean;
   email: string;
+  /** The field's shake when the address is refused. */
+  fieldStyle: ReturnType<typeof useShake>['style'];
   method: SignInMethodId;
   onChangeEmail: (value: string) => void;
   onMethod: (method: SignInMethodId) => void;
@@ -239,19 +249,21 @@ function EmailForm({
           {t('signIn.method.emailHint')}
         </Text>
       </View>
-      <TextField
-        autoCapitalize="none"
-        autoComplete="email"
-        autoCorrect={false}
-        inputMode="email"
-        keyboardType="email-address"
-        label={t('signIn.emailLabel')}
-        onChangeText={onChangeEmail}
-        onSubmitEditing={onSend}
-        returnKeyType="send"
-        textContentType="emailAddress"
-        value={email}
-      />
+      <Animated.View style={fieldStyle}>
+        <TextField
+          autoCapitalize="none"
+          autoComplete="email"
+          autoCorrect={false}
+          inputMode="email"
+          keyboardType="email-address"
+          label={t('signIn.emailLabel')}
+          onChangeText={onChangeEmail}
+          onSubmitEditing={onSend}
+          returnKeyType="send"
+          textContentType="emailAddress"
+          value={email}
+        />
+      </Animated.View>
       <SendProblemBanner problem={problem} />
       <Button busy={busy} label={t('signIn.send')} onPress={onSend} />
       <Text style={{ textAlign: 'center' }} tone="muted" variant="label">
@@ -284,9 +296,11 @@ export default function SignIn() {
   const openedSignedIn = useRef(false);
   const { props: reveal } = useRevealEndOnKeyboard();
   usePerfMark('customer', 'sign-in-visible', true);
-  // The sheet rises 8pt just behind the photograph's title (CH3: 40 to 290 ms), so the form can be
-  // used by 290 ms. Reduced motion: a 150 ms fade.
-  const sheetEntering = useRiseIn(1);
+  // The sheet rises 8pt just behind the photograph's title (CH3: 40 to 290 ms after the launch
+  // screen leaves), so the form can be used by 290 ms. Reduced motion: a 150 ms fade.
+  const sheetStyle = useLaunchEntrance(1, motion.rise);
+  // A mistyped or missing address shakes the field, with the error haptic on its first frame (F3).
+  const { shake, style: fieldStyle } = useShake();
   useAnnounce(request.problem ? t(request.problem) : null);
 
   const signedIn = gate.kind === 'signedIn';
@@ -297,6 +311,7 @@ export default function SignIn() {
     void verifyEmailLink(value, { signedIn: alreadySignedIn }).then((result) => {
       if (result.ok) return dispatch({ link: { kind: 'opened' }, type: 'link' });
       logEvent(result.reason === 'network' ? 'auth.link-unreachable' : 'auth.link-refused');
+      haptic('error');
       dispatch({ link: { kind: 'failed', reason: result.reason === 'network' ? 'network' : 'refused' }, type: 'link' });
     });
   }, []);
@@ -331,8 +346,10 @@ export default function SignIn() {
     if (request.sending) return;
     // "Send it again" goes to the address the link went to; the form sends what is typed.
     const address = request.kind === 'sent' ? request.to : email;
-    if (!address.trim()) return dispatch({ problem: 'signIn.emailRequired', type: 'refused-input' });
-    if (!isEmail(address)) return dispatch({ problem: 'signIn.emailInvalid', type: 'refused-input' });
+    if (!address.trim() || !isEmail(address)) {
+      shake();
+      return dispatch({ problem: address.trim() ? 'signIn.emailInvalid' : 'signIn.emailRequired', type: 'refused-input' });
+    }
     dispatch({ type: 'sending' });
     // It answers failures itself; a throw is treated as a dropped connection so the screen never sticks on sending.
     const result = await requestEmailLink(address, pendingInvite).catch((): RequestResult => ({ ok: false, reason: 'network' }));
@@ -370,6 +387,7 @@ export default function SignIn() {
       <EmailForm
         busy={request.sending}
         email={email}
+        fieldStyle={fieldStyle}
         method={method}
         onChangeEmail={(value) => {
           setEmail(value);
@@ -405,10 +423,13 @@ export default function SignIn() {
             paddingTop: space.xl,
           }}
         >
-          <Animated.View entering={sheetEntering}>
-            <Animated.View entering={stateEntering} exiting={stateExiting} key={bodyKey}>
-              {body}
-            </Animated.View>
+          <Animated.View style={sheetStyle}>
+            {/* The sheet's rise is the entrance; the crossfade is for the states that follow. */}
+            <LayoutAnimationConfig skipEntering>
+              <Animated.View entering={stateEntering} exiting={stateExiting} key={bodyKey}>
+                {body}
+              </Animated.View>
+            </LayoutAnimationConfig>
           </Animated.View>
         </Surface>
       </ScrollView>

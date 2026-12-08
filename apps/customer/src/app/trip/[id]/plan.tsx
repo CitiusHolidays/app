@@ -23,8 +23,9 @@ export { ScreenError as ErrorBoundary } from '@/components/error-boundary';
 /**
  * The whole programme, day by day, opening on today: each day's stops and hotel as cards (board
  * pick 12), the next stop leading (23), and a bar above that keeps the day and the next stop in
- * sight. It reads the trip pack saved on the phone, so it works offline. The text is Citius's own
- * itinerary, shown as written (it is not translated).
+ * sight, with the day's stops as a card pager on the map palette under it (16, 17). It reads the
+ * trip pack saved on the phone, so it works offline. The text is Citius's own itinerary, shown as
+ * written (it is not translated).
  */
 export default function PlanScreen() {
   const i18n = useI18n();
@@ -75,7 +76,6 @@ function Plan({ detail, offline, savedAt }: { detail: TripDetail; offline: boole
           <PageTitle kicker={trip.groupName} meta={tripDates(i18n, trip)} title={programme?.title || trip.destination} />
           {!content.trim() ? <Text tone="muted">{i18n.t('trip.planEmpty')}</Text> : null}
           {schedule.summary ? <Text>{schedule.summary}</Text> : null}
-          {/* C9b: the map in the board-16 palette and its card pager mount here. */}
         </View>
       }
       plan={plan}

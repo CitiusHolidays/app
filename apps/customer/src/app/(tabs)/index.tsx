@@ -1,7 +1,7 @@
 import type { TripSummary } from '@citius/backend/customer';
 import { usePerfMark } from '@citius/core/perf';
 import { useToday } from '@citius/core/clock';
-import { Icon, Pop, space, Surface, Text, useAppTheme } from '@citius/ui';
+import { Icon, space, Surface, SurfaceIn, Text, useAppTheme } from '@citius/ui';
 import { ObserveInteractiveMarker } from 'expo-observe';
 import { router } from 'expo-router';
 import { useEffect, useMemo } from 'react';
@@ -9,6 +9,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
 import { JourneysCover } from '@/components/journeys/cover';
+import { FirstViewportProvider, useFirstViewport } from '@/components/journeys/first-viewport';
 import { flightStore } from '@/components/journeys/flight';
 import { FlightOverlay } from '@/components/journeys/flight-overlay';
 import { InvitePass } from '@/components/journeys/invite-pass';
@@ -21,27 +22,32 @@ import { formatLongDate } from '@/i18n/format';
 import { useI18n } from '@/i18n/i18n';
 import { usePullRefresh } from '@/lib/use-pull-refresh';
 import { useJourneysData } from '@/specimens/use-seeded-data';
+import { useStaggerExperiment } from '@/specimens/use-specimen';
 
 function openTrip(tripId: string) {
   router.push({ params: { id: tripId }, pathname: '/trip/[id]' });
 }
 
-/** First run: the mark settles inside two soft rings, once (the owner's empty-state reference). */
+/**
+ * First run: the mark settles, then the two soft rings around it, once (the owner's empty-state
+ * reference). Each fades in from 96% over 250 ms, 0, 40 and 70 ms apart, without turning (CH6);
+ * the words are there from the first frame. Reduced motion: they fade.
+ */
 function NoTrips() {
   const theme = useAppTheme();
   const { t } = useI18n();
   return (
     <Surface variant="hero" style={styles.empty}>
       <View style={styles.rings}>
-        <Pop delay={160} style={[StyleSheet.absoluteFill, { borderColor: theme.color.border, borderRadius: 68, borderWidth: 1 }]}>
+        <SurfaceIn index={2} style={[styles.outerRing, { borderColor: theme.color.border }]}>
           <View />
-        </Pop>
-        <Pop delay={80} style={[styles.innerRing, { borderColor: theme.color.border }]}>
+        </SurfaceIn>
+        <SurfaceIn index={1} style={[styles.innerRing, { borderColor: theme.color.border }]}>
           <View />
-        </Pop>
-        <Pop style={[styles.mark, { backgroundColor: theme.color.inset }]}>
+        </SurfaceIn>
+        <SurfaceIn index={0} style={[styles.mark, { backgroundColor: theme.color.inset }]}>
           <Icon color={theme.color.primary} ios="airplane.departure" md="flight_takeoff" size={28} />
-        </Pop>
+        </SurfaceIn>
       </View>
       <Text accessibilityRole="header" variant="section">
         {t('journeys.emptyTitle')}
@@ -73,6 +79,8 @@ export default function Journeys() {
   const refresh = usePullRefresh(trips.status === 'live');
   const shown = trips.status === 'live' || trips.status === 'saved';
   usePerfMark('customer', 'trips-visible', shown && list.length > 0);
+  // CH7's experiment (dev flag): the first cards this Journeys shows rise in, once.
+  const firstViewport = useFirstViewport(useStaggerExperiment(), list.length > 0);
 
   // The trip most likely to be opened next: start its header photo now.
   const leadCover = featuredTrip(list, today)?.cover ?? null;
@@ -104,18 +112,20 @@ export default function Journeys() {
   );
   return (
     <View style={{ backgroundColor: theme.color.ground, flex: 1 }}>
-      <JourneysCover
-        footer={waiting || trips.status === 'loading' ? null : <InvitePass kind="entry" onPress={openInvite} />}
-        kicker={formatLongDate(i18n.language.intl, today)}
-        loading={trips.status === 'loading'}
-        onOpen={onOpen}
-        onPressIn={onPressIn}
-        refresh={refresh}
-        rows={rows}
-        status={status}
-        title={i18n.t('journeys.title')}
-        today={today}
-      />
+      <FirstViewportProvider value={firstViewport}>
+        <JourneysCover
+          footer={waiting || trips.status === 'loading' ? null : <InvitePass kind="entry" onPress={openInvite} />}
+          kicker={formatLongDate(i18n.language.intl, today)}
+          loading={trips.status === 'loading'}
+          onOpen={onOpen}
+          onPressIn={onPressIn}
+          refresh={refresh}
+          rows={rows}
+          status={status}
+          title={i18n.t('journeys.title')}
+          today={today}
+        />
+      </FirstViewportProvider>
       <FlightOverlay />
     </View>
   );
@@ -125,6 +135,7 @@ const styles = StyleSheet.create({
   empty: { alignItems: 'center', gap: space.md, paddingVertical: space.xxl },
   emptyBody: { maxWidth: 320, textAlign: 'center' },
   innerRing: { borderRadius: 50, borderWidth: 1, height: 100, position: 'absolute', width: 100 },
+  outerRing: { ...StyleSheet.absoluteFill, borderRadius: 68, borderWidth: 1 },
   mark: { alignItems: 'center', borderRadius: 32, height: 64, justifyContent: 'center', width: 64 },
   rings: { alignItems: 'center', height: 136, justifyContent: 'center', width: 136 },
 });

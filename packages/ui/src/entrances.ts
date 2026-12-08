@@ -14,7 +14,6 @@ import {
   useSharedValue,
   withDelay,
   withTiming,
-  ZoomIn,
 } from "react-native-reanimated";
 
 import { motion, staggerDelay } from "./tokens";
@@ -33,8 +32,6 @@ export const EASE_IN_OUT = Easing.bezier(...motion.easeInOut);
 export const EASE_DRAWER = Easing.bezier(...motion.easeDrawer);
 /** A small overshoot, for entrances of rare moments only (a success badge). Never on a close. */
 export const EASE_POP = Easing.bezier(...motion.easePop);
-/** I8 retires this with the seal's move to `usePop`; until then the seal keeps its own overshoot. */
-const EASE_SEAL = Easing.bezier(...motion.shipped.easeSeal);
 
 /** The same curves for Reanimated CSS animations and transitions (`animationTimingFunction`). */
 export const CSS_EASE_OUT = cubicBezier(...motion.easeOut);
@@ -63,6 +60,44 @@ export const STEP_IN = FadeInRight.duration(motion.fast)
   .withInitialValues({ transform: [{ translateX: motion.distance.base }] });
 
 /**
+ * A surface arriving whole (an invite's pass, an empty state's rings): it fades in and settles from
+ * 96% over 250 ms, delayed by `staggerDelay(index)` (0, 40, 70, 95, 115) when several arrive
+ * together; past the fifth it is simply there. Reduced motion: a 150 ms fade, no scale and no
+ * stagger. Never on a recycled list row.
+ */
+export function useSurfaceIn(index: number) {
+  const reduced = useReducedMotion();
+  return useMemo(() => {
+    const at = staggerDelay(index);
+    if (at === null) return undefined;
+    if (reduced) return FadeIn.duration(motion.quick).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
+    return new Keyframe({
+      0: { opacity: 0, transform: [{ scale: motion.scale.surface }] },
+      100: { easing: EASE_OUT, opacity: 1, transform: [{ scale: 1 }] },
+    })
+      .duration(motion.fast)
+      .delay(at);
+  }, [index, reduced]);
+}
+
+/**
+ * Why something was refused (a wrong link, a mistyped address): the message rises 8 pt over
+ * 200 ms. Reduced motion: it fades, no travel. The field at fault shakes with `useShake`.
+ */
+export function useProblemIn() {
+  const reduced = useReducedMotion();
+  return useMemo(
+    () =>
+      reduced
+        ? FadeIn.duration(motion.quick).easing(EASE_OUT).reduceMotion(ReduceMotion.Never)
+        : FadeInDown.duration(motion.contentInsert)
+            .easing(EASE_OUT)
+            .withInitialValues({ transform: [{ translateY: motion.distance.base }] }),
+    [reduced],
+  );
+}
+
+/**
  * A notice appearing (open) and leaving (close: faster and quieter than the open). Opacity only,
  * so reduced motion keeps both: the room it takes snaps instead (F6).
  */
@@ -86,14 +121,6 @@ export const CLOSE_UP = LinearTransition.duration(motion.contentInsert).easing(E
 
 /** A surface on screen changing shape (the status island's morph). */
 export const MORPH = LinearTransition.duration(motion.morph).easing(EASE_IN_OUT);
-
-/**
- * The everyone-here seal (I8 replaces it with `usePop`): it zooms in from 0.6 with a strong
- * overshoot, 320 ms.
- */
-export const SEAL_IN = ZoomIn.duration(motion.shipped.sealIn)
-  .easing(EASE_SEAL)
-  .withInitialValues({ transform: [{ scale: motion.shipped.sealFrom }] });
 
 /**
  * The layout animation for the `index`-th item of a short, non-recycled group arriving together
@@ -120,13 +147,14 @@ export function useRiseIn(index: number, delay = 0) {
  * slight overshoot. It does not turn: a turn on a circle shows nothing and on a tick reads as a
  * wobble (R6). `rotate` (degrees it starts turned by, settling upright) is there for a mark whose
  * shape makes the turn read; no caller needs it today. The delay runs on the UI thread, so a busy
- * JS thread as data lands never slips it. Reduced motion: it fades in.
+ * JS thread as data lands never slips it. Reduced motion: it fades in over 150 ms.
  */
 export function usePop(delay = 0, duration: number = motion.emphasis, rotate?: number) {
   const reduced = useReducedMotion();
   const progress = useSharedValue(0);
   useEffect(() => {
-    progress.set(withDelay(delay, withTiming(1, { duration, easing: reduced ? EASE_OUT : EASE_POP })));
+    const timing = reduced ? { duration: motion.quick, easing: EASE_OUT } : { duration, easing: EASE_POP };
+    progress.set(withDelay(delay, withTiming(1, timing)));
   }, [delay, duration, progress, reduced]);
   return useAnimatedStyle(() => {
     const p = progress.get();

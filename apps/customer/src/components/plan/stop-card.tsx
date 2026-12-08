@@ -1,5 +1,5 @@
-import { ActionPill, Icon, space, Text, useAppTheme } from '@citius/ui';
-import { memo } from 'react';
+import { ActionPill, Icon, PressableScale, space, Text, useAppTheme } from '@citius/ui';
+import { memo, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { mapUrl, type PlanStop, type StopState } from '@/features/plan/day-plan';
@@ -11,19 +11,38 @@ import { openUrl } from '@/lib/open-url';
  * note, and the way to it in the maps app. A hotel stop (a check-in, a check-out, a night) says
  * so with a bed. Every part comes from the plan's own words and is left out when it has none.
  * The stop happening now and the next stop (board pick 23) lead: "Now" or "Up next" with a live
- * dot, the time as the figure, and a Citius-blue edge. Stops already done are muted.
+ * dot, the time as the figure, and a Citius-blue edge. Stops already done are muted. With
+ * `onShow`, the card's words are a button that brings the stop to the map pager above.
  */
-export const StopCard = memo(function StopCard({ state, stop }: { state: StopState; stop: PlanStop }) {
-  if (state === 'now' || state === 'next') return <LeadStopCard now={state === 'now'} stop={stop} />;
-  return <PlainStopCard done={state === 'done'} stop={stop} />;
+export const StopCard = memo(function StopCard({ onShow, row, state, stop }: { onShow?: (row: number) => void; row?: number; state: StopState; stop: PlanStop }) {
+  const show = onShow && row !== undefined ? () => onShow(row) : undefined;
+  if (state === 'now' || state === 'next') return <LeadStopCard now={state === 'now'} onShow={show} stop={stop} />;
+  return <PlainStopCard done={state === 'done'} onShow={show} stop={stop} />;
 });
 
-function PlainStopCard({ done, stop }: { done: boolean; stop: PlanStop }) {
+/** The card's words: a button showing the stop on the map pager when there is one, else one line for a screen reader. */
+function WordsArea({ children, onShow }: { children: ReactNode; onShow?: () => void }) {
+  const { t } = useI18n();
+  if (!onShow) {
+    return (
+      <View accessible style={styles.words}>
+        {children}
+      </View>
+    );
+  }
+  return (
+    <PressableScale accessibilityHint={t('plan.showOnMap')} accessibilityRole="button" onPress={onShow} style={styles.words}>
+      {children}
+    </PressableScale>
+  );
+}
+
+function PlainStopCard({ done, onShow, stop }: { done: boolean; onShow?: () => void; stop: PlanStop }) {
   const theme = useAppTheme();
   const head = stop.time || stop.stay;
   return (
     <View style={[styles.card, { backgroundColor: theme.color.card, borderColor: theme.color.border, borderRadius: theme.radius.surface }]}>
-      <View accessible style={styles.words}>
+      <WordsArea onShow={onShow}>
         {head ? (
           <View style={styles.head}>
             {stop.time ? (
@@ -35,18 +54,18 @@ function PlainStopCard({ done, stop }: { done: boolean; stop: PlanStop }) {
           </View>
         ) : null}
         <Words done={done} stop={stop} />
-      </View>
+      </WordsArea>
       <MapAction stop={stop} />
     </View>
   );
 }
 
-function LeadStopCard({ now, stop }: { now: boolean; stop: PlanStop }) {
+function LeadStopCard({ now, onShow, stop }: { now: boolean; onShow?: () => void; stop: PlanStop }) {
   const theme = useAppTheme();
   const { t } = useI18n();
   return (
     <View style={[styles.card, styles.next, { backgroundColor: theme.color.card, borderColor: theme.color.primary, borderRadius: theme.radius.hero }]}>
-      <View accessible style={styles.words}>
+      <WordsArea onShow={onShow}>
         <View style={styles.head}>
           <View style={[styles.dot, { backgroundColor: theme.color.live }]} />
           <Text style={styles.grow} tone="warning" variant="bodyStrong">
@@ -60,7 +79,7 @@ function LeadStopCard({ now, stop }: { now: boolean; stop: PlanStop }) {
           </Text>
         ) : null}
         <Words done={false} stop={stop} />
-      </View>
+      </WordsArea>
       <MapAction stop={stop} />
     </View>
   );

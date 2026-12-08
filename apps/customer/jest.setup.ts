@@ -27,6 +27,9 @@ jest.mock('react-native-reanimated', () => {
       duration() {
         return this;
       }
+      delay() {
+        return this;
+      }
     },
     LinearTransition: chain,
     ReduceMotion: { Always: 'always', Never: 'never', System: 'system' },

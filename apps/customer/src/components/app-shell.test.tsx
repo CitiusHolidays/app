@@ -54,7 +54,7 @@ jest.mock('@/features/auth/methods', () => ({
   verifyEmailLink: jest.fn(async () => ({ ok: true })),
 }));
 jest.mock('@citius/core/perf', () => ({ perfMark: jest.fn(), usePerfMark: jest.fn() }));
-jest.mock('@/components/launch-curtain', () => ({ useLaunchDone: () => () => undefined }));
+jest.mock('@/components/launch-curtain', () => ({ useLaunchDone: () => () => undefined, useLaunchShown: () => true }));
 jest.mock('@/components/sign-in-hero', () => ({ SignInHero: () => null }));
 jest.mock('@citius/ui/src/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('@/i18n/i18n', () => {
