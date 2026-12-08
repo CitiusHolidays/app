@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AnnouncementRows } from '@/components/skeletons';
 import { AnnouncementItem } from '@/components/trip-sections';
 import { NotSaved, TripUnavailable } from '@/components/trip-states';
-import { Freshness } from '@/components/trip-cards';
+import { Freshness } from '@/components/freshness';
 import { useCustomerSession } from '@/features/session/session';
 import { useTrip } from '@/features/trips/use-trips';
 import { useI18n } from '@/i18n/i18n';

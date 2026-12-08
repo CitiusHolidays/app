@@ -13,13 +13,26 @@ jest.mock('react-native-reanimated', () => {
     cancelAnimation: () => undefined,
     cubicBezier: () => 'ease-out',
     default: { createAnimatedComponent: (component: unknown) => component, FlatList: RN.FlatList, ScrollView: RN.ScrollView, Text: RN.Text, View: RN.View },
+    Extrapolation: { CLAMP: 'clamp', EXTEND: 'extend', IDENTITY: 'identity' },
     Easing: { bezier: curve, ease: () => 0, in: curve, inOut: curve, linear: () => 0, out: curve },
     FadeIn: chain,
     isSharedValue: () => false,
     FadeInDown: chain,
     FadeInRight: chain,
+    FadeInUp: chain,
     FadeOut: chain,
+    FadeOutUp: chain,
+    // Linear between the first and last stops, clamped: enough for a style at rest.
+    interpolate: (value: number, input: number[], output: number[]) => {
+      const t = Math.min(1, Math.max(0, (value - input[0]!) / (input[input.length - 1]! - input[0]! || 1)));
+      return output[0]! + t * (output[output.length - 1]! - output[0]!);
+    },
     LayoutAnimationConfig: ({ children }: { children: unknown }) => children,
+    makeMutable: (initial: unknown) => {
+      let value = initial;
+      return { get: () => value, set: (next: unknown) => (value = next) };
+    },
+    useAnimatedReaction: () => undefined,
     useAnimatedScrollHandler: () => () => undefined,
     useAnimatedStyle: (style: () => object) => style(),
     useReducedMotion: () => false,

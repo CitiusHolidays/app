@@ -5,7 +5,8 @@ import { Observe, ObserveRoot } from 'expo-observe';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { type ReactNode, useEffect, useMemo } from 'react';
-import { LogBox, View } from 'react-native';
+import { LogBox, StyleSheet, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AppShell, Waiting } from '@/components/app-shell';
 import { AppErrorBoundary } from '@/components/error-boundary';
@@ -106,7 +107,9 @@ function RootLayout() {
   if (!fontsReady) {
     return null;
   }
+  // The gesture root: the trip's drag-back (board pick 33) runs its pan on the UI thread from here.
   return (
+    <GestureHandlerRootView style={styles.root}>
     <LaunchCurtain>
       {/* Mounted first, so the loading screen's light status bar wins while it is up. */}
       <SchemeStatusBar />
@@ -119,7 +122,10 @@ function RootLayout() {
         <StoredApp />
       )}
     </LaunchCurtain>
+    </GestureHandlerRootView>
   );
 }
+
+const styles = StyleSheet.create({ root: { flex: 1 } });
 
 export default ObserveRoot.wrap(RootLayout);

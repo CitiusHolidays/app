@@ -1,0 +1,62 @@
+import type { TripSummary } from '@citius/backend/customer';
+import type { ScheduleStep } from '@citius/core/src/schedule';
+
+import type { I18n } from '@/i18n/i18n';
+
+import { timingText } from './labels';
+import { dayNumber, tripStage } from './model';
+import { stepTitle, type UpNext } from './up-next';
+
+/** The traveller's own facts on a trip: their name, group and children. */
+export function partyChips(i18n: I18n, trip: TripSummary) {
+  return [
+    trip.travellerName ? i18n.t('trip.you', { name: trip.travellerName }) : null,
+    trip.groupCode ? i18n.t('trip.group', { code: trip.groupCode }) : null,
+    trip.minorCount > 0 ? i18n.tn('journeys.withChildren', trip.minorCount) : null,
+  ].filter((item): item is string => Boolean(item));
+}
+
+/** The trip's timing, and its words, by the phone's calendar day. */
+export function tripTimingText(i18n: I18n, trip: TripSummary, now: number) {
+  const stage = tripStage(trip, now);
+  return { live: stage.phase === 'ongoing', stage, text: timingText(i18n, stage.timing) };
+}
+
+/** A day's name: "Day 3", or the plan's own label when it has no number. */
+function dayName(i18n: I18n, step: Pick<ScheduleStep, 'dayLabel'>) {
+  const day = dayNumber(step.dayLabel);
+  return day ? i18n.t('plan.day', { day }) : (step.dayLabel ?? '');
+}
+
+/**
+ * The words on the up-next card: its label, the day as the figure with its date ("Mon, 7 Dec"),
+ * the day's first line, how far away it is ("In 12 days"; nothing for today), the rest of the
+ * day, and the day after it. The date is said once, beside the figure.
+ */
+export function upNextText(i18n: I18n, choice: UpNext) {
+  const { step } = choice;
+  const today = choice.kind === 'today';
+  const [, ...rest] = step.text.split('\n');
+  const when = choice.kind === 'next' ? (choice.daysAway === 1 ? i18n.t('trip.tomorrow') : i18n.tn('trip.inDays', choice.daysAway)) : null;
+  const next = choice.kind === 'today' ? choice.next : null;
+  return {
+    after: next ? i18n.t('trip.after', { text: [dayName(i18n, next), stepTitle(next)].filter(Boolean).join(': ') }) : null,
+    figure: dayName(i18n, step),
+    label: i18n.t(today ? 'trip.today' : 'trip.upNext'),
+    rest: rest.join(' ').trim() || null,
+    title: stepTitle(step) || null,
+    today,
+    weekday: step.date ? i18n.weekday(step.date) : null,
+    when,
+  };
+}
+
+/**
+ * A day with its date, "Day 3 · Mon, 7 Dec": the mono line over a day card in the plan pager and
+ * the heading of a day in the full plan. The weekday format already carries the date, so it is
+ * said once.
+ */
+export function dayAndDate(i18n: I18n, step: Pick<ScheduleStep, 'date' | 'dayLabel'>) {
+  const day = dayNumber(step.dayLabel);
+  return [day ? i18n.t('plan.day', { day }) : null, step.date ? i18n.weekday(step.date) : null].filter(Boolean).join(' · ');
+}

@@ -99,6 +99,39 @@ export interface AppTheme {
     onDarkWarning: string;
     /** Glyphs on a glass control over a photo. */
     onGlass: string;
+    /** A bright pill over a photo (a trip's timing), and its text. */
+    glassLight: string;
+    onGlassLight: string;
+    /** Secondary text over a photo's darkened foot (dates, the group's name). */
+    onPhotoMuted: string;
+    /** Tertiary text over a photo (the party line). */
+    onPhotoFaint: string;
+    /** The ground a photo sits on before any pixel of it arrives. */
+    photoBase: string;
+    /** The drawn cover for a destination with no photo: a night sky and a low orange glow. */
+    posterSky: string;
+    posterGlow: string;
+    posterGlowClear: string;
+    /** Darkening over a photo: the top edge, clear in the middle, the foot that carries type. */
+    scrimTop: string;
+    /** A light darkening at the top of a card, and a trace of it mid-photo. */
+    scrimSoft: string;
+    scrimFaint: string;
+    scrimClear: string;
+    scrimFoot: string;
+    /** Behind type at the top of a photo (the poster hero's title block): white reads at 4.5:1 over a white picture. */
+    scrimTitle: string;
+    /** A trip under way: the live dot, today's day. Citius orange in both appearances. */
+    live: string;
+    /** Progress over a photo: the trip's days gone (Citius lime) on a faint track. */
+    progressOnPhoto: string;
+    progressTrackOnPhoto: string;
+    /** The day-plan panel, in the map palette of board pick 16: water, parks, roads, blocks. */
+    mapWater: string;
+    mapPark: string;
+    mapRoad: string;
+    mapBlock: string;
+    mapGround: string;
     /** Secondary words over a photo, under a scrim. */
     onGlassMuted: string;
     onPrimary: string;
@@ -155,6 +188,8 @@ export interface TypeScale {
   label: TypeRole;
   meta: TypeRole;
   mono: TypeRole;
+  /** A destination's name where it is the subject of the view: over a trip's photo. */
+  poster: TypeRole;
   rowTitle: TypeRole;
   secondary: TypeRole;
   section: TypeRole;
@@ -290,6 +325,41 @@ const overDark = {
   onGlass: "#ffffff",
   onGlassMuted: "rgba(255, 255, 255, 0.84)",
   placeholderOnDark: "rgba(255, 255, 255, 0.14)",
+  glassLight: "rgba(255, 255, 255, 0.94)",
+  onGlassLight: palette.amber[700],
+  onPhotoMuted: "rgba(255, 255, 255, 0.82)",
+  onPhotoFaint: "rgba(255, 255, 255, 0.7)",
+  photoBase: palette.night[950],
+  posterSky: "#1a2a6c",
+  posterGlow: "rgba(245, 130, 32, 0.28)",
+  posterGlowClear: "rgba(245, 130, 32, 0)",
+  scrimTop: "rgba(11, 16, 38, 0.55)",
+  scrimSoft: "rgba(11, 16, 38, 0.25)",
+  scrimFaint: "rgba(11, 16, 38, 0.05)",
+  scrimClear: "rgba(11, 16, 38, 0)",
+  scrimFoot: "rgba(11, 16, 38, 0.94)",
+  scrimTitle: "rgba(11, 16, 38, 0.68)",
+  live: palette.amber[400],
+  progressOnPhoto: palette.lime[300],
+  progressTrackOnPhoto: "rgba(255, 255, 255, 0.22)",
+} as const;
+
+/** The map palette (board pick 16) on paper: cyan water, mint parks, cream roads, blue-grey blocks. */
+const mapLight = {
+  mapBlock: "#c9d3e3",
+  mapGround: "#dfe5ee",
+  mapPark: "#8fd0a6",
+  mapRoad: "#f4ecd6",
+  mapWater: "#5cc8ec",
+} as const;
+
+/** The same map at night: deep water and parks, roads a warm grey line. */
+const mapDark = {
+  mapBlock: "#252b3a",
+  mapGround: "#1a1f2b",
+  mapPark: "#1f4a35",
+  mapRoad: "#4a4438",
+  mapWater: "#155a78",
 } as const;
 
 /**
@@ -364,6 +434,7 @@ export const staffTheme: AppTheme = {
     danger: palette.coral[700],
     dangerSoft: palette.coral[50],
     ...overDark,
+    ...mapLight,
     dark: palette.night[950],
     ground: "#f0f2f4",
     ink: palette.slate[900],
@@ -400,6 +471,7 @@ export const staffTheme: AppTheme = {
     label: { fontFamily: "medium", fontSize: 13, fontWeight: "500", lineHeight: 16 },
     meta: { fontFamily: "medium", fontSize: 13, fontWeight: "500", lineHeight: 18 },
     mono: { fontFamily: "mono", fontSize: 12, fontWeight: "500", letterSpacing: 0.6, lineHeight: 16, uppercase: true },
+    poster: { fontFamily: "display", fontSize: 44, fontWeight: "600", letterSpacing: -0.6, lineHeight: 48, maxFontSizeMultiplier: 1.4 },
     rowTitle: { fontFamily: "semibold", fontSize: 17, fontWeight: "600", lineHeight: 22 },
     secondary: { fontFamily: "regular", fontSize: 15, fontWeight: "400", lineHeight: 20 },
     section: { fontFamily: "semibold", fontSize: 20, fontWeight: "600", lineHeight: 24 },
@@ -410,7 +482,7 @@ export const staffTheme: AppTheme = {
 /** Citius Connect at night: navy grounds from Citius night, light Citius blue for actions. */
 export const staffDarkTheme: AppTheme = {
   ...staffTheme,
-  color: { ...staffTheme.color, ...darkNavy, ...darkStatus, surface: darkNavy.card, card: darkNavy.card, track: darkNavy.inset },
+  color: { ...staffTheme.color, ...darkNavy, ...darkStatus, ...mapDark, surface: darkNavy.card, card: darkNavy.card, track: darkNavy.inset },
   name: "citius-connect-dark",
   scheme: "dark",
 };
@@ -432,6 +504,7 @@ export const customerTheme: AppTheme = {
     danger: palette.coral[700],
     dangerSoft: palette.coral[50],
     ...overDark,
+    ...mapLight,
     dark: palette.night[950],
     ground: palette.stone[50],
     ink: palette.slate[900],
@@ -468,6 +541,7 @@ export const customerTheme: AppTheme = {
     label: { fontFamily: "medium", fontSize: 13, fontWeight: "500", lineHeight: 18 },
     meta: { fontFamily: "medium", fontSize: 13, fontWeight: "500", lineHeight: 18 },
     mono: { fontFamily: "mono", fontSize: 12, fontWeight: "500", letterSpacing: 0.6, lineHeight: 16, uppercase: true },
+    poster: { fontFamily: "display", fontSize: 46, fontWeight: "600", letterSpacing: -0.6, lineHeight: 50, maxFontSizeMultiplier: 1.4 },
     rowTitle: { fontFamily: "semibold", fontSize: 17, fontWeight: "600", lineHeight: 24 },
     secondary: { fontFamily: "regular", fontSize: 15, fontWeight: "400", lineHeight: 21 },
     section: { fontFamily: "semibold", fontSize: 20, fontWeight: "600", lineHeight: 26 },
@@ -478,7 +552,7 @@ export const customerTheme: AppTheme = {
 /** The customer app at night: warm near-black grounds from stone, light Citius blue for actions. */
 export const customerDarkTheme: AppTheme = {
   ...customerTheme,
-  color: { ...customerTheme.color, ...darkWarm, ...darkStatus, surface: darkWarm.card, card: darkWarm.card, track: darkWarm.inset },
+  color: { ...customerTheme.color, ...darkWarm, ...darkStatus, ...mapDark, surface: darkWarm.card, card: darkWarm.card, track: darkWarm.inset },
   name: "citius-dark",
   scheme: "dark",
 };
@@ -520,6 +594,7 @@ export function themeForScript(theme: AppTheme, script: "latin" | "indic"): AppT
       label: indic(type.label),
       meta: indic(type.meta),
       mono: indic(type.mono),
+      poster: indic(type.poster),
       rowTitle: indic(type.rowTitle),
       secondary: indic(type.secondary),
       section: indic(type.section),

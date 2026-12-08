@@ -7,8 +7,9 @@ import { StyleSheet, View } from 'react-native';
 import { Screen } from '@/components/kit';
 import { PlanSkeleton } from '@/components/skeletons';
 import { NotSaved, TripUnavailable } from '@/components/trip-states';
-import { Freshness } from '@/components/trip-cards';
+import { Freshness } from '@/components/freshness';
 import { useCustomerSession } from '@/features/session/session';
+import { dayAndDate } from '@/features/trips/card-text';
 import { tripDates } from '@/features/trips/labels';
 import { dayNumber } from '@/features/trips/model';
 import { useTrip } from '@/features/trips/use-trips';
@@ -73,8 +74,7 @@ export default function PlanScreen() {
               <View style={{ flex: 1, gap: space.xs, paddingBottom: last ? 0 : space.xl }}>
                 <View style={{ alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
                   <Text tone={done ? 'muted' : 'ink'} variant="bodyStrong">
-                    {dayNumber(step.dayLabel) ? i18n.t('plan.day', { day: dayNumber(step.dayLabel) ?? '' }) : ''}
-                    {step.date ? ` · ${i18n.weekday(step.date)}` : ''}
+                    {dayAndDate(i18n, step)}
                   </Text>
                   {current ? <StatusPill kind="live" label={i18n.t('trip.today')} /> : null}
                 </View>

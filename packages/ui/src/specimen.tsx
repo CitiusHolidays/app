@@ -117,7 +117,7 @@ function ColourColumn({ theme }: { theme: AppTheme }) {
   );
 }
 
-const ROLES: (keyof TypeScale)[] = ["display", "title", "answer", "section", "rowTitle", "bodyStrong", "body", "secondary", "meta", "label", "mono"];
+const ROLES: (keyof TypeScale)[] = ["poster", "display", "title", "answer", "section", "rowTitle", "bodyStrong", "body", "secondary", "meta", "label", "mono"];
 
 /** Each type role with its name, size and line height, in Latin and (when given) in Hindi. */
 function TypeRoles({ hindi }: { hindi?: string }) {

@@ -1,6 +1,7 @@
 import type { DestinationPhoto } from '@citius/backend/customer';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useAppTheme } from '@citius/ui';
 import { useState } from 'react';
 import { PixelRatio, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -12,11 +13,12 @@ const planes = require('@/assets/images/splash-icon.png');
 
 /** Night with a low orange glow: the cover for a destination Citius has no sharp photo of yet. */
 function Poster() {
+  const theme = useAppTheme();
   return (
     <View style={StyleSheet.absoluteFill}>
-      <LinearGradient colors={['#1a2a6c', '#0b1026']} end={{ x: 0.2, y: 1 }} start={{ x: 0.9, y: 0 }} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={[theme.color.posterSky, theme.color.photoBase]} end={{ x: 0.2, y: 1 }} start={{ x: 0.9, y: 0 }} style={StyleSheet.absoluteFill} />
       <LinearGradient
-        colors={['rgba(245,130,32,0)', 'rgba(245,130,32,0.28)']}
+        colors={[theme.color.posterGlowClear, theme.color.posterGlow]}
         end={{ x: 0.5, y: 1 }}
         start={{ x: 0.5, y: 0.35 }}
         style={StyleSheet.absoluteFill}
@@ -24,6 +26,17 @@ function Poster() {
       <Image contentFit="contain" source={planes} style={{ height: 210, opacity: 0.85, position: 'absolute', right: -40, top: 6, width: 300 }} />
     </View>
   );
+}
+
+/**
+ * The darkening that lets white type read on any photo. bottom: type low on a card. full: type
+ * over the whole photo. top: type at the top and the foot (the poster hero).
+ */
+export function CoverScrim({ kind }: { kind: 'bottom' | 'full' | 'top' }) {
+  const theme = useAppTheme();
+  const { scrimClear: clear, scrimFaint: faint, scrimFoot: foot, scrimSoft: soft, scrimTop: top } = theme.color;
+  const colours = { bottom: [soft, clear, foot], full: [top, faint, foot], top: [top, clear, foot] }[kind] as [string, string, string];
+  return <LinearGradient colors={colours} locations={kind === 'top' ? [0, 0.42, 1] : [0, 0.38, 1]} pointerEvents="none" style={StyleSheet.absoluteFill} />;
 }
 
 /**
@@ -60,33 +73,50 @@ function useSharpSource(photo: DestinationPhoto | null, width: number | null) {
  * cover's real pixel width and the website's full quality, each fading over the last. Everything
  * is kept on the phone, so the next time it opens sharp. Lists are virtualised, so a cover far
  * down a list is not mounted and loads nothing until it nears the screen. The foot is darkened so
- * white type reads on any picture. Under reduced motion the layers swap without fading.
+ * white type reads on any picture. Under reduced motion (or `fade` off) the layers swap without fading.
  */
 export function DestinationCover({
+  fade = true,
+  holdPixelWidth,
   photo,
   onSharp,
+  pixelWidth,
   priority = 'normal',
   scrim = 'bottom',
   style,
 }: {
+  /** Fade each layer in as it arrives. Off for a copy of a photo already on screen (a card in flight). */
+  fade?: boolean;
+  /**
+   * The pixel width of a sharp copy already on the phone (the Journeys card this cover grew out
+   * of). It is drawn under the sharp layer, so the photo stays sharp while this size loads.
+   */
+  holdPixelWidth?: number;
   /** Called when the full-quality photo has loaded. */
   onSharp?: () => void;
   photo: DestinationPhoto | null;
+  /** Load this pixel width rather than the cover's own (a card growing reuses the card's file). */
+  pixelWidth?: number;
   priority?: 'low' | 'normal' | 'high';
-  /** bottom: text sits low. full: text sits over the whole photo (the trip header). */
-  scrim?: 'bottom' | 'full';
+  /**
+   * bottom: text sits low. full: text over the whole photo (the trip header). top: text at the
+   * top and the foot (the poster hero). none: no darkening.
+   */
+  scrim?: 'bottom' | 'full' | 'top' | 'none';
   style?: StyleProp<ViewStyle>;
 }) {
-  const reduced = useReducedMotion();
+  const theme = useAppTheme();
+  const instant = useReducedMotion() || !fade;
   const [layoutWidth, setLayoutWidth] = useState<number | null>(null);
-  const width = layoutWidth ? photoWidth(Math.ceil(layoutWidth * PixelRatio.get())) : null;
+  const width = pixelWidth ? photoWidth(pixelWidth) : layoutWidth ? photoWidth(Math.ceil(layoutWidth * PixelRatio.get())) : null;
   const { failed, source } = useSharpSource(photo, width);
+  const hold = photo && holdPixelWidth && photoWidth(holdPixelWidth) !== width ? coverUri(photo.path, photoWidth(holdPixelWidth)) : null;
   return (
     <View
       importantForAccessibility="no-hide-descendants"
       onLayout={(event) => setLayoutWidth(event.nativeEvent.layout.width)}
       pointerEvents="none"
-      style={[StyleSheet.absoluteFill, { backgroundColor: '#0b1026' }, style]}
+      style={[StyleSheet.absoluteFill, { backgroundColor: theme.color.photoBase }, style]}
     >
       {photo ? (
         <Image
@@ -98,14 +128,17 @@ export function DestinationCover({
           recyclingKey={`${photo.path}:preview`}
           source={{ uri: coverUri(photo.path, PREVIEW_WIDTH) }}
           style={StyleSheet.absoluteFill}
-          transition={reduced ? 0 : 150}
+          transition={instant ? 0 : 150}
         />
       ) : (
         <Poster />
       )}
+      {hold ? (
+        <Image cachePolicy="memory-disk" contentFit="cover" priority={priority} recyclingKey={hold} source={{ uri: hold }} style={StyleSheet.absoluteFill} transition={0} />
+      ) : null}
       {source ? (
         <Image
-          cachePolicy="disk"
+          cachePolicy="memory-disk"
           contentFit="cover"
           onError={failed}
           onLoad={onSharp}
@@ -113,18 +146,10 @@ export function DestinationCover({
           recyclingKey={source}
           source={{ uri: source }}
           style={StyleSheet.absoluteFill}
-          transition={reduced ? 0 : 350}
+          transition={instant ? 0 : 350}
         />
       ) : null}
-      <LinearGradient
-        colors={
-          scrim === 'full'
-            ? ['rgba(11,16,38,0.55)', 'rgba(11,16,38,0.05)', 'rgba(11,16,38,0.92)']
-            : ['rgba(11,16,38,0.25)', 'rgba(11,16,38,0)', 'rgba(11,16,38,0.94)']
-        }
-        locations={[0, 0.38, 1]}
-        style={StyleSheet.absoluteFill}
-      />
+      {scrim === 'none' ? null : <CoverScrim kind={scrim} />}
     </View>
   );
 }

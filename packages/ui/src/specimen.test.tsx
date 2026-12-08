@@ -26,6 +26,6 @@ describe("specimen", () => {
         <Specimen hindi="बस 07:30" themes={customerThemes} />
       </SafeAreaProvider>,
     );
-    expect(screen.getAllByText("बस 07:30")).toHaveLength(11);
+    expect(screen.getAllByText("बस 07:30")).toHaveLength(12);
   });
 });

@@ -9,7 +9,7 @@ import { AnnouncementRows, UpdatesSkeleton } from '@/components/skeletons';
 import { tripDates } from '@/features/trips/labels';
 import { AnnouncementItem } from '@/components/trip-sections';
 import { NotSaved } from '@/components/trip-states';
-import { Freshness } from '@/components/trip-cards';
+import { Freshness } from '@/components/freshness';
 import { useCustomerSession } from '@/features/session/session';
 import { splitTrips } from '@/features/trips/model';
 import { useTrip, useTrips } from '@/features/trips/use-trips';

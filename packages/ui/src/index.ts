@@ -10,4 +10,5 @@ export * from "./primitives";
 export * from "./rows";
 export * from "./skeleton";
 export * from "./states";
+export * from "./ticker";
 export * from "./tokens";

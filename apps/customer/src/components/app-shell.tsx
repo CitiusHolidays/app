@@ -4,11 +4,15 @@ import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, View } from 'react-native';
 
+import { grownTripOptions } from '@/components/journeys/grown-trip';
 import { useLaunchDone } from '@/components/launch-curtain';
 import { shellView } from '@/features/session/gate';
 import { useCustomerSession } from '@/features/session/session';
 import { useI18n } from '@/i18n/i18n';
 import { SPECIMEN } from '@/lib/specimen';
+import { useVariants } from '@/specimens/use-specimen';
+
+const GROWN_TRIP = grownTripOptions(Platform.OS);
 
 /** Also the store's fallback, above the theme provider, so it reads the theme pair itself. */
 export function Waiting() {
@@ -29,6 +33,7 @@ export function AppShell() {
   const { t } = useI18n();
   const theme = useAppTheme();
   const launchDone = useLaunchDone();
+  const variants = useVariants();
   const [shownBefore, setShownBefore] = useState(false);
   // Remembered from the last render (React's "previous value" pattern), not from an effect.
   if (!shownBefore && gate.kind !== 'loading') setShownBefore(true);
@@ -63,8 +68,11 @@ export function AppShell() {
           on sign-in rather than on the router's alphabetical fallback. */}
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Protected guard={signedIn} redirectTo="/sign-in">
-        {/* The trip screen sets its own status bar: light over the photo, dark on the cream sheet. */}
-        <Stack.Screen name="trip/[id]/index" options={{ headerShown: false }} />
+        {/* The trip screen sets its own status bar: light over the photo, dark on the cream sheet.
+            Grown from its card (variant "open" A), Journeys flies the card's photo up to the hero and
+            the trip comes up over it as it lands, transparent and with its own drag-back in place of
+            the edge swipe (see `grownTripOptions`); pushed (B), it is the platform's push. */}
+        <Stack.Screen name="trip/[id]/index" options={variants.open === 'A' ? GROWN_TRIP : { headerShown: false }} />
         <Stack.Screen name="trip/[id]/plan" options={{ title: t('trip.plan') }} />
         <Stack.Screen name="trip/[id]/updates" options={{ title: t('trip.updates') }} />
         {/* A short interruption (paste a link): the platform's own sheet on iOS, with its grabber and
