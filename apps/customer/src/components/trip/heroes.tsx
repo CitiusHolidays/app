@@ -12,6 +12,7 @@ import { datesAndNights } from '@/features/trips/labels';
 import { useI18n } from '@/i18n/i18n';
 
 import { HeroPhoto } from './hero-photo';
+import { HERO_TOP_GAP } from './hero-size';
 import { StaggerLine } from './stagger';
 
 export interface HeroProps {
@@ -41,7 +42,7 @@ function TitleScrim() {
     <View
       importantForAccessibility="no-hide-descendants"
       pointerEvents="none"
-      style={[styles.titleScrim, { backgroundColor: theme.color.scrimTitle, left: -theme.frame, right: -theme.frame, top: -(insets.top + space.sm) }]}
+      style={[styles.titleScrim, { backgroundColor: theme.color.scrimTitle, left: -theme.frame, right: -theme.frame, top: -(insets.top + HERO_TOP_GAP) }]}
     >
       <LinearGradient colors={[theme.color.scrimTitle, theme.color.scrimClear]} style={styles.titleFade} />
     </View>
@@ -74,7 +75,7 @@ export function PosterHero({ chips, height, heldPixelWidth, now, scrollY, stagge
   return (
     <View style={{ backgroundColor: theme.color.photoBase, height }}>
       <HeroPhoto height={height} heldPixelWidth={heldPixelWidth} photo={trip.cover} scrim="top" scrollY={scrollY} />
-      <View style={[styles.body, { paddingBottom: theme.radius.hero + space.lg, paddingHorizontal: theme.frame, paddingTop: insets.top + space.sm }]}>
+      <View style={[styles.body, { paddingBottom: theme.radius.hero + space.lg, paddingHorizontal: theme.frame, paddingTop: insets.top + HERO_TOP_GAP }]}>
         <View style={{ gap: space.md }}>
           <TitleScrim />
           <RoundBackButton />
@@ -120,7 +121,7 @@ export function FootHero({ chips, height, heldPixelWidth, now, scrollY, stagger,
   return (
     <View style={{ backgroundColor: theme.color.photoBase, minHeight: height }}>
       <HeroPhoto height={height} heldPixelWidth={heldPixelWidth} photo={trip.cover} scrim="full" scrollY={scrollY} />
-      <View style={[styles.body, { paddingBottom: space.xxl + space.xl, paddingHorizontal: theme.frame, paddingTop: insets.top + space.sm }]}>
+      <View style={[styles.body, { paddingBottom: space.xxl + space.xl, paddingHorizontal: theme.frame, paddingTop: insets.top + HERO_TOP_GAP }]}>
         <RoundBackButton />
         <View style={{ gap: space.sm }}>
           <StaggerLine enabled={stagger} index={0} scrollY={scrollY}>

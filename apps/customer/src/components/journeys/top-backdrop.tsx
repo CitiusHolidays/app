@@ -55,17 +55,19 @@ export function useJourneysScroll(photoEdge: number | null) {
  * solid under the clock and icons and fading out just below them, faded in (scroll-linked, on the
  * UI thread) as the content reaches the status bar, between `from` and `to` of the list's scroll.
  * It is the ground of the scheme, so the status icons that suit the ground (dark on paper, light
- * in dark mode) read on it; over the cover's photo it stays clear and the icons are light.
+ * in dark mode) read on it; over the cover's photo it stays clear and the icons are light. The
+ * trip page passes the photo's own base (`colour`), a night band that keeps the icons light.
  */
-export function StatusBarBackdrop({ from, scrollY, to }: { from: number; scrollY: SharedValue<number>; to: number }) {
+export function StatusBarBackdrop({ colour, from, scrollY, to }: { colour?: string; from: number; scrollY: SharedValue<number>; to: number }) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
+  const ground = colour ?? theme.color.ground;
   const height = insets.top + FADE;
   const shown = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.get(), [from, to], [0, 1], Extrapolation.CLAMP) }));
   return (
     <Animated.View importantForAccessibility="no-hide-descendants" pointerEvents="none" style={[styles.backdrop, { height }, shown]}>
       <LinearGradient
-        colors={[theme.color.ground, theme.color.ground, clearOf(theme.color.ground)]}
+        colors={[ground, ground, clearOf(ground)]}
         locations={[0, insets.top / height, 1]}
         style={StyleSheet.absoluteFill}
       />

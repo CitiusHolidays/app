@@ -7,6 +7,7 @@ import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { releaseFlight, type Rect, useFlight } from '@/components/journeys/flight';
+import { StatusBarBackdrop } from '@/components/journeys/top-backdrop';
 import { revealsOnLanding } from '@/components/journeys/grown-trip';
 import { RoundBackButton } from '@/components/round-button';
 import { TripHeroSkeleton, TripSheetSkeleton } from '@/components/skeletons';
@@ -14,7 +15,7 @@ import { ActionTray, StickyBar } from '@/components/trip/actions';
 import { CompactBar } from '@/components/trip/compact-bar';
 import { DragBack } from '@/components/trip/drag-back';
 import { FootHero, PosterHero } from '@/components/trip/heroes';
-import { ACTIONS_CLEARANCE, heroHeight } from '@/components/trip/hero-size';
+import { ACTIONS_CLEARANCE, HERO_TOP_GAP, heroHeight, statusVeilRange } from '@/components/trip/hero-size';
 import { TripSheet } from '@/components/trip/sheet';
 import { useFlyHomeOnClose, useTripScroll } from '@/components/trip/use-trip-scroll';
 import { NotSaved, TripUnavailable } from '@/components/trip-states';
@@ -94,6 +95,7 @@ export default function TripScreen() {
   const flight = useFlight();
   const heldPixelWidth = grows && flight?.tripId === tripId ? flight.cardPixelWidth : undefined;
   const hero = heroHeight(variants.hero, screenHeight, insets.top);
+  const veil = statusVeilRange(HERO_TOP_GAP);
 
   const { onScroll, onSheet, scrollY, sheetTop } = useTripScroll();
   useFlyHomeOnClose(grows, hero, scrollY, tripId);
@@ -159,6 +161,8 @@ export default function TripScreen() {
           {/* Room for the last block to clear the actions and the home indicator. */}
           <View style={{ height: insets.bottom + ACTIONS_CLEARANCE }} />
         </Animated.ScrollView>
+        {/* The photo's own night under the clock as the hero scrolls up, so its words never sit under it. */}
+        <StatusBarBackdrop colour={theme.color.photoBase} from={veil[0]} scrollY={scrollY} to={veil[1]} />
         {summary ? <CompactBar onSheet={onSheet} scrollY={scrollY} sheetTop={sheetTop} title={summary.destination} /> : null}
         {variants.actions === 'A' ? <ActionTray detail={detail} revealAt={hero * 0.5} scrollY={scrollY} tripId={tripId} /> : <StickyBar detail={detail} />}
       </View>
