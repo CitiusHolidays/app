@@ -14,10 +14,16 @@ inputs:
     default: Debug
   archs:
     description: >
-      Simulator CPU architectures to compile. arm64 covers every Apple silicon Mac. Pass
-      "arm64 x86_64" for a build that also runs on an Intel Mac's Simulator (twice the compile).
+      Simulator CPU architectures to compile, space-separated. arm64 covers every Apple silicon
+      Mac; x86_64 an Intel Mac's Simulator. "arm64 x86_64" builds both (twice the compile).
     required: false
     default: arm64
+  upload:
+    description: >
+      "false" for a compile-only job: the .app is still built, checked and packaged, but not
+      uploaded.
+    required: false
+    default: "true"
   artifact-name:
     description: Name of the uploaded artifact
     required: true
@@ -84,7 +90,8 @@ runs:
     #
     # A generic Simulator destination has no active architecture, so Xcode compiles every source
     # file for arm64 and x86_64. ARCHS limits it to the architectures asked for (arm64 by default),
-    # which halves the compile, the longest step of the job.
+    # which halves the compile, the longest step of the job. The workflow compiles x86_64 in a
+    # parallel job, so both architectures are still compiled and linked.
     - name: Build for the iOS Simulator
       shell: bash
       working-directory: ${{ inputs.working-directory }}/ios
@@ -99,7 +106,7 @@ runs:
           -derivedDataPath build/DerivedData \
           ARCHS="${{ inputs.archs }}" \
           ONLY_ACTIVE_ARCH=NO \
-          build |{ command -v xcbeautify >/dev/null && xcbeautify --renderer github-actions || cat; }
+          build | { command -v xcbeautify >/dev/null && xcbeautify --renderer github-actions || cat; }
 
     # A tarball keeps the bundle's permissions and symlinks; a bare .app in a zip loses them.
     - name: Package the .app
@@ -122,6 +129,16 @@ runs:
           echo "::error::$APP_PATH has no embedded simulator entitlements; SecureStore would fail on the Simulator"
           exit 1
         fi
+        # The executable must hold every architecture asked for, so a compile job proves its slice.
+        EXECUTABLE="$APP_PATH/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP_PATH/Info.plist")"
+        BUILT_ARCHS="$(lipo -archs "$EXECUTABLE")"
+        for ARCH in ${{ inputs.archs }}; do
+          if [[ " $BUILT_ARCHS " != *" $ARCH "* ]]; then
+            echo "::error::$EXECUTABLE has architectures '$BUILT_ARCHS', missing $ARCH"
+            exit 1
+          fi
+        done
+        echo "Built architectures: $BUILT_ARCHS"
         APP_NAME="$(basename "$APP_PATH")"
         TARBALL="$(pwd)/build/${APP_NAME%.app}.app.tar.gz"
         tar -C "$(dirname "$APP_PATH")" -czf "$TARBALL" "$APP_NAME"
@@ -129,6 +146,7 @@ runs:
 
     - name: Upload the artifact
       id: upload
+      if: inputs.upload == 'true'
       uses: actions/upload-artifact@v4
       with:
         name: ${{ inputs.artifact-name }}

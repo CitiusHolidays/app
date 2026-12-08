@@ -16,9 +16,15 @@ inputs:
     description: >
       Comma-separated ABIs to compile native code for. arm64-v8a runs on Apple silicon emulators and
       phones, x86_64 on Intel and Linux emulators. React Native's default adds the 32-bit
-      armeabi-v7a and x86, which no current emulator image needs, at twice the native compile.
+      armeabi-v7a and x86, which no current emulator image needs but EAS builds still ship; the
+      workflow compiles those in a parallel job.
     required: false
     default: arm64-v8a,x86_64
+  upload:
+    description: >
+      "false" for a compile-only job: the APK is still built and found, but not uploaded.
+    required: false
+    default: "true"
   artifact-name:
     description: Name of the uploaded artifact
     required: true
@@ -66,10 +72,21 @@ runs:
           echo "No APK in $OUTPUT_ROOT"
           exit 1
         fi
+        # The APK must hold native libraries for every ABI asked for, so a compile job proves its slice.
+        BUILT_ABIS=" $(unzip -Z1 "$APK_PATH" | sed -n 's#^lib/\([^/]*\)/[^/]*\.so$#\1#p' | sort -u | tr '\n' ' ')"
+        IFS=',' read -ra ABIS <<< "${{ inputs.architectures }}"
+        for ABI in "${ABIS[@]}"; do
+          if [[ "$BUILT_ABIS" != *" $ABI "* ]]; then
+            echo "::error::$APK_PATH has native libraries for$BUILT_ABIS but none for $ABI"
+            exit 1
+          fi
+        done
+        echo "Built ABIs:$BUILT_ABIS"
         echo "apk_path=$(pwd)/$APK_PATH" >> "$GITHUB_OUTPUT"
 
     - name: Upload the artifact
       id: upload
+      if: inputs.upload == 'true'
       uses: actions/upload-artifact@v4
       with:
         name: ${{ inputs.artifact-name }}
