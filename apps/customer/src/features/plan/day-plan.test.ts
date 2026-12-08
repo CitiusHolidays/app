@@ -54,6 +54,17 @@ describe('a stop card from the plan text', () => {
     expect(stop).toEqual({ end: null, key: 'd-0', mapQuery: null, minutes: null, note: null, place: 'Lunch in the meadow', stay: false, time: null });
   });
 
+  it('takes a time out of the words when it closes its sentence after "at" or "from", and only then', () => {
+    const [dinner, terrace, coach, ride] = dayStops('Dinner at 8 pm.\nDinner on the beach terrace from 19:30.\nCoach at 07:15 from the lobby.\nSunset ride at 18:00 to 19:00.', 'Bali', 'd');
+    expect(dinner).toMatchObject({ note: null, place: 'Dinner', time: '8 pm' });
+    expect(terrace).toMatchObject({ note: null, place: 'Dinner on the beach terrace', time: '19:30' });
+    // In the middle of its sentence the time is part of what it says.
+    expect(coach).toMatchObject({ place: 'Coach at 07:15 from the lobby', time: '07:15' });
+    expect(ride).toMatchObject({ end: 1140, place: 'Sunset ride', time: '18:00–19:00' });
+    // Nothing but the time: the words stay as written.
+    expect(dayStops('Lunch. At 13:00.', 'Bali', 'd')[0]).toMatchObject({ note: 'At 13:00.', place: 'Lunch', time: '13:00' });
+  });
+
   it('does not end a sentence at an abbreviation', () => {
     expect(dayStops("Visit St. Mary's Church. Mass at noon.", 'Goa', 'd')[0]).toMatchObject({ note: 'Mass at noon.', place: "Visit St. Mary's Church" });
   });
@@ -204,7 +215,8 @@ describe('the Bali plan', () => {
         { minutes: 570, note: null, place: 'Dealers conference at the hotel ballroom', stay: false, time: '09:30–13:00' },
         { minutes: null, note: null, place: 'Evening beach dinner', stay: false, time: null },
       ],
-      [{ minutes: 435, note: 'Coach leaves the lobby at 07:15.', place: 'Nusa Penida day cruise', stay: false, time: '07:15' }],
+      // The card shows 07:15 beside the place, so the note does not say it again.
+      [{ minutes: 435, note: 'Coach leaves the lobby.', place: 'Nusa Penida day cruise', stay: false, time: '07:15' }],
       [{ minutes: null, note: 'Uluwatu temple at sunset and the Kecak dance.', place: 'Free morning', stay: false, time: null }],
       // "by 11:00" is a deadline: it stays in the words.
       [{ minutes: null, note: null, place: 'Check out by 11:00 and fly home', stay: true, time: null }],
