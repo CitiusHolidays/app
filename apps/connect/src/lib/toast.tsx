@@ -2,7 +2,7 @@ import { EASE_OUT, Icon, type IconNames, motion, PressableScale, space, TAB_BAR_
 import { createContext, type ReactNode, use, useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, type LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
-import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
+import { useKeyboardContext } from 'react-native-keyboard-controller';
 import Animated, { cancelAnimation, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
@@ -393,8 +393,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const bottom = insets.bottom + TAB_BAR_CLEARANCE + docked;
   // With the keyboard up, the toast rises with it, frame by frame, so it is never drawn under the
-  // keyboard: an Undo there could not be reached while its time ran out.
-  const keyboard = useReanimatedKeyboardAnimation();
+  // keyboard: an Undo there could not be reached while its time ran out. Read from the context, not
+  // `useReanimatedKeyboardAnimation`, which would also switch Android to adjustResize for every screen.
+  const keyboard = useKeyboardContext().reanimated;
   const clearOfKeyboard = useAnimatedStyle(() => ({ transform: [{ translateY: -keyboardLift(keyboard.height.get(), bottom) }] }));
   return (
     <ToastContext value={show}>

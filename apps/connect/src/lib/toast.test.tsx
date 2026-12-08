@@ -2,7 +2,7 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import { useRef } from 'react';
 import { AccessibilityInfo, Pressable, type StyleProp, StyleSheet, Text, type ViewStyle } from 'react-native';
 import { createGestureController, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
-import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
+import { useKeyboardContext } from 'react-native-keyboard-controller';
 
 import { renderWithTheme } from '@/test/render';
 
@@ -33,8 +33,10 @@ function Asker({ action, onExpire }: { action?: ToastAction; onExpire?: () => vo
 
 /** The keyboard as the keyboard controller reports it on iOS: its height, negative, frame by frame. */
 function keyboardOpen(height: number) {
-  const value = { get: () => -height, set: jest.fn(), value: -height };
-  jest.mocked(useReanimatedKeyboardAnimation).mockReturnValue({ height: value, progress: { get: () => 1, set: jest.fn(), value: 1 } } as unknown as ReturnType<typeof useReanimatedKeyboardAnimation>);
+  // The library's jest mock hands every caller the same context; its height is what the toast reads.
+  const context = jest.mocked(useKeyboardContext).getMockImplementation()?.();
+  if (!context) throw new Error('the keyboard controller mock is missing');
+  jest.spyOn(context.reanimated.height, 'get').mockReturnValue(-height);
 }
 
 /** What the test walks: a drawn element, its style, and the element holding it. */
