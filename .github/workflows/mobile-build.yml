@@ -6,6 +6,10 @@ name: Mobile builds
 # Pull requests and pushes run this only when something that changes the native build changes, so
 # a JS-only pull request never waits on a macOS runner. Run it by hand for any branch with
 # `gh workflow run mobile-build.yml --ref <branch> -f app=connect`.
+#
+# The builds compile 64-bit code only: iOS arm64 for Apple silicon Simulators (no Intel), Android
+# arm64-v8a and x86_64 (no 32-bit ABIs). Android takes its ABIs from the apps' config plugin,
+# packages/ui/plugin/with-android-64-bit-abis.js, the same list every EAS build ships.
 on:
   workflow_dispatch:
     inputs:
@@ -20,6 +24,16 @@ on:
       - "apps/*/app.config.*"
       - "apps/*/package.json"
       - "apps/*/plugins/**"
+      # Prebuild reads these through app.json: the shared config plugins, the fonts it embeds
+      # natively, and the app icons and splash image. A change to one alone still changes the build.
+      - "packages/ui/plugin/**"
+      - "packages/ui/fonts/**"
+      - "apps/*/assets/images/*icon*"
+      - "apps/*/assets/images/splash*"
+      # The root manifest and bunfig.toml change the install (the workspaces, the Bun version, the
+      # hoisted linker), and so what prebuild and the native build see.
+      - "package.json"
+      - "bunfig.toml"
       - "bun.lock"
       - ".github/workflows/mobile-build.yml"
       - ".github/actions/ios-simulator-build/**"

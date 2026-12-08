@@ -75,6 +75,10 @@ runs:
     # embeds the simulator entitlements (application-identifier). Without them the Simulator
     # keychain refuses every SecureStore read, so the app cannot open its encrypted store or keep
     # a session. CODE_SIGNING_ALLOWED=NO skips that step.
+    #
+    # A generic Simulator destination has no active architecture, so Xcode would compile every
+    # source file for arm64 and x86_64. ARCHS=arm64 builds for Apple silicon Macs only, which halves
+    # the compile, the longest step of the job. Intel Macs' Simulator (x86_64) is not supported.
     - name: Build for the iOS Simulator
       shell: bash
       working-directory: ${{ inputs.working-directory }}/ios
@@ -87,6 +91,8 @@ runs:
           -sdk iphonesimulator \
           -destination "generic/platform=iOS Simulator" \
           -derivedDataPath build/DerivedData \
+          ARCHS=arm64 \
+          ONLY_ACTIVE_ARCH=NO \
           build | { command -v xcbeautify >/dev/null && xcbeautify --renderer github-actions || cat; }
 
     # A tarball keeps the bundle's permissions and symlinks; a bare .app in a zip loses them.
@@ -110,6 +116,14 @@ runs:
           echo "::error::$APP_PATH has no embedded simulator entitlements; SecureStore would fail on the Simulator"
           exit 1
         fi
+        # The executable must be arm64 and nothing else (see the build step).
+        EXECUTABLE="$APP_PATH/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP_PATH/Info.plist")"
+        BUILT_ARCHS="$(lipo -archs "$EXECUTABLE")"
+        if [[ "$BUILT_ARCHS" != "arm64" ]]; then
+          echo "::error::$EXECUTABLE has architectures '$BUILT_ARCHS', expected exactly arm64"
+          exit 1
+        fi
+        echo "Built architectures: $BUILT_ARCHS"
         APP_NAME="$(basename "$APP_PATH")"
         TARBALL="$(pwd)/build/${APP_NAME%.app}.app.tar.gz"
         tar -C "$(dirname "$APP_PATH")" -czf "$TARBALL" "$APP_NAME"

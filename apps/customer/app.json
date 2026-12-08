@@ -270,7 +270,8 @@
         {
           "palette": "customer"
         }
-      ]
+      ],
+      "../../packages/ui/plugin/with-android-64-bit-abis.js"
     ],
     "experiments": {
       "typedRoutes": true,

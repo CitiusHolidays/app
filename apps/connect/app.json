@@ -204,7 +204,8 @@
           "palette": "staff"
         }
       ],
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      "../../packages/ui/plugin/with-android-64-bit-abis.js"
     ],
     "experiments": {
       "typedRoutes": true,
