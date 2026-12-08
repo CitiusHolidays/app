@@ -14,7 +14,6 @@ import {
   useSharedValue,
   withDelay,
   withTiming,
-  ZoomIn,
 } from "react-native-reanimated";
 
 import { motion, staggerDelay } from "./tokens";
@@ -33,8 +32,6 @@ export const EASE_IN_OUT = Easing.bezier(...motion.easeInOut);
 export const EASE_DRAWER = Easing.bezier(...motion.easeDrawer);
 /** A small overshoot, for entrances of rare moments only (a success badge). Never on a close. */
 export const EASE_POP = Easing.bezier(...motion.easePop);
-/** I8 retires this with the seal's move to `usePop`; until then the seal keeps its own overshoot. */
-const EASE_SEAL = Easing.bezier(...motion.shipped.easeSeal);
 
 /** The same curves for Reanimated CSS animations and transitions (`animationTimingFunction`). */
 export const CSS_EASE_OUT = cubicBezier(...motion.easeOut);
@@ -76,14 +73,6 @@ export const CLOSE_UP = LinearTransition.duration(motion.contentInsert).easing(E
 
 /** A surface on screen changing shape (the status island's morph). */
 export const MORPH = LinearTransition.duration(motion.morph).easing(EASE_IN_OUT);
-
-/**
- * The everyone-here seal (I8 replaces it with `usePop`): it zooms in from 0.6 with a strong
- * overshoot, 320 ms.
- */
-export const SEAL_IN = ZoomIn.duration(motion.shipped.sealIn)
-  .easing(EASE_SEAL)
-  .withInitialValues({ transform: [{ scale: motion.shipped.sealFrom }] });
 
 /**
  * The layout animation for the `index`-th item of a short, non-recycled group arriving together

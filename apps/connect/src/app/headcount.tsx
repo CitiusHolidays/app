@@ -173,19 +173,21 @@ function Count({
 
   const mark = (entry: RosterEntry) => {
     const wasLast = !realPresent.has(entry.id) && summary.missing.length === 1 && summary.missing[0]?.id === entry.id;
+    // The buzz goes first, in the frame of the tap (E2): one `tick` a mark, and on the last mark of
+    // a stop one `success` in its place, at t=0 of the everyone-here moment (CH1).
+    haptic(wasLast ? 'success' : 'tick');
     send(toggle(entry.id));
     if (filter.show === 'missing') hold(entry.id);
     if (wasLast) {
-      haptic('success');
-      // The last tap of a stop: the seal pops, the count rolls to "All" and the phone buzzes. When
-      // the count is scrolled out of sight, a tick grid of everyone (board pick 18) says it near
-      // the finger instead (R11: one message for one event).
+      // The last tap of a stop: the seal pops, the count rolls to "All" and the sheen crosses the
+      // bar, over by 600 ms. When the count is scrolled out of sight, a tick grid of everyone (board
+      // pick 18) says it near the finger instead (R11: one message for one event).
       const detail = `${view.batch ? `${view.batch.label} · ` : ''}${summary.expected} of ${summary.expected} at ${summary.stopLabel}`;
       void Promise.all([frameOf(heroRef.current), frameOf(viewportRef.current)]).then(([hero, viewport]) => {
         if (!completionToast(sealInView(hero, viewport))) return;
         toast("Everyone's here", 'done', { detail, graphic: { kind: 'ticks', on: summary.expected, total: summary.expected } });
       });
-    } else haptic('tick');
+    }
   };
   // Every row gets the same handler for the life of the screen, so a tap re-renders only the row
   // it changed; the handler reads this render's state through the ref.
