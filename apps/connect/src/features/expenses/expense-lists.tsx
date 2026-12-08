@@ -1,5 +1,5 @@
 import type { ExpenseRow } from '@citius/backend';
-import { Arrive, Button, CLOSE_UP, EASE_OUT, FADE_IN, type IconNames, IconTile, ListCard, ListCardCell, motion, QuietState, Row, ROW_OUT, SectionTitle, SkeletonBlock, SkeletonLine, space, StatusPill, type StatusPillProps, Surface, Text, useAppTheme, useReducedMotion } from '@citius/ui';
+import { Arrive, Button, CLOSE_UP, EASE_OUT, FADE_IN, type IconNames, IconTile, ListCard, ListCardCell, motion, NOTICE_IN, NOTICE_OUT, NoticeRoom, QuietState, Row, ROW_OUT, SectionTitle, SkeletonBlock, SkeletonLine, space, StatusPill, type StatusPillProps, Surface, Text, useAppTheme, useReducedMotion } from '@citius/ui';
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInUp, LayoutAnimationConfig } from 'react-native-reanimated';
@@ -120,13 +120,20 @@ function OutboxRow({ entry, last, onDiscard, onRetry }: { entry: PhoneExpense; l
  *
  * Delete asks nothing: the row leaves at once and a toast offers Undo for 5 s; the expense and
  * its photo are removed only when that toast goes without Undo (CH9).
+ *
+ * The section comes and goes as one block in its own room (`NoticeRoom`): when the first expense
+ * lands (the queue is read just after launch) it fades in while the blocks under it slide down,
+ * and when the last one is deleted or sent it fades out while they slide up. `gap` is the space
+ * the screen keeps between its blocks.
  */
 export function OnThisPhone({
   entries,
+  gap,
   onDiscard,
   onRetry,
 }: {
   entries: PhoneExpense[];
+  gap: number;
   onDiscard: (id: string) => void;
   onRetry: (id: string) => void;
 }) {
@@ -134,33 +141,40 @@ export function OnThisPhone({
   const reduced = useReducedMotion();
   const { offer, pending, restored } = useUndoable<string>();
   const shown = entries.filter((entry) => !pending.has(entry.item.id));
-  if (shown.length === 0) return null;
   // Each row is drawn on the card's own colour, so a row sliding over a leaving one covers it
   // instead of mixing their words. Reduced motion has no slide: the gap jumps shut at once and the
   // leaving row's fade has to show over the row now in its place, so the rows stay clear.
   const rowGround = reduced ? undefined : { backgroundColor: theme.color.card };
+  // A new expense rises 8 pt into the list when it lands after saving; reduced motion fades it.
+  const rowIn = reduced ? FADE_IN : ROW_IN;
   return (
-    <View style={{ gap: space.md }}>
-      <SectionTitle>On this phone</SectionTitle>
-      <ListCard>
-        {shown.map((entry, index) => (
-          // CH9: a deleted or sent row fades out (120 ms) while the rows below close the gap
-          // (200 ms), together; a row brought back by Undo fades in (150 ms) as the gap opens. A
-          // new expense rises 8 pt into the list when it lands after saving. Reduced motion: the
-          // row fades both ways and the gap jumps.
-          <Animated.View entering={restored.has(entry.item.id) ? FADE_IN : ROW_IN} exiting={ROW_OUT} key={entry.item.id} layout={CLOSE_UP} style={rowGround}>
-            <OutboxRow
-              entry={entry}
-              last={index === shown.length - 1}
-              onDiscard={() =>
-                offer(entry.item.id, { commit: () => onDiscard(entry.item.id), detail: deletedDetail(entry.item), text: 'Expense deleted' })
-              }
-              onRetry={() => onRetry(entry.item.id)}
-            />
-          </Animated.View>
-        ))}
-      </ListCard>
-    </View>
+    <NoticeRoom gap={gap} shown={shown.length > 0}>
+      {shown.length > 0 ? (
+        <Animated.View entering={NOTICE_IN} exiting={NOTICE_OUT} style={{ gap: space.md }}>
+          <SectionTitle>On this phone</SectionTitle>
+          {/* One entrance for the section: the rows it arrives with are already in place. */}
+          <LayoutAnimationConfig skipEntering>
+            <ListCard>
+              {shown.map((entry, index) => (
+                // CH9: a deleted or sent row fades out (120 ms) while the rows below close the gap
+                // (200 ms), together; a row brought back by Undo fades in (150 ms) as the gap opens.
+                // Reduced motion: the row fades both ways and the gap jumps.
+                <Animated.View entering={restored.has(entry.item.id) ? FADE_IN : rowIn} exiting={ROW_OUT} key={entry.item.id} layout={CLOSE_UP} style={rowGround}>
+                  <OutboxRow
+                    entry={entry}
+                    last={index === shown.length - 1}
+                    onDiscard={() =>
+                      offer(entry.item.id, { commit: () => onDiscard(entry.item.id), detail: deletedDetail(entry.item), text: 'Expense deleted' })
+                    }
+                    onRetry={() => onRetry(entry.item.id)}
+                  />
+                </Animated.View>
+              ))}
+            </ListCard>
+          </LayoutAnimationConfig>
+        </Animated.View>
+      ) : null}
+    </NoticeRoom>
   );
 }
 

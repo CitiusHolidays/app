@@ -44,6 +44,7 @@ const NO_TOAST = () => () => undefined;
 const ToastContext = createContext<ShowToast>(NO_TOAST);
 /** How far up from the bottom of the screen the showing toast reaches, with a gap; 0 with none. */
 const ToastRoomContext = createContext(0);
+const ToastCoverContext = createContext(0);
 
 /** At most 32 cells; a bigger count is drawn to scale. */
 const GRID_CELLS = 32;
@@ -420,10 +421,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const clearOfKeyboard = useAnimatedStyle(() => ({ transform: [{ translateY: -keyboardLift(keyboard.height.get(), bottom) }] }));
   // Scrolling screens keep this much room below their content while the toast shows, so whatever
   // it covers (the row that rose into a deleted one's place) can be scrolled clear of it.
-  const room = live ? bottom + (measured?.id === live.id ? measured.height : TOAST_HEIGHT) + space.md : 0;
+  const cover = live ? (measured?.id === live.id ? measured.height : TOAST_HEIGHT) + space.md : 0;
+  const room = live ? bottom + cover : 0;
   return (
     <ToastContext value={show}>
-      <ToastRoomContext value={room}>{children}</ToastRoomContext>
+      <ToastRoomContext value={room}>
+        <ToastCoverContext value={cover}>{children}</ToastCoverContext>
+      </ToastRoomContext>
       {toasts.length > 0 ? (
         <Animated.View pointerEvents="box-none" style={[styles.layer, { bottom, left: theme.frame, right: theme.frame }, clearOfKeyboard]} testID="toast-layer">
           <GestureHandlerRootView pointerEvents="box-none" style={styles.stack}>
@@ -444,6 +448,11 @@ export function useToast() {
 /** Points from the bottom of the screen that the showing toast covers, with a gap; 0 with none. */
 export function useToastRoom() {
   return use(ToastRoomContext);
+}
+
+/** The showing toast's own height, with the gap above it; 0 with none. */
+export function useToastCover() {
+  return use(ToastCoverContext);
 }
 
 const styles = StyleSheet.create({

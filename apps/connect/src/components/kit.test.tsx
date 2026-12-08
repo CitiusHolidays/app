@@ -1,9 +1,12 @@
-import { motion } from '@citius/ui';
-import { fireEvent, screen } from '@testing-library/react-native';
-import { Linking, StyleSheet } from 'react-native';
+import { motion, space } from '@citius/ui';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { useRef } from 'react';
+import { AccessibilityInfo, Linking, Platform, Pressable, StyleSheet, Text } from 'react-native';
 import * as Reanimated from 'react-native-reanimated';
 
 import { renderWithTheme, withTheme } from '@/test/render';
+
+import { ToastProvider, useToast } from '@/lib/toast';
 
 import { CallButton, EveryoneSeal, Screen, ScreenList } from './kit';
 
@@ -21,6 +24,69 @@ describe('the status bar backdrop', () => {
   it('leaves stack screens to their header', async () => {
     await renderWithTheme(<Screen tabBar={false}>{null}</Screen>);
     expect(screen.queryByTestId('status-bar-backdrop', { includeHiddenElements: true })).toBeNull();
+  });
+});
+
+describe('the room below a scrolling screen', () => {
+  const room = () => StyleSheet.flatten(screen.getByTestId('bottom-room', { includeHiddenElements: true }).props.style).height;
+  const timing = jest.mocked(Reanimated.withTiming);
+
+  /** A tab screen with a button that shows a toast, and one that sends it on its way. */
+  function Deleting() {
+    const toast = useToast();
+    const leave = useRef<() => void>(() => undefined);
+    return (
+      <>
+        <Pressable onPress={() => (leave.current = toast('Expense deleted', 'removed', { action: { label: 'Undo', onPress: () => undefined } }))}>
+          <Text>Delete</Text>
+        </Pressable>
+        <Pressable onPress={() => leave.current()}>
+          <Text>Go on</Text>
+        </Pressable>
+      </>
+    );
+  }
+
+  beforeEach(() => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'], now: 0 });
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(false);
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  it('on iOS tab screens is only a gap: the system already insets the content for the tab bar and its accessory', async () => {
+    expect(Platform.OS).toBe('ios');
+    await renderWithTheme(<Screen title="Expenses">{null}</Screen>);
+    expect(room()).toBe(space.lg);
+    await renderWithTheme(<ScreenList data={[]} keyExtractor={String} renderItem={() => null} title="Trip" />);
+    expect(room()).toBe(space.lg);
+  });
+
+  it('keeps the home indicator clear on a stack screen, which the system does not inset', async () => {
+    await renderWithTheme(<Screen tabBar={false}>{null}</Screen>);
+    // The test frame's home indicator is 34 pt.
+    expect(room()).toBe(34 + space.xxl);
+  });
+
+  it('grows at once for a toast, and eases shut with its exit as it leaves, so content at the end glides back (F3)', async () => {
+    await renderWithTheme(
+      <ToastProvider>
+        <Screen title="Expenses">
+          <Deleting />
+        </Screen>
+      </ToastProvider>,
+    );
+    timing.mockClear();
+    await act(async () => fireEvent.press(screen.getByText('Delete')));
+    await act(async () => fireEvent(screen.getByTestId('toast-1'), 'layout', { nativeEvent: { layout: { height: 90 } } }));
+    // Growing is not animated: the toast's own height with the gap above it is there at once.
+    expect(timing).not.toHaveBeenCalledWith(expect.any(Number), expect.objectContaining({ duration: motion.toastOut }));
+
+    timing.mockClear();
+    await act(async () => fireEvent.press(screen.getByText('Go on')));
+    expect(timing).toHaveBeenCalledWith(space.lg, expect.objectContaining({ duration: motion.toastOut }));
   });
 });
 

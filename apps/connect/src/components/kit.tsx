@@ -1,15 +1,15 @@
-import { haptic, Icon, motion, PageTitle, RoundButton, space, Spacer, TAB_BAR_CLEARANCE, useAppTheme, usePop, useReducedMotion, useReducedTransparency } from '@citius/ui';
+import { EASE_OUT, haptic, Icon, motion, PageTitle, RoundButton, space, Spacer, TAB_BAR_CLEARANCE, useAppTheme, usePop, useReducedMotion, useReducedTransparency } from '@citius/ui';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
-import { type ComponentProps, type ComponentRef, type ReactNode, type Ref, useState } from 'react';
+import { type ComponentProps, type ComponentRef, type ReactNode, type Ref, useEffect, useState } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Linking, Platform, RefreshControl, type ScrollViewProps, StyleSheet, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
-import Animated, { LayoutAnimationConfig, type SharedValue, useAnimatedStyle } from 'react-native-reanimated';
+import Animated, { LayoutAnimationConfig, type SharedValue, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { clearOf } from '@/lib/clear';
 import { logEvent } from '@/lib/safe-log';
-import { useToastRoom } from '@/lib/toast';
+import { useToastCover, useToastRoom } from '@/lib/toast';
 
 /**
  * Connect's own pieces: the scrolling screens (keyboard-aware, with a virtualized list), the
@@ -115,6 +115,7 @@ function useScreenChrome({ header, kicker, onRefresh, refreshing, tabBar = true,
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const toastRoom = useToastRoom();
+  const toastCover = useToastCover();
   const opens = Boolean(title || header);
   // iOS tab screens let the system inset the content for the status bar ('automatic');
   // Android tab screens and header-less stack screens make room for it themselves.
@@ -141,13 +142,36 @@ function useScreenChrome({ header, kicker, onRefresh, refreshing, tabBar = true,
     ) : undefined,
     style: { backgroundColor: theme.color.ground },
   } satisfies ScrollViewProps;
+  // iOS tab screens: the system insets the content for the tab bar and its accessory ('automatic'),
+  // so below the content there is only a gap, and the toast's own height while one shows. Elsewhere
+  // the screen keeps the room itself: clear of the tab bar (or the home indicator), and while a
+  // toast shows, clear of the toast.
+  const bottom =
+    tabBar && Platform.OS === 'ios' ? space.lg + toastCover : Math.max(insets.bottom + (tabBar ? TAB_BAR_CLEARANCE : space.xxl), toastRoom);
   return {
-    // While a toast shows, the content can scroll up clear of it.
-    bottom: Math.max(insets.bottom + (tabBar ? TAB_BAR_CLEARANCE : space.xxl), toastRoom),
+    bottom,
     opening: header ?? (title ? <PageTitle kicker={kicker} title={title} /> : null),
     scroll,
     top,
   };
+}
+
+/** The bottom room closing as a toast leaves: with the toast's exit (200 ms, ease-out). */
+const ROOM_CLOSE = { duration: motion.toastOut, easing: EASE_OUT };
+
+/**
+ * The room below a screen's content. It grows at once (a toast arriving needs it straight away, and
+ * growing below the content moves nothing on screen), and shrinks with the toast's exit: scrolled
+ * to the end, the content then glides down into the room it gives back instead of jumping. It has
+ * no children, so animating its height lays out only itself.
+ */
+function BottomRoom({ height }: { height: number }) {
+  const size = useSharedValue(height);
+  useEffect(() => {
+    size.set(height < size.get() ? withTiming(height, ROOM_CLOSE) : height);
+  }, [height, size]);
+  const style = useAnimatedStyle(() => ({ height: size.get() }));
+  return <Animated.View importantForAccessibility="no-hide-descendants" pointerEvents="none" style={style} testID="bottom-room" />;
 }
 
 /** A `Screen`'s scroll view, for a screen that scrolls a block into view (`useBringIntoView`). */
@@ -185,7 +209,7 @@ export function Screen({
             {children}
           </View>
         </LayoutAnimationConfig>
-        <Spacer height={bottom} />
+        <BottomRoom height={bottom} />
       </KeyboardAwareScrollView>
     </WithBackdrop>
   );
@@ -236,7 +260,7 @@ export function ScreenList<T>({
                 <View style={{ gap: SCREEN_GAP, paddingTop: SCREEN_GAP }}>{footer}</View>
               </LayoutAnimationConfig>
             ) : null}
-            <Spacer height={bottom} />
+            <BottomRoom height={bottom} />
           </>
         }
         ListHeaderComponent={
