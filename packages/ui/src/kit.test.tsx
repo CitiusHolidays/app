@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import * as Haptics from "expo-haptics";
 import { createGestureController, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
 import type { ReactElement } from "react";
+import * as Reanimated from "react-native-reanimated";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { Chip, ChipRow, HoldButton, RoundButton, Segmented, TextField } from "./controls";
@@ -179,6 +180,25 @@ describe("HoldButton", () => {
       finger.end();
     });
     expect(onCommit).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the fill under reduced motion: it fills over the hold and drains, never jumping to full", async () => {
+    // Reanimated's default (ReduceMotion.System) ends a timing at once under reduced motion: the
+    // whole button turned the fill's colour as the finger landed. The fill is a progress bar, so
+    // it opts out (F8).
+    const reduced = jest.spyOn(Reanimated, "useReducedMotion").mockReturnValue(true);
+    const timing = jest.spyOn(Reanimated, "withTiming");
+    try {
+      await hold(jest.fn());
+      const finger = createGestureController(getByGestureTestId("save-hold"));
+      await act(async () => finger.begin());
+      expect(timing).toHaveBeenCalledWith(1, expect.objectContaining({ duration: 1500, reduceMotion: Reanimated.ReduceMotion.Never }));
+      await act(async () => finger.fail());
+      expect(timing).toHaveBeenCalledWith(0, expect.objectContaining({ duration: 200, reduceMotion: Reanimated.ReduceMotion.Never }));
+    } finally {
+      reduced.mockRestore();
+      timing.mockRestore();
+    }
   });
 
   it("does nothing when let go before the hold completes", async () => {

@@ -22,11 +22,17 @@ const SETTLE_OUT = FadeOut.duration(motion.swapOut).easing(EASE_OUT).reduceMotio
  * update is given up only when that toast goes without Undo (F7).
  */
 export function SyncLine({
+  holdRoom = false,
   ignoredNote,
   items,
   onDiscard,
   onRetry,
 }: {
+  /**
+   * Keep the pill's room while there is nothing to say yet, so the first change sent does not push
+   * what is under the line down (headcount: the list being tapped).
+   */
+  holdRoom?: boolean;
   /** Words for "the office left out N travellers", which differ between a count and a checklist. */
   ignoredNote: (count: number) => string;
   items: SyncItem[];
@@ -38,7 +44,12 @@ export function SyncLine({
   const { offer, pending } = useUndoable<string>();
   const summary = syncSummary(items);
   if (summary.kind === 'none') {
-    return null;
+    // The same pill, unseen and out of reach, so the room matches at any text size.
+    return holdRoom ? (
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={{ opacity: 0 }}>
+        <StatusPill kind="neutral" label="Waiting to sync" />
+      </View>
+    ) : null;
   }
   if (summary.kind === 'problem') {
     const key = summary.keys.join('|');

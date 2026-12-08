@@ -19,6 +19,9 @@ const tmAccess = (staffId: string, roles = ['Tour Manager']) => ({
 
 const mockAuth = { access: undefined as unknown, isAuthenticated: true, isLoading: false };
 const mockSession = { data: { session: { id: 's' } } as unknown, error: null as unknown, isPending: false };
+const SAVED_COOKIE = 'better-auth.session_token=synthetic';
+/** Better Auth's saved-cookie read (SecureStore on a phone). */
+const mockGetCookie = jest.fn(async (): Promise<string> => SAVED_COOKIE);
 const mockSignOut = jest.fn(async () => undefined);
 const mockClearLocalAuthSession = jest.fn(async () => undefined);
 const mockDeleteAllReceipts = jest.fn();
@@ -34,7 +37,7 @@ jest.mock('@/lib/clients', () => ({
   clients: {
     auth: {
       $store: { notify: () => undefined },
-      getCookie: async () => 'better-auth.session_token=synthetic',
+      getCookie: () => mockGetCookie(),
       signOut: () => mockSignOut(),
       useSession: () => mockSession,
     },
@@ -55,6 +58,45 @@ function Probe() {
   return <Text>{`gate:${session.gate.kind}`}</Text>;
 }
 
+/** Every gate a screen was shown, in order (a re-render with the same kind is not a new entry). */
+function trackGates() {
+  const seen: string[] = [];
+  function History() {
+    const { gate } = useStaffSession('gate');
+    useEffect(() => {
+      seen.push(gate.kind);
+    }, [gate.kind]);
+    return null;
+  }
+  const tree = () => (
+    <AppStoreProvider fallback={null}>
+      <StaffSessionProvider>
+        <Probe />
+        <History />
+      </StaffSessionProvider>
+    </AppStoreProvider>
+  );
+  return { seen, tree };
+}
+
+/** Lets pending store reads, writes and the effects they trigger finish. */
+async function settle() {
+  await act(async () => {
+    for (let round = 0; round < 10; round += 1) await new Promise<void>((resolve) => setImmediate(() => resolve()));
+  });
+}
+
+/** A tour manager verified on this phone and signed in to the server, with the trip open. */
+async function openSignedIn() {
+  await mockStore.setJSON('session:verifiedStaff', { name: 'A', roles: ['Tour Manager'], staffId: 'staff_a', verifiedAt: Date.now() });
+  mockAuth.access = tmAccess('staff_a');
+  const gates = trackGates();
+  const view = await render(gates.tree());
+  expect(await screen.findByText('gate:staff')).toBeOnTheScreen();
+  await settle();
+  return { ...gates, view };
+}
+
 async function renderSession() {
   return render(
     <AppStoreProvider fallback={null}>
@@ -69,8 +111,10 @@ beforeEach(async () => {
   mockStore = jest.requireActual('@citius/data').createMemoryStore();
   mockAuth.access = undefined;
   mockAuth.isAuthenticated = true;
+  mockAuth.isLoading = false;
   mockSession.data = { session: { id: 's' } };
   mockSession.error = null;
+  mockGetCookie.mockReset().mockResolvedValue(SAVED_COOKIE);
   mockSignOut.mockReset().mockResolvedValue(undefined);
   mockClearLocalAuthSession.mockClear();
   mockDeleteAllReceipts.mockClear();
@@ -253,6 +297,86 @@ describe('staff session', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  it('keeps the saved trip open, never back to loading, while a cold start signs in to the server', async () => {
+    // A cold start with a recent verification: the saved trip opens at once, before Convex has its
+    // token (the splash must not wait on a slow link).
+    await mockStore.setJSON('session:verifiedStaff', { name: 'A', roles: ['Tour Manager'], staffId: 'staff_a', verifiedAt: Date.now() });
+    mockAuth.isAuthenticated = false;
+    mockAuth.isLoading = true;
+    const { seen, tree } = trackGates();
+    const view = await render(tree());
+    expect(await screen.findByText('gate:staff')).toBeOnTheScreen();
+
+    // Convex signs in; the access query has not answered yet.
+    mockAuth.isLoading = false;
+    mockAuth.isAuthenticated = true;
+    await view.rerender(tree());
+    // Then it answers.
+    mockAuth.access = tmAccess('staff_a');
+    await view.rerender(tree());
+    await waitFor(async () => expect(await mockStore.getJSON<{ verifiedAt: number }>('session:verifiedStaff')).toMatchObject({ staffId: 'staff_a' }));
+    await settle();
+
+    expect(screen.getByText('gate:staff')).toBeOnTheScreen();
+    // Once open, the signed-in app stays mounted: a 'loading' here unmounts every screen (the blank
+    // frame and replayed entrances on a cold start).
+    expect(seen.slice(seen.indexOf('staff'))).toEqual(['staff']);
+  });
+
+  it.each([
+    ['finds no saved session', () => mockGetCookie.mockResolvedValue('')],
+    ['cannot read the saved session', () => mockGetCookie.mockRejectedValue(new Error('Keychain locked'))],
+  ])('closes the trip when the server sign-in ends and the cookie read %s', async (_case, cookieRead) => {
+    const { seen, tree, view } = await openSignedIn();
+    expect(mockGetCookie).toHaveBeenCalledTimes(1);
+
+    // Convex loses the session. Better Auth has not said the server rejected it, so only the saved
+    // cookie decides whether the trip may stay open offline.
+    cookieRead();
+    mockAuth.isAuthenticated = false;
+    mockAuth.access = undefined;
+    await view.rerender(tree());
+
+    expect(await screen.findByText('gate:signedOut')).toBeOnTheScreen();
+    expect(mockGetCookie).toHaveBeenCalledTimes(2);
+    expect(seen.slice(seen.indexOf('staff'))).toEqual(['staff', 'signedOut']);
+  });
+
+  it('stays loading after a sign-out until the cookie read finds the session gone, never reopening the trip', async () => {
+    const { seen } = await openSignedIn();
+    let finishRead: (cookie: string) => void = () => undefined;
+    mockGetCookie.mockImplementation(
+      () =>
+        new Promise<string>((resolve) => {
+          const earlier = finishRead;
+          finishRead = (cookie) => {
+            earlier(cookie);
+            resolve(cookie);
+          };
+        })
+    );
+    // The server revokes the session, so Convex is signed out from here on.
+    mockSignOut.mockImplementation(async () => {
+      mockAuth.isAuthenticated = false;
+      mockAuth.access = undefined;
+    });
+    seen.length = 0;
+
+    await act(async () => {
+      await handles.session?.signOut();
+    });
+    await settle();
+    // The reads that follow the sign-out have not answered: nothing is known about the cookie yet.
+    expect(mockGetCookie.mock.calls.length).toBeGreaterThan(1);
+    expect(screen.getByText('gate:loading')).toBeOnTheScreen();
+
+    await act(async () => {
+      finishRead('');
+    });
+    expect(await screen.findByText('gate:signedOut')).toBeOnTheScreen();
+    expect(seen).toEqual(['loading', 'signedOut']);
   });
 
   it("requires the server to confirm whoever signs in next once the sign-in screen shows", async () => {

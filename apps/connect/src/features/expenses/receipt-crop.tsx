@@ -18,6 +18,8 @@ const OUTSIDE = 'rgba(0, 0, 0, 0.6)';
 const OUTSIDE_SPREAD = 2000;
 const HANDLE = 26;
 const HANDLE_LINE = 3;
+/** The dark rim round each handle, so a white corner still shows on a white receipt. */
+const HANDLE_RIM = 1.5;
 
 /**
  * The receipt photo, between the camera (or library) and the form: a frame over the photo to cut
@@ -26,10 +28,13 @@ const HANDLE_LINE = 3;
  * It opens as a native full-screen modal, so the platform's own transition opens it (F15; a fade
  * under reduced motion). Inside, the frame is the finger (G8):
  * - a corner follows the finger 1:1, the opposite corner stays put; a touch inside the frame drags
- *   it whole; two fingers pinch it around the point between them;
+ *   it whole, or takes the nearest corner while the frame still covers the whole photo (it has
+ *   nowhere to move); two fingers pinch it around the point between them;
  * - past the photo's edge it rubber-bands (0.55), and let go, it settles back inside with
  *   `spring.settle`; a touch catches it mid-settle;
- * - a `selection` haptic marks the moment an edge meets the photo's edge.
+ * - a `selection` haptic marks taking a corner, and the moment an edge meets the photo's edge.
+ *
+ * The corners are white Ls on a dark rim, so they show on a white receipt too.
  *
  * Distances are measured from where the finger came down (`absoluteX - start`), not from the
  * gesture's translation, so the corner stays under the finger from the first frame. Nothing here
@@ -143,7 +148,10 @@ function CropCanvas({ image, onCancel, onDone }: { image: PickedImage; onCancel:
       'worklet';
       hold();
       const frame = frameNow();
-      grab.set(grabAt(event.x, event.y, frame));
+      const taken = grabAt(event.x, event.y, frame, area.get());
+      grab.set(taken);
+      // A corner taken: a tick as the finger lands, in the same frame (G8).
+      if (taken !== 'frame' && taken !== 'none') scheduleOnRN(haptic, 'selection');
       down.set({ x: event.absoluteX, y: event.absoluteY });
       start.set(frame);
       atEdge.set(touchesEdge(frame, area.get()));
@@ -253,10 +261,9 @@ function CropCanvas({ image, onCancel, onDone }: { image: PickedImage; onCancel:
           />
           {ready ? (
             <Animated.View pointerEvents="none" style={[styles.frame, { borderColor: theme.color.onDark }, frameStyle]}>
-              <View style={[styles.handle, styles.topLeft, { borderColor: theme.color.onDark }]} />
-              <View style={[styles.handle, styles.topRight, { borderColor: theme.color.onDark }]} />
-              <View style={[styles.handle, styles.bottomLeft, { borderColor: theme.color.onDark }]} />
-              <View style={[styles.handle, styles.bottomRight, { borderColor: theme.color.onDark }]} />
+              {CORNERS.map((corner) => (
+                <Handle color={theme.color.onDark} corner={corner} key={corner} />
+              ))}
             </Animated.View>
           ) : null}
         </View>
@@ -271,11 +278,32 @@ function CropCanvas({ image, onCancel, onDone }: { image: PickedImage; onCancel:
   );
 }
 
+const CORNERS = ['topLeft', 'topRight', 'bottomLeft', 'bottomRight'] as const;
+
+/** One corner's L, white on a dark rim (OUTSIDE) so it reads on a white receipt as well as a dark table. */
+function Handle({ color, corner }: { color: string; corner: (typeof CORNERS)[number] }) {
+  const top = corner === 'topLeft' || corner === 'topRight';
+  const left = corner === 'topLeft' || corner === 'bottomLeft';
+  // The L sits just outside the frame's corner; its rim is the same L grown by HANDLE_RIM all round.
+  const place = (grow: number) => ({
+    [top ? 'borderTopWidth' : 'borderBottomWidth']: HANDLE_LINE + grow * 2,
+    [left ? 'borderLeftWidth' : 'borderRightWidth']: HANDLE_LINE + grow * 2,
+    [top ? 'top' : 'bottom']: -(HANDLE_LINE + grow),
+    [left ? 'left' : 'right']: -(HANDLE_LINE + grow),
+    height: HANDLE + grow * 2,
+    width: HANDLE + grow * 2,
+  });
+  return (
+    <>
+      <View style={[styles.handle, { borderColor: OUTSIDE }, place(HANDLE_RIM)]} />
+      <View style={[styles.handle, { borderColor: color }, place(0)]} />
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
   bar: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', minHeight: 52 },
   barButton: { justifyContent: 'center', minHeight: 44, minWidth: 64 },
-  bottomLeft: { borderBottomWidth: HANDLE_LINE, borderLeftWidth: HANDLE_LINE, bottom: -HANDLE_LINE, left: -HANDLE_LINE },
-  bottomRight: { borderBottomWidth: HANDLE_LINE, borderRightWidth: HANDLE_LINE, bottom: -HANDLE_LINE, right: -HANDLE_LINE },
   canvas: { flex: 1 },
   centred: { textAlign: 'center' },
   foot: { gap: space.md, paddingTop: space.lg },
@@ -286,8 +314,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 0,
   },
-  handle: { height: HANDLE, position: 'absolute', width: HANDLE },
+  handle: { position: 'absolute' },
   stage: { flex: 1, marginTop: space.sm, overflow: 'hidden' },
-  topLeft: { borderLeftWidth: HANDLE_LINE, borderTopWidth: HANDLE_LINE, left: -HANDLE_LINE, top: -HANDLE_LINE },
-  topRight: { borderRightWidth: HANDLE_LINE, borderTopWidth: HANDLE_LINE, right: -HANDLE_LINE, top: -HANDLE_LINE },
 });

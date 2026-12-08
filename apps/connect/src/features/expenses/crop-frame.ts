@@ -52,8 +52,20 @@ export function fitRect(width: number, height: number, stageWidth: number, stage
   return { height: drawnHeight, width: drawnWidth, x: (stageWidth - drawnWidth) / 2, y: (stageHeight - drawnHeight) / 2 };
 }
 
-/** What a touch at (`x`, `y`) takes hold of: the nearest corner within reach, else the frame if inside it. */
-export function grabAt(x: number, y: number, frame: Rect, reach?: number): Grab {
+/** Whether `frame` covers all of the photo drawn at `bounds` (to half a point). */
+function coversPhoto(frame: Rect, bounds: Rect): boolean {
+  'worklet';
+  const EPSILON = 0.5;
+  return frame.width >= bounds.width - EPSILON && frame.height >= bounds.height - EPSILON;
+}
+
+/**
+ * What a touch at (`x`, `y`) takes hold of: the nearest corner within reach, else the frame if
+ * inside it. While the frame still covers the whole photo (`bounds`) it has nowhere to move, so a
+ * touch inside it takes the nearest corner instead: dragged whole it could only rubber-band,
+ * trailing the finger.
+ */
+export function grabAt(x: number, y: number, frame: Rect, bounds: Rect, reach?: number): Grab {
   'worklet';
   const within = reach ?? CORNER_REACH;
   const right = frame.x + frame.width;
@@ -74,7 +86,13 @@ export function grabAt(x: number, y: number, frame: Rect, reach?: number): Grab 
     }
   }
   if (best !== 'none') return best;
-  return x >= frame.x && x <= right && y >= frame.y && y <= bottom ? 'frame' : 'none';
+  const inside = x >= frame.x && x <= right && y >= frame.y && y <= bottom;
+  if (!inside) return 'none';
+  if (!coversPhoto(frame, bounds)) return 'frame';
+  const nearLeft = x - frame.x <= right - x;
+  const nearTop = y - frame.y <= bottom - y;
+  if (nearTop) return nearLeft ? 'topLeft' : 'topRight';
+  return nearLeft ? 'bottomLeft' : 'bottomRight';
 }
 
 /** `value` held to [`low`, `high`], rubber-banded past either end over `dimension`. */

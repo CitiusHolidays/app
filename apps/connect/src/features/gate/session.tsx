@@ -154,13 +154,14 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
     refetchSession();
   };
 
-  // The saved session cookie is read again after every sign-in change and every sign-out.
+  // The saved session cookie is read again after every sign-in change and every sign-out. While a
+  // read is under way its last answer stands (null before the first and after a sign-out).
   useEffect(() => {
     dispatch({ isAuthenticated, type: 'authChanged' });
   }, [isAuthenticated]);
-  const { read: cookieRead, status: cookieStatus } = machine.cookie;
+  const { checking: cookieChecking, known: cookie, read: cookieRead } = machine.cookie;
   useEffect(() => {
-    if (cookieStatus !== 'checking') return;
+    if (!cookieChecking) return;
     let active = true;
     void holdsSavedSession().then((held) => {
       if (active) dispatch({ held, read: cookieRead, type: 'cookieRead' });
@@ -168,9 +169,7 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [cookieRead, cookieStatus]);
-  // Until the effect above has run, a read for the previous sign-in state counts as unread.
-  const cookie = machine.cookie.forAuth === isAuthenticated ? cookieStatus : 'checking';
+  }, [cookieChecking, cookieRead]);
 
   // The stored server-check flag is read once; after that the machine owns it and the store mirrors it.
   useEffect(() => {
@@ -205,7 +204,7 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
       ? { kind: 'loading' }
       : resolveGate({
           access: access ?? undefined,
-          authLoading: isLoading || !verifiedLoaded || serverCheck === 'unread' || cookie === 'checking',
+          authLoading: isLoading || !verifiedLoaded || serverCheck === 'unread' || cookie === null,
           hasCachedSession: cookie === 'held',
           isAuthenticated,
           lastVerified: storedVerified,

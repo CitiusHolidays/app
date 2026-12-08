@@ -141,7 +141,9 @@ function Count({
   const sync = useFieldSync();
   const toast = useToast();
   const insets = useSafeAreaInsets();
-  const islandRoom = useIslandRoom();
+  // The island's room stays open while the screen is: the list never moves under a finger marking
+  // travellers as their marks sync and the island comes and goes.
+  const islandRoom = useIslandRoom({ kept: true });
   // The screen's own area and the count at its top: the last tap toasts only when the count, with
   // its seal, is out of sight.
   const viewportRef = useRef<ViewHandle>(null);
@@ -260,6 +262,7 @@ function Count({
         </View>
         {loaded ? (
           <SyncLine
+            holdRoom
             ignoredNote={ignoredNote}
             items={[...sync.items.filter((item) => todaysKeys.has(item.key)), ...fakeRefused]}
             onDiscard={sync.discard}

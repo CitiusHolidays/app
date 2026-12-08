@@ -16,10 +16,23 @@ describe('the crop frame', () => {
   });
 
   it('takes the nearest corner within reach, else the frame when the touch is inside it', () => {
-    expect(grabAt(82, 118, frame)).toBe('topLeft');
-    expect(grabAt(228, 318, frame)).toBe('bottomRight');
-    expect(grabAt(150, 220, frame)).toBe('frame');
-    expect(grabAt(5, 5, frame)).toBe('none');
+    expect(grabAt(82, 118, frame, bounds)).toBe('topLeft');
+    expect(grabAt(228, 318, frame, bounds)).toBe('bottomRight');
+    expect(grabAt(150, 220, frame, bounds)).toBe('frame');
+    expect(grabAt(5, 5, frame, bounds)).toBe('none');
+  });
+
+  it('takes the nearest corner, not the frame, while the frame still covers the whole photo', () => {
+    // The untouched frame has nowhere to move: dragged whole, it only rubber-bands, trailing the
+    // finger at about half its speed. A touch inside it takes the nearest corner, which follows
+    // the finger 1:1 (the exit check's "corner lands away from the finger").
+    const whole = { ...bounds };
+    const touch = { x: bounds.x + 40, y: bounds.y + 110 };
+    const taken = grabAt(touch.x, touch.y, whole, bounds);
+    expect(taken).toBe('topLeft');
+    const dragged = dragCorner(whole, 'topLeft', 65, 67, bounds);
+    expect({ x: dragged.x, y: dragged.y }).toEqual({ x: bounds.x + 65, y: bounds.y + 67 });
+    expect(grabAt(bounds.x + bounds.width - 50, bounds.y + bounds.height - 90, whole, bounds)).toBe('bottomRight');
   });
 
   it('moves a corner with the finger 1:1 inside the photo, the opposite corner staying put', () => {

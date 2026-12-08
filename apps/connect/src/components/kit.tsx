@@ -99,7 +99,7 @@ interface ScreenChrome {
   kicker?: string;
   onRefresh?: () => void;
   refreshing?: boolean;
-  /** The content's slide as the island's room changes (`useIslandRoom().shift`); Android only. */
+  /** The content's slide as the island's room changes (`useIslandRoom().shift`). */
   shift?: SharedValue<number>;
   /** False for stack screens without the tab bar underneath. */
   tabBar?: boolean;
