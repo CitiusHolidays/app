@@ -72,29 +72,41 @@ export const BusCaption = memo(function BusCaption({
   );
 });
 
-interface RowProps {
-  entry: RosterEntry;
+/**
+ * A row to mark (the headcount's, and an announcement's "who has seen it"): the name with its
+ * state in words under it, and the state as a shape at the thumb's edge. A checkbox to screen
+ * readers. `animate` cross-fades the shape, for a list marked now and then (R8, F13).
+ */
+export function MarkRow({
+  animate = false,
+  here,
+  last,
+  name,
+  onPress,
+  status,
+}: {
+  animate?: boolean;
   here: boolean;
   last: boolean;
+  name: string;
   onPress: () => void;
-}
-
-function GroupedRow({ entry, here, last, onPress }: RowProps) {
+  /** The state in words ("Here · Adult", "Not yet"), in success when `here`. */
+  status: string;
+}) {
   const theme = useAppTheme();
-  const meta = metaOf(entry);
   return (
-    <PressableScale accessibilityLabel={entry.name} accessibilityRole="checkbox" accessibilityState={{ checked: here }} onPress={onPress}>
-      <View style={[styles.row, { borderBottomColor: theme.color.rule, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, minHeight: 64 }]}>
-        <Avatar name={entry.name} />
+    <PressableScale accessibilityLabel={name} accessibilityRole="checkbox" accessibilityState={{ checked: here }} onPress={onPress}>
+      <View style={[styles.row, { borderBottomColor: theme.color.rule, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth }]}>
+        <Avatar name={name} />
         <View style={styles.text}>
           <Text numberOfLines={2} variant="rowTitle">
-            {entry.name}
+            {name}
           </Text>
           <Text numberOfLines={1} tone={here ? 'success' : 'muted'} variant="secondary">
-            {[here ? 'Here' : 'Not marked', meta].filter(Boolean).join(META_SEPARATOR)}
+            {status}
           </Text>
         </View>
-        <MarkShape here={here} size={30} />
+        <MarkShape animate={animate} here={here} size={30} />
       </View>
     </PressableScale>
   );
@@ -119,7 +131,13 @@ export const TravellerCell = memo(function TravellerCell({
 }) {
   return (
     <ListCardCell first={first} last={last}>
-      <GroupedRow entry={entry} here={here} last={last} onPress={() => onToggle(entry)} />
+      <MarkRow
+        here={here}
+        last={last}
+        name={entry.name}
+        onPress={() => onToggle(entry)}
+        status={[here ? 'Here' : 'Not marked', metaOf(entry)].filter(Boolean).join(META_SEPARATOR)}
+      />
     </ListCardCell>
   );
 });
@@ -129,7 +147,7 @@ const styles = StyleSheet.create({
   captionFirst: { gap: 2, paddingBottom: space.sm, paddingHorizontal: space.xs },
   captionTop: { alignItems: 'center', flexDirection: 'row', gap: space.md, justifyContent: 'space-between' },
   captionCount: { alignItems: 'center', flexDirection: 'row', gap: space.sm },
-  row: { alignItems: 'center', flexDirection: 'row', gap: space.md, paddingVertical: space.md },
+  row: { alignItems: 'center', flexDirection: 'row', gap: space.md, minHeight: 64, paddingVertical: space.md },
   shrink: { flexShrink: 1 },
   text: { flex: 1, gap: 2 },
 });

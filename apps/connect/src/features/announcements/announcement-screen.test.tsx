@@ -1,6 +1,7 @@
 import type { AppTheme } from '@citius/ui';
 import type { KeyValueStore } from '@citius/data';
 import { fireEvent, screen } from '@testing-library/react-native';
+import * as Haptics from 'expo-haptics';
 import { Share } from 'react-native';
 
 import AnnouncementDetail from '@/app/announcement/[id]';
@@ -102,6 +103,42 @@ describe('announcement detail', () => {
     await renderDetail();
     expect(await screen.findByLabelText('No travellers in this audience, so there is nobody to tick.')).toBeOnTheScreen();
     expect(screen.queryByText(/Tick each traveller/)).not.toBeOnTheScreen();
+  });
+
+  it('shows the message as a sent bubble, with its sender and when it went out (pick 28)', async () => {
+    await renderDetail();
+    expect(await screen.findByLabelText(/^Bus at 8:15\. From Test Tour Manager · \d{1,2} \w{3}, \d{2}:\d{2}$/)).toBeOnTheScreen();
+    expect(screen.getByText('Test Tour Manager')).toBeOnTheScreen();
+  });
+
+  it('counts on the tick bar, one tick a recipient, with the headcount buzzes and a success on the last', async () => {
+    const both = { ...announcement, recipientIds: ['t_1', 't_2'] };
+    await mockStore.setJSON(announcementsKey(mockPack.jobCardId), [both]);
+    await renderDetail();
+    const selection = jest.mocked(Haptics.selectionAsync);
+    const notification = jest.mocked(Haptics.notificationAsync);
+    selection.mockClear();
+    notification.mockClear();
+    // The answer, and the tick bar inside it.
+    const said = (count: number) => screen.getAllByLabelText(`${count} of 2 have seen it`);
+    expect(await screen.findAllByLabelText('0 of 2 have seen it')).toHaveLength(2);
+
+    const [first, second] = screen.getAllByRole('checkbox');
+    if (!first || !second) throw new Error('no rows');
+    await fireEvent.press(first);
+    expect(said(1)).toHaveLength(2);
+    expect(selection).toHaveBeenCalledTimes(1);
+    expect(notification).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('everyone-seal', { includeHiddenElements: true })).toBeNull();
+
+    await fireEvent.press(second);
+    expect(said(2)).toHaveLength(2);
+    expect(selection).toHaveBeenCalledTimes(1);
+    expect(notification).toHaveBeenCalledTimes(1);
+    expect(notification).toHaveBeenCalledWith(Haptics.NotificationFeedbackType.Success);
+    expect(screen.getByTestId('everyone-seal', { includeHiddenElements: true })).toBeOnTheScreen();
+    expect(screen.getAllByRole('checkbox', { checked: true })).toHaveLength(2);
+    expect(screen.getAllByText('Seen')).toHaveLength(2);
   });
 
   it('draws from the dark tokens alone in the dark', async () => {
