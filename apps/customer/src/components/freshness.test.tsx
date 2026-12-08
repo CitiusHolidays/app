@@ -1,6 +1,6 @@
 import { NOTICE_IN, NOTICE_OUT, TEXT_SWAP_IN, TEXT_SWAP_OUT } from '@citius/ui';
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
 
 import { renderWithTheme, themed } from '@/test/render';
 
@@ -168,5 +168,36 @@ describe('freshness line under reduced motion', () => {
     // The notice presets are opacity only and set ReduceMotion.Never, so they play under reduced motion.
     expect(line.props.entering).toBe(NOTICE_IN);
     expect(line.props.exiting).toBe(NOTICE_OUT);
+  });
+
+  describe('when Reduce Motion is changed with the app open', () => {
+    /** The phone reporting the setting while the app runs, as React Native delivers it. */
+    async function phoneSets(reduced: boolean) {
+      const listeners = jest.mocked(AccessibilityInfo.addEventListener).mock.calls.filter(([event]) => event === 'reduceMotionChanged');
+      expect(listeners.length).toBeGreaterThan(0);
+      await act(async () => {
+        for (const [, listener] of listeners) (listener as (on: boolean) => void)(reduced);
+      });
+    }
+    const config = jest.requireMock<{ ReducedMotionConfig: jest.Mock }>('react-native-reanimated').ReducedMotionConfig;
+    const told = () => (config.mock.calls.at(-1)?.[0] as { mode: string } | undefined)?.mode;
+    afterEach(() => phoneSets(false));
+
+    it('swaps to the fade at once, agreeing with the room and the rest of the app, and back again', async () => {
+      config.mockClear();
+      await renderWithTheme(<Freshness offline savedAt={null} />);
+      const line = () => holding(screen.getByText(/offline/), 'exiting');
+      expect(line().props.exiting).toBe(TEXT_SWAP_OUT);
+
+      // Turned on: the line leaves with the 150 ms fade the room holds for, not a skipped rise
+      // that would leave an empty beat, and Reanimated's own system setting is told the same.
+      await phoneSets(true);
+      expect(line().props.entering).toBe(NOTICE_IN);
+      expect(line().props.exiting).toBe(NOTICE_OUT);
+      expect(told()).toBe('always');
+
+      await phoneSets(false);
+      expect(line().props.exiting).toBe(TEXT_SWAP_OUT);
+    });
   });
 });

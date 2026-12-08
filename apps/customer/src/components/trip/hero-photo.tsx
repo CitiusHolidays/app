@@ -1,8 +1,8 @@
-import { EASE_OUT } from '@citius/ui';
+import { EASE_OUT, useReducedMotion } from '@citius/ui';
 import type { DestinationPhoto } from '@citius/backend/customer';
 import { useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
-import Animated, { type SharedValue, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { type SharedValue, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { DestinationCover } from '@/components/destination-cover';
 import { flightMotion } from '@/components/journeys/flight';

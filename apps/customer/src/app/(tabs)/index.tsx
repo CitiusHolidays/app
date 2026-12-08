@@ -1,12 +1,12 @@
 import type { TripSummary } from '@citius/backend/customer';
 import { usePerfMark } from '@citius/core/perf';
 import { useToday } from '@citius/core/clock';
-import { Icon, motion, space, staggerDelay, Surface, Text, useAppTheme, useHeldEntrance } from '@citius/ui';
+import { Icon, motion, space, staggerDelay, Surface, Text, useAppTheme, useHeldEntrance, useReducedMotion } from '@citius/ui';
 import { ObserveInteractiveMarker } from 'expo-observe';
 import { router } from 'expo-router';
 import { useEffect, useMemo } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { useReducedMotion } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 
 import { COVER_GAP, JourneysCover } from '@/components/journeys/cover';
 import { FirstViewportProvider, useFirstViewport } from '@/components/journeys/first-viewport';

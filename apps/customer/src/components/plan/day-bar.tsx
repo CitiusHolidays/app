@@ -1,5 +1,5 @@
 import type { ScheduleStep } from '@citius/core/src/schedule';
-import { EASE_OUT, motion, PressableScale, space, Text, TEXT_SWAP_IN, useAppTheme } from '@citius/ui';
+import { EASE_OUT, motion, PressableScale, space, Text, TEXT_SWAP_IN, useAppTheme, useReducedMotion } from '@citius/ui';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
@@ -10,7 +10,6 @@ import Animated, {
   ReduceMotion,
   type SharedValue,
   useAnimatedStyle,
-  useReducedMotion,
 } from 'react-native-reanimated';
 
 import { VEIL_FADE } from '@/components/status-veil';

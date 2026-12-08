@@ -1,9 +1,8 @@
 import { perfMark } from '@citius/core/perf';
-import { customerThemes, DelayedSpinner, face, stackMotion, useAppTheme, useSchemeTheme } from '@citius/ui';
+import { customerThemes, DelayedSpinner, face, stackMotion, useAppTheme, useReducedMotion, useSchemeTheme } from '@citius/ui';
 import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
 
 import { grownTripOptions } from '@/components/journeys/grown-trip';
 import { signInOptions } from '@/components/sign-in-options';

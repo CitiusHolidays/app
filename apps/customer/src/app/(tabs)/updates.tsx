@@ -1,10 +1,10 @@
 import type { TripSummary } from '@citius/backend/customer';
 import { useToday } from '@citius/core/clock';
-import { ARRIVE, PageTitle, SectionTitle, SkeletonReveal, space, TAB_BAR_CLEARANCE, Text, useAppTheme, useSkeletonSeen } from '@citius/ui';
+import { ARRIVE, PageTitle, SectionTitle, SkeletonReveal, space, TAB_BAR_CLEARANCE, Text, useAppTheme, useReducedMotion, useSkeletonSeen } from '@citius/ui';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { type FlatList, Platform, RefreshControl, View } from 'react-native';
-import Animated, { useAnimatedReaction, useReducedMotion } from 'react-native-reanimated';
+import Animated, { useAnimatedReaction } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 

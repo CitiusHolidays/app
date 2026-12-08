@@ -1,8 +1,8 @@
 import { useNow } from '@citius/core/clock';
 import { SERVER_STALL_MS } from '@citius/data';
-import { Icon, NOTICE_IN, NOTICE_OUT, NoticeRoom, space, Text, TEXT_SWAP_IN, TEXT_SWAP_OUT, useAppTheme, useShowAfter } from '@citius/ui';
+import { Icon, NOTICE_IN, NOTICE_OUT, NoticeRoom, space, Text, TEXT_SWAP_IN, TEXT_SWAP_OUT, useAppTheme, useReducedMotion, useShowAfter } from '@citius/ui';
 import { useState } from 'react';
-import Animated, { LayoutAnimationConfig, useReducedMotion } from 'react-native-reanimated';
+import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { useI18n } from '@/i18n/i18n';
 
