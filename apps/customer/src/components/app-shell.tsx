@@ -1,8 +1,9 @@
 import { perfMark } from '@citius/core/perf';
-import { customerThemes, DelayedSpinner, face, useAppTheme, useSchemeTheme } from '@citius/ui';
+import { customerThemes, DelayedSpinner, face, stackMotion, useAppTheme, useSchemeTheme } from '@citius/ui';
 import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { grownTripOptions } from '@/components/journeys/grown-trip';
 import { useLaunchDone } from '@/components/launch-curtain';
@@ -10,8 +11,6 @@ import { shellView } from '@/features/session/gate';
 import { useCustomerSession } from '@/features/session/session';
 import { useI18n } from '@/i18n/i18n';
 import { SPECIMEN } from '@/lib/specimen';
-
-const GROWN_TRIP = grownTripOptions(Platform.OS);
 
 /** Also the store's fallback, above the theme provider, so it reads the theme pair itself. */
 export function Waiting() {
@@ -32,6 +31,8 @@ export function AppShell() {
   const { t } = useI18n();
   const theme = useAppTheme();
   const launchDone = useLaunchDone();
+  // Under reduced motion every push and pop cross-fades, the trip's included (see `grownTripOptions`).
+  const reduced = useReducedMotion();
   const [shownBefore, setShownBefore] = useState(false);
   // Remembered from the last render (React's "previous value" pattern), not from an effect.
   if (!shownBefore && gate.kind !== 'loading') setShownBefore(true);
@@ -57,6 +58,7 @@ export function AppShell() {
         // Dark icons on the cream ground, light ones in dark mode. Every screen states its style:
         // one left unset falls back to whatever the last screen used (or light on Android).
         statusBarStyle: theme.scheme === 'dark' ? 'light' : 'dark',
+        ...stackMotion(reduced),
       }}
     >
       {/* Open whether signed in or not: email links and invite links land here. */}
@@ -69,7 +71,7 @@ export function AppShell() {
         {/* The trip screen sets its own status bar: light over the photo, the scheme's on the sheet.
             Journeys flies the card's photo up to the hero and the trip comes up over it as it lands,
             transparent and with its own drag-back in place of the edge swipe (see `grownTripOptions`). */}
-        <Stack.Screen name="trip/[id]/index" options={GROWN_TRIP} />
+        <Stack.Screen name="trip/[id]/index" options={grownTripOptions(Platform.OS, reduced)} />
         <Stack.Screen name="trip/[id]/plan" options={{ title: t('trip.plan') }} />
         <Stack.Screen name="trip/[id]/updates" options={{ title: t('trip.updates') }} />
         {/* A short interruption (paste a link): the platform's own sheet on iOS, with its grabber and

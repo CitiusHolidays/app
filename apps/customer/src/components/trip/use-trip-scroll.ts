@@ -52,9 +52,14 @@ export function useFlyHomeOnClose(hero: number, scrollY: SharedValue<number>, tr
   });
   const onClose = closeEventFor(Platform.OS);
   useEffect(() => {
-    if (onClose === 'unmount') return () => flyHome();
-    return navigation.addListener('transitionStart', (event) => {
-      if (event.data.closing) flyHome();
-    });
+    const onTransitionStart = (event: { data: { closing: boolean } }) => {
+      if (onClose === 'transitionStart' && event.data.closing) flyHome();
+    };
+    navigation.addListener('transitionStart', onTransitionStart);
+    return () => navigation.removeListener('transitionStart', onTransitionStart);
   }, [navigation, onClose]);
+  useEffect(() => {
+    if (onClose !== 'unmount') return;
+    return () => flyHome();
+  }, [onClose]);
 }
