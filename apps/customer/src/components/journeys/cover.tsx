@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DestinationCover } from '@/components/destination-cover';
 import { GlassChip, RoundChevron, TimingPill, TripProgress } from '@/components/photo-chrome';
 import { useRefreshColours } from '@/components/refresh-colours';
+import { photoBand, statusVeilRange, veilIn } from '@/components/status-veil';
 import { partyChips, tripTimingText } from '@/features/trips/card-text';
 import { datesAndNights } from '@/features/trips/labels';
 import type { JourneyRow } from '@/features/trips/model';
@@ -177,7 +178,11 @@ export function JourneysCover({ footer, kicker, loading, onOpen, onPressIn, refr
         scrollEventThrottle={16}
         style={{ backgroundColor: theme.color.ground }}
       />
-      <StatusBarBackdrop from={coverTop ? edge - space.md : 0} scrollY={scrollY} to={coverTop ? edge : space.md} />
+      {/* Over the cover, the photo's own night under the clock from the moment the date above the
+          title (space.md below the bar) would reach it; the ground's veil takes over as the paper
+          lip reaches the bar, and the photo band goes. */}
+      {lead ? <StatusBarBackdrop colour={theme.color.photoBase} scrollY={scrollY} stops={photoBand(space.md, edge)} /> : null}
+      <StatusBarBackdrop scrollY={scrollY} stops={veilIn(coverTop ? [edge - space.md, edge] : statusVeilRange(space.md))} />
     </View>
   );
 }

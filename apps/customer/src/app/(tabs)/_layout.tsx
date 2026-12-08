@@ -5,7 +5,8 @@ import { NativeTabs } from 'expo-router/native-tabs';
 import { useCallback, useMemo, useRef } from 'react';
 import { Platform } from 'react-native';
 
-import { usePhotoUnderStatusBar } from '@/components/journeys/status-bar';
+import { useHeldWhileCovered, usePhotoUnderStatusBar } from '@/components/journeys/status-bar';
+import { statusBarStyleOver } from '@/components/status-veil';
 import { type AccessoryTrip, TodayAccessory } from '@/components/today-accessory';
 import { inviteToResume } from '@/features/session/after-sign-in';
 import { PENDING_INVITE_KEY, useCustomerSession } from '@/features/session/session';
@@ -54,8 +55,10 @@ export default function CustomerTabs() {
   const [pendingInvite] = useStoredValue<string | null>(PENDING_INVITE_KEY, null);
   const resumed = useRef<string | null>(null);
   const accessory = useAccessoryTrip(signedIn);
-  // Light icons while Journeys' cover photo is under the status bar, the scheme's otherwise.
-  const photoUnder = usePhotoUnderStatusBar();
+  // Light icons while Journeys' cover photo (or its night band) is under the status bar, the
+  // scheme's otherwise; held still while a trip or another screen covers the tabs, so it never
+  // overrides that screen's own.
+  const statusBarStyle = useHeldWhileCovered(statusBarStyleOver(usePhotoUnderStatusBar() ? 'photo' : 'paper', theme.scheme));
   const android = Platform.OS === 'android';
   // An invite still waiting when the traveller reaches Journeys opens, once (after-sign-in.ts).
   useFocusEffect(
@@ -71,7 +74,7 @@ export default function CustomerTabs() {
   }
   return (
     <>
-      <Stack.Screen options={{ statusBarStyle: photoUnder || theme.scheme === 'dark' ? 'light' : 'dark' }} />
+      <Stack.Screen options={{ statusBarStyle }} />
       <NativeTabs
         backgroundColor={android ? theme.color.card : undefined}
         iconColor={android ? { default: theme.color.muted, selected: theme.color.primary } : undefined}

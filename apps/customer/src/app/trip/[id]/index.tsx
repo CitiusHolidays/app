@@ -11,10 +11,11 @@ import { StatusBarBackdrop } from '@/components/journeys/top-backdrop';
 import { revealsOnLanding } from '@/components/journeys/grown-trip';
 import { RoundBackButton } from '@/components/round-button';
 import { TripHeroSkeleton, TripSheetSkeleton } from '@/components/skeletons';
+import { statusBarStyleOver, statusVeilRange, veilIn } from '@/components/status-veil';
 import { ActionTray } from '@/components/trip/actions';
 import { CompactBar } from '@/components/trip/compact-bar';
 import { DragBack } from '@/components/trip/drag-back';
-import { ACTIONS_CLEARANCE, HERO_TOP_GAP, heroHeight, statusVeilRange } from '@/components/trip/hero-size';
+import { ACTIONS_CLEARANCE, HERO_TOP_GAP, heroHeight } from '@/components/trip/hero-size';
 import { PosterHero } from '@/components/trip/poster-hero';
 import { TripSheet } from '@/components/trip/sheet';
 import { useFlyHomeOnClose, useTripScroll } from '@/components/trip/use-trip-scroll';
@@ -86,7 +87,7 @@ export default function TripScreen() {
   const flight = useFlight();
   const heldPixelWidth = flight?.tripId === tripId ? flight.cardPixelWidth : undefined;
   const hero = heroHeight(screenHeight);
-  const veil = statusVeilRange(HERO_TOP_GAP);
+  const veil = veilIn(statusVeilRange(HERO_TOP_GAP));
 
   const { onScroll, onSheet, scrollY, sheetTop } = useTripScroll();
   useFlyHomeOnClose(hero, scrollY, tripId);
@@ -113,7 +114,9 @@ export default function TripScreen() {
           scrollEventThrottle={16}
           style={{ backgroundColor: theme.color.ground }}
         >
-          <Stack.Screen options={{ statusBarStyle: onSheet && theme.scheme !== 'dark' ? 'dark' : 'light' }} />
+          {/* The icons follow the surface under them: light over the photo and its night band, the
+              scheme's once the paper bar is in (Journeys under this screen holds its own still). */}
+          <Stack.Screen options={{ statusBarStyle: statusBarStyleOver(onSheet ? 'paper' : 'photo', theme.scheme) }} />
           <View
             onLayout={(event) => {
               sheetTop.set(event.nativeEvent.layout.height - theme.radius.hero - space.sm - insets.top);
@@ -149,7 +152,7 @@ export default function TripScreen() {
           <View style={{ height: insets.bottom + ACTIONS_CLEARANCE }} />
         </Animated.ScrollView>
         {/* The photo's own night under the clock as the hero scrolls up, so its words never sit under it. */}
-        <StatusBarBackdrop colour={theme.color.photoBase} from={veil[0]} scrollY={scrollY} to={veil[1]} />
+        <StatusBarBackdrop colour={theme.color.photoBase} scrollY={scrollY} stops={veil} />
         {summary ? <CompactBar onSheet={onSheet} scrollY={scrollY} sheetTop={sheetTop} title={summary.destination} /> : null}
         <ActionTray detail={detail} revealAt={hero * 0.5} scrollY={scrollY} tripId={tripId} />
       </View>
