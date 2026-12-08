@@ -26,19 +26,22 @@ const SWAP_FADE = FadeIn.duration(motion.colorChange).easing(EASE_OUT).reduceMot
  * a live dot on today, and the next stop, which brings it into view. It never scrolls; the list
  * passes under it, and its hairline comes in over the first 16 pt of that (as the status veils
  * do). A new day's name swaps in with a 4 pt rise; the first one is simply there. `footer` holds
- * the plan's freshness line, so it stays in sight wherever the list opened.
+ * the plan's freshness line, so it stays in sight wherever the list opened; `panel` (the day's
+ * map pager) sits under it, out of the list, so its sideways paging never meets the list's scroll.
  */
 export function DayBar({
   day,
   footer,
   next,
   onNext,
+  panel,
   scrollY,
 }: {
   day: ScheduleStep | null;
   footer?: ReactNode;
   next: NextStop | null;
   onNext: () => void;
+  panel?: ReactNode;
   scrollY: SharedValue<number>;
 }) {
   const theme = useAppTheme();
@@ -81,6 +84,7 @@ export function DayBar({
         </PressableScale>
       ) : null}
       {footer}
+      {panel ? <View style={styles.panel}>{panel}</View> : null}
       <Animated.View pointerEvents="none" style={[styles.veil, { backgroundColor: theme.color.border }, veil]} />
     </View>
   );
@@ -91,6 +95,7 @@ const styles = StyleSheet.create({
   day: { alignItems: 'center', flexDirection: 'row', gap: space.sm },
   dot: { borderRadius: 4, height: 8, width: 8 },
   grow: { flexShrink: 1 },
+  panel: { paddingTop: space.sm },
   next: { alignItems: 'center', flexDirection: 'row', minHeight: 32 },
   veil: { bottom: 0, height: StyleSheet.hairlineWidth * 2, left: 0, position: 'absolute', right: 0 },
 });

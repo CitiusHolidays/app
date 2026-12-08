@@ -121,7 +121,9 @@ export const hi: Messages = {
   'plan.now': 'अभी',
   'plan.nextStop': 'अगला पड़ाव: {stop}',
   'plan.showNext': 'योजना में दिखाता है',
+  'plan.showOnMap': 'नक्शे पर दिखाता है',
   'plan.stay': 'ठहराव',
+  'plan.stopOf': '{total} में से पड़ाव {stop}: {place}',
   'progress.day': '{total} में से दिन {day}',
 
   'trip.consentFailed': 'आपकी सहमति सेव नहीं हो सकी। फिर से कोशिश करें।',
