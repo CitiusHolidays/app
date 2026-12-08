@@ -1,13 +1,11 @@
 import { face, Icon, space, Text, Ticker, useAppTheme } from '@citius/ui';
-import { StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { type LayoutChangeEvent, StyleSheet, View } from 'react-native';
 
 import { EveryoneSeal } from '@/components/kit';
 import { TickBar } from '@/components/tick-bar';
-import { APP_LOCALE, CLOCK_OPTIONS } from '@/lib/dates';
 
-import { type BusTally, tallyLine } from './roster-groups';
-
-const CLOCK = new Intl.DateTimeFormat(APP_LOCALE, CLOCK_OPTIONS);
+import { answerRoom, type BusTally, metaLine, metaRoom } from './roster-groups';
 
 /** The card's label row: what is counted where, and the group glyph. */
 export function CountLabel({ text }: { text: string }) {
@@ -36,8 +34,9 @@ export function CountBlock({
 }: {
   answer: string;
   /**
-   * Keep the time's line while nobody is marked, so the first mark does not grow the card
-   * (headcount: the list under it being tapped).
+   * Keep the room of the card's widest state, so no mark grows or shrinks it (headcount: the list
+   * under it being tapped). Each changing line lays out its widest state unseen, and the real line
+   * is drawn over it.
    */
   holdRoom?: boolean;
   live?: boolean;
@@ -45,50 +44,143 @@ export function CountBlock({
   /** When the stop last changed, shown at the end of the bus line once someone is marked. */
   updatedAt?: number;
 }) {
-  const theme = useAppTheme();
   const present = tallies.reduce((sum, tally) => sum + tally.here, 0);
   const expected = tallies.reduce((sum, tally) => sum + tally.total, 0);
   const everyone = answer.startsWith('All');
   const groups = tallies.map((tally) => ({ marked: tally.here, total: tally.total }));
+  const line = metaLine(tallies, updatedAt);
   return (
     <View accessibilityLabel={answer} accessibilityLiveRegion={live ? 'polite' : undefined} accessible style={{ gap: space.md }}>
-      <View style={styles.answer}>
-        <Ticker accessible={false} preset="frequent" value={everyone ? 'All' : String(present)} variant="answer" />
-        <Text style={face(theme, 'medium')} tabular tone="muted" variant="section">
-          {everyone ? `${expected} here` : `of ${expected} here`}
-        </Text>
-        <EveryoneSeal shown={everyone} />
-      </View>
+      {holdRoom ? (
+        <HeldAnswer everyone={everyone} expected={expected} present={present} />
+      ) : (
+        <View style={styles.answer}>
+          <AnswerParts everyone={everyone} expected={expected} present={present} />
+        </View>
+      )}
       <TickBar groups={groups} />
-      <CountMeta holdRoom={holdRoom} present={present} tallies={tallies} updatedAt={updatedAt} />
+      {holdRoom ? (
+        <View>
+          <Text {...UNSEEN} numberOfLines={2} pointerEvents="none" style={styles.unseen} tabular testID="count-meta-room" tone="muted" variant="meta">
+            {metaRoom(tallies)}
+          </Text>
+          {line ? <MetaText style={styles.over} testID="count-meta" text={line} /> : null}
+        </View>
+      ) : line ? (
+        <MetaText text={line} />
+      ) : null}
+    </View>
+  );
+}
+
+/** Held room is laid out, never read or reached. */
+const UNSEEN = { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' } as const;
+
+function MetaText({ style, testID, text }: { style?: object; testID?: string; text: string }) {
+  return (
+    <Text numberOfLines={2} style={style} tabular testID={testID} tone="muted" variant="meta">
+      {text}
+    </Text>
+  );
+}
+
+/**
+ * The large number, its words, and the seal once everyone is here. `stacked` puts the words and the
+ * seal on a line of their own under the number.
+ */
+function AnswerParts({ everyone, expected, present, stacked = false }: { everyone: boolean; expected: number; present: number; stacked?: boolean }) {
+  const theme = useAppTheme();
+  const rest = (
+    <>
+      <Text style={face(theme, 'medium')} tabular tone="muted" variant="section">
+        {everyone ? `${expected} here` : `of ${expected} here`}
+      </Text>
+      <EveryoneSeal shown={everyone} />
+    </>
+  );
+  return (
+    <>
+      <Ticker accessible={false} preset="frequent" value={everyone ? 'All' : String(present)} variant="answer" />
+      {stacked ? <View style={styles.answer}>{rest}</View> : rest}
+    </>
+  );
+}
+
+/**
+ * The answer over its two widest states, laid out unseen side by side at the full width, so the
+ * room is the taller of them: as many figures as the largest count short of the total with "of 300
+ * here", and "All 300 here" with the seal. A count gaining a figure, or reaching "All", never moves its words to a new
+ * line or back. Where a state's words go under its number (large text), the real words go there
+ * too, so the answer reads as that state does instead of leaving the line empty.
+ */
+function HeldAnswer({ everyone, expected, present }: { everyone: boolean; expected: number; present: number }) {
+  const room = answerRoom(expected);
+  const [placed, setPlaced] = useState({ allFigures: 0, allWords: 0, figures: 0, words: 0 });
+  const place = (key: keyof typeof placed) => (value: number) => setPlaced((was) => (was[key] === value ? was : { ...was, [key]: value }));
+  // The words sit on the number's line (baseline-aligned, so a little below its top) until they
+  // start at or under its bottom.
+  const stacked = everyone ? placed.allFigures > 0 && placed.allWords >= placed.allFigures : placed.figures > 0 && placed.words >= placed.figures;
+  return (
+    <View>
+      <View {...UNSEEN} pointerEvents="none" style={styles.rooms} testID="count-answer-room">
+        <AnswerRoom figures={room.figures} onFigures={place('figures')} onWords={place('words')} words={room.words} />
+        <AnswerRoom figures="All" onFigures={place('allFigures')} onWords={place('allWords')} seal words={`${expected} here`} />
+      </View>
+      <View style={[styles.over, stacked ? styles.stacked : styles.answer]} testID="count-answer">
+        <AnswerParts everyone={everyone} expected={expected} present={present} stacked={stacked} />
+      </View>
     </View>
   );
 }
 
 /**
- * Under the bar: each bus's count when there is more than one, then when the stop last changed.
- * Held, the time's words are there unseen until the first mark; the figures are tabular, so they
- * take the room the real time will.
+ * One widest state of the answer, unseen: it reports its number's height and where its words start.
+ * Its figures are a `Ticker`, as the real count's are, so they take the real count's width.
  */
-function CountMeta({ holdRoom, present, tallies, updatedAt }: { holdRoom: boolean; present: number; tallies: readonly BusTally[]; updatedAt?: number }) {
-  const busLine = tallies.length > 1 ? tallyLine(tallies) : '';
-  const updated = updatedAt !== undefined && present > 0;
-  if (!busLine && !updated && !holdRoom) return null;
+function AnswerRoom({
+  figures,
+  onFigures,
+  onWords,
+  seal = false,
+  words,
+}: {
+  figures: string;
+  onFigures: (height: number) => void;
+  onWords: (top: number) => void;
+  seal?: boolean;
+  words: string;
+}) {
+  const theme = useAppTheme();
   return (
-    <Text numberOfLines={2} tabular tone="muted" variant="meta">
-      {busLine}
-      {updated || holdRoom ? (
-        <Text style={updated ? null : styles.unseen} tabular tone="muted" variant="meta">
-          {`${busLine ? ' · ' : ''}Updated ${CLOCK.format(updatedAt ?? 0)}`}
-        </Text>
-      ) : null}
-    </Text>
+    <View style={[styles.answer, styles.room]}>
+      <Ticker
+        accessible={false}
+        onLayout={(event: LayoutChangeEvent) => onFigures(event.nativeEvent.layout.height)}
+        preset="frequent"
+        style={styles.unseen}
+        value={figures}
+        variant="answer"
+      />
+      <Text onLayout={(event: LayoutChangeEvent) => onWords(event.nativeEvent.layout.y)} style={[face(theme, 'medium'), styles.unseen]} tabular variant="section">
+        {words}
+      </Text>
+      {seal ? <View style={styles.sealRoom} /> : null}
+    </View>
   );
 }
 
+const ANSWER_GAP = 6;
+
 const styles = StyleSheet.create({
-  answer: { alignItems: 'baseline', flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  answer: { alignItems: 'baseline', flexDirection: 'row', flexWrap: 'wrap', gap: ANSWER_GAP },
   label: { alignItems: 'center', flexDirection: 'row', gap: space.sm, justifyContent: 'space-between' },
+  over: { bottom: 0, left: 0, position: 'absolute', right: 0, top: 0 },
+  // Each held state at the full width; the second runs past the edge, clipped, and only its height counts.
+  room: { flexShrink: 0, width: '100%' },
+  rooms: { alignItems: 'flex-start', flexDirection: 'row', overflow: 'hidden' },
+  // The seal's size, and its place in the row (see `EveryoneSeal`).
+  sealRoom: { alignSelf: 'center', height: 32, width: 32 },
   shrink: { flexShrink: 1 },
+  stacked: { gap: ANSWER_GAP },
   unseen: { color: 'transparent' },
 });

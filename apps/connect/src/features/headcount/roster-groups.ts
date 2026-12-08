@@ -1,4 +1,7 @@
 import type { RosterEntry, TripPack } from '@/features/trip-pack/trip-pack';
+import { APP_LOCALE, CLOCK_OPTIONS } from '@/lib/dates';
+
+const CLOCK = new Intl.DateTimeFormat(APP_LOCALE, CLOCK_OPTIONS);
 
 /** One bus at the current stop: who is marked here out of who is travelling in it. */
 export interface BusTally {
@@ -32,6 +35,34 @@ export function busTallies(pack: Pick<TripPack, 'batches' | 'roster'>, present: 
 /** "B01 6/8 · B02 3/6": the per-bus line under the count. */
 export function tallyLine(tallies: readonly BusTally[]) {
   return tallies.map((tally) => `${tally.label} ${tally.here}/${tally.total}`).join(' · ');
+}
+
+/**
+ * The line under the bar: each bus's count when there is more than one ("B01 6/8 · B02 3/6"), then
+ * when the stop last changed, once someone is marked.
+ */
+export function metaLine(tallies: readonly BusTally[], updatedAt?: number) {
+  const parts = tallies.length > 1 ? [tallyLine(tallies)] : [];
+  if (updatedAt !== undefined && tallies.some((tally) => tally.here > 0)) parts.push(`Updated ${CLOCK.format(updatedAt)}`);
+  return parts.join(' · ');
+}
+
+/**
+ * The line at its widest: every bus full, and a time. Its figures are tabular, so any other state
+ * of the line is this one with figures left out, and never takes more room.
+ */
+export function metaRoom(tallies: readonly BusTally[]) {
+  const full = tallies.map((tally) => ({ ...tally, here: tally.total }));
+  return [...(full.length > 1 ? [tallyLine(full)] : []), `Updated ${CLOCK.format(0)}`].join(' · ');
+}
+
+/**
+ * The answer at its widest that is not "All": as many figures as the total, every one a 0 (tabular,
+ * so the width any count takes). The total itself is drawn as a count, not "All", when the trip's
+ * roster came down only in part (`headcountAnswer`: "1000 of 1000 here"), so it is held too.
+ */
+export function answerRoom(expected: number) {
+  return { figures: '0'.repeat(String(Math.max(expected, 0)).length), words: `of ${expected} here` };
 }
 
 /**

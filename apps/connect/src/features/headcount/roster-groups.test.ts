@@ -1,7 +1,7 @@
 import { batches, commandCenter, tourManagers, travellers } from '@/features/trip-pack/fixtures';
 import { buildTripPack, type RosterEntry } from '@/features/trip-pack/trip-pack';
 
-import { busMeter, busTallies, captionCount, NO_BUS, rosterItems, tallyLine } from './roster-groups';
+import { answerRoom, type BusTally, busMeter, busTallies, captionCount, metaLine, metaRoom, NO_BUS, rosterItems, tallyLine } from './roster-groups';
 
 const pack = buildTripPack({ batches, commandCenter, complete: true, savedAt: 1, tourManagers, travellers });
 const travelling = pack.roster.filter((entry) => entry.travelling);
@@ -85,5 +85,89 @@ describe('captionCount', () => {
     expect(captionCount({ here: 150, total: 150 }, busMeter(150, 150))).toBe('All 150 here');
     expect(captionCount({ here: 0, total: 150 }, null)).toBe('150 travelling');
     expect(captionCount({ here: 0, total: 0 }, null)).toBe('Nobody travelling');
+  });
+});
+
+const UPDATED = new Date(2026, 11, 8, 6, 2).getTime();
+
+/**
+ * Whether `line` takes no more room than `room` on a phone: word for word, the same characters with
+ * figures left out, and no more figures. Figures are tabular, so each word is no wider than the
+ * room's, and the line wraps at the same places or fewer. No line takes none.
+ */
+function fitsIn(line: string, room: string) {
+  if (line === '') return true;
+  const words = line.split(' ');
+  const roomWords = room.split(' ');
+  return (
+    words.length <= roomWords.length &&
+    words.every((word, index) => {
+      const held = roomWords[index] ?? '';
+      return word.replace(/\d/g, '') === held.replace(/\d/g, '') && word.length <= held.length;
+    })
+  );
+}
+
+/** Every state a stop's tallies can take: each bus from nobody to all of it. */
+function everyState(totals: readonly { label: string; total: number }[]): BusTally[][] {
+  return totals.reduce<BusTally[][]>(
+    (states, bus, index) =>
+      states.flatMap((state) => Array.from({ length: bus.total + 1 }, (_, here) => [...state, { here, id: `b${index}`, label: bus.label, total: bus.total }])),
+    [[]]
+  );
+}
+
+describe('metaLine', () => {
+  it('reads each bus and then when the stop last changed', () => {
+    const tallies = [
+      { here: 6, id: 'b1', label: 'B01', total: 8 },
+      { here: 3, id: 'b2', label: 'B02', total: 6 },
+    ];
+    expect(metaLine(tallies, UPDATED)).toBe('B01 6/8 · B02 3/6 · Updated 06:02');
+  });
+
+  it('leaves out the bus count with one bus, and the time before anyone is marked or with none known', () => {
+    expect(metaLine([{ here: 4, id: 'b1', label: 'B01', total: 9 }], UPDATED)).toBe('Updated 06:02');
+    expect(metaLine([{ here: 0, id: 'b1', label: 'B01', total: 9 }], UPDATED)).toBe('');
+    expect(metaLine([{ here: 4, id: 'b1', label: 'B01', total: 9 }])).toBe('');
+    expect(metaLine([{ here: 4, id: 'b1', label: 'Bus 1', total: 9 }, { here: 0, id: 'b2', label: 'Bus 2', total: 12 }])).toBe('Bus 1 4/9 · Bus 2 0/12');
+  });
+});
+
+describe('metaRoom', () => {
+  it('is the line with every bus full and a time', () => {
+    const room = metaRoom([{ here: 0, id: 'b1', label: 'B01', total: 160 }, { here: 3, id: 'b2', label: 'B02', total: 140 }]);
+    expect(room.replace(/\d{2}:\d{2}$/, 'HH:MM')).toBe('B01 160/160 · B02 140/140 · Updated HH:MM');
+  });
+
+  it.each([
+    ['one bus', [{ label: 'B01', total: 12 }]],
+    ['buses of different sizes', [{ label: 'B01', total: 9 }, { label: 'B02', total: 12 }]],
+    ['names of different lengths', [{ label: 'Bus 1', total: 11 }, { label: 'Travelling without a bus', total: 3 }, { label: 'B3', total: 100 }]],
+  ])('holds every state of the line, with %s, and is one of them', (_, totals) => {
+    const states = everyState(totals);
+    const room = metaRoom(states[0]!);
+    for (const tallies of states) {
+      // The same room whatever the count, so the card never resizes.
+      expect(metaRoom(tallies)).toBe(room);
+      for (const updatedAt of [undefined, UPDATED, new Date(2026, 11, 8, 23, 59).getTime()]) {
+        const line = metaLine(tallies, updatedAt);
+        if (!fitsIn(line, room)) throw new Error(`"${line}" outgrows "${room}"`);
+      }
+    }
+    // Reached, not padded: everyone marked, at a time, is the room exactly but for the figures.
+    const full = states.at(-1)!;
+    expect(metaLine(full, UPDATED).replace(/\d/g, '0')).toBe(room.replace(/\d/g, '0'));
+  });
+});
+
+describe('answerRoom', () => {
+  it.each([1, 9, 10, 14, 99, 100, 101, 300, 1000])('holds every count up to %i, the total included', (total) => {
+    const room = answerRoom(total);
+    expect(room.words).toBe(`of ${total} here`);
+    expect(room.figures).toMatch(/^0+$/);
+    // The total too: a roster that came down only in part says "1000 of 1000 here", never "All".
+    const widest = Math.max(...Array.from({ length: total + 1 }, (_, here) => String(here).length));
+    expect(room.figures).toHaveLength(widest);
   });
 });
