@@ -1,4 +1,5 @@
 import { Banner, Chip, ChipRow, haptic, QuietState, Segmented, space, Spacer, Surface, Text } from '@citius/ui';
+import type { FlashListRef } from '@shopify/flash-list';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,16 +20,17 @@ import {
   PARTIAL_ROSTER_NOTICE,
   summarize,
 } from '@/features/headcount/headcount';
-import { EVERYONE, type HeadcountFilter, type Show, viewRoster } from '@/features/headcount/headcount-filter';
+import { EVERYONE, type HeadcountFilter, type HeadcountItem, headcountItems, type Show, viewRoster } from '@/features/headcount/headcount-filter';
 import { HeroSkeleton, RowsSkeleton } from '@/features/headcount/headcount-skeleton';
 import { EarlierStops, NextStop } from '@/features/headcount/next-stop';
-import { busTallies, type BusTally, type RosterItem, rosterItems } from '@/features/headcount/roster-groups';
+import { busTallies, type BusTally } from '@/features/headcount/roster-groups';
 import { BusCaption, TravellerCell } from '@/features/headcount/roster-rows';
 import { useHeadcount } from '@/features/headcount/use-headcount';
 import { useFake } from '@/features/specimens/fakes';
 import type { RosterEntry, TripPack } from '@/features/trip-pack/trip-pack';
 import { useTrips } from '@/features/trips/trips-context';
 import { DAY_MONTH, parseDay } from '@/lib/dates';
+import { logEvent } from '@/lib/safe-log';
 import { useToast } from '@/lib/toast';
 import { useUndoable } from '@/lib/undo';
 import { useAnnounce } from '@/lib/use-announce';
@@ -60,11 +62,22 @@ function HeadcountHero({ answer, stopLabel, tallies, updatedAt }: { answer: stri
   );
 }
 
-const NOBODY: RosterItem[] = [];
+const NOBODY: HeadcountItem[] = [];
 /** The one step this screen offers behind Undo: starting a new stop. */
 const NEW_STOP = 'newStop';
-const itemKey = (item: RosterItem) => item.key;
-const itemType = (item: RosterItem) => item.kind;
+const itemKey = (item: HeadcountItem) => item.key;
+const itemType = (item: HeadcountItem) => item.kind;
+
+/** The height of the list's rows as drawn now, or 0 before it has laid them out. */
+function rowsHeight(list: FlashListRef<HeadcountItem> | null) {
+  try {
+    return list?.getChildContainerDimensions().height ?? 0;
+  } catch (error) {
+    // FlashList throws when asked before its first layout: there are no rows to keep the room of.
+    logEvent('headcount.rows-unmeasured', error);
+    return 0;
+  }
+}
 
 /**
  * Tap each traveller who is here. Works offline: marks stay on this phone for today, and each
@@ -148,12 +161,20 @@ function Count({
   // its seal, is out of sight.
   const viewportRef = useRef<ViewHandle>(null);
   const heroRef = useRef<ViewHandle>(null);
+  const listRef = useRef<FlashListRef<HeadcountItem>>(null);
   /** Queues the stop that just changed (always the current one) for the office. */
   const send = (next: HeadcountState | null) => {
     const stop = next?.stops.at(-1);
     if (next && stop) sync.enqueue(headcountStopPush(next, stop));
   };
   const [filter, setFilter] = useState<HeadcountFilter>(EVERYONE);
+  // The height the rows had at the last mark of "Not marked", which the words that take their place
+  // hold (`headcountItems`); 0 otherwise.
+  const [rowsRoom, setRowsRoom] = useState(0);
+  const changeFilter = (change: Partial<HeadcountFilter>) => {
+    setRowsRoom(0);
+    setFilter((previous) => ({ ...previous, ...change }));
+  };
   // In "Not marked", a row someone just marked stays put for a moment showing "Here", then leaves.
   // It leaves at once, without a fade or the rows below sliding up: this list is tapped hundreds
   // of times a day, so it does not animate.
@@ -181,7 +202,11 @@ function Count({
   const stopUndo = useUndoable<typeof NEW_STOP>();
   const startStop = (name: string, restore: () => void) =>
     stopUndo.offer(NEW_STOP, {
-      commit: () => send(newStop(name)),
+      commit: () => {
+        // A new stop starts with its own rows: the room held for the last stop's rows goes.
+        setRowsRoom(0);
+        send(newStop(name));
+      },
       detail: `${whole.stopLabel} stays in today's record: ${headcountAnswer(whole, pack)}.`,
       text: name ? `Starting ${name}` : 'Starting a new stop',
       tone: 'done',
@@ -201,6 +226,9 @@ function Count({
     haptic(wasLast ? 'success' : 'tick');
     send(next);
     if (filter.show === 'missing') hold(entry.id);
+    // The last mark in "Not marked" empties the list once its row has lingered. Wherever the screen
+    // is scrolled to, it stays there: the words that take the rows' place keep their height.
+    setRowsRoom(wasLast && filter.show === 'missing' ? rowsHeight(listRef.current) : 0);
     if (after && wasLast) {
       // The last tap of a stop: the seal pops, the count rolls to "All" and the sheen crosses the
       // bar, over by 600 ms. When the count is scrolled out of sight, a tick grid of everyone (board
@@ -221,7 +249,7 @@ function Count({
   const onToggle = useCallback((entry: RosterEntry) => latestMark.current(entry), []);
 
   // Rows are drawn only near the screen (a virtualized list), so a 300-person group opens at once.
-  const items = loaded && !view.empty ? rosterItems(view.people, tallies, true) : NOBODY;
+  const items = loaded ? headcountItems(view, tallies, rowsRoom) : NOBODY;
   return (
     <View collapsable={false} ref={viewportRef} style={styles.fill}>
       <ScreenList
@@ -238,8 +266,18 @@ function Count({
         }
         getItemType={itemType}
         keyExtractor={itemKey}
-        renderItem={({ index, item }) =>
-          item.kind === 'bus' ? (
+        ref={listRef}
+        renderItem={({ index, item }) => {
+          if (item.kind === 'empty') {
+            return (
+              <View style={{ minHeight: item.room }} testID="headcount-empty">
+                <Surface>
+                  <QuietState good={item.empty.good} text={item.empty.text} />
+                </Surface>
+              </View>
+            );
+          }
+          return item.kind === 'bus' ? (
             <BusCaption first={index === 0} meter={item.meter} tally={item.tally} />
           ) : (
             <TravellerCell
@@ -249,8 +287,8 @@ function Count({
               last={item.last}
               onToggle={onToggle}
             />
-          )
-        }
+          );
+        }}
         shift={islandRoom.shift}
         tabBar={false}
       >
@@ -281,15 +319,10 @@ function Count({
         <BatchChips
           batches={pack.batches}
           chosen={view.batch?.id ?? null}
-          onChoose={(batchId) => setFilter((previous) => ({ ...previous, batchId }))}
+          onChoose={(batchId) => changeFilter({ batchId })}
         />
-        <Segmented label="Show" onChange={(show) => setFilter((previous) => ({ ...previous, show }))} options={SHOW_OPTIONS} value={filter.show} />
+        <Segmented label="Show" onChange={(show) => changeFilter({ show })} options={SHOW_OPTIONS} value={filter.show} />
         {loaded ? null : <RowsSkeleton rows={view.people.length} />}
-        {loaded && view.empty ? (
-          <Surface>
-            <QuietState good={view.empty.good} text={view.empty.text} />
-          </Surface>
-        ) : null}
       </ScreenList>
       <StatusLayer bottom={insets.bottom + space.lg} room={islandRoom} top={space.sm} />
     </View>

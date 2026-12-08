@@ -1,6 +1,7 @@
 import type { KeyValueStore } from '@citius/data';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { getFunctionName } from 'convex/server';
+import { ConvexError } from 'convex/values';
 import { useEffect } from 'react';
 import { Text } from 'react-native';
 
@@ -154,19 +155,79 @@ describe('expense outbox provider', () => {
     expect(createdRefs()).toEqual(['ob_2', 'ob_1']);
   });
 
-  it('deletes the photo once the server holds it as the proof, even when the submit after it fails', async () => {
+  it('keeps the photo when the submit after the attach fails, until a later run submits it', async () => {
+    let submitFails = true;
     mockMutation.mockImplementation(async (ref: Parameters<typeof getFunctionName>[0], args: { clientRef?: string }) => {
       const name = getFunctionName(ref);
-      if (name.endsWith('submitExpenseForApproval')) throw new TypeError('Network request failed');
+      if (name.endsWith('submitExpenseForApproval') && submitFails) throw new TypeError('Network request failed');
       return name.endsWith('createExpense') ? { id: `exp_${args.clientRef}` } : null;
     });
     await renderApp();
     await screen.findByText('items:none');
     const item = expense('ob_1');
     await act(async () => handles.outbox?.enqueue(item));
-    await waitFor(() => expect(mockDeleteReceipt).toHaveBeenCalledWith(item.receipt));
-    const [saved] = (await mockStore.getJSON<OutboxItem[]>(outboxKey)) ?? [];
-    expect(saved).toMatchObject({ stage: 'attached', status: 'pending' });
+    await waitFor(async () => expect((await mockStore.getJSON<OutboxItem[]>(outboxKey))?.[0]).toMatchObject({ stage: 'attached', status: 'pending' }));
+    // The server holds the photo on the draft, but the expense is not submitted: the phone keeps its copy.
+    expect(mockDeleteReceipt).not.toHaveBeenCalled();
+
+    // A run before its backoff is up leaves it waiting, photo kept.
+    submitFails = false;
+    await act(async () => handles.outbox?.enqueue(expense('ob_2')));
+    expect(await screen.findByText('items:ob_1=pending,ob_2=done')).toBeOnTheScreen();
+    expect(mockDeleteReceipt).toHaveBeenCalledWith(expense('ob_2').receipt);
+    expect(mockDeleteReceipt).not.toHaveBeenCalledWith(item.receipt);
+
+    // The run after its backoff is up submits it with the photo the server already holds (no second
+    // draft, no second upload), and only then is the copy deleted.
+    const created = createdRefs();
+    const uploads = mockUploadReceipt.mock.calls.length;
+    const later = Date.now() + 60_000;
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(later);
+    try {
+      await act(async () => handles.outbox?.enqueue(expense('ob_3')));
+      expect(await screen.findByText('items:ob_1=done,ob_2=done,ob_3=done')).toBeOnTheScreen();
+    } finally {
+      clock.mockRestore();
+    }
+    expect(createdRefs()).toEqual([...created, 'ob_3']);
+    expect(mockUploadReceipt).toHaveBeenCalledTimes(uploads + 1);
+    expect(mockDeleteReceipt).toHaveBeenCalledWith(item.receipt);
+  });
+
+  it('keeps the photo of an expense whose submit was refused, and a retry submits it without uploading it again', async () => {
+    let refuseSubmit = true;
+    mockMutation.mockImplementation(async (ref: Parameters<typeof getFunctionName>[0], args: { clientRef?: string }) => {
+      const name = getFunctionName(ref);
+      if (name.endsWith('submitExpenseForApproval') && refuseSubmit) throw new ConvexError('No reporting manager is set for you.');
+      return name.endsWith('createExpense') ? { id: `exp_${args.clientRef}` } : null;
+    });
+    await renderApp();
+    await screen.findByText('items:none');
+    const item = expense('ob_1');
+    await act(async () => handles.outbox?.enqueue(item));
+    expect(await screen.findByText('items:ob_1=needsAttention')).toBeOnTheScreen();
+    expect((await mockStore.getJSON<OutboxItem[]>(outboxKey))?.[0]).toMatchObject({ stage: 'attached', status: 'needsAttention' });
+    expect(mockDeleteReceipt).not.toHaveBeenCalled();
+    expect(mockUploadReceipt).toHaveBeenCalledTimes(1);
+
+    refuseSubmit = false;
+    await act(async () => handles.outbox?.retry('ob_1'));
+    expect(await screen.findByText('items:ob_1=done')).toBeOnTheScreen();
+    // The retry only submits: the photo it attached before is the one on the expense.
+    expect(mockUploadReceipt).toHaveBeenCalledTimes(1);
+    expect(named(mockAction).filter((name) => name.endsWith('attachProof'))).toHaveLength(1);
+    expect(mockDeleteReceipt).toHaveBeenCalledWith(item.receipt);
+  });
+
+  it('submits an expense the app was closed on between the attach and the submit, and only then deletes its photo', async () => {
+    const attached = { ...expense('ob_1'), expenseId: 'exp_ob_1', stage: 'attached' as const, status: 'pending' as const };
+    await mockStore.setJSON(outboxKey, [attached]);
+    await renderApp();
+    expect(await screen.findByText('items:ob_1=done')).toBeOnTheScreen();
+    expect(mockSettleReceipts.mock.calls[0]?.[0]).toEqual([attached.receipt]);
+    expect(mockUploadReceipt).not.toHaveBeenCalled();
+    expect(named(mockMutation)).toEqual([expect.stringMatching(/submitExpenseForApproval$/)]);
+    expect(mockDeleteReceipt).toHaveBeenCalledWith(attached.receipt);
   });
 
   it('keeps the photo while the upload has not reached the server', async () => {
@@ -203,7 +264,8 @@ describe('expense outbox provider', () => {
     await renderApp();
     await screen.findByText('items:ob_1=pending,ob_2=pending');
     expect(mockSettleReceipts).toHaveBeenCalledTimes(1);
-    expect(mockSettleReceipts.mock.calls[0]?.[0]).toEqual([waiting.receipt]);
+    // The attached expense is not submitted yet, so its photo is still waited for.
+    expect(mockSettleReceipts.mock.calls[0]?.[0]).toEqual([waiting.receipt, attached.receipt]);
     // A receipt being moved is not sent until it has landed.
     expect(createdRefs()).toEqual([]);
     await act(async () => finishSettling());

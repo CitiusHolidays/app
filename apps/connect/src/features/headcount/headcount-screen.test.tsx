@@ -1,6 +1,6 @@
 import type { KeyValueStore } from '@citius/data';
 import { type AppTheme, Avatar } from '@citius/ui';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
 import { AccessibilityInfo, Alert, StyleSheet } from 'react-native';
 
@@ -324,6 +324,30 @@ describe('headcount screen', () => {
     await fireEvent.press(screen.getByRole('radio', { name: 'Everyone' }));
     for (const name of ['Zed Example', 'Asha Example']) await fireEvent.press(screen.getByRole('checkbox', { name }));
     expect(await screen.findByLabelText('Everyone here is marked.')).toBeOnTheScreen();
+  });
+
+  it('keeps its place after the last mark of "Not marked": the words take the rows\' place, at their height', async () => {
+    await renderHeadcount();
+    await fireEvent.press(await screen.findByRole('tab', { name: 'Not marked' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Bus 2' }));
+    const above = listStart();
+    // Bus 2's caption and its one traveller, laid out at FlashList's 100 pt a row under Jest.
+    const rows = 200;
+
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Bina Example' }));
+    expect(await screen.findByLabelText('Everyone in Bus 2 is marked.')).toBeOnTheScreen();
+    // The words are the list's one item, where the rows were, holding their height: the list does not
+    // get shorter under the place the screen is scrolled to, and nothing above the rows changed.
+    const place = screen.getByTestId('headcount-empty');
+    expect(within(place).getByLabelText('Everyone in Bus 2 is marked.')).toBeOnTheScreen();
+    expect(StyleSheet.flatten(place.props.style).minHeight).toBe(rows);
+    expect(listStart()).toEqual(above);
+    expect(screen.queryByRole('checkbox')).not.toBeOnTheScreen();
+
+    // A filter chosen afterwards starts the list afresh: there is no place to keep.
+    await fireEvent.press(screen.getByRole('tab', { name: 'All' }));
+    await fireEvent.press(screen.getByRole('tab', { name: 'Not marked' }));
+    expect(StyleSheet.flatten(screen.getByTestId('headcount-empty').props.style).minHeight).toBe(0);
   });
 
   it('says so when nobody on the trip is travelling, instead of counting 0 of 0', async () => {

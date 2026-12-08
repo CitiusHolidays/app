@@ -76,7 +76,7 @@ export default function Me() {
           <Row
             subtitle={
               persistent
-                ? `Trip packs, headcounts, announcements and unsent expenses are stored encrypted. Trip packs are deleted ${TRIP_PACK_TTL_DAYS} days after the trip ends.`
+                ? `Trip packs, headcounts, announcements and unsent expenses are stored encrypted, on this phone only: they are left out of phone backups. Trip packs are deleted ${TRIP_PACK_TTL_DAYS} days after the trip ends.`
                 : 'This build cannot encrypt saved data, so nothing is kept after the app closes and offline use is off.'
             }
             subtitleLines={0}
@@ -85,7 +85,7 @@ export default function Me() {
           />
           <Row
             last
-            subtitle="Receipt photos wait in the app's cache, which is left out of phone backups, and are deleted once the expense is sent. Passports are never saved: a PDF scan is held in a temporary cache file only while it is on screen, and deleted when you close it or leave the app."
+            subtitle="Receipt photos stay on this phone, left out of phone backups, until the expense is sent for approval, and are deleted then. Passports are never saved: a PDF scan is held in a temporary cache file only while it is on screen, and deleted when you close it or leave the app."
             subtitleLines={0}
             title="Receipts and documents"
           />

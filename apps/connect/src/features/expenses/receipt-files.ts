@@ -2,20 +2,18 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 
 import { logEvent } from '@/lib/safe-log';
+import { keepOutOfBackup } from '@/lib/storage/backup';
 
 import { type CropShare, pixelCrop } from './crop-frame';
 import type { ReceiptFile } from './outbox';
 import { storageIdOf } from './upload-answer';
 
 /**
- * Receipts wait in the expense-receipts folder of the app's documents until the server holds them
- * (their expense's proof is attached), and are deleted then. The OS never clears that folder, so a
- * receipt queued offline waits as long as it takes. It goes into the phone's backup with the queue
- * that waits for it: on iOS both the queue and the photos are in the iCloud backup, so the same
- * phone restored from its backup has every queued expense with its photo. A different phone gets
- * the photos but not the queue (the queue's key stays on the phone it was made on), and start-up
- * deletes the photos a day later as nothing waits for them. On Android neither is backed up (the
- * app's Auto Backup rules, set by expo-secure-store, back up shared preferences only).
+ * Receipts wait in the expense-receipts folder of the app's documents until their expense is
+ * submitted for approval, and are deleted then. The OS never clears that folder, so a receipt
+ * queued offline waits as long as it takes. Like the queue that waits for them, they never go into
+ * a backup: on iOS the folder is flagged excluded from iCloud backup (`keepOutOfBackup`, set each
+ * time it is opened), and on Android the app's Auto Backup rules back up shared preferences only.
  */
 function receiptsDirectory() {
   return new Directory(Paths.document, 'expense-receipts');
@@ -24,19 +22,24 @@ function receiptsDirectory() {
 /**
  * Where earlier builds kept receipts. Receipts still waiting there are moved into the
  * expense-receipts folder at start-up (`settleReceipts`), and the old folders go:
- * - `Documents/receipts` is flagged on iOS as excluded from backup, and the flag cannot be cleared
- *   from the app, so the folder is left rather than reused;
+ * - `Documents/receipts`, used before receipts went to expense-receipts;
  * - the cache, which the OS may clear when storage runs low.
  */
 function earlierReceiptsDirectories() {
   return [new Directory(Paths.document, 'receipts'), new Directory(Paths.cache, 'receipts')];
 }
 
-/** The receipts folder, made when it is missing. */
-function openReceiptsDirectory() {
+/** The receipts folder, made when it is missing, and kept out of iCloud backup. */
+async function openReceiptsDirectory() {
   const directory = receiptsDirectory();
   if (!directory.exists) {
     directory.create({ idempotent: true, intermediates: true });
+  }
+  try {
+    await keepOutOfBackup(directory.uri);
+  } catch (error) {
+    // The receipt is still kept: losing it would cost the tour manager the expense.
+    logEvent('expense.receipt-backup-exclusion-failed', error);
   }
   return directory;
 }
@@ -131,8 +134,7 @@ function extensionFor(mimeType: string) {
  * or a failed upload, and costs a few hundred KB to send instead of several MB.
  */
 export async function keepReceipt(image: PickedImage, id: string, crop: CropShare | null = null): Promise<ReceiptFile> {
-  const directory = openReceiptsDirectory();
-  const smaller = await shrink(image, crop);
+  const [directory, smaller] = await Promise.all([openReceiptsDirectory(), shrink(image, crop)]);
   const mimeType = smaller ? 'image/jpeg' : image.mimeType || 'image/jpeg';
   const extension = extensionFor(mimeType);
   const destination = new File(directory, `${id}.${extension}`);
@@ -175,13 +177,13 @@ export function deleteAllReceipts() {
 const LEFT_BEHIND_MS = 24 * 60 * 60 * 1000;
 
 /**
- * Run once at start-up with the receipts the saved expenses still wait for (`needsReceipt`). Those
- * still in a folder an earlier build used are moved into the receipts folder, and the old folder
- * goes. Any other photo is deleted: the server already holds it, or a form left it behind
- * (`LEFT_BEHIND_MS`).
+ * Run once at start-up with the receipts the saved expenses still wait for (`needsReceipt`). The
+ * receipts folder is flagged out of backup (again: the flag is lost if the folder was deleted).
+ * Receipts still in a folder an earlier build used are moved into it, and the old folder goes. Any
+ * other photo is deleted: its expense is submitted, or a form left it behind (`LEFT_BEHIND_MS`).
  */
 export async function settleReceipts(waiting: ReceiptFile[], now: number) {
-  const directory = openReceiptsDirectory();
+  const directory = await openReceiptsDirectory();
   const names = new Set(waiting.map((receipt) => nameOf(receipt.uri)));
   for (const earlier of earlierReceiptsDirectories()) {
     if (!earlier.exists) continue;
