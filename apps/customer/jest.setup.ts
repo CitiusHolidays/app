@@ -44,6 +44,10 @@ jest.mock('react-native-reanimated', () => {
     useAnimatedReaction: () => undefined,
     useAnimatedScrollHandler: () => () => undefined,
     useAnimatedStyle: (style: () => object) => style(),
+    useDerivedValue: (derive: () => unknown) => {
+      const value = derive();
+      return { get: () => value, set: () => undefined };
+    },
     useReducedMotion: () => false,
     useSharedValue: (initial: unknown) => {
       let value = initial;

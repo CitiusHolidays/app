@@ -11,6 +11,13 @@ export const IOS_FADE_MS = 220;
 export const REVEAL_MS = 120;
 
 /**
+ * Android: how long the trip waits, once the photo has landed, for its page to be laid out and its
+ * hero photo drawn before it comes up anyway. On a slow phone the page can land a frame before it
+ * has painted; coming up then would show a blank frame over the photo.
+ */
+export const LANDING_WAIT_MS = 120;
+
+/**
  * Where in the grow the photo counts as landed and the trip starts coming up. The sheet curve
  * spends its last 100 ms or so on the final 1%, which reads as a still photo, so waiting for
  * exactly 1 held the trip back that long; from here, about 275 ms in, the photo is within 1% of the
@@ -50,6 +57,19 @@ export function grownTripOptions(os: PlatformOSType, reduced = false): NativeSta
   const shared = { contentStyle: { backgroundColor: 'transparent' }, gestureEnabled: false, headerShown: false } as const;
   if (os === 'android') return { ...shared, animation: reduced ? 'fade' : 'none', presentation: 'transparentModal' };
   return { ...shared, animation: 'fade', animationDuration: IOS_FADE_MS, presentation: 'card' };
+}
+
+/**
+ * How a trip dragged past the line leaves (`DragBack`).
+ * - fly: its photo flies home into the card it grew from (the page goes in the same frame).
+ * - fade: the page fades out (`motion.exit`), then the route goes: Android with motion on and no
+ *   card to fly into, where the route leaves with no animation of its own over Journeys.
+ * - native: the route goes at once and its own fade carries the page out: iOS, and Android under
+ *   reduced motion (see `grownTripOptions`). No photo flies under reduced motion.
+ */
+export function dragBackExit(os: PlatformOSType, reduced: boolean, flying: boolean): 'fly' | 'fade' | 'native' {
+  if (flying && !reduced) return 'fly';
+  return os === 'android' && !reduced ? 'fade' : 'native';
 }
 
 /**

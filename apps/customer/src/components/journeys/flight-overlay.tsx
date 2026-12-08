@@ -1,8 +1,8 @@
 import { EASE_DRAWER, motion, useAppTheme } from '@citius/ui';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect } from 'react';
+import { type ReactNode, useCallback, useEffect } from 'react';
 import { Platform, StyleSheet, useWindowDimensions } from 'react-native';
-import Animated, { useAnimatedStyle, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { type SharedValue, useAnimatedStyle, useDerivedValue, useReducedMotion, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { CoverScrim, DestinationCover } from '@/components/destination-cover';
@@ -10,6 +10,7 @@ import { heroHeight } from '@/components/trip/hero-size';
 
 import { GROW_MS, pushAtMs } from './grown-trip';
 import { type Flight, flightMotion, flightStore, hiddenTrip, type Rect, useFlight, useFlightPrime } from './flight';
+import { cornerClips, coverRect, fillRect, lerpRect } from './flight-geometry';
 
 /** When the trip is pushed into the grow (see `pushAtMs`). */
 const PUSH_AT_MS = pushAtMs(Platform.OS);
@@ -29,22 +30,41 @@ function land() {
   flightStore.set(null);
 }
 
-/** Where the photo is at progress `t` between `a` (0) and `b` (1). */
-function lerpRect(a: Rect, b: Rect, t: number): Rect {
-  'worklet';
-  return { height: a.height + (b.height - a.height) * t, width: a.width + (b.width - a.width) * t, x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+type Size = { height: number; width: number };
+
+/**
+ * One of the four rounded clips the photo shows through (see `flight-geometry.ts`): moved so its
+ * `corner` sits on that corner of the photo's rect, with its content moved back by as much, so
+ * only the clip moves. Translation only, at a fixed radius.
+ */
+function CornerClip({ children, corner, frame, radius, rect }: { children: ReactNode; corner: 0 | 1 | 2 | 3; frame: Size; radius: number; rect: SharedValue<Rect> }) {
+  const clip = useAnimatedStyle(() => {
+    const offset = cornerClips(rect.get(), frame)[corner];
+    return { transform: [{ translateX: offset.x }, { translateY: offset.y }] };
+  });
+  const back = useAnimatedStyle(() => {
+    const offset = cornerClips(rect.get(), frame)[corner];
+    return { transform: [{ translateX: -offset.x }, { translateY: -offset.y }] };
+  });
+  return (
+    <Animated.View style={[styles.layer, styles.clip, { borderRadius: radius, height: frame.height, width: frame.width }, clip]}>
+      <Animated.View style={[styles.layer, { height: frame.height, width: frame.width }, back]}>{children}</Animated.View>
+    </Animated.View>
+  );
 }
 
 /**
  * The card's photo in flight, drawn over Journeys (see `flight.ts`). The copy is laid out at the
- * hero's full size and transformed down to wherever it is: scale and translate on the outside,
- * an opposite scale on the photo inside so it never stretches, only crops. The card's own
- * darkening fades as the hero's comes up. Out: 380 ms on the iOS sheet curve; on Android the trip
- * is pushed at once and comes up as the photo lands, on iOS it is pushed just before and fades in
- * over an identical photo (`grown-trip.ts`). Back: a spring from where the trip
- * was let go, carrying the finger's speed, into the card's slot. The photo is mounted, unseen,
- * when the card is pressed (`primeStore`), from the card's own file, so it is there from the
- * flight's first frame instead of a blank rounded block.
+ * hero's full size and moved and scaled to wherever it is, the same both ways so it never
+ * stretches, only crops. The card's own darkening fades as the hero's comes up. Its corners stay
+ * round the whole way, whatever the shape in between: the window it shows through is four fixed
+ * rounded clips that only move (`flight-geometry.ts`). Out: 380 ms on the iOS sheet curve; on
+ * Android the trip is pushed at once and comes up as the photo lands, on iOS it is pushed just
+ * before and fades in over an identical photo (`grown-trip.ts`). Back: a spring from where the
+ * trip was let go, carrying the finger's speed, into the card's slot (under reduced motion,
+ * should a trip that flew in be closed, the card simply shows again). The photo is mounted,
+ * unseen, when the card is pressed (`primeStore`), from the card's own file, so it is there from
+ * the flight's first frame instead of a blank rounded block.
  */
 export function FlightOverlay() {
   const theme = useAppTheme();
@@ -52,6 +72,7 @@ export function FlightOverlay() {
   const target = heroHeight(screenHeight);
   const flight = useFlight();
   const prime = useFlightPrime();
+  const reduced = useReducedMotion();
 
   const phase = flight?.phase;
   const tripId = flight?.tripId;
@@ -64,6 +85,7 @@ export function FlightOverlay() {
       progress.set(0);
       shown.set(1);
       homeward.set(false);
+      flightMotion.heroDrawn.set(false);
       hiddenTrip.set(current.tripId);
       progress.set(withTiming(1, { duration: GROW_MS, easing: EASE_DRAWER }));
       if (PUSH_AT_MS === 0) {
@@ -72,6 +94,12 @@ export function FlightOverlay() {
       }
       const timer = setTimeout(() => arrive(current.tripId), PUSH_AT_MS);
       return () => clearTimeout(timer);
+    }
+    if (phase === 'back' && current.release && reduced) {
+      // Reduced motion: no flight home; the trip has faded and the card is back in its slot.
+      shown.set(0);
+      land();
+      return;
     }
     if (phase === 'back' && current.release) {
       const { rect, velocityY } = current.release;
@@ -94,7 +122,7 @@ export function FlightOverlay() {
         })
       );
     }
-  }, [phase, target, tripId, width]);
+  }, [phase, reduced, target, tripId, width]);
 
   // Back on Journeys with a flight that never reported its way back (a link replaced the trip):
   // put the card back at once.
@@ -108,24 +136,16 @@ export function FlightOverlay() {
     }, [])
   );
 
-  const outer = useAnimatedStyle(() => {
-    const rect = lerpRect(from.get(), to.get(), progress.get());
-    return {
-      opacity: shown.get(),
-      transform: [
-        { translateX: rect.x + rect.width / 2 - width / 2 },
-        { translateY: rect.y + rect.height / 2 - target / 2 },
-        { scaleX: rect.width / width },
-        { scaleY: rect.height / target },
-      ],
-    };
+  const frame = { height: target, width };
+  const rect = useDerivedValue(() => lerpRect(from.get(), to.get(), progress.get()));
+  const visible = useAnimatedStyle(() => ({ opacity: shown.get() }));
+  const photo = useAnimatedStyle(() => {
+    const cover = coverRect(rect.get(), frame);
+    return { transform: [{ translateX: cover.translateX }, { translateY: cover.translateY }, { scale: cover.scale }] };
   });
-  const inner = useAnimatedStyle(() => {
-    const rect = lerpRect(from.get(), to.get(), progress.get());
-    const sx = Math.max(0.01, rect.width / width);
-    const sy = Math.max(0.01, rect.height / target);
-    const uniform = Math.max(sx, sy);
-    return { transform: [{ scaleX: uniform / sx }, { scaleY: uniform / sy }] };
+  const darkening = useAnimatedStyle(() => {
+    const fill = fillRect(rect.get(), frame);
+    return { transform: [{ translateX: fill.translateX }, { translateY: fill.translateY }, { scaleX: fill.scaleX }, { scaleY: fill.scaleY }] };
   });
   const cardScrim = useAnimatedStyle(() => ({ opacity: 1 - progress.get() }));
   const heroScrim = useAnimatedStyle(() => ({ opacity: progress.get() }));
@@ -134,25 +154,37 @@ export function FlightOverlay() {
   // mounted, already decoded, when the flight starts).
   const subject = flight ? { photo: flight.photo, pixelWidth: flight.cardPixelWidth } : prime ? { photo: prime.photo, pixelWidth: prime.cardPixelWidth } : null;
   if (!subject) return null;
+  const radius = theme.radius.hero;
   return (
     <Animated.View
       importantForAccessibility="no-hide-descendants"
       pointerEvents="none"
-      style={[styles.flight, { backgroundColor: theme.color.photoBase, borderRadius: theme.radius.hero, height: target, width }, outer]}
+      style={[styles.layer, { height: screenHeight, width }, visible]}
     >
-      <Animated.View style={[StyleSheet.absoluteFill, inner]}>
-        <DestinationCover fade={false} photo={subject.photo} pixelWidth={subject.pixelWidth} priority="high" scrim="none" />
-      </Animated.View>
-      <Animated.View style={[StyleSheet.absoluteFill, cardScrim]}>
-        <CoverScrim kind="bottom" />
-      </Animated.View>
-      <Animated.View style={[StyleSheet.absoluteFill, heroScrim]}>
-        <CoverScrim kind="top" />
-      </Animated.View>
+      <CornerClip corner={0} frame={frame} radius={radius} rect={rect}>
+        <CornerClip corner={1} frame={frame} radius={radius} rect={rect}>
+          <CornerClip corner={2} frame={frame} radius={radius} rect={rect}>
+            <CornerClip corner={3} frame={frame} radius={radius} rect={rect}>
+              <Animated.View style={[styles.layer, { backgroundColor: theme.color.photoBase, height: target, width }, photo]}>
+                <DestinationCover fade={false} photo={subject.photo} pixelWidth={subject.pixelWidth} priority="high" scrim="none" />
+              </Animated.View>
+              <Animated.View style={[styles.layer, { height: target, width }, darkening]}>
+                <Animated.View style={[StyleSheet.absoluteFill, cardScrim]}>
+                  <CoverScrim kind="bottom" />
+                </Animated.View>
+                <Animated.View style={[StyleSheet.absoluteFill, heroScrim]}>
+                  <CoverScrim kind="top" />
+                </Animated.View>
+              </Animated.View>
+            </CornerClip>
+          </CornerClip>
+        </CornerClip>
+      </CornerClip>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  flight: { left: 0, overflow: 'hidden', position: 'absolute', top: 0 },
+  clip: { overflow: 'hidden' },
+  layer: { left: 0, position: 'absolute', top: 0 },
 });
