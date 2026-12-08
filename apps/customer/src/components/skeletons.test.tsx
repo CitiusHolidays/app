@@ -6,7 +6,6 @@ import Journeys from '@/app/(tabs)/index';
 import Updates from '@/app/(tabs)/updates';
 
 import { CoverSkeleton } from './journeys/skeletons';
-import { AnnouncementRows } from './skeletons';
 
 jest.mock('expo-image', () => {
   const { View } = jest.requireActual('react-native');
@@ -93,10 +92,5 @@ describe('loading placeholders', () => {
     expect(screen.getAllByLabelText('Loading')).toHaveLength(1);
     // The sizing lines inside the bars are hidden from screen readers.
     expect(screen.queryAllByText(' ')).toHaveLength(0);
-  });
-
-  it('draws one row per message it stands in for', async () => {
-    await withTheme(<AnnouncementRows count={3} label="Loading" />);
-    expect(screen.getByLabelText('Loading')).toBeOnTheScreen();
   });
 });

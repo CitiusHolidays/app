@@ -29,6 +29,28 @@ function Poster() {
 }
 
 /**
+ * The cover's first layer: the photo's BlurHash at once, then its ~3 KB preview. With no photo, a
+ * bundled `fallback` photo or else the drawn poster.
+ */
+function BaseLayer({ fallback, instant, photo, priority }: { fallback?: number; instant: boolean; photo: DestinationPhoto | null; priority: 'low' | 'normal' | 'high' }) {
+  if (fallback && !photo) return <Image contentFit="cover" priority={priority} source={fallback} style={StyleSheet.absoluteFill} transition={0} />;
+  if (!photo) return <Poster />;
+  return (
+    <Image
+      cachePolicy="disk"
+      contentFit="cover"
+      placeholder={{ blurhash: photo.placeholder }}
+      placeholderContentFit="cover"
+      priority={priority}
+      recyclingKey={`${photo.path}:preview`}
+      source={{ uri: coverUri(photo.path, PREVIEW_WIDTH) }}
+      style={StyleSheet.absoluteFill}
+      transition={instant ? 0 : 150}
+    />
+  );
+}
+
+/**
  * The darkening that lets white type read on any photo. bottom: type low on a card. top: type at
  * the top and the foot (the poster hero, the Journeys cover).
  */
@@ -77,6 +99,7 @@ function useSharpSource(photo: DestinationPhoto | null, width: number | null) {
  */
 export function DestinationCover({
   fade = true,
+  fallback,
   holdPixelWidth,
   photo,
   onSharp,
@@ -87,6 +110,8 @@ export function DestinationCover({
 }: {
   /** Fade each layer in as it arrives. Off for a copy of a photo already on screen (a card in flight). */
   fade?: boolean;
+  /** A photo bundled with the app, drawn when there is no destination photo, in place of the drawn poster. */
+  fallback?: number;
   /**
    * The pixel width of a sharp copy already on the phone (the Journeys card this cover grew out
    * of). It is drawn under the sharp layer, so the photo stays sharp while this size loads.
@@ -115,21 +140,7 @@ export function DestinationCover({
       pointerEvents="none"
       style={[StyleSheet.absoluteFill, { backgroundColor: theme.color.photoBase }, style]}
     >
-      {photo ? (
-        <Image
-          cachePolicy="disk"
-          contentFit="cover"
-          placeholder={{ blurhash: photo.placeholder }}
-          placeholderContentFit="cover"
-          priority={priority}
-          recyclingKey={`${photo.path}:preview`}
-          source={{ uri: coverUri(photo.path, PREVIEW_WIDTH) }}
-          style={StyleSheet.absoluteFill}
-          transition={instant ? 0 : 150}
-        />
-      ) : (
-        <Poster />
-      )}
+      <BaseLayer fallback={fallback} instant={instant} photo={photo} priority={priority} />
       {hold ? (
         <Image cachePolicy="memory-disk" contentFit="cover" priority={priority} recyclingKey={hold} source={{ uri: hold }} style={StyleSheet.absoluteFill} transition={0} />
       ) : null}
