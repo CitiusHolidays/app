@@ -9,7 +9,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { clearOf } from '@/lib/clear';
 import { logEvent } from '@/lib/safe-log';
-import { useToastCover, useToastRoom } from '@/lib/toast';
+import { guessBarTop } from '@/features/trips/accessory-metrics';
+import { useToastRoom } from '@/lib/toast';
 
 /**
  * Connect's own pieces: the scrolling screens (keyboard-aware, with a virtualized list), the
@@ -111,11 +112,18 @@ interface ScreenChrome {
  * What every scrolling screen shares, a plain one or a long list: the scroll view's props, the
  * room above and below the content, and the opening (title or custom header).
  */
-function useScreenChrome({ header, kicker, onRefresh, refreshing, tabBar = true, title }: ScreenChrome) {
+interface DockRoom {
+  /**
+   * Room past the content's end for what floats over the screen's bottom (the tab accessory, the
+   * orb pill), so the last block scrolls clear of it. It eases shut with the rest of the room.
+   */
+  dockRoom?: number;
+}
+
+function useScreenChrome({ dockRoom = 0, header, kicker, onRefresh, refreshing, tabBar = true, title }: ScreenChrome & DockRoom) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const toastRoom = useToastRoom();
-  const toastCover = useToastCover();
   const opens = Boolean(title || header);
   // iOS tab screens let the system inset the content for the status bar ('automatic');
   // Android tab screens and header-less stack screens make room for it themselves.
@@ -142,12 +150,16 @@ function useScreenChrome({ header, kicker, onRefresh, refreshing, tabBar = true,
     ) : undefined,
     style: { backgroundColor: theme.color.ground },
   } satisfies ScrollViewProps;
-  // iOS tab screens: the system insets the content for the tab bar and its accessory ('automatic'),
-  // so below the content there is only a gap, and the toast's own height while one shows. Elsewhere
-  // the screen keeps the room itself: clear of the tab bar (or the home indicator), and while a
-  // toast shows, clear of the toast.
+  // iOS tab screens: the system insets the content for the tab bar and its native accessory
+  // ('automatic'), so the content already ends where the bar starts; below it there is a gap, and
+  // while a toast shows, room up to the toast's top (which `toastRoom` gives from the screen's
+  // bottom edge, so the bar is taken off). The bar is at least its pre-26 height over the home
+  // indicator on every iPhone, so the room is never short. Elsewhere the screen keeps the room
+  // itself: clear of the tab bar (or the home indicator), and while a toast shows, clear of it.
   const bottom =
-    tabBar && Platform.OS === 'ios' ? space.lg + toastCover : Math.max(insets.bottom + (tabBar ? TAB_BAR_CLEARANCE : space.xxl), toastRoom);
+    tabBar && Platform.OS === 'ios'
+      ? Math.max(space.lg + dockRoom, toastRoom - guessBarTop('ios', insets.bottom))
+      : Math.max(insets.bottom + (tabBar ? TAB_BAR_CLEARANCE : space.xxl) + dockRoom, toastRoom);
   return {
     bottom,
     opening: header ?? (title ? <PageTitle kicker={kicker} title={title} /> : null),
@@ -184,6 +196,7 @@ export type ScreenScroll = ComponentRef<typeof KeyboardAwareScrollView>;
  */
 export function Screen({
   children,
+  dockRoom,
   header,
   kicker,
   onRefresh,
@@ -193,8 +206,8 @@ export function Screen({
   tabBar = true,
   title,
   ...rest
-}: ScrollViewProps & ScreenChrome & { children: ReactNode; ref?: Ref<ScreenScroll> }) {
-  const { bottom, opening, scroll, top } = useScreenChrome({ header, kicker, onRefresh, refreshing, tabBar, title });
+}: ScrollViewProps & ScreenChrome & DockRoom & { children: ReactNode; ref?: Ref<ScreenScroll> }) {
+  const { bottom, opening, scroll, top } = useScreenChrome({ dockRoom, header, kicker, onRefresh, refreshing, tabBar, title });
   // Keyboard-aware: a focused field (headcount's next stop, an expense's description) scrolls clear
   // of the keyboard with room for the row under it, in step with the keyboard itself.
   return (

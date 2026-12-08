@@ -1,3 +1,4 @@
+import { space } from '@citius/ui';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
@@ -172,6 +173,24 @@ describe('today screen', () => {
     } finally {
       mockSession.online = true;
     }
+  });
+
+  it('keeps room past its last block for the orb pill while it floats offline, where no accessory shows the connection', async () => {
+    const room = () => StyleSheet.flatten(screen.getByTestId('bottom-room', { includeHiddenElements: true }).props.style).height;
+    // Nobody on the roster: no count, so no tab accessory to carry the connection.
+    mockTrips = { ...readyTrips(), pack: mockEmptyPack, packStatus: { kind: 'ready', pack: mockEmptyPack } };
+    mockSession.online = false;
+    try {
+      await renderWithTheme(<Today />);
+      expect(screen.getByLabelText('Offline')).toBeOnTheScreen();
+      // The pill sits 8 pt over the tab bar and is 44 pt tall; past it, the screen's usual gap.
+      expect(room()).toBe(8 + 44 + space.lg);
+    } finally {
+      mockSession.online = true;
+    }
+    await renderWithTheme(<Today />);
+    expect(screen.queryByLabelText('Offline')).toBeNull();
+    expect(room()).toBe(space.lg);
   });
 
   it('marks the trip on show with a check, gives every status as text, and confirms a switch', async () => {

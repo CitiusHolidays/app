@@ -264,6 +264,15 @@ function Island({ island, room, top }: { island: IslandState | null; room?: Isla
 /** The orb pill's height; screens leave this much room under their last block. */
 export const PILL_HEIGHT = 44;
 
+/**
+ * Whether the orb pill floats over the screen's bottom: the phone is offline or connecting, and no
+ * tab accessory shows the connection instead (`orbHosted`, as `StatusLayer` takes it).
+ */
+export function useOrbFloats(orbHosted: boolean) {
+  const { orb } = useFieldStatus();
+  return !orbHosted && orb !== null;
+}
+
 /** The orb pill, docked at the bottom. */
 function OrbPill({ afterIsland, bottom, orb }: { afterIsland: boolean; bottom: number; orb: NonNullable<ReturnType<typeof orbState>> }) {
   const theme = useAppTheme();
