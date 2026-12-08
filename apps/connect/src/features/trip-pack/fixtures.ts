@@ -24,7 +24,7 @@ export const commandCenter: CommandCenter & Record<string, unknown> = {
 };
 
 export const batches: TravelBatchRow[] = [
-  { batchCode: 'B2', batchReference: 'Bus 2', confirmedPax: 2, destination: 'Bali', id: 'tb_2', jobCardId: 'jc_test_1', travelEndDate: '2026-11-10', travelStartDate: '2026-11-05' },
+  { batchCode: 'B2', batchReference: 'Bus 2', confirmedPax: 2, destination: 'Bali', id: 'tb_2', jobCardId: 'jc_test_1', travelEndDate: '2026-11-11', travelStartDate: '2026-11-06' },
   { batchCode: 'B1', batchReference: 'Bus 1', confirmedPax: 2, destination: 'Bali', id: 'tb_1', jobCardId: 'jc_test_1', travelEndDate: '2026-11-10', travelStartDate: '2026-11-05' },
 ];
 

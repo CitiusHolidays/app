@@ -7,11 +7,27 @@ import { useState, useSyncExternalStore } from 'react';
  * cover's edge (once per crossing); the tabs layout reads it.
  */
 let photoUnder = false;
+/** The screen that last wrote it, so one screen leaving never clears what the next one set. */
+let writer: string | null = null;
 const listeners = new Set<() => void>();
 
-export function setPhotoUnderStatusBar(next: boolean) {
+/** `owner`: the writing screen's id. Each tab with a cover (Journeys, Me) writes under its own. */
+export function setPhotoUnderStatusBar(next: boolean, owner: string) {
+  writer = owner;
   if (next === photoUnder) return;
   photoUnder = next;
+  for (const listener of listeners) listener();
+}
+
+/**
+ * A screen going out of focus lets go: the flag clears only if that screen wrote it last. Switching
+ * tabs focuses the new tab before the old one blurs, so a plain clear would undo the new tab's photo.
+ */
+export function releasePhotoUnderStatusBar(owner: string) {
+  if (writer !== owner) return;
+  writer = null;
+  if (!photoUnder) return;
+  photoUnder = false;
   for (const listener of listeners) listener();
 }
 

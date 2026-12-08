@@ -34,7 +34,11 @@ export interface TripContact {
 }
 
 export interface TripPack {
-  batches: { id: string; label: string }[];
+  /**
+   * Each batch's travel dates ("YYYY-MM-DD", or empty) give its departure window on the roster.
+   * Optional: packs saved before they were kept show no window until the next refresh.
+   */
+  batches: { id: string; label: string; travelEndDate?: string; travelStartDate?: string }[];
   clientName: string;
   /** False when a batch, traveller or contact list hit the page budget: the roster may be short. */
   complete: boolean;
@@ -119,7 +123,12 @@ export function isPackExpired(pack: Pick<TripPack, 'expiresAt'>, now: number) {
 export function buildTripPack(source: TripPackSource): TripPack {
   const { jobCard, proposal } = source.commandCenter;
   const allBatches = source.batches
-    .map((batch) => ({ id: batch.id, label: batchLabel(batch, jobCard.jobCode) }))
+    .map((batch) => ({
+      id: batch.id,
+      label: batchLabel(batch, jobCard.jobCode),
+      travelEndDate: batch.travelEndDate ?? '',
+      travelStartDate: batch.travelStartDate ?? '',
+    }))
     .sort((left, right) => byText(left.label, right.label));
   const labelById = new Map(allBatches.map((batch) => [batch.id, batch.label]));
   // The batch list covers the whole Job Card, but a tour manager's roster is their own group:

@@ -49,6 +49,16 @@ export function busMeter(here: number, total: number): Meter {
   return { lit: here * 2 >= total ? 2 : 1, tone: 'some' };
 }
 
+/**
+ * A bus caption's count in words, beside its meter: "All 150 here", "75 of 150 here". Without a
+ * meter (today's count not read yet) it says how many travel, so it never shows a false 0.
+ */
+export function captionCount(tally: Pick<BusTally, 'here' | 'total'>, meter: Meter | null) {
+  if (tally.total <= 0) return 'Nobody travelling';
+  if (!meter) return `${tally.total} travelling`;
+  return meter.tone === 'all' ? `All ${tally.total} here` : `${tally.here} of ${tally.total} here`;
+}
+
 /** An item of the headcount list: a bus caption, or one traveller in that bus's card. */
 export type RosterItem =
   | { key: string; kind: 'bus'; meter: Meter; tally: BusTally }

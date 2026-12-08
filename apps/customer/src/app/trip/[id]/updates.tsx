@@ -1,19 +1,28 @@
-import { space, Text, useAppTheme } from '@citius/ui';
+import { space, useAppTheme } from '@citius/ui';
+import { FlashList } from '@shopify/flash-list';
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { useMemo } from 'react';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AnnouncementRows } from '@/components/skeletons';
-import { AnnouncementItem } from '@/components/trip-sections';
-import { NotSaved, TripUnavailable } from '@/components/trip-states';
 import { Freshness } from '@/components/freshness';
+import { NotSaved, TripUnavailable } from '@/components/trip-states';
+import { ThreadSkeleton, UpdateMessage, UpdatesEmpty } from '@/components/updates/thread';
 import { useCustomerSession } from '@/features/session/session';
+import { threadOf } from '@/features/trips/thread';
 import { useTrip } from '@/features/trips/use-trips';
 import { useI18n } from '@/i18n/i18n';
 
 export { ScreenError as ErrorBoundary } from '@/components/error-boundary';
 
-/** Every message the tour managers sent to this traveller (or their children), newest first. */
+/** A thread keeps its place when a message arrives at the foot, and follows it there if the reader is near the end. */
+const KEEP_AT_FOOT = { autoscrollToBottomThreshold: 0.2, startRenderingFromBottom: true } as const;
+
+/**
+ * Every message the tour managers and the office sent to this traveller (or their children), as a
+ * thread: it opens at the newest, at the foot, and older ones are above. The same message, placeholder
+ * and empty state as the Updates tab. Virtualised, so a long trip's thread mounts only what is on screen.
+ */
 export default function TripUpdates() {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
@@ -21,56 +30,33 @@ export default function TripUpdates() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const trip = useTrip(id);
   const { offline } = useCustomerSession();
-  const items = trip.data?.announcements ?? [];
+  const announcements = trip.data?.announcements;
+  const thread = useMemo(() => threadOf(announcements ?? []), [announcements]);
   if (trip.data === null) return <TripUnavailable />;
-  const card = {
-    backgroundColor: theme.color.card,
-    borderColor: theme.color.border,
-    borderLeftWidth: StyleSheet.hairlineWidth,
-    borderRightWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: space.lg,
-  };
   return (
-    <FlatList
+    <FlashList
+      ListEmptyComponent={
+        trip.status === 'loading' ? (
+          <ThreadSkeleton label={t('common.loading')} />
+        ) : trip.status === 'unavailable' ? (
+          <NotSaved />
+        ) : (
+          <UpdatesEmpty text={t('trip.noUpdates')} />
+        )
+      }
       ListHeaderComponent={
-        <View style={{ paddingBottom: space.md }}>
+        <View style={{ paddingBottom: space.sm }}>
           {/* Opened from the Updates tab, which lists several trips: the title says which one. */}
           <Stack.Screen options={trip.data ? { title: trip.data.trip.destination } : {}} />
           {trip.status === 'unavailable' ? null : <Freshness offline={offline} savedAt={trip.status === 'live' ? null : trip.savedAt} />}
         </View>
       }
-      ListEmptyComponent={
-        trip.status === 'loading' ? (
-          <View style={[card, { borderRadius: theme.radius.surface, borderWidth: StyleSheet.hairlineWidth }]}>
-            <AnnouncementRows count={3} label={t('common.loading')} />
-          </View>
-        ) : trip.status === 'unavailable' ? (
-          <NotSaved />
-        ) : (
-          <Text tone="muted">{t('trip.noUpdates')}</Text>
-        )
-      }
-      contentContainerStyle={{ paddingBottom: insets.bottom + space.xxl, paddingHorizontal: theme.frame, paddingTop: space.lg }}
+      contentContainerStyle={{ paddingBottom: insets.bottom + space.xl, paddingHorizontal: theme.frame, paddingTop: space.lg }}
       contentInsetAdjustmentBehavior="automatic"
-      data={items}
-      initialNumToRender={8}
-      keyExtractor={(item) => item.id}
-      renderItem={({ index, item }) => {
-        const first = index === 0;
-        const last = index === items.length - 1;
-        // One card drawn across the rows: rounded top on the first, rounded foot on the last.
-        return (
-          <View
-            style={[
-              card,
-              first ? { borderTopLeftRadius: theme.radius.surface, borderTopRightRadius: theme.radius.surface, borderTopWidth: StyleSheet.hairlineWidth } : null,
-              last ? { borderBottomLeftRadius: theme.radius.surface, borderBottomRightRadius: theme.radius.surface, borderBottomWidth: StyleSheet.hairlineWidth } : null,
-            ]}
-          >
-            <AnnouncementItem announcement={item} last={last} />
-          </View>
-        );
-      }}
+      data={thread}
+      keyExtractor={(message) => message.announcement.id}
+      maintainVisibleContentPosition={KEEP_AT_FOOT}
+      renderItem={({ item }) => <UpdateMessage message={item} />}
       style={{ backgroundColor: theme.color.ground }}
     />
   );
