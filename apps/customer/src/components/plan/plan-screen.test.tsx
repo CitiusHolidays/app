@@ -202,7 +202,8 @@ describe('the day plan', () => {
     mockTrip = { data: undefined, savedAt: null, status: 'unavailable' };
     await show();
     expect(screen.queryByLabelText('Loading')).toBeNull();
-    expect(screen.getByText(/saved/)).toBeOnTheScreen();
+    // On the first frame: the skeleton's 300 ms wait (R9) is for skeletons, never for an answer.
+    expect(screen.getByText(/saved/)).toBeVisible();
   });
 
   it('says so when the trip is no longer shared', async () => {

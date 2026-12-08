@@ -273,7 +273,8 @@ function InviteForAccount({ token }: { token: string }) {
   }, [setPending]);
 
   const view = inviteView(preview, accept);
-  const loading = view.kind === 'loading';
+  // Offline there is nothing on the way: the offline note is an answer, shown at once, not a skeleton.
+  const loading = view.kind === 'loading' && !offline;
   const seen = useSkeletonSeen(loading);
   if (view.kind === 'added') {
     return <AddedMoment destination={view.destination} tripId={view.tripId} />;
@@ -294,7 +295,7 @@ function InviteForAccount({ token }: { token: string }) {
         loading={loading}
         skeleton={
           <View style={[styles.fill, pagePadding]}>
-            {offline ? <QuietState text={t('invite.offline')} /> : <InviteSkeleton label={t('common.loading')} />}
+            <InviteSkeleton label={t('common.loading')} />
           </View>
         }
         style={styles.fill}
@@ -311,7 +312,12 @@ function InviteForAccount({ token }: { token: string }) {
             seen={seen}
             token={token}
           />
-        ) : null}
+        ) : (
+          // Still waiting on the preview, but not loading: offline, so nothing is on the way.
+          <View style={[styles.fill, pagePadding]}>
+            <QuietState text={t('invite.offline')} />
+          </View>
+        )}
       </SkeletonReveal>
       <CloseCorner />
     </View>

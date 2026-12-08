@@ -38,15 +38,21 @@ export default function PlanScreen() {
   // The plan crossfades in over its placeholder when it lands after the screen opened (F1).
   return (
     <SkeletonReveal
-      loading={!detail}
+      loading={!detail && trip.status !== 'unavailable'}
       skeleton={
         <Screen contentInsetAdjustmentBehavior="automatic" tabBar={false}>
-          {trip.status === 'unavailable' ? <NotSaved /> : <PlanSkeleton label={i18n.t('common.loading')} />}
+          <PlanSkeleton label={i18n.t('common.loading')} />
         </Screen>
       }
       style={REVEAL_FILL}
     >
-      {detail ? <Plan detail={detail} offline={offline} savedAt={trip.status === 'live' ? null : trip.savedAt} /> : null}
+      {detail ? (
+        <Plan detail={detail} offline={offline} savedAt={trip.status === 'live' ? null : trip.savedAt} />
+      ) : (
+        <Screen contentInsetAdjustmentBehavior="automatic" tabBar={false}>
+          <NotSaved />
+        </Screen>
+      )}
     </SkeletonReveal>
   );
 }

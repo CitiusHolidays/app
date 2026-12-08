@@ -10,6 +10,7 @@ const TOKEN = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJ0123-_6';
 
 const mockAnswers: { preview: InvitePreview | undefined; profile: unknown } = { preview: undefined, profile: undefined };
 const mockClaim = jest.fn();
+const mockSession = { offline: false };
 
 jest.mock('convex/react', () => ({
   useMutation: () => mockClaim,
@@ -28,7 +29,7 @@ jest.mock('expo-router', () => {
 });
 jest.mock('@/features/session/session', () => ({
   PENDING_INVITE_KEY: 'session:pendingInvite',
-  useCustomerSession: () => ({ gate: { kind: 'signedIn', offline: false }, offline: false, signOut: jest.fn() }),
+  useCustomerSession: () => ({ gate: { kind: 'signedIn', offline: mockSession.offline }, live: !mockSession.offline, offline: mockSession.offline, signOut: jest.fn() }),
 }));
 jest.mock('@/lib/app-store', () => ({ useStoredValue: (_key: string, initial: unknown) => [initial, jest.fn(async () => undefined), true] }));
 jest.mock('@/features/trips/reference-now', () => ({ useReferenceNow: () => 0 }));
@@ -64,6 +65,7 @@ const valid: InvitePreview = {
 describe('invite screen', () => {
   beforeEach(() => {
     mockClaim.mockReset();
+    mockSession.offline = false;
     mockAnswers.preview = valid;
     mockAnswers.profile = { email: 'asha@example.com', name: 'Asha', phoneNumber: '' };
   });
@@ -112,6 +114,13 @@ describe('invite screen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Accept invite' }));
     expect(screen.getByText('The invite could not be accepted. Try again.')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Accept invite' })).toBeEnabled();
+  });
+
+  it('says it is offline from the first frame, not after the skeleton\'s 300 ms wait (R9 holds back skeletons only)', async () => {
+    mockSession.offline = true;
+    mockAnswers.preview = undefined;
+    await renderWithTheme(<Invite />);
+    expect(screen.getByText("You're offline. Connect to the internet to see this invite.")).toBeVisible();
   });
 
   it('draws from the dark tokens alone in the dark', async () => {
