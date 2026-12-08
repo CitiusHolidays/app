@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { type StyleProp, StyleSheet, type TextStyle, View } from "react-native";
+import { type LayoutChangeEvent, type StyleProp, StyleSheet, type TextStyle, View } from "react-native";
 import Animated, { type CSSAnimationKeyframes, useReducedMotion } from "react-native-reanimated";
 
 import { CSS_EASE_OUT } from "./entrances";
@@ -111,9 +111,14 @@ function roll(direction: TickerDirection, travel: number, reduced: boolean, pres
  *
  * Read as one piece of text by screen readers; with `accessible={false}` it stays silent and the
  * block around it, which already says the whole answer, does the reading.
+ *
+ * Each glyph is its own text, so letter-spacing and kerning never apply between two of them: a
+ * single text of the same characters draws at a different width. Room held for a ticker is a ticker
+ * too (with `style` making it clear, and `onLayout` reporting its size), never a plain text.
  */
 export function Ticker({
   accessible = true,
+  onLayout,
   preset = "default",
   style,
   tone,
@@ -121,6 +126,7 @@ export function Ticker({
   variant = "label",
 }: {
   accessible?: boolean;
+  onLayout?: (event: LayoutChangeEvent) => void;
   preset?: TickerPreset;
   style?: StyleProp<TextStyle>;
   tone?: TextProps["tone"];
@@ -147,6 +153,7 @@ export function Ticker({
       accessibilityLabel={accessible ? value : undefined}
       accessible={accessible}
       importantForAccessibility={accessible ? undefined : "no-hide-descendants"}
+      onLayout={onLayout}
       style={styles.row}
     >
       {next.map((current, index) => {

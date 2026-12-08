@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
 import { renderWithTheme, withTheme } from '@/test/render';
@@ -32,12 +32,25 @@ function textOf(node: { readonly children: readonly unknown[] }): string {
 const hidden = { includeHiddenElements: true } as const;
 const style = (node: { props: { style?: unknown } }) => StyleSheet.flatten(node.props.style as never) ?? {};
 
-/** A held (unseen) text of the answer's room, laid out as a phone would. */
+/**
+ * A held (unseen) part of the answer's room, laid out as a phone would: its words by their text, or
+ * its figures by their first glyph (the layout reaches the ticker that holds them).
+ */
 async function lay(text: string, layout: { height: number; y: number }) {
   const node = screen.getAllByText(text, hidden).find((each) => style(each).color === 'transparent');
   if (!node) throw new Error(`no held "${text}"`);
   await fireEvent(node, 'layout', { nativeEvent: { layout: { ...layout, width: 100, x: 0 } } });
 }
+
+/** One text per glyph, as `Ticker` draws a value: each figure with the style it is drawn in. */
+function glyphsIn(testID: string) {
+  return within(screen.getByTestId(testID, hidden))
+    .queryAllByText(/^\S$/, hidden)
+    .map((node) => ({ char: textOf(node), style: style(node) }));
+}
+
+/** A text's look without its colour: the held copy is clear, the drawn one inked. */
+const shape = ({ color: _, ...rest }: Record<string, unknown>) => rest;
 
 const answerStyle = () => StyleSheet.flatten(screen.getByTestId('count-answer').props.style);
 
@@ -56,6 +69,7 @@ function metaLines() {
  * at the same places or fewer.
  */
 function fitsIn(line: string, room: string) {
+  if (line === '') return true;
   const words = line.split(' ');
   const roomWords = room.split(' ');
   return (
@@ -78,10 +92,11 @@ describe('the count block', () => {
     await act(async () => view.rerender(withTheme(headcount(buses(after[0] ?? 0, after[1] ?? 0)))));
     const next = metaLines();
 
-    // The room is the line with every bus full and a time, the same before and after, and unseen.
+    // The room is the same before and after, unseen, and the line drawn at its widest (every bus
+    // full, at a time) takes it all.
     expect(first.room).toBe(next.room);
-    expect(first.room.replace(/\d{2}:\d{2}/, '00:00')).toBe('B01 160/160 · B02 140/140 · Updated 00:00');
     expect(first.roomColor).toBe('transparent');
+    expect(`B01 160/160 · B02 140/140 · Updated 06:02`.replace(/\d/g, '0')).toBe(first.room.replace(/\d/g, '0'));
     // The line drawn over it never needs more room than it.
     for (const { room, shown } of [first, next]) {
       for (const line of shown) expect(fitsIn(line, room)).toBe(true);
@@ -92,24 +107,65 @@ describe('the count block', () => {
 
   it('holds the answer at its widest on Headcount, so a count gaining a figure keeps its words where they are', async () => {
     const single = (here: number): BusTally[] => [{ here, id: 'b1', label: 'B01', total: 300 }];
-    const view = await renderWithTheme(headcount(single(99)));
-    const room = () => screen.getByTestId('count-answer-room', hidden);
-    const before = textOf(room());
-    await act(async () => view.rerender(withTheme(headcount(single(100)))));
-    // Its two widest states, every time: as many figures as the total with its words, and "All".
-    expect(textOf(room())).toBe(before);
-    expect(before).toBe('000of 300 hereAll300 here');
-    expect(screen.getByTestId('count-answer').props.style).toEqual(expect.arrayContaining([expect.objectContaining({ position: 'absolute' })]));
-    await act(async () => view.rerender(withTheme(headcount(single(300)))));
-    expect(textOf(room())).toBe(before);
+    const room = () => textOf(screen.getByTestId('count-answer-room', hidden));
+    const drawn = () => textOf(screen.getByTestId('count-answer'));
+
+    // The room is the drawn answer's two widest states, each as it is first drawn (a change rolls
+    // the old figures out, so read neither mid-roll): the widest count short of everyone, its
+    // figures as 0s, and "All" with its words.
+    await renderWithTheme(headcount(single(299)));
+    const widest = drawn().replace(/^\d+/, (figures) => '0'.repeat(figures.length));
+    const view = await renderWithTheme(headcount(single(300)));
     expect(screen.getByLabelText('All 300 here')).toBeOnTheScreen();
+    const held = room();
+    expect(held).toBe(widest + drawn());
+
+    // The same room at every count, drawn over it rather than beside it.
+    for (const here of [0, 9, 10, 99, 100, 299, 300]) {
+      await act(async () => view.rerender(withTheme(headcount(single(here)))));
+      expect(room()).toBe(held);
+      expect(screen.getByTestId('count-answer').props.style).toEqual(expect.arrayContaining([expect.objectContaining({ position: 'absolute' })]));
+    }
+  });
+
+  it('draws the held figures as the count draws them, one tabular glyph at a time, so they take the same width', async () => {
+    const view = await renderWithTheme(headcount([{ here: 299, id: 'b1', label: 'B01', total: 300 }]));
+    const held = glyphsIn('count-answer-room');
+    const counted = glyphsIn('count-answer');
+    // One text per glyph in both: tracking and kerning between glyphs apply to neither.
+    expect(held.map((glyph) => glyph.char)).toEqual(['0', '0', '0', 'A', 'l', 'l']);
+    expect(counted.map((glyph) => glyph.char)).toEqual(['2', '9', '9']);
+    for (const glyph of held) {
+      expect(glyph.style.color).toBe('transparent');
+      expect(shape(glyph.style)).toEqual(shape(counted[0]!.style));
+    }
+    await act(async () => view.rerender(withTheme(headcount([{ here: 300, id: 'b1', label: 'B01', total: 300 }]))));
+    expect(shape(glyphsIn('count-answer')[0]!.style)).toEqual(shape(held[3]!.style));
+    expect(held[0]!.style.fontVariant).toEqual(['tabular-nums']);
+  });
+
+  it('keeps every figure the room is measured from tabular, held and drawn alike', async () => {
+    await renderWithTheme(headcount(buses(10, 99)));
+    const words = (text: string) => screen.getAllByText(text, hidden).map(style);
+    const figures = [
+      ...glyphsIn('count-answer-room').map((glyph) => glyph.style),
+      ...glyphsIn('count-answer').map((glyph) => glyph.style),
+      ...words('of 300 here'),
+      ...words('300 here'),
+      style(screen.getByTestId('count-meta-room', hidden)),
+      style(screen.getByTestId('count-meta')),
+    ];
+    // Held: "000" and "All" by glyph, "of 300 here", "300 here", the bus line's room. Drawn: "109"
+    // by glyph, "of 300 here", the bus line.
+    expect(figures).toHaveLength(6 + 3 + 2 + 1 + 1 + 1);
+    for (const each of figures) expect(each.fontVariant).toEqual(['tabular-nums']);
   });
 
   it('puts the words under the number when the widest answer would, and beside it when it would not', async () => {
     await renderWithTheme(headcount([{ here: 99, id: 'b1', label: 'B01', total: 300 }]));
 
     // Large text: the widest count's words start under its number.
-    await lay('000', { height: 72, y: 0 });
+    await lay('0', { height: 72, y: 0 });
     await lay('of 300 here', { height: 37, y: 78 });
     expect(answerStyle().flexDirection).toBeUndefined();
 
@@ -122,9 +178,9 @@ describe('the count block', () => {
     const one = (here: number): BusTally[] => [{ here, id: 'b1', label: 'B01', total: 300 }];
     const view = await renderWithTheme(headcount(one(299)));
     // The count's words would go under it, but "All 300 here" with its seal fits on one line.
-    await lay('000', { height: 72, y: 0 });
+    await lay('0', { height: 72, y: 0 });
     await lay('of 300 here', { height: 37, y: 78 });
-    await lay('All', { height: 72, y: 0 });
+    await lay('A', { height: 72, y: 0 });
     await lay('300 here', { height: 37, y: 20 });
     expect(answerStyle().flexDirection).toBeUndefined();
     await act(async () => view.rerender(withTheme(headcount(one(300)))));

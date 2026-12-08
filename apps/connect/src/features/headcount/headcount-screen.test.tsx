@@ -412,14 +412,30 @@ describe('headcount screen', () => {
     expect(starts[0]?.countLine).toHaveLength(1);
   });
 
-  it('lets the island\'s one-line label shrink to the capsule, so at the largest text it ends in "…" rather than being cut off', async () => {
+  it('lets each status capsule\'s one-line label shrink to it, so at the largest text it ends in "…" rather than being cut off', async () => {
+    const shrinks = (label: string | RegExp) => {
+      const text = screen.getByText(label, { includeHiddenElements: true });
+      expect(text.props.numberOfLines).toBe(1);
+      expect(StyleSheet.flatten(text.props.style).flexShrink).toBe(1);
+    };
     queueAsTheAppDoes();
-    await renderHeadcount();
+    const view = await renderHeadcount();
+    const redraw = () => act(async () => view.rerender(withTheme(<AppStoreProvider fallback={null}><Headcount /></AppStoreProvider>)));
     await fireEvent.press(await screen.findByRole('checkbox', { name: 'Asha Example' }));
+    // The island while sending, and once the stop lands.
     await islandArrives('Sending 1 to the office');
-    const label = screen.getByText('Sending 1 to the office', { includeHiddenElements: true });
-    expect(label.props.numberOfLines).toBe(1);
-    expect(StyleSheet.flatten(label.props.style).flexShrink).toBe(1);
+    shrinks('Sending 1 to the office');
+    mockSync.items = mockSync.items.map((item) => syncedAt(item, Date.now()));
+    await redraw();
+    shrinks(/^Synced \d{2}:\d{2}$/);
+    // The orb pill, with the connection gone.
+    setFakes((previous) => ({ ...previous, connection: 'offline' }));
+    try {
+      await redraw();
+      shrinks(/^Offline/);
+    } finally {
+      setFakes(() => REAL);
+    }
   });
 
   it.each([

@@ -57,11 +57,11 @@ export function metaRoom(tallies: readonly BusTally[]) {
 }
 
 /**
- * The answer at its widest that is not "All": as many figures as the total has, every one a 0
- * (tabular, so the width any count up to the total can take).
+ * The answer at its widest that is not "All": as many figures as the largest count short of the
+ * total has (99 of 100), every one a 0 (tabular, so the width any of those counts takes).
  */
 export function answerRoom(expected: number) {
-  return { figures: '0'.repeat(String(expected).length), words: `of ${expected} here` };
+  return { figures: '0'.repeat(String(Math.max(expected - 1, 0)).length), words: `of ${expected} here` };
 }
 
 /**

@@ -61,7 +61,7 @@ export function CountBlock({
       <TickBar groups={groups} />
       {holdRoom ? (
         <View>
-          <Text {...UNSEEN} numberOfLines={2} style={styles.unseen} tabular testID="count-meta-room" tone="muted" variant="meta">
+          <Text {...UNSEEN} numberOfLines={2} pointerEvents="none" style={styles.unseen} tabular testID="count-meta-room" tone="muted" variant="meta">
             {metaRoom(tallies)}
           </Text>
           {line ? <MetaText style={styles.over} testID="count-meta" text={line} /> : null}
@@ -108,8 +108,8 @@ function AnswerParts({ everyone, expected, present, stacked = false }: { everyon
 
 /**
  * The answer over its two widest states, laid out unseen side by side at the full width, so the
- * room is the taller of them: as many figures as the total has with "of 300 here", and "All 300
- * here" with the seal. A count gaining a figure, or reaching "All", never moves its words to a new
+ * room is the taller of them: as many figures as the largest count short of the total with "of 300
+ * here", and "All 300 here" with the seal. A count gaining a figure, or reaching "All", never moves its words to a new
  * line or back. Where a state's words go under its number (large text), the real words go there
  * too, so the answer reads as that state does instead of leaving the line empty.
  */
@@ -133,7 +133,10 @@ function HeldAnswer({ everyone, expected, present }: { everyone: boolean; expect
   );
 }
 
-/** One widest state of the answer, unseen: it reports its number's height and where its words start. */
+/**
+ * One widest state of the answer, unseen: it reports its number's height and where its words start.
+ * Its figures are a `Ticker`, as the real count's are, so they take the real count's width.
+ */
 function AnswerRoom({
   figures,
   onFigures,
@@ -150,9 +153,14 @@ function AnswerRoom({
   const theme = useAppTheme();
   return (
     <View style={[styles.answer, styles.room]}>
-      <Text onLayout={(event: LayoutChangeEvent) => onFigures(event.nativeEvent.layout.height)} style={styles.unseen} tabular variant="answer">
-        {figures}
-      </Text>
+      <Ticker
+        accessible={false}
+        onLayout={(event: LayoutChangeEvent) => onFigures(event.nativeEvent.layout.height)}
+        preset="frequent"
+        style={styles.unseen}
+        value={figures}
+        variant="answer"
+      />
       <Text onLayout={(event: LayoutChangeEvent) => onWords(event.nativeEvent.layout.y)} style={[face(theme, 'medium'), styles.unseen]} tabular variant="section">
         {words}
       </Text>
@@ -168,7 +176,7 @@ const styles = StyleSheet.create({
   label: { alignItems: 'center', flexDirection: 'row', gap: space.sm, justifyContent: 'space-between' },
   over: { bottom: 0, left: 0, position: 'absolute', right: 0, top: 0 },
   // Each held state at the full width; the second runs past the edge, clipped, and only its height counts.
-  room: { width: '100%' },
+  room: { flexShrink: 0, width: '100%' },
   rooms: { alignItems: 'flex-start', flexDirection: 'row', overflow: 'hidden' },
   // The seal's size, and its place in the row (see `EveryoneSeal`).
   sealRoom: { alignSelf: 'center', height: 32, width: 32 },
