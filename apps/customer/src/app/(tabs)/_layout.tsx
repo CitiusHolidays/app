@@ -46,6 +46,13 @@ function useAccessoryTrip(enabled: boolean): AccessoryTrip | null {
  * Traveller tabs, always labelled. Tabs never animate between each other. iOS draws the bar itself
  * and follows the phone's appearance, so it only takes the tint; Android's Material bar takes the
  * theme's colours, so it matches the screens in light and dark.
+ *
+ * On Android the bar is also told the scheme itself (`colorScheme`). Otherwise its night mode
+ * comes from the Activity's configuration change, which this app's Activity does not receive on
+ * Android 16 (see `color-scheme.ts` in @citius/ui). Without it, after a live switch to dark the
+ * bar's background stayed light until a cold start, though its other colours followed. Connect's
+ * bar, whose Activity hears the switch, follows: react-native-screens then switches the bar's own
+ * Material theme and applies its appearance again. Given the scheme, this bar takes the same path.
  */
 export default function CustomerTabs() {
   const theme = useAppTheme();
@@ -83,6 +90,7 @@ export default function CustomerTabs() {
         labelVisibilityMode="labeled"
         rippleColor={android ? theme.color.accentSoft : undefined}
         tintColor={theme.color.primary}
+        unstable_nativeProps={android ? { colorScheme: theme.scheme } : undefined}
       >
         {accessory ? (
           <NativeTabs.BottomAccessory>
