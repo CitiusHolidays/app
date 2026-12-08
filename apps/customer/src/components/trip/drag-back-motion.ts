@@ -49,6 +49,18 @@ export function follow(translation: number, screen: number) {
   return translation >= 0 ? translation : rubberBand(translation, screen);
 }
 
+/**
+ * The finger travel that `follow` turns into `drag`: itself downward, and back through the rubber
+ * band above the start. For a page caught on its way back, so the finger carries on from where the
+ * page is. The band never reaches a whole screen, so a drag below `-screen` is clamped just above it.
+ */
+export function unfollow(drag: number, screen: number) {
+  'worklet';
+  if (drag >= 0) return drag;
+  const band = Math.max(drag, -screen + 1);
+  return (band * screen) / (RUBBER_BAND * (screen + band));
+}
+
 /** How small the page gets under the finger: a quarter of the way down, by the time it has dragged half the screen. */
 export function scaleFor(drag: number, screen: number) {
   'worklet';

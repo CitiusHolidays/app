@@ -20,7 +20,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { flightMotion, hideFlight, type Rect, showFlightAt } from '../journeys/flight';
 import { dragBackExit, GROW_MS, hasLanded, LANDING_WAIT_MS, REVEAL_MS } from '../journeys/grown-trip';
-import { crossLine, follow, heroRectAt, pageTransform, pastLine, slopFor } from './drag-back-motion';
+import { crossLine, follow, heroRectAt, pageTransform, pastLine, slopFor, unfollow } from './drag-back-motion';
 
 /** How far down the pull goes before the page takes it from the scroll (`slopFor`). */
 const ACTIVATE_AT = slopFor(Platform.OS);
@@ -77,7 +77,7 @@ const STARTED = 2;
  * no card to fly into, or under reduced motion, the page fades out instead (`dragBackExit`: on
  * Android itself, over 150; on iOS with the route's own fade). Short
  * of the line, the page springs back with the finger's speed (reduced motion: settles, no
- * overshoot). A pull that starts sideways, or while the page is scrolled, is left to the scroll.
+ * overshoot); a finger that lands on it on the way catches it where it is and carries on. A pull that starts sideways, or while the page is scrolled, is left to the scroll.
  * At rest the page is square to the screen; its corners round in one step as the drag takes it
  * (after the slop it has already shrunk, so the step does not show), not frame by frame.
  *
@@ -113,11 +113,18 @@ export function DragBack({
   const rounded = useSharedValue(0);
   const released = useSharedValue(0);
   const startX = useSharedValue(0);
-  /** Where the finger came down: the drag's start, and the point that stays under the finger. */
+  /** Where the page was grabbed: the point it shrinks around, which stays under the finger. */
   const startY = useSharedValue(0);
+  /**
+   * Where the finger would have come down for the page to be where it is: the touch itself for a
+   * page at rest, further up for a page caught on its way back, so the drag carries on from there.
+   */
+  const originY = useSharedValue(0);
   const laidOut = useSharedValue(false);
   /** The drag has the page: from here the pull is the page's, whichever way it goes. */
   const taken = useSharedValue(false);
+  /** Let go past the line: the page is on its way home, and a touch no longer catches it. */
+  const going = useSharedValue(false);
   const [waitsForLanding] = useState(revealOnLanding);
   const revealed = useSharedValue(waitsForLanding ? 0 : 1);
   const reveal = useSharedValue(WAITING);
@@ -154,7 +161,8 @@ export function DragBack({
       'worklet';
       cancelAnimation(drag);
       taken.set(true);
-      crossed.set(false);
+      // A page caught past the line counts as crossed, without a tick: it has not crossed now.
+      crossed.set(crossLine(false, drag.get()));
       rounded.set(1);
       if (flying) hideFlight();
     },
@@ -162,6 +170,7 @@ export function DragBack({
       'worklet';
       const d = drag.get();
       if (pastLine(crossed.get(), d, event.velocityY)) {
+        going.set(true);
         const rect = heroRectAt(d, startY.get(), { height, width }, heroHeight);
         if (exit === 'fly') {
           showFlightAt(rect);
@@ -194,7 +203,17 @@ export function DragBack({
       if (!touch || event.numberOfTouches > 1) return;
       taken.set(false);
       startX.set(touch.absoluteX);
+      const at = drag.get();
+      if (Math.abs(at) > 0.5 && !going.get()) {
+        // Grabbed again on its way back: caught where it is, at once, with no slop to pull through.
+        // It keeps shrinking around the point first grabbed, so nothing on it moves as it is caught.
+        cancelAnimation(drag);
+        originY.set(touch.absoluteY - unfollow(at, height));
+        GestureStateManager.activate(event.handlerTag);
+        return;
+      }
       startY.set(touch.absoluteY);
+      originY.set(touch.absoluteY);
     },
     onTouchesMove: (event) => {
       'worklet';
@@ -202,7 +221,7 @@ export function DragBack({
       if (!touch) return;
       // Once it has the page, pushing back up past the start is the rubber band, not a scroll.
       if (taken.get()) return;
-      const dy = touch.absoluteY - startY.get();
+      const dy = touch.absoluteY - originY.get();
       const dx = touch.absoluteX - startX.get();
       if (scrollY.get() > 2 || dy < -6 || Math.abs(dx) > Math.abs(dy) + 6) {
         GestureStateManager.fail(event.handlerTag);
@@ -214,7 +233,7 @@ export function DragBack({
       'worklet';
       // From where the finger came down, not the pan's translation: that restarts when the pan
       // activates, past the slop, and the page would trail the finger by the slop all the way.
-      const d = follow(event.absoluteY - startY.get(), height);
+      const d = follow(event.absoluteY - originY.get(), height);
       drag.set(d);
       const was = crossed.get();
       const next = crossLine(was, d);
