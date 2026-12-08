@@ -148,7 +148,7 @@ export default function Updates() {
       ListHeaderComponent={
         <View style={{ gap: space.lg + 4, paddingBottom: space.lg + 4 }}>
           <PageTitle title={t('updates.title')} />
-          {trips.status === 'unavailable' ? null : <Freshness offline={offline} savedAt={trips.status === 'live' ? null : trips.savedAt} />}
+          {trips.status === 'unavailable' ? null : <Freshness gap={space.lg + 4} offline={offline} savedAt={trips.status === 'live' ? null : trips.savedAt} />}
         </View>
       }
       contentContainerStyle={{

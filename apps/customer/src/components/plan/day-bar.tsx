@@ -90,8 +90,11 @@ export function DayBar({
   );
 }
 
+/** The space between the bar's lines; a footer (the freshness line) takes it back while empty. */
+export const DAY_BAR_GAP = 2;
+
 const styles = StyleSheet.create({
-  bar: { gap: 2, paddingBottom: space.sm, paddingTop: space.sm, zIndex: 1 },
+  bar: { gap: DAY_BAR_GAP, paddingBottom: space.sm, paddingTop: space.sm, zIndex: 1 },
   day: { alignItems: 'center', flexDirection: 'row', gap: space.sm },
   dot: { borderRadius: 4, height: 8, width: 8 },
   grow: { flexShrink: 1 },

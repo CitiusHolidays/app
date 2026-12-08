@@ -118,6 +118,9 @@ interface JourneysCoverProps {
   today: number;
 }
 
+/** The space between the blocks above the trips (freshness, the invite pass, the empty state). */
+export const COVER_GAP = space.lg + 4;
+
 /**
  * Journeys as a cover: the lead trip full-bleed at the top, then the other trips as rails of peek
  * cards (board pick 10), and the pass. Without a lead trip (none yet, or nothing saved) the title
@@ -164,7 +167,7 @@ export function JourneysCover({ footer, kicker, loading, onOpen, onPressIn, refr
                 <PageTitle kicker={kicker} title={title} />
               </View>
             )}
-            <View style={{ gap: space.lg + 4, marginTop: coverTop ? -space.sm : space.lg, paddingBottom: space.lg, paddingHorizontal: theme.frame }}>{status}</View>
+            <View style={{ gap: COVER_GAP, marginTop: coverTop ? -space.sm : space.lg, paddingBottom: space.lg, paddingHorizontal: theme.frame }}>{status}</View>
           </>
         }
         contentInsetAdjustmentBehavior="never"

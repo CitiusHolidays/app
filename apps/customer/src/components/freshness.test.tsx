@@ -1,6 +1,8 @@
-import { screen } from '@testing-library/react-native';
+import { NOTICE_IN, NOTICE_OUT, TEXT_SWAP_IN, TEXT_SWAP_OUT } from '@citius/ui';
+import { fireEvent, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
-import { renderWithTheme } from '@/test/render';
+import { renderWithTheme, themed } from '@/test/render';
 
 import { Freshness } from './freshness';
 
@@ -17,6 +19,22 @@ jest.mock('@/i18n/i18n', () => {
   return { useI18n: () => ({ dayRange: () => '15–20 Nov', formatDate: () => 'date', locale: 'en', moment, t, tn }) };
 });
 
+const reanimated = jest.requireMock('react-native-reanimated') as { useReducedMotion: () => boolean };
+
+type Node = ReturnType<typeof screen.getByText>;
+
+/** The nearest view at or above `node` that has `prop`. */
+function holding(node: Node, prop: string) {
+  let at: Node | null = node;
+  while (at && at.props[prop] === undefined) at = at.parent;
+  if (!at) throw new Error(`nothing above holds ${prop}`);
+  return at;
+}
+
+const room = () => StyleSheet.flatten(screen.getByTestId('notice-room').props.style) as { height?: number; marginBottom?: number };
+const position = (node: Node) => (StyleSheet.flatten(node.props.style) as { position?: string }).position;
+const measure = (node: Node, height: number) => fireEvent(holding(node, 'onLayout'), 'layout', { nativeEvent: { layout: { height } } });
+
 describe('freshness line', () => {
   const savedAt = new Date(2026, 11, 7, 15, 43).getTime();
   afterEach(() => jest.restoreAllMocks());
@@ -31,5 +49,64 @@ describe('freshness line', () => {
     jest.spyOn(Date, 'now').mockReturnValue(new Date(2026, 11, 12, 9, 0).getTime());
     await renderWithTheme(<Freshness offline savedAt={savedAt} />);
     expect(screen.getByText(/Updated 7 Dec, 15:43$/)).toBeOnTheScreen();
+  });
+
+  it('keeps an empty room while there is nothing to say, so going offline slides the blocks under it (X-3, F6)', async () => {
+    const { rerender } = await renderWithTheme(<Freshness edge="bottom" gap={28} offline={false} savedAt={null} />);
+    const room = () => StyleSheet.flatten(screen.getByTestId('notice-room').props.style);
+    // Online with nothing saved: no line, and the room takes the screen's gap back.
+    expect(screen.queryByText(/offline/)).toBeNull();
+    expect(room()).toMatchObject({ height: 0, marginBottom: -28 });
+    // Offline: the line arrives in the same room, which opens to it (on the UI thread, eased).
+    await rerender(themed(<Freshness edge="bottom" gap={28} offline savedAt={null} />));
+    expect(screen.getByText(/offline/)).toBeOnTheScreen();
+    expect(screen.getByTestId('notice-room')).toBeOnTheScreen();
+  });
+
+  it('opens the room to the line once it is measured, and takes the line out of the flow (X-3, F6)', async () => {
+    const { rerender } = await renderWithTheme(<Freshness edge="bottom" gap={28} offline={false} savedAt={null} />);
+    await rerender(themed(<Freshness edge="bottom" gap={28} offline savedAt={null} />));
+    const line = screen.getByText(/offline/);
+    // Out of the flow: inside the room's clipping 0 pt it would be measured 0 and never open it.
+    expect(position(holding(line, 'onLayout'))).toBe('absolute');
+    await measure(line, 20);
+    await rerender(themed(<Freshness edge="bottom" gap={28} offline savedAt={null} />));
+    expect(room().height).toBe(20);
+    // The gap the empty room took back is given back with it.
+    expect(Math.abs(room().marginBottom ?? 0)).toBe(0);
+  });
+
+  it('shows the line in the flow on a screen opened offline, then holds the room at its measured height', async () => {
+    const { rerender } = await renderWithTheme(<Freshness edge="bottom" gap={28} offline savedAt={null} />);
+    const line = () => screen.getByText(/offline/);
+    expect(position(holding(line(), 'onLayout'))).toBe('relative');
+    expect(room().height).toBeUndefined();
+    await measure(line(), 20);
+    await rerender(themed(<Freshness edge="bottom" gap={28} offline savedAt={null} />));
+    expect(room().height).toBe(20);
+    expect(position(holding(line(), 'onLayout'))).toBe('absolute');
+  });
+});
+
+describe('freshness line under reduced motion', () => {
+  const real = reanimated.useReducedMotion;
+  afterEach(() => {
+    reanimated.useReducedMotion = real;
+  });
+
+  it('swaps the line with a 4 pt rise by default', async () => {
+    await renderWithTheme(<Freshness offline savedAt={null} />);
+    const line = holding(screen.getByText(/offline/), 'entering');
+    expect(line.props.entering).toBe(TEXT_SWAP_IN);
+    expect(line.props.exiting).toBe(TEXT_SWAP_OUT);
+  });
+
+  it('only fades the line, and still fades it: the room snaps, the notice fades (F6, I22)', async () => {
+    reanimated.useReducedMotion = () => true;
+    await renderWithTheme(<Freshness offline savedAt={null} />);
+    const line = holding(screen.getByText(/offline/), 'entering');
+    // The notice presets are opacity only and set ReduceMotion.Never, so they play under reduced motion.
+    expect(line.props.entering).toBe(NOTICE_IN);
+    expect(line.props.exiting).toBe(NOTICE_OUT);
   });
 });
