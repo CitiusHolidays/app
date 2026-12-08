@@ -2,12 +2,14 @@ import type { TripDetail } from '@citius/backend/customer';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 
-import { renderWithTheme } from '@/test/render';
+import { darkTheme, lightColoursDrawn, renderWithTheme, themed } from '@/test/render';
 
-import { FamilyCard } from './family-card';
+import { consentRow, FamilyCard } from './family-card';
 
 const mockSetConsent = jest.fn();
 jest.mock('convex/react', () => ({ useMutation: () => mockSetConsent }));
+let mockOffline = false;
+jest.mock('@/features/session/session', () => ({ useCustomerSession: () => ({ offline: mockOffline }) }));
 jest.mock('@/lib/haptic', () => ({ haptic: jest.fn() }));
 jest.mock('@/lib/safe-log', () => ({ logEvent: jest.fn() }));
 jest.mock('@/i18n/i18n', () => {
@@ -35,6 +37,7 @@ const buttons = () => screen.getAllByRole('button', { name: 'Give consent' });
 
 describe('family card', () => {
   beforeEach(() => {
+    mockOffline = false;
     mockSetConsent.mockReset();
     // Confirms each alert with its action, as the traveller would.
     jest.spyOn(Alert, 'alert').mockImplementation((_title, _body, actions) => actions?.[1]?.onPress?.());
@@ -70,5 +73,46 @@ describe('family card', () => {
     await fireEvent.press(buttons()[0]!);
     await act(async () => answers[1]!.resolve());
     expect(screen.queryByText('Your consent could not be saved. Try again.')).toBeNull();
+  });
+
+  it('offline, says the consent will go when the phone is online instead of spinning, then sends it', async () => {
+    const answers = deferred();
+    mockOffline = true;
+    await renderWithTheme(<FamilyCard detail={detail} tripId="trip-1" />);
+    await fireEvent.press(buttons()[0]!);
+    // Convex holds the call until the phone is back online.
+    expect(mockSetConsent).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Will send when you're online.")).toBeOnTheScreen();
+    expect(buttons()[0]!.props.accessibilityState).toEqual({ busy: false, disabled: true });
+    expect(buttons()[1]!.props.accessibilityState).toEqual({ busy: false, disabled: false });
+
+    // Back online, the held call goes out: the note gives way to the spinner.
+    mockOffline = false;
+    await screen.rerender(themed(<FamilyCard detail={detail} tripId="trip-1" />));
+    expect(screen.queryByText("Will send when you're online.")).toBeNull();
+    expect(buttons()[0]!.props.accessibilityState.busy).toBe(true);
+
+    // The server answers: the row is at rest again.
+    await act(async () => answers[0]!.resolve());
+    expect(buttons()[0]!.props.accessibilityState).toEqual({ busy: false, disabled: false });
+    expect(screen.queryByText("Will send when you're online.")).toBeNull();
+  });
+
+  it('draws from the dark tokens alone in the dark, the offline note included', async () => {
+    deferred();
+    mockOffline = true;
+    await renderWithTheme(<FamilyCard detail={detail} tripId="trip-1" />, darkTheme);
+    await fireEvent.press(buttons()[0]!);
+    expect(screen.getByText("Will send when you're online.")).toBeOnTheScreen();
+    expect(lightColoursDrawn()).toEqual([]);
+  });
+});
+
+describe('a child\'s consent row', () => {
+  it('waits calmly offline, spins only while the change is really out, and keeps a failure', () => {
+    expect(consentRow(undefined, true)).toBe('idle');
+    expect(consentRow({ kind: 'saving' }, true)).toBe('queued');
+    expect(consentRow({ kind: 'saving' }, false)).toBe('sending');
+    expect(consentRow({ kind: 'failed' }, true)).toBe('failed');
   });
 });

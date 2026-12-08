@@ -119,6 +119,7 @@ export const en = {
   'trip.consentFailed': 'Your consent could not be saved. Try again.',
   'trip.consentGiven': 'Consent given',
   'trip.consentNone': 'Consent not given yet',
+  'trip.consentQueued': "Will send when you're online.",
   'trip.consentWithdrawn': 'Consent withdrawn',
   'trip.contactGroup': "Your group's tour manager",
   'trip.contactTrip': 'Trip tour manager',

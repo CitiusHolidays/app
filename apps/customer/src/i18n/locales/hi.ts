@@ -120,6 +120,7 @@ export const hi: Messages = {
   'trip.consentFailed': 'आपकी सहमति सेव नहीं हो सकी। फिर से कोशिश करें।',
   'trip.consentGiven': 'सहमति दी गई',
   'trip.consentNone': 'अभी सहमति नहीं दी गई',
+  'trip.consentQueued': 'ऑनलाइन होते ही भेज दिया जाएगा।',
   'trip.consentWithdrawn': 'सहमति वापस ली गई',
   'trip.contactGroup': 'आपके समूह के टूर मैनेजर',
   'trip.contactTrip': 'यात्रा के टूर मैनेजर',
