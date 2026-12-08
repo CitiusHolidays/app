@@ -1,7 +1,9 @@
+import { type LineDate, parseDayLine, programmeLines } from './day-line';
+
 /**
  * The proposal's itinerary text as timeline steps. The text is free-form ("Day 1: Arrive
- * Denpasar.\nDay 2: Ubud tour."), so this only recognises "Day N" openings; anything else is
- * kept word for word.
+ * Denpasar.\nDay 2: Ubud tour.", "Day 3 (2026-12-08): 09:00 …"), so this only recognises "Day N"
+ * openings, with an optional bracketed date; anything else is kept word for word.
  */
 
 type StepState = 'done' | 'current' | 'upcoming' | 'undated';
@@ -16,10 +18,7 @@ export interface ScheduleStep {
   text: string;
 }
 
-const DAY_OPENING = /^day\s*(\d{1,3})\s*[:.\-–—)]?\s*(.*)$/i;
 const BULLET = /^[-•*·]\s*/;
-/** A "Day N:" that starts a new sentence in the middle of a line. */
-const INLINE_DAY = /([.;!?])\s+(?=day\s*\d{1,3}\s*[:\-–—)])/gi;
 
 function dayStart(date: string) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date.trim());
@@ -31,29 +30,46 @@ function todayStart(now: number) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
 }
 
+/**
+ * Local midnight of a bracketed date. "7 Dec" takes its year from the trip's start (or from `now`
+ * without one), and the year after when the month falls before the start's: a trip from 30 Dec
+ * reads "2 Jan" as the new year's.
+ */
+function writtenDay(date: LineDate, start: Date | null, now: number) {
+  let year = date.year;
+  if (year === null) {
+    const reference = start ?? new Date(now);
+    year = reference.getFullYear() + (start && date.month < start.getMonth() ? 1 : 0);
+  }
+  const value = new Date(year, date.month, date.day);
+  // "31 Feb" rolls into March: no such day.
+  return value.getMonth() === date.month ? value.getTime() : null;
+}
+
 export function scheduleSteps(itineraryText: string, travelStartDate: string, now: number): ScheduleStep[] {
-  const lines = itineraryText
-    .replace(/\r\n?/g, '\n')
-    .replace(INLINE_DAY, '$1\n')
-    .split('\n')
+  const lines = programmeLines(itineraryText)
     .map((line) => line.trim().replace(BULLET, ''))
     .filter(Boolean);
   const start = dayStart(travelStartDate);
   const today = todayStart(now);
   const steps: ScheduleStep[] = [];
-  const hasDays = lines.some((line) => DAY_OPENING.test(line));
-  for (const line of lines) {
-    const match = DAY_OPENING.exec(line);
-    if (match) {
-      const day = Number(match[1]);
-      let date: number | null = null;
-      if (start && day >= 1) {
+  const parsed = lines.map((line) => ({ day: parseDayLine(line), line }));
+  const hasDays = parsed.some(({ day }) => day);
+  for (const { day: opening, line } of parsed) {
+    if (opening) {
+      const day = opening.from;
+      // The line's own date wins over counting from the start: the office's day numbers can be off by one.
+      let date: number | null = opening.date ? writtenDay(opening.date, start, now) : null;
+      if (date === null && start && day >= 1) {
         const value = new Date(start);
         value.setDate(value.getDate() + day - 1);
         date = value.getTime();
       }
       const state: StepState = date === null ? 'undated' : date < today ? 'done' : date === today ? 'current' : 'upcoming';
-      steps.push({ date, dayLabel: `Day ${day}`, key: `day-${day}-${steps.length}`, state, text: match[2]?.trim() ?? '' });
+      // A bracket that is no date ("(Jaipur)") is part of what the office wrote; keep it.
+      const text = opening.bracket && !opening.date ? `(${opening.bracket}) ${opening.text}`.trim() : opening.text;
+      const dayLabel = opening.to > day ? `Day ${day}–${opening.to}` : `Day ${day}`;
+      steps.push({ date, dayLabel, key: `day-${day}-${steps.length}`, state, text });
       continue;
     }
     const previous = steps.at(-1);

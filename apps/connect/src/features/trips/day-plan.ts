@@ -1,3 +1,5 @@
+import { type LineDate, parseDayLine, programmeLines } from '@citius/core/src/day-line';
+
 import type { TripPack } from '@/features/trip-pack/trip-pack';
 
 import { dayOfTrip, tripPhase } from './trips';
@@ -21,15 +23,7 @@ export interface DayPlan {
   note: string | null;
 }
 
-/** "Day 2", "Day 2-3", then an optional bracketed date ("(2026-12-07)", "[7 Dec]"), then a separator. */
-const DAY_LINE = /^\s*day\s*0*(\d+)(?:\s*[-–]\s*0*(\d+))?\s*(?:[([]\s*([^)\]]*?)\s*[)\]])?\s*[:.)\-–—]?\s*(.*)$/i;
-/** A "Day N" that starts a new sentence in the middle of a line. */
-const INLINE_DAY = /([.;!?])\s+(?=day\s*\d{1,3}\s*(?:[([]|[:\-–—)]))/gi;
 const CLOCK = /\b([01]?\d|2[0-3])[:.]([0-5]\d)\s*(am|pm|a\.m\.|p\.m\.)?(?![\d])/gi;
-const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
-const DAY_MONTH = /^(\d{1,2})\s*([a-z]{3,9})\.?(?:,?\s*(\d{4}))?$/i;
-const MONTH_DAY = /^([a-z]{3,9})\.?\s*(\d{1,2})(?:,?\s*(\d{4}))?$/i;
 
 function clockText(hourText: string, minute: string, halfText: string | undefined) {
   let hour = Number(hourText);
@@ -49,22 +43,24 @@ export function firstTime(text: string) {
   return clockTimes(text)[0] ?? null;
 }
 
-function monthIndex(name: string) {
-  const index = MONTHS.indexOf(name.slice(0, 3).toLowerCase());
-  return index >= 0 ? index : null;
+const LEADING_CLOCK = /^\s*([01]?\d|2[0-3])[:.]([0-5]\d)\s*(am|pm|a\.m\.|p\.m\.)?(?!\d)\s*(?:[-–—:,·|]\s*)?/i;
+
+/**
+ * `line` without its opening clock time when that is `time`, the one the hero already shows:
+ * "09:00 team-building at the resort, 15:30 …" under "09:00" reads "Team-building at the resort,
+ * 15:30 …". Later times stay; a line that is only the time stays as it is.
+ */
+export function withoutLeadingTime(line: string, time: string | null) {
+  const match = time ? LEADING_CLOCK.exec(line) : null;
+  if (!match || clockText(match[1]!, match[2]!, match[3]) !== time) return line;
+  const rest = line.slice(match[0].length).trim();
+  return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : line;
 }
 
-/** Whether a bracketed date ("2026-12-07", "7 Dec", "Dec 7, 2026") names the day `now` falls on; null when it is no date. */
-function namesToday(label: string, now: number) {
-  const date = new Date(now);
-  const iso = ISO_DATE.exec(label);
-  if (iso) return Number(iso[1]) === date.getFullYear() && Number(iso[2]) === date.getMonth() + 1 && Number(iso[3]) === date.getDate();
-  const dayFirst = DAY_MONTH.exec(label);
-  const monthFirst = dayFirst ? null : MONTH_DAY.exec(label);
-  const parts = dayFirst ? { day: dayFirst[1]!, month: dayFirst[2]!, year: dayFirst[3] } : monthFirst ? { day: monthFirst[2]!, month: monthFirst[1]!, year: monthFirst[3] } : null;
-  const month = parts ? monthIndex(parts.month) : null;
-  if (!parts || month === null) return null;
-  return month === date.getMonth() && Number(parts.day) === date.getDate() && (!parts.year || Number(parts.year) === date.getFullYear());
+/** Whether a line's bracketed date names the day `now` falls on. */
+function namesToday(date: LineDate, now: number) {
+  const today = new Date(now);
+  return date.month === today.getMonth() && date.day === today.getDate() && (date.year === null || date.year === today.getFullYear());
 }
 
 /**
@@ -73,18 +69,15 @@ function namesToday(label: string, now: number) {
  * day numbers start earlier or later than the travel dates still finds today.
  */
 export function programmeLine(itineraryText: string, day: number, now?: number) {
-  const lines = itineraryText.replace(/\r\n?/g, '\n').replace(INLINE_DAY, '$1\n').split('\n');
   let byNumber: string | null = null;
-  for (const raw of lines) {
-    const match = DAY_LINE.exec(raw);
-    if (!match) continue;
-    const text = (match[4] ?? '').trim().replace(/\.$/, '') || null;
-    const dated = match[3] && now !== undefined ? namesToday(match[3], now) : null;
+  for (const raw of programmeLines(itineraryText)) {
+    const line = parseDayLine(raw);
+    if (!line) continue;
+    const text = line.text.replace(/\.$/, '') || null;
+    const dated = line.date && now !== undefined ? namesToday(line.date, now) : null;
     if (dated === true) return text;
     if (dated === false) continue;
-    const from = Number(match[1]);
-    const to = match[2] ? Number(match[2]) : from;
-    if (byNumber === null && day >= from && day <= to) byNumber = text;
+    if (byNumber === null && day >= line.from && day <= line.to) byNumber = text;
   }
   return byNumber;
 }
