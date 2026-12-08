@@ -39,7 +39,7 @@ const delays = () => withDelay.mock.calls.map(([delay]) => delay);
 
 const theme = (node: React.ReactElement) => <ThemeProvider theme={customerTheme}>{node}</ThemeProvider>;
 const PARTS = ['empty-mark', 'empty-ring-inner', 'empty-ring-outer'];
-const opacity = (testID: string) => (StyleSheet.flatten(screen.getByTestId(testID).props.style) as { opacity?: number }).opacity;
+const opacity = (testID: string) => (StyleSheet.flatten(screen.getByTestId(testID, { includeHiddenElements: true }).props.style) as { opacity?: number }).opacity;
 
 describe('Journeys with no trips', () => {
   beforeEach(() => {

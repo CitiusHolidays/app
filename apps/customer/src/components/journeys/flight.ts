@@ -82,6 +82,8 @@ export const flightMotion = {
   from: makeMutable<Rect>({ height: 0, width: 0, x: 0, y: 0 }),
   heroDrawn: makeMutable(false),
   homeward: makeMutable(false),
+  /** iOS: the trip's pop has started, so Journeys (and the photo's copy) is drawn under it again. */
+  popping: makeMutable(false),
   progress: makeMutable(0),
   shown: makeMutable(0),
   to: makeMutable<Rect>({ height: 0, width: 0, x: 0, y: 0 }),

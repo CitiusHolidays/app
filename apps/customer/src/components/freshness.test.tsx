@@ -146,6 +146,14 @@ describe('freshness line for a saved copy, online', () => {
     await renderWithTheme(<Freshness offline savedAt={savedAt} />);
     expect(screen.getByText(/Updated 07:51$/)).toBeOnTheScreen();
   });
+
+  it('reads the line to a screen reader as its own words, never a stray comma (C-S3)', async () => {
+    await renderWithTheme(<Freshness offline savedAt={savedAt} />);
+    const line = screen.getByText(/Updated 07:51$/);
+    const read = holding(line, 'accessibilityLabel').props.accessibilityLabel as string;
+    expect(read).toBe(line.props.children);
+    expect(read).not.toMatch(/^[\s,]|[\s,]$/);
+  });
 });
 
 describe('freshness line under reduced motion', () => {

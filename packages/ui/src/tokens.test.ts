@@ -109,9 +109,13 @@ describe.each(THEMES)('$name type roles', (theme) => {
     for (const [, role] of roles) expect(role.fontWeight).toBe(theme.font[role.fontFamily!].weight);
   });
 
-  it('caps Dynamic Type only for the display figures', () => {
+  it('caps Dynamic Type only for the display figures and serif titles', () => {
     const capped = roles.filter(([, role]) => role.maxFontSizeMultiplier !== undefined).map(([name]) => name);
-    expect(capped.sort()).toEqual(['answer', 'display', 'poster']);
+    expect(capped.sort()).toEqual(['answer', 'display', 'poster', 'title']);
+  });
+
+  it('keeps a serif title within twice its size, as iOS grows its own 28 pt title', () => {
+    expect(theme.type.title.maxFontSizeMultiplier).toBeLessThanOrEqual(2);
   });
 
   it('tightens Halant by 1-2% from 28pt up', () => {

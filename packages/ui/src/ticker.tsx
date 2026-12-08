@@ -162,7 +162,9 @@ export function Ticker({
         const place = next.length - 1 - index;
         const old = leaving.get(place);
         return (
-          <View key={`place:${place}`}>
+          // The ticker reads as its whole value; its single glyphs ("3", "6", a space) are hidden
+          // from screen readers, which on Android otherwise list each one under the value.
+          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" key={`place:${place}`}>
             <Animated.View
               key={current.key}
               style={

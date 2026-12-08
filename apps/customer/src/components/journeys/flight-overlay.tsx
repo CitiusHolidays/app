@@ -1,3 +1,4 @@
+import type { DestinationPhoto } from '@citius/backend/customer';
 import { EASE_DRAWER, motion, useAppTheme, useReducedMotion } from '@citius/ui';
 import { router, useFocusEffect } from 'expo-router';
 import { type ReactNode, useCallback, useEffect } from 'react';
@@ -8,12 +9,51 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { CoverScrim, DestinationCover } from '@/components/destination-cover';
 import { heroHeight } from '@/components/trip/hero-size';
 
-import { GROW_MS, pushAtMs } from './grown-trip';
+import { COPY_WAIT_MS, GROW_MS, pushAtMs } from './grown-trip';
 import { type Flight, flightMotion, flightStore, hiddenTrip, type Rect, useFlight, useFlightPrime } from './flight';
 import { cornerClips, coverRect, fillRect, lerpRect } from './flight-geometry';
 
 /** When the trip is pushed into the grow (see `pushAtMs`). */
 const PUSH_AT_MS = pushAtMs(Platform.OS);
+
+/** Which photo the copy in flight is: the trip, its photo, and the file's pixel width. */
+function copyKey(tripId: string, photo: DestinationPhoto | null, pixelWidth: number) {
+  return `${tripId}:${photo?.path ?? 'poster'}:${pixelWidth}`;
+}
+
+/**
+ * The copy whose sharp photo is on screen (unseen until the grow starts), and the grow waiting for
+ * it. A copy with no photo (the drawn poster) has nothing to wait for.
+ */
+const copy: { drawn: string | null; waiting: (() => void) | null } = { drawn: null, waiting: null };
+
+function copyDrawn(key: string) {
+  copy.drawn = key;
+  const start = copy.waiting;
+  copy.waiting = null;
+  start?.();
+}
+
+/**
+ * The grow's pending timers: waiting for the copy, and iOS's push. They belong to the flight, not
+ * to one render of the overlay (Android's push turns the flight to `open` at once, and the grow
+ * must still start), so a new flight or the overlay going away clears them.
+ */
+const growTimers = new Set<ReturnType<typeof setTimeout>>();
+
+function clearGrowTimers() {
+  for (const timer of growTimers) clearTimeout(timer);
+  growTimers.clear();
+  copy.waiting = null;
+}
+
+function later(ms: number, run: () => void) {
+  const timer = setTimeout(() => {
+    growTimers.delete(timer);
+    run();
+  }, ms);
+  growTimers.add(timer);
+}
 
 function arrive(tripId: string) {
   const flight = flightStore.get();
@@ -83,17 +123,25 @@ export function FlightOverlay() {
       from.set(current.card);
       to.set({ height: target, width, x: 0, y: 0 });
       progress.set(0);
-      shown.set(1);
       homeward.set(false);
       flightMotion.heroDrawn.set(false);
-      hiddenTrip.set(current.tripId);
-      progress.set(withTiming(1, { duration: GROW_MS, easing: EASE_DRAWER }));
-      if (PUSH_AT_MS === 0) {
-        arrive(current.tripId);
-        return;
+      clearGrowTimers();
+      // The card hides and the copy takes its place only once the copy's sharp photo is drawn, so
+      // the photo never flies as its BlurHash or preview out of a sharp card. Android pushes the
+      // trip at once all the same, so it is laid out by the time the photo lands.
+      const grow = () => {
+        shown.set(1);
+        hiddenTrip.set(current.tripId);
+        progress.set(withTiming(1, { duration: GROW_MS, easing: EASE_DRAWER }));
+        if (PUSH_AT_MS > 0) later(PUSH_AT_MS, () => arrive(current.tripId));
+      };
+      if (!current.photo || copy.drawn === copyKey(current.tripId, current.photo, current.cardPixelWidth)) grow();
+      else {
+        copy.waiting = grow;
+        later(COPY_WAIT_MS, () => copyDrawn(copy.drawn ?? ''));
       }
-      const timer = setTimeout(() => arrive(current.tripId), PUSH_AT_MS);
-      return () => clearTimeout(timer);
+      if (PUSH_AT_MS === 0) arrive(current.tripId);
+      return;
     }
     if (phase === 'back' && current.release && reduced) {
       // Reduced motion: no flight home; the trip has faded and the card is back in its slot.
@@ -124,6 +172,8 @@ export function FlightOverlay() {
     }
   }, [phase, reduced, target, tripId, width]);
 
+  useEffect(() => clearGrowTimers, []);
+
   // Back on Journeys with a flight that never reported its way back (a link replaced the trip):
   // put the card back at once.
   useFocusEffect(
@@ -152,7 +202,11 @@ export function FlightOverlay() {
 
   // The photo in flight, else the pressed card's photo waiting unseen (same file, so it stays
   // mounted, already decoded, when the flight starts).
-  const subject = flight ? { photo: flight.photo, pixelWidth: flight.cardPixelWidth } : prime ? { photo: prime.photo, pixelWidth: prime.cardPixelWidth } : null;
+  const subject = flight
+    ? { photo: flight.photo, pixelWidth: flight.cardPixelWidth, tripId: flight.tripId }
+    : prime
+      ? { photo: prime.photo, pixelWidth: prime.cardPixelWidth, tripId: prime.tripId }
+      : null;
   if (!subject) return null;
   const radius = theme.radius.hero;
   return (
@@ -166,7 +220,14 @@ export function FlightOverlay() {
           <CornerClip corner={2} frame={frame} radius={radius} rect={rect}>
             <CornerClip corner={3} frame={frame} radius={radius} rect={rect}>
               <Animated.View style={[styles.layer, { backgroundColor: theme.color.photoBase, height: target, width }, photo]}>
-                <DestinationCover fade={false} photo={subject.photo} pixelWidth={subject.pixelWidth} priority="high" scrim="none" />
+                <DestinationCover
+                  fade={false}
+                  onShown={() => copyDrawn(copyKey(subject.tripId, subject.photo, subject.pixelWidth))}
+                  photo={subject.photo}
+                  pixelWidth={subject.pixelWidth}
+                  priority="high"
+                  scrim="none"
+                />
               </Animated.View>
               <Animated.View style={[styles.layer, { height: target, width }, darkening]}>
                 <Animated.View style={[StyleSheet.absoluteFill, cardScrim]}>

@@ -16,6 +16,7 @@ export * from "./show-after";
 export * from "./skeleton";
 export * from "./stack-motion";
 export * from "./states";
+export * from "./text-size";
 export * from "./ticker";
 export * from "./tokens";
 export * from "./use-reduced-transparency";

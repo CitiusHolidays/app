@@ -2,7 +2,7 @@ import type { DestinationPhoto } from '@citius/backend/customer';
 import { motion } from '@citius/ui';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 
-import { coverTransitions } from '@/features/trips/cover';
+import { coverTransitions, slowLinkFailure, slowLinkRetryMs } from '@/features/trips/cover';
 import { renderWithTheme, themed } from '@/test/render';
 
 import { DestinationCover } from './destination-cover';
@@ -52,6 +52,34 @@ describe('destination cover', () => {
     await fail(original(bali));
     expect(layer(original(bali))).toBeNull();
     expect(layer(sharp(bali))).toBeNull();
+  });
+
+  it('asks again for the same sharp photo when its load times out on a slow link, never the ten-times-larger original (C-S4)', async () => {
+    jest.useFakeTimers();
+    try {
+      await laidOut(bali);
+      const timedOut = { error: 'java.net.SocketTimeoutException: timeout' };
+      const first = screen.getByTestId(sharp(bali), hidden);
+      await act(async () => fireEvent(first, 'error', timedOut));
+      expect(layer(original(bali))).toBeNull();
+      expect(layer(sharp(bali))).toBe(first);
+      await act(async () => jest.advanceTimersByTime(slowLinkRetryMs(0)));
+      // The same address, asked for afresh by a new view.
+      const second = screen.getByTestId(sharp(bali), hidden);
+      expect(second).not.toBe(first);
+      expect(layer(original(bali))).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('tells a slow link from a refused photo', () => {
+    expect(slowLinkFailure('java.net.SocketTimeoutException: timeout')).toBe(true);
+    expect(slowLinkFailure('The request timed out.')).toBe(true);
+    expect(slowLinkFailure('java.io.IOException: unexpected end of stream on https://site.test/...')).toBe(true);
+    expect(slowLinkFailure('Unexpected HTTP code Response{protocol=h2, code=404}')).toBe(false);
+    expect(slowLinkFailure(undefined)).toBe(false);
+    expect([0, 1, 2, 3, 4, 9].map(slowLinkRetryMs)).toEqual([2000, 4000, 8000, 16000, 30000, 30000]);
   });
 
   it('keeps asking for the sharp photo when a load fails offline', async () => {

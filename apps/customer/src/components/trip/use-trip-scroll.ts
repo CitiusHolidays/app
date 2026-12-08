@@ -60,7 +60,10 @@ export function useFlyHomeOnClose(hero: number, scrollY: SharedValue<number>, tr
   useEffect(() => {
     if (onClose === 'unmount') return;
     const onTransition = (event: { data: { closing: boolean } }) => {
-      if (event.data.closing) flyHome();
+      if (!event.data.closing) return;
+      // Journeys is drawn under the trip again: a page let go to fly home can go (`DragBack`).
+      flightMotion.popping.set(true);
+      flyHome();
     };
     navigation.addListener('transitionStart', onTransition);
     return () => navigation.removeListener('transitionStart', onTransition);

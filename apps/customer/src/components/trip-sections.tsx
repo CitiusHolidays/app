@@ -1,6 +1,6 @@
 import type { TripDetail } from '@citius/backend/customer';
 import { useClock } from '@citius/core/clock';
-import { Avatar, space, StatusPill, Surface, Text, useAppTheme } from '@citius/ui';
+import { Avatar, space, StatusPill, Surface, Text, useAppTheme, useLargeText } from '@citius/ui';
 import { StyleSheet, View } from 'react-native';
 
 import { CallButton } from '@/components/kit';
@@ -12,6 +12,8 @@ export function ContactRow({ contact, last }: { contact: TripDetail['contacts'][
   const theme = useAppTheme();
   const { t } = useI18n();
   const role = contact.scope === 'group' ? t('trip.contactGroup') : t('trip.contactTrip');
+  // Large text: the name and role take a line of their own, between the avatar and the Call button.
+  const large = useLargeText();
   return (
     <View
       style={{
@@ -21,9 +23,9 @@ export function ContactRow({ contact, last }: { contact: TripDetail['contacts'][
         paddingVertical: space.md,
       }}
     >
-      <View style={{ alignItems: 'center', flexDirection: 'row', gap: space.md }}>
+      <View style={styles.wrapRow}>
         <Avatar name={contact.name} size={44} />
-        <View accessible style={{ flex: 1, gap: 2 }}>
+        <View accessible style={[styles.contactText, large ? styles.fullLine : null]}>
           <Text variant="rowTitle">{contact.name}</Text>
           <Text tone="muted" variant="secondary">
             {role}
@@ -79,15 +81,15 @@ export function DocumentsCard({ documents }: { documents: TripDetail['documents'
               paddingTop: index === 0 ? 0 : space.md,
             }}
           >
-            <View style={{ alignItems: 'center', flexDirection: 'row', gap: space.sm }}>
-              <Text style={{ flex: 1 }} variant="bodyStrong">
+            <View style={styles.wrapRow}>
+              <Text style={styles.grow} variant="bodyStrong">
                 {person.fullName}
               </Text>
               {person.isMinor ? <StatusPill kind="neutral" label={t('trip.minor')} /> : null}
             </View>
             {rows.map((row) => (
-              <View key={row.kind} style={{ alignItems: 'center', flexDirection: 'row', gap: space.md, minHeight: 32 }}>
-                <Text style={{ flex: 1 }} tone="muted" variant="secondary">
+              <View key={row.kind} style={[styles.wrapRow, styles.docRow]}>
+                <Text style={styles.grow} tone="muted" variant="secondary">
                   {row.label}
                 </Text>
                 <StatusPill
@@ -133,3 +135,14 @@ export function AnnouncementItem({ announcement, last }: { announcement: TripDet
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  // At a large text size the Call button wraps under the name rather than squeezing it.
+  contactText: { flexBasis: 0, flexGrow: 1, gap: 2 },
+  fullLine: { flexBasis: '100%' },
+  docRow: { minHeight: 32 },
+  grow: { flexGrow: 1, flexShrink: 1 },
+  // A label or name and its pill side by side while both fit; the pill wraps under it when they
+  // no longer do (a long name, large text), so a word never breaks mid-word.
+  wrapRow: { alignItems: 'center', columnGap: space.md, flexDirection: 'row', flexWrap: 'wrap', rowGap: space.xs },
+});

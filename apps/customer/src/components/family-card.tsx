@@ -68,8 +68,8 @@ export function FamilyCard({ detail, tripId }: { detail: TripDetail; tripId: str
         const row = consentRow(changes[minor.travellerId], offline);
         return (
           <View key={minor.travellerId} style={{ gap: space.sm }}>
-            <View style={{ alignItems: 'center', flexDirection: 'row', gap: space.sm }}>
-              <Text style={{ flex: 1 }} variant="bodyStrong">
+            <View style={styles.nameRow}>
+              <Text style={styles.name} variant="bodyStrong">
                 {minor.fullName}
               </Text>
               <StatusPill kind={minor.consent === 'granted' ? 'good' : 'attention'} label={t(CONSENT_LABEL[minor.consent])} />
@@ -84,7 +84,7 @@ export function FamilyCard({ detail, tripId }: { detail: TripDetail; tripId: str
             />
             {row === 'queued' ? (
               <View accessibilityLiveRegion="polite" accessible style={styles.queued}>
-                <Icon color={theme.color.warning} ios="icloud.and.arrow.up" md="cloud_upload" size={16} />
+                <Icon color={theme.color.warning} ios="icloud.and.arrow.up" md="cloud_upload" scaleWithText size={16} />
                 <Text style={styles.queuedText} tone="warning" variant="secondary">
                   {t('trip.consentQueued')}
                 </Text>
@@ -105,6 +105,10 @@ export function FamilyCard({ detail, tripId }: { detail: TripDetail; tripId: str
 }
 
 const styles = StyleSheet.create({
+  // The name takes the line's width; when it and the pill no longer fit side by side (a long name,
+  // large text) the pill wraps under it, so the name is never squeezed into a letter per line.
+  name: { flexGrow: 1, flexShrink: 1 },
+  nameRow: { alignItems: 'center', columnGap: space.sm, flexDirection: 'row', flexWrap: 'wrap', rowGap: space.xs },
   queued: { alignItems: 'center', flexDirection: 'row', gap: space.sm },
   queuedText: { flex: 1 },
 });

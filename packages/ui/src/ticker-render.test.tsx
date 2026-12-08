@@ -20,7 +20,7 @@ interface Rolling {
 
 /** The animation on the view holding `char`'s glyph (the glyph's parent). */
 function rollOf(char: string, index = 0): Rolling {
-  const glyph = screen.getAllByText(char)[index]!;
+  const glyph = screen.getAllByText(char, { includeHiddenElements: true })[index]!;
   return StyleSheet.flatten(glyph.parent?.props.style ?? {}) as Rolling;
 }
 
@@ -62,6 +62,8 @@ describe('Ticker', () => {
   it('is one label for screen readers, or silent inside a block that says it', async () => {
     const { rerender } = await render(<Ticker value="9 of 14" />);
     expect(screen.getByLabelText('9 of 14')).toBeOnTheScreen();
+    // Its single glyphs are not read on their own (TalkBack listed "9", "1", "4" and a blank).
+    expect(screen.queryAllByText(/./)).toHaveLength(0);
     await rerender(<Ticker accessible={false} value="9 of 14" />);
     expect(screen.queryByLabelText('9 of 14')).toBeNull();
   });

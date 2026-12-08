@@ -5,6 +5,7 @@ import Animated from "react-native-reanimated";
 import { Icon, type IconNames } from "./icon";
 import { initials } from "./initials";
 import { PressableScale, Surface, Text, useAppTheme } from "./primitives";
+import { useLargeText } from "./text-size";
 import { space } from "./tokens";
 
 /** A ListCard's padding above its first row and below its last. */
@@ -89,6 +90,7 @@ export function Row({
 }) {
   const theme = useAppTheme();
   const rowStyle = useRowStyle(last);
+  const large = useLargeText();
   const text = (
     <>
       <Text numberOfLines={2} variant="rowTitle">
@@ -105,14 +107,40 @@ export function Row({
   const end = (
     <>
       {trailing}
-      {chevron ? <Icon color={theme.color.muted} ios="chevron.right" md="chevron_right" size={14} /> : null}
+      {chevron ? <Icon color={theme.color.muted} ios="chevron.right" md="chevron_right" scaleWithText size={14} /> : null}
     </>
   );
+  const label = accessibilityLabel ?? [title, subtitle].filter(Boolean).join(", ");
+  if (large) {
+    // Large text: the leading mark above, the words across the whole row, the trailing element
+    // under them; only the chevron stays beside the words. A word then has the row's full width.
+    const words = (
+      <View style={styles.largeWords}>
+        <View accessible={!onPress} accessibilityLabel={onPress ? undefined : label} style={styles.rowText}>
+          {text}
+        </View>
+        {chevron ? <Icon color={theme.color.muted} ios="chevron.right" md="chevron_right" scaleWithText size={14} /> : null}
+      </View>
+    );
+    const stacked = (
+      <View style={[rowStyle, styles.largeRow]}>
+        {leading}
+        {words}
+        {trailing}
+      </View>
+    );
+    if (!onPress) return stacked;
+    return (
+      <PressableScale accessibilityLabel={accessibilityLabel ?? title} accessibilityRole="button" onPress={onPress}>
+        {stacked}
+      </PressableScale>
+    );
+  }
   if (!onPress) {
     return (
       <View style={rowStyle}>
         {leading}
-        <View accessible accessibilityLabel={accessibilityLabel ?? [title, subtitle].filter(Boolean).join(", ")} style={styles.rowText}>
+        <View accessible accessibilityLabel={label} style={styles.rowText}>
           {text}
         </View>
         {end}
@@ -161,7 +189,13 @@ export function Avatar({ checked, name, size = 40, tone = "light" }: { checked?:
           width: size,
         }}
       >
-        <Text style={{ fontSize: Math.round(size * 0.36), lineHeight: Math.round(size * 0.44) }} tone={dark ? "onDark" : "ink"} variant="label">
+        <Text
+          maxFontSizeMultiplier={INITIALS_MAX_SCALE}
+          numberOfLines={1}
+          style={{ fontSize: Math.round(size * 0.36), lineHeight: Math.round(size * 0.44) }}
+          tone={dark ? "onDark" : "ink"}
+          variant="label"
+        >
           {initials(name)}
         </Text>
       </View>
@@ -176,6 +210,13 @@ export function Avatar({ checked, name, size = 40, tone = "light" }: { checked?:
     </View>
   );
 }
+
+/**
+ * The initials grow with the text only as far as two wide capitals ("MW") still fit inside the
+ * circle; past that they would be cut ("RM" read as "RN"). The circle keeps its size: it sits in
+ * rows and slots laid out around it, and the person's name is always written beside it.
+ */
+const INITIALS_MAX_SCALE = 1.4;
 
 /** The check badge's fade, run as a Reanimated CSS transition on the UI thread. */
 const BADGE_FADE = { transitionDuration: 150, transitionProperty: "opacity", transitionTimingFunction: "ease-out" } as const;
@@ -201,6 +242,8 @@ const styles = StyleSheet.create({
     width: 36,
   },
   listCard: { paddingHorizontal: space.lg, paddingVertical: LIST_CARD_INSET },
+  largeRow: { alignItems: "flex-start", flexDirection: "column", gap: space.sm },
+  largeWords: { alignItems: "center", alignSelf: "stretch", flexDirection: "row", gap: space.sm },
   row: { alignItems: "center", flexDirection: "row", gap: space.md, paddingVertical: space.md },
   rowDetail: { flexDirection: "row", flexWrap: "wrap", gap: space.sm, paddingTop: space.xs },
   rowText: { flex: 1, gap: 2 },

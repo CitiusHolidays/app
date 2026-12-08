@@ -71,16 +71,21 @@ describe('a message in the thread', () => {
 
   it('names the sender above the first of a run and gives the time under the last', async () => {
     await renderWithTheme(<UpdateMessage message={{ announcement, first: true, last: true }} />);
-    expect(screen.getByLabelText(`Coach at 08:30.. From Rahul Mehta · ${when}`)).toBeOnTheScreen();
+    expect(screen.getByLabelText(`Coach at 08:30. From Rahul Mehta · ${when}`)).toBeOnTheScreen();
     expect(screen.getByText('Rahul Mehta')).toBeOnTheScreen();
     expect(screen.getByText(when)).toBeOnTheScreen();
   });
 
   it('inside a run, still says who and when to a screen reader, without repeating them on screen', async () => {
     await renderWithTheme(<UpdateMessage message={{ announcement, first: false, last: false }} />);
-    expect(screen.getByLabelText(`Coach at 08:30.. From Rahul Mehta · ${when}`)).toBeOnTheScreen();
+    expect(screen.getByLabelText(`Coach at 08:30. From Rahul Mehta · ${when}`)).toBeOnTheScreen();
     expect(screen.queryByText('Rahul Mehta')).toBeNull();
     expect(screen.queryByText(when)).toBeNull();
+  });
+
+  it('reads a message with no full stop of its own as a sentence too (N2)', async () => {
+    await renderWithTheme(<UpdateMessage message={{ announcement: { ...announcement, body: 'Coach at 08:30' }, first: true, last: true }} />);
+    expect(screen.getByLabelText(`Coach at 08:30. From Rahul Mehta · ${when}`)).toBeOnTheScreen();
   });
 
   it('its placeholder reads as one loading element', async () => {

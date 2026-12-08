@@ -50,7 +50,8 @@ function NoTrips() {
   const outerIn = useHeldEntrance(shown, OUTER_RING_IN);
   return (
     <Surface variant="hero" style={styles.empty}>
-      <View style={styles.rings}>
+      {/* A picture: the mark and its rings say nothing a screen reader should read. */}
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.rings}>
         <Animated.View style={[styles.outerRing, { borderColor: theme.color.border }, outerIn]} testID="empty-ring-outer" />
         <Animated.View style={[styles.innerRing, { borderColor: theme.color.border }, innerIn]} testID="empty-ring-inner" />
         <Animated.View style={[styles.mark, { backgroundColor: theme.color.inset }, markIn]} testID="empty-mark">

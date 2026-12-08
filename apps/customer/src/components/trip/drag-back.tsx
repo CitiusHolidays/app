@@ -1,5 +1,5 @@
 import { EASE_OUT, haptic, motion, useAppTheme, useReducedMotion } from '@citius/ui';
-import { createContext, type ReactElement, type ReactNode, use, useEffect, useState } from 'react';
+import { createContext, type ReactElement, type ReactNode, use, useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { GestureDetector, GestureStateManager, type NativeGesture, useNativeGesture, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
@@ -10,6 +10,7 @@ import Animated, {
   type SharedValue,
   useAnimatedReaction,
   useAnimatedStyle,
+  useDerivedValue,
   useSharedValue,
   withDelay,
   withSpring,
@@ -54,6 +55,9 @@ export function DragBackScroll({ children }: { children: ReactElement }) {
   if (!gesture) return children;
   return <GestureDetector gesture={gesture}>{children}</GestureDetector>;
 }
+/** iOS: a page let go to fly home goes after this long should the pop not have started (`handsOff`). */
+const POP_WAIT_MS = 600;
+
 /** How long past the grow's end the page waits for it before coming up anyway. */
 const REVEAL_LATE_MS = 250;
 /** Where the page's reveal is: waiting for the landing, waiting (capped) for its first paint, under way. */
@@ -150,6 +154,22 @@ export function DragBack({
     return () => clearTimeout(timer);
   }, [reveal, revealed, waitsForLanding]);
 
+  // iOS: a page let go to fly home stays where it was let go until the pop starts and Journeys,
+  // with the photo's copy at the same rect, is drawn under it again (the trip screen reports it:
+  // `flightMotion.popping`), and goes then, or after `POP_WAIT_MS` should the pop not start.
+  // UIKit takes Journeys off screen while the trip covers it, so hiding the page at once showed
+  // 5 or 6 blank frames (about 180 ms) before Journeys came back.
+  const handsOff = Platform.OS === 'ios' && exit === 'fly';
+  const handOff = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => {
+    flightMotion.popping.set(false);
+    return () => clearTimeout(handOff.current);
+  }, []);
+  const letGo = (rect: Rect, velocityY: number) => {
+    if (handsOff) handOff.current = setTimeout(() => released.set(1), POP_WAIT_MS);
+    onRelease(rect, velocityY);
+  };
+
   // The page's own scroll, as a gesture the pan can hold (iOS). RN's content touches stay as they
   // were: not delayed while the scroll decides.
   const scroll = useNativeGesture({ delaysChildPressedState: false, enabled: BLOCKS_SCROLL });
@@ -176,8 +196,11 @@ export function DragBack({
         const rect = heroRectAt(d, startY.get(), { height, width }, heroHeight);
         if (exit === 'fly') {
           showFlightAt(rect);
-          released.set(1);
-          scheduleOnRN(onRelease, rect, event.velocityY);
+          // Android draws Journeys under the trip, so the copy is already there: the page goes in
+          // this frame. iOS draws Journeys only once the pop starts, so the page stays where it
+          // was let go until then (`handsOff`); going now left the screen blank.
+          if (!handsOff) released.set(1);
+          scheduleOnRN(letGo, rect, event.velocityY);
         } else if (exit === 'fade') {
           released.set(
             withTiming(1, FADE_OUT, (finished) => {
@@ -252,17 +275,19 @@ export function DragBack({
     },
   });
 
+  /** How far the page has gone (1: gone): released, or on iOS let go to fly and the pop under way. */
+  const gone = useDerivedValue(() => (handsOff && going.get() && flightMotion.popping.get() ? 1 : released.get()));
   const page = useAnimatedStyle(() => {
     const { scale, translateY } = pageTransform(drag.get(), startY.get(), height);
     return {
-      opacity: (1 - released.get()) * revealed.get(),
+      opacity: (1 - gone.get()) * revealed.get(),
       transform: [{ translateY }, { scale }],
     };
   });
   // Its own style, so the corners repaint only when they change (twice a drag), not every frame.
   const corners = useAnimatedStyle(() => ({ borderRadius: rounded.get() * theme.radius.hero }));
   const dim = useAnimatedStyle(() => ({
-    opacity: (1 - released.get()) * interpolate(drag.get(), [0, height / 2], [0, 0.55], Extrapolation.CLAMP),
+    opacity: (1 - gone.get()) * interpolate(drag.get(), [0, height / 2], [0, 0.55], Extrapolation.CLAMP),
   }));
 
   return (

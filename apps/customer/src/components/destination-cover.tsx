@@ -2,10 +2,10 @@ import type { DestinationPhoto } from '@citius/backend/customer';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAppTheme, useReducedMotion } from '@citius/ui';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { PixelRatio, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 
-import { coverTransitions, type CoverTransitions, coverUri, originalCoverUri, PREVIEW_WIDTH, photoWidth } from '@/features/trips/cover';
+import { coverTransitions, type CoverTransitions, coverUri, originalCoverUri, PREVIEW_WIDTH, photoWidth, slowLinkFailure, slowLinkRetryMs } from '@/features/trips/cover';
 import { useOnline } from '@/lib/network';
 
 const planes = require('@/assets/images/splash-icon.png');
@@ -80,24 +80,44 @@ export function CoverScrim({ kind }: { kind: 'bottom' | 'top' }) {
  */
 type CoverFailure = { level: 'original' | 'none'; path: string };
 
-/** The sharp layer's address at this pixel width (null: preview only), and what to do when it fails. */
+/**
+ * The sharp layer's address at this pixel width (null: preview only), which attempt it is on, and
+ * what to do when it fails. A load that timed out on a slow link asks again for the same photo
+ * after a pause, keeping the preview up meanwhile; stepping to the original file there would ask
+ * a slow link for about ten times the bytes (113 KB at 1080 px against 1 MB) and leave the cover
+ * on its preview for minutes.
+ */
 function useSharpSource(photo: DestinationPhoto | null, width: number | null) {
   const online = useOnline();
   const [failure, setFailure] = useState<CoverFailure | null>(null);
+  const [retried, setRetried] = useState<{ count: number; path: string } | null>(null);
   const [wasOnline, setWasOnline] = useState(online);
+  const retry = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (retry.current) clearTimeout(retry.current);
+    },
+    []
+  );
   if (online !== wasOnline) {
     setWasOnline(online);
     if (online) setFailure(null);
   }
-  const failed = () => {
+  const attempt = photo && retried?.path === photo.path ? retried.count : 0;
+  const failed = (event?: { error?: string }) => {
     if (!online || !photo) return;
     const path = photo.path;
+    if (slowLinkFailure(event?.error)) {
+      if (retry.current) clearTimeout(retry.current);
+      retry.current = setTimeout(() => setRetried({ count: attempt + 1, path }), slowLinkRetryMs(attempt));
+      return;
+    }
     setFailure((current) => ({ level: current?.path === path && current.level === 'original' ? 'none' : 'original', path }));
   };
-  if (!photo || !width) return { failed, source: null };
+  if (!photo || !width) return { attempt, failed, source: null };
   const level = failure?.path === photo.path ? failure.level : 'optimized';
-  if (level === 'none') return { failed, source: null };
-  return { failed, source: level === 'optimized' ? coverUri(photo.path, width) : originalCoverUri(photo.path) };
+  if (level === 'none') return { attempt, failed, source: null };
+  return { attempt, failed, source: level === 'optimized' ? coverUri(photo.path, width) : originalCoverUri(photo.path) };
 }
 
 /**
@@ -146,7 +166,7 @@ export function DestinationCover({
   const transitions = coverTransitions(fade, useReducedMotion());
   const [layoutWidth, setLayoutWidth] = useState<number | null>(null);
   const width = pixelWidth ? photoWidth(pixelWidth) : layoutWidth ? photoWidth(Math.ceil(layoutWidth * PixelRatio.get())) : null;
-  const { failed, source } = useSharpSource(photo, width);
+  const { attempt, failed, source } = useSharpSource(photo, width);
   const hold = photo && holdPixelWidth && photoWidth(holdPixelWidth) !== width ? coverUri(photo.path, photoWidth(holdPixelWidth)) : null;
   return (
     <View
@@ -172,6 +192,8 @@ export function DestinationCover({
         <Image
           cachePolicy="memory-disk"
           contentFit="cover"
+          // A new attempt is a new view, so the same address is asked for again.
+          key={`${source}#${attempt}`}
           onDisplay={onShown}
           onError={failed}
           onLoad={onSharp}

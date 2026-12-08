@@ -1,8 +1,9 @@
 import type { TripDetail, TripSummary } from '@citius/backend/customer';
 import { useToday } from '@citius/core/clock';
-import { SkeletonReveal, space, useAppTheme } from '@citius/ui';
+import { SkeletonReveal, space, Tag, useAppTheme, useLargeText } from '@citius/ui';
+import { useState } from 'react';
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { Platform, useWindowDimensions, View } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -39,6 +40,21 @@ function yourChips(i18n: ReturnType<typeof useI18n>, trip: TripSummary, detail: 
     detail?.me?.groupCode ? i18n.t('trip.group', { code: detail.me.groupCode }) : null,
   ].filter((item): item is string => Boolean(item));
 }
+
+/** The traveller's chips at the top of the sheet, on paper, when the text is too large for the poster. */
+function SheetChips({ chips }: { chips: string[] }) {
+  if (!chips.length) return null;
+  return (
+    <View style={styles.sheetChips}>
+      {chips.map((chip) => (
+        <Tag key={chip} label={chip} />
+      ))}
+    </View>
+  );
+}
+
+/** Space between the tray and the last block above it (the tray sits `space.md` over the inset). */
+const TRAY_ROOM = space.md + space.xl;
 
 /** The sheet once the detail is here; nothing saved offline; or its placeholders on the way. */
 function SheetBody({
@@ -101,6 +117,10 @@ export default function TripScreen() {
   const veil = veilIn(statusVeilRange(HERO_TOP_GAP));
 
   const { onScroll, onSheet, scrollY, sheetTop } = useTripScroll();
+  // Large text: the traveller's chips move from the poster into the sheet (the poster keeps its
+  // height for the grow and the drag-back, and has no room for them under the sheet's lip).
+  const large = useLargeText();
+  const [trayHeight, setTrayHeight] = useState(0);
   useFlyHomeOnClose(hero, scrollY, tripId);
 
   const letGo = (rect: Rect, velocityY: number) => {
@@ -139,7 +159,7 @@ export default function TripScreen() {
             >
               {summary ? (
                 <PosterHero
-                  chips={yourChips(i18n, summary, detail)}
+                  chips={large ? [] : yourChips(i18n, summary, detail)}
                   height={hero}
                   heldPixelWidth={heldPixelWidth}
                   now={today}
@@ -161,17 +181,22 @@ export default function TripScreen() {
                 paddingTop: space.xl,
               }}
             >
+              {large && summary ? <SheetChips chips={yourChips(i18n, summary, detail)} /> : null}
               <SheetBody detail={detail} offline={offline} summary={summary} today={today} trip={trip} tripId={tripId} />
             </View>
             {/* Room for the last block to clear the actions and the home indicator. */}
-            <View style={{ height: insets.bottom + ACTIONS_CLEARANCE }} />
+            <View style={{ height: insets.bottom + Math.max(ACTIONS_CLEARANCE, trayHeight + TRAY_ROOM) }} />
           </Animated.ScrollView>
         </DragBackScroll>
         {/* The photo's own night under the clock as the hero scrolls up, so its words never sit under it. */}
         <StatusBarBackdrop colour={theme.color.photoBase} scrollY={scrollY} stops={veil} />
         {summary ? <CompactBar onSheet={onSheet} scrollY={scrollY} sheetTop={sheetTop} title={summary.destination} /> : null}
-        <ActionTray detail={detail} revealAt={hero * 0.5} scrollY={scrollY} tripId={tripId} />
+        <ActionTray detail={detail} onHeight={setTrayHeight} revealAt={hero * 0.5} scrollY={scrollY} tripId={tripId} />
       </View>
     </DragBack>
   );
 }
+
+const styles = StyleSheet.create({
+  sheetChips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+});

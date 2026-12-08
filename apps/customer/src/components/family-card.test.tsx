@@ -1,6 +1,6 @@
 import type { TripDetail } from '@citius/backend/customer';
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { Alert } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 
 import { consentRow } from '@/features/trips/consent-row';
 import { darkTheme, lightColoursDrawn, renderWithTheme, themed } from '@/test/render';
@@ -42,6 +42,14 @@ describe('family card', () => {
     mockSetConsent.mockReset();
     // Confirms each alert with its action, as the traveller would.
     jest.spyOn(Alert, 'alert').mockImplementation((_title, _body, actions) => actions?.[1]?.onPress?.());
+  });
+
+  it('lets a long name wrap whole beside its state, never one letter per line (C-M6)', async () => {
+    await renderWithTheme(<FamilyCard detail={detail} tripId="trip-1" />);
+    const name = screen.getByText('Ravi Testguest');
+    const row = StyleSheet.flatten(name.parent?.props.style) as { flexDirection?: string; flexWrap?: string };
+    expect(row).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
+    expect(StyleSheet.flatten(name.props.style)).toMatchObject({ flexShrink: 1 });
   });
 
   it('keeps each child spinning until the consent for that child is saved', async () => {

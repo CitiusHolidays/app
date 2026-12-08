@@ -263,7 +263,11 @@ export interface TypeRole {
   fontWeight: "400" | "500" | "600";
   letterSpacing?: number;
   lineHeight: number;
-  /** Only display figures are capped; everything else scales with Dynamic Type. */
+  /**
+   * Only the serif display roles are capped, as the platform's own large styles grow less than its
+   * small ones (iOS's 28 pt Title 1 reaches 58 pt at AX5, about 2x): past their cap a single word
+   * is wider than the screen and breaks mid-word. Everything else scales with Dynamic Type.
+   */
   maxFontSizeMultiplier?: number;
   uppercase?: boolean;
 }
@@ -565,7 +569,7 @@ export const staffTheme: AppTheme = {
     rowTitle: { fontFamily: "semibold", fontSize: 17, fontWeight: "600", lineHeight: 22 },
     secondary: { fontFamily: "regular", fontSize: 15, fontWeight: "400", lineHeight: 20 },
     section: { fontFamily: "semibold", fontSize: 20, fontWeight: "600", lineHeight: 24 },
-    title: { fontFamily: "display", fontSize: 28, fontWeight: "600", letterSpacing: -0.4, lineHeight: 34 },
+    title: { fontFamily: "display", fontSize: 28, fontWeight: "600", letterSpacing: -0.4, lineHeight: 34, maxFontSizeMultiplier: 2 },
   },
 };
 
@@ -635,7 +639,7 @@ export const customerTheme: AppTheme = {
     rowTitle: { fontFamily: "semibold", fontSize: 17, fontWeight: "600", lineHeight: 24 },
     secondary: { fontFamily: "regular", fontSize: 15, fontWeight: "400", lineHeight: 21 },
     section: { fontFamily: "semibold", fontSize: 20, fontWeight: "600", lineHeight: 26 },
-    title: { fontFamily: "display", fontSize: 28, fontWeight: "600", letterSpacing: -0.4, lineHeight: 34 },
+    title: { fontFamily: "display", fontSize: 28, fontWeight: "600", letterSpacing: -0.4, lineHeight: 34, maxFontSizeMultiplier: 2 },
   },
 };
 

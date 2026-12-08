@@ -30,18 +30,28 @@ const reanimated = jest.requireMock('react-native-reanimated') as { useReducedMo
 const finishing = () => jest.fn<number, Parameters<Animate>>((to, _config, done) => (done?.(true), to));
 const scrollY = { get: () => 0, set: () => undefined } as never;
 
+let drawn: (() => React.ReactElement) | null = null;
+
 async function page({ onRelease = jest.fn(), revealOnLanding }: { onRelease?: jest.Mock; revealOnLanding?: boolean } = {}) {
-  await render(
+  drawn = () => (
     <ThemeProvider theme={customerTheme}>
       <DragBack flying heroHeight={600} onRelease={onRelease} revealOnLanding={revealOnLanding} scrollY={scrollY}>
         <View testID="trip" />
       </DragBack>
     </ThemeProvider>
   );
+  await render(drawn());
   return StyleSheet.flatten(screen.getByTestId('trip').parent?.props.style) as { borderRadius?: number; opacity?: number; overflow?: string };
 }
 
+/** The page's style as it draws now (the stand-in Reanimated works its styles out as it renders). */
+async function pageStyle() {
+  await screen.rerender(drawn!());
+  return StyleSheet.flatten(screen.getByTestId('trip').parent?.props.style) as { opacity?: number };
+}
+
 const on = (name: string) => gesture.config[name] as Handler;
+
 
 /**
  * A finger down at y 300, past the slop and on down by `moves` (distance from where it came down,
@@ -59,6 +69,7 @@ describe('the trip page that drags back into its card', () => {
   const os = Platform.OS;
   afterEach(() => {
     flightMotion.progress.set(0);
+    flightMotion.popping.set(false);
     Object.assign(reanimated, real);
     Platform.OS = os;
     jest.mocked(haptic).mockClear();
@@ -159,6 +170,29 @@ describe('the trip page that drags back into its card', () => {
     expect(flightMotion.shown.get()).toBe(0);
     expect(flightMotion.homeward.get()).toBe(false);
     expect(onRelease).toHaveBeenCalledTimes(1);
+  });
+
+  it('on iOS keeps a page let go to fly home where it was let go until the pop starts, so the screen is never blank, then lets it go', async () => {
+    const onRelease = jest.fn();
+    await page({ onRelease });
+    drag([[LET_GO + 20, 0]]);
+    on('onDeactivate')({ velocityY: 0 });
+    expect(onRelease).toHaveBeenCalledTimes(1);
+    // The photo's copy is put where the page was let go, already on its way home...
+    expect(flightMotion.shown.get()).toBe(1);
+    expect(flightMotion.homeward.get()).toBe(true);
+    // ...but Journeys, which draws it, is off screen until the pop starts: the page stays drawn.
+    expect((await pageStyle()).opacity).toBe(1);
+    flightMotion.popping.set(true);
+    expect((await pageStyle()).opacity).toBe(0);
+  });
+
+  it('on Android lets a page flying home go in the frame it is let go, as Journeys is drawn under it', async () => {
+    Platform.OS = 'android';
+    await page();
+    drag([[LET_GO + 20, 0]]);
+    on('onDeactivate')({ velocityY: 0 });
+    expect((await pageStyle()).opacity).toBe(0);
   });
 
   it('settles home under reduced motion when let go short: no overshoot, no fling, never a one-frame snap', async () => {

@@ -20,12 +20,16 @@ export function MeCover({
   email,
   height,
   name,
+  onHeight,
   photo,
   scrollY,
 }: {
   email: string | null;
+  /** Its height at rest; it grows past it when large text needs the room. */
   height: number;
   name: string;
+  /** Its laid-out height, once it is drawn (taller than `height` at a large text size). */
+  onHeight?: (height: number) => void;
   photo: MeCoverPhoto | null;
   scrollY: SharedValue<number>;
 }) {
@@ -34,7 +38,8 @@ export function MeCover({
   const { t } = useI18n();
   const place = photo ? (photo.place ?? t(HALLSTATT.place)) : null;
   return (
-    <View style={{ backgroundColor: theme.color.photoBase, height }}>
+    // At least `height`, and taller when large text needs it, so the name never sits under the page.
+    <View onLayout={(event) => onHeight?.(event.nativeEvent.layout.height)} style={{ backgroundColor: theme.color.photoBase, minHeight: height }}>
       {photo ? <HeroPhoto fallback={HALLSTATT.source} height={height} photo={photo.trip?.cover ?? null} scrollY={scrollY} /> : null}
       {/* Darkens the photo's top so the status bar's light icons and the title read on a bright sky. */}
       <LinearGradient

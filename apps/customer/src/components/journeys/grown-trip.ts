@@ -12,10 +12,18 @@ export const REVEAL_MS = 120;
 
 /**
  * Android: how long the trip waits, once the photo has landed, for its page to be laid out and its
- * hero photo drawn before it comes up anyway. On a slow phone the page can land a frame before it
- * has painted; coming up then would show a blank frame over the photo.
+ * hero photo drawn before it comes up anyway. Until then the sharp photo in flight holds the
+ * screen; coming up sooner would draw the hero's BlurHash or preview over that sharp photo (a
+ * lower-quality copy of a picture already on screen), or a blank frame on a slow phone.
  */
-export const LANDING_WAIT_MS = 120;
+export const LANDING_WAIT_MS = 400;
+
+/**
+ * Android: how long the grow waits, at most, for the copy of the card's photo to be drawn before
+ * it starts (it is mounted unseen on press-in, so it nearly always already is). Starting before
+ * it is drawn would fly the photo's BlurHash out of a sharp card.
+ */
+export const COPY_WAIT_MS = 150;
 
 /**
  * Where in the grow the photo counts as landed and the trip starts coming up. The sheet curve

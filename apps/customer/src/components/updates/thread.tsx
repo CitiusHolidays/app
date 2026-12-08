@@ -45,6 +45,12 @@ function useBubbleStyle(first: boolean, width?: DimensionValue) {
 const BUBBLE_RADIUS = 20;
 const JOIN_RADIUS = 6;
 
+/** The message read as a sentence: a full stop added only when it does not already end in one ("19:30.. From"). */
+function sentence(text: string) {
+  const trimmed = text.trim();
+  return /[.!?…。।]$/.test(trimmed) ? trimmed : `${trimmed}.`;
+}
+
 /** The avatar's column: the sender's initials beside the last bubble of a run, room for them otherwise. */
 function AvatarSlot({ children }: { children?: ReactNode }) {
   return <View style={styles.avatar}>{children}</View>;
@@ -59,7 +65,7 @@ export function UpdateMessage({ message }: { message: ThreadMessage }) {
   const from = t('updates.from', { name: announcement.authorName });
   const bubble = useBubbleStyle(first);
   return (
-    <View accessibilityLabel={`${announcement.body}. ${from} · ${when}`} accessible style={{ gap: space.xs, paddingTop: first ? space.lg : 3 }}>
+    <View accessibilityLabel={`${sentence(announcement.body)} ${from} · ${when}`} accessible style={{ gap: space.xs, paddingTop: first ? space.lg : 3 }}>
       {first ? (
         <Text numberOfLines={1} style={styles.aside} tone="muted" variant="label">
           {announcement.authorName}
