@@ -245,6 +245,18 @@ describe("TextField", () => {
     expect(screen.getByLabelText("Full name").props.accessibilityHint).toBe("As on the passport");
   });
 
+  it("tells a screen reader a refused entry is invalid, ahead of the field's own hints, and stops once it is valid", async () => {
+    const hint = () => screen.getByLabelText("Full name").props.accessibilityHint;
+    await themed(<TextField accessibilityHint="Double-tap to edit." hint="As on the passport" invalid label="Full name" />);
+    expect(hint()).toBe("Invalid entry. As on the passport Double-tap to edit.");
+    await themed(<TextField invalid label="Full name" />);
+    expect(hint()).toBe("Invalid entry.");
+    await themed(<TextField accessibilityHint="Double-tap to edit." hint="As on the passport" label="Full name" />);
+    expect(hint()).toBe("As on the passport Double-tap to edit.");
+    await themed(<TextField label="Full name" />);
+    expect(hint()).toBeUndefined();
+  });
+
   it("draws a refused entry's border in the danger colour, focused or not, and the normal one once it is valid (I21)", async () => {
     const border = () => {
       let node = screen.getByLabelText("Password").parent;

@@ -33,6 +33,7 @@ const PROBLEM_IN = FadeIn.duration(motion.contentInsert).easing(EASE_OUT).reduce
  * stay in view below it; typing the password, the button does.
  */
 const SIGN_IN_CLEARANCE = 200;
+const NOTHING_FLAGGED = { email: false, password: false };
 
 /** Staff sign in with their existing email and password. There is no sign-up in this app. */
 export default function SignIn() {
@@ -44,8 +45,9 @@ export default function SignIn() {
   const [password, setPassword] = useState('');
   const [reveal, setReveal] = useState(false);
   const [state, setState] = useState<SignInState>({ kind: 'idle' });
-  // The fields a refusal points at draw a danger border (I21) until the person edits them.
-  const [flagged, setFlagged] = useState({ email: false, password: false });
+  // The fields a refusal points at draw a danger border (I21) until the person edits them or sends
+  // again: each try starts clear, and only a new refusal flags them.
+  const [flagged, setFlagged] = useState(NOTHING_FLAGGED);
   const busy = state.kind === 'submitting' || state.kind === 'done';
   const problem = state.kind === 'refused' || state.kind === 'error' ? state.message : null;
   useAnnounce(problem);
@@ -75,6 +77,7 @@ export default function SignIn() {
       return;
     }
     setState({ kind: 'submitting' });
+    setFlagged(NOTHING_FLAGGED);
     const next = await signInWithEmail(email.trim(), password);
     // Only the person's own mistake shakes the fields; anything else just buzzes.
     if (next.kind === 'done') haptic('success');
@@ -96,8 +99,9 @@ export default function SignIn() {
         pointerEvents="none"
         style={[{ height: photoHeight, left: 0, position: 'absolute', right: 0, top: 0 }, photoIn]}
       >
-        {/* Drawn means the screen is really on show: on a cold start the splash goes then. */}
-        <Image contentFit="cover" onDisplay={revealApp} source={artwork} style={StyleSheet.absoluteFill} />
+        {/* Drawn means the screen is really on show: on a cold start the splash goes then (or at
+            once if the photo cannot be drawn). */}
+        <Image contentFit="cover" onDisplay={revealApp} onError={revealApp} source={artwork} style={StyleSheet.absoluteFill} />
         <LinearGradient
           colors={[theme.color.scrimTop, theme.color.scrimClear, theme.color.scrimTitle, theme.color.photoGround]}
           locations={[0, 0.3, 0.72, 1]}

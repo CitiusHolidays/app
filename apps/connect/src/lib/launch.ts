@@ -16,6 +16,7 @@ SplashScreen.setOptions({ duration: SPLASH_OUT_MS, fade: true });
 
 type Phase = 'covered' | 'leaving' | 'gone';
 let phase: Phase = 'covered';
+let leaving: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
 
 function moveTo(next: Phase) {
@@ -32,7 +33,17 @@ export function revealApp() {
   if (phase !== 'covered') return;
   moveTo('leaving');
   void SplashScreen.hideAsync().catch(() => undefined);
-  setTimeout(() => moveTo('gone'), SPLASH_OUT_MS);
+  leaving = setTimeout(() => moveTo('gone'), SPLASH_OUT_MS);
+}
+
+/**
+ * Tests only: back to a cold start, splash up. The app launches once per process; a test file
+ * that checks more than one launch calls this before each.
+ */
+export function resetLaunchForTests() {
+  clearTimeout(leaving);
+  leaving = undefined;
+  moveTo('covered');
 }
 
 const subscribe = (listener: () => void) => {

@@ -13,7 +13,7 @@ import {
   useSchemeTheme,
 } from '@citius/ui';
 import { Image } from 'expo-image';
-import { Stack } from 'expo-router';
+import { type ErrorBoundaryProps, ErrorBoundary as RouterErrorBoundary, Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import * as SystemUI from 'expo-system-ui';
 import { StatusBar } from 'expo-status-bar';
@@ -82,6 +82,15 @@ function MissingConfiguration() {
       </Text>
     </View>
   );
+}
+
+/**
+ * An error above the app's own boundary (a provider failing as the app starts): Expo Router's
+ * error screen, brought out from under the launch splash.
+ */
+export function ErrorBoundary(props: ErrorBoundaryProps) {
+  useEffect(revealApp, []);
+  return <RouterErrorBoundary {...props} />;
 }
 
 /** Trip data, the expense outbox and the field sync queue exist only for a verified tour manager. */

@@ -57,6 +57,12 @@ const TEXTURE_IN_MS = 420;
  * curtain never holds it back for longer than this.
  */
 export const CURTAIN_OUT_MS = 150;
+/**
+ * The longest the first screen's entrance waits for the curtain's fade to report it has finished.
+ * The fade runs on the UI thread, which the first screen's mount work can hold up well past
+ * CURTAIN_OUT_MS; this only stops a fade that never reports from holding the entrance for good.
+ */
+export const CURTAIN_GONE_LIMIT_MS = 1000;
 /** If the texture never reports loaded, the native splash still goes after this long. */
 const NATIVE_SPLASH_LIMIT_MS = 1500;
 /**
@@ -100,8 +106,8 @@ export function useLaunchPainted() {
 }
 
 /**
- * Whether the launch screen has left (CURTAIN_OUT_MS after it starts to go; always true outside a
- * launch). A first screen mounted under it holds its entrance until then, so the traveller sees
+ * Whether the launch screen has left (the native splash CURTAIN_OUT_MS after it starts to go, the
+ * curtain once its fade has finished; always true outside a launch). A first screen mounted under it holds its entrance until then, so the traveller sees
  * the entrance rather than its first frames under the fading blue (CH11: curtain out, then CH3).
  */
 export function useLaunchShown() {
@@ -115,7 +121,8 @@ export function useLaunchShown() {
  * Otherwise the curtain takes over from the native splash (a flat blue with the planes, all that
  * Android 12+ allows) with the planes in exactly the same place, fades the website's doodle
  * texture in, and the planes take a breath. Once the first screen is ready the planes and the
- * blue fade together, all within CURTAIN_OUT_MS, and the first screen's entrance starts as they go. A first screen led by a photo (sign-in) is ready
+ * blue fade together, all within CURTAIN_OUT_MS, and the first screen's entrance starts once they
+ * have gone. A first screen led by a photo (sign-in) is ready
  * only once the photo is drawn, so the splash always leaves onto the photo, never onto its
  * placeholder colour.
  */
@@ -144,13 +151,18 @@ export function LaunchCurtain({ children }: { children: ReactNode }) {
     []
   );
   const launch = useMemo<Launch>(() => {
-    // Ready while the native splash is still up: no curtain, the splash fades onto the first screen.
     const show = () => {
       if (paint.current.timer) clearTimeout(paint.current.timer);
       paint.current.shown = true;
       setReady(true);
+      if (handedOff.current) {
+        // The curtain is up: its fade says when it has gone (`leave`), and the entrance starts then.
+        paint.current.cue = setTimeout(() => setGone(true), CURTAIN_GONE_LIMIT_MS);
+        return;
+      }
+      // Ready while the native splash is still up: no curtain, the splash fades onto the first
+      // screen in CURTAIN_OUT_MS, and the entrance starts once it has.
       handOff('gone');
-      // The splash (or the curtain) takes CURTAIN_OUT_MS to fade: the entrance starts once it has.
       paint.current.cue = setTimeout(() => setGone(true), CURTAIN_OUT_MS);
     };
     return {
@@ -173,7 +185,14 @@ export function LaunchCurtain({ children }: { children: ReactNode }) {
       if (current.cue) clearTimeout(current.cue);
     };
   }, []);
-  const leave = useMemo(() => () => setPhase('gone'), []);
+  const leave = useMemo(
+    () => () => {
+      if (paint.current.cue) clearTimeout(paint.current.cue);
+      setPhase('gone');
+      setGone(true);
+    },
+    []
+  );
   return (
     <LaunchContext value={launch}>
       <ShownContext value={gone}>{children}</ShownContext>

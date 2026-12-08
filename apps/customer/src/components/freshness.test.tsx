@@ -117,6 +117,31 @@ describe('freshness line for a saved copy, online', () => {
     expect(screen.getByText('Updated 07:51')).toBeOnTheScreen();
   });
 
+  it('keeps the saved time up when signal comes back before the live answer, then closes the line once it lands (F-4)', async () => {
+    const { rerender } = await renderWithTheme(<Freshness edge="bottom" gap={28} offline savedAt={savedAt} />);
+    expect(screen.getByText(/^You're offline\..* Updated 07:51$/)).toBeOnTheScreen();
+    // Signal is back, the copy on screen is still the saved one: only "Offline" goes.
+    await rerender(themed(<Freshness edge="bottom" gap={28} offline={false} savedAt={savedAt} />));
+    expect(screen.getByText('Updated 07:51')).toBeOnTheScreen();
+    await act(async () => jest.advanceTimersByTime(SAVED_LINE_AFTER_MS * 2));
+    expect(screen.getByText('Updated 07:51')).toBeOnTheScreen();
+    // The live answer replaces the copy: the line closes, once.
+    await rerender(themed(<Freshness edge="bottom" gap={28} offline={false} savedAt={null} />));
+    expect(screen.queryByText(/Updated/)).toBeNull();
+    // The next saved copy, opened online, gets the grace again.
+    await rerender(themed(<Freshness edge="bottom" gap={28} offline={false} savedAt={savedAt} />));
+    expect(screen.queryByText(/Updated/)).toBeNull();
+  });
+
+  it('keeps a late saved time up through a short drop in signal', async () => {
+    const { rerender } = await renderWithTheme(<Freshness offline={false} savedAt={savedAt} />);
+    await act(async () => jest.advanceTimersByTime(SAVED_LINE_AFTER_MS));
+    expect(screen.getByText('Updated 07:51')).toBeOnTheScreen();
+    await rerender(themed(<Freshness offline savedAt={savedAt} />));
+    await rerender(themed(<Freshness offline={false} savedAt={savedAt} />));
+    expect(screen.getByText('Updated 07:51')).toBeOnTheScreen();
+  });
+
   it('says it at once offline', async () => {
     await renderWithTheme(<Freshness offline savedAt={savedAt} />);
     expect(screen.getByText(/Updated 07:51$/)).toBeOnTheScreen();

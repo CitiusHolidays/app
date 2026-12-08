@@ -4,6 +4,7 @@ import { AccessibilityInfo, Platform, StyleSheet } from 'react-native';
 import { staffTheme } from '@citius/ui';
 
 import SignIn from '@/app/sign-in';
+import { resetLaunchForTests } from '@/lib/launch';
 import { darkTheme, lightColoursDrawn, renderWithTheme } from '@/test/render';
 
 const mockSignInEmail = jest.fn();
@@ -48,7 +49,12 @@ function opacityAbove(text: string) {
 }
 
 describe('sign-in screen', () => {
-  beforeEach(() => mockSignInEmail.mockReset());
+  beforeEach(() => {
+    mockSignInEmail.mockReset();
+    SplashScreen.hideAsync.mockClear();
+    // Every test starts as a cold start, the splash up, whatever ran before it.
+    resetLaunchForTests();
+  });
 
   it('on a cold start, takes the splash away once its photo is drawn and only then plays its entrance (S6, CH4)', async () => {
     jest.useFakeTimers();
@@ -111,6 +117,48 @@ describe('sign-in screen', () => {
     await fireEvent.changeText(screen.getByLabelText('Password'), 'wrong2');
     expect(borderOf('Password')).not.toBe(staffTheme.color.danger);
     expect(borderOf('Work email')).toBe(staffTheme.color.danger);
+  });
+
+  it('starts each try with no field flagged: after a refusal, a resend that fails to connect leaves both fields plain (I21)', async () => {
+    mockSignInEmail.mockResolvedValueOnce({ error: { status: 401 } });
+    await renderWithTheme(<SignIn />);
+    await fireEvent.changeText(screen.getByLabelText('Work email'), 'tm.one@example.test');
+    await fireEvent.changeText(screen.getByLabelText('Password'), 'wrong');
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+    await screen.findByText('That email and password do not match a Citius account.');
+    // Only the password is corrected; the email keeps its flag until the person sends again.
+    await fireEvent.changeText(screen.getByLabelText('Password'), 'synthetic-password');
+    expect(borderOf('Work email')).toBe(staffTheme.color.danger);
+    let answer: (value: unknown) => void = () => undefined;
+    mockSignInEmail.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+    // While it is sent, neither field is marked wrong.
+    expect(borderOf('Work email')).not.toBe(staffTheme.color.danger);
+    expect(borderOf('Password')).not.toBe(staffTheme.color.danger);
+    await act(async () => answer(Promise.reject(new TypeError('Network request failed'))));
+    expect(await screen.findByText('Could not reach Citius. Check your connection and try again.')).toBeOnTheScreen();
+    expect(borderOf('Work email')).not.toBe(staffTheme.color.danger);
+    expect(borderOf('Password')).not.toBe(staffTheme.color.danger);
+    // A new refusal flags them again.
+    mockSignInEmail.mockResolvedValueOnce({ error: { status: 401 } });
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+    await screen.findByText('That email and password do not match a Citius account.');
+    expect(borderOf('Work email')).toBe(staffTheme.color.danger);
+    expect(borderOf('Password')).toBe(staffTheme.color.danger);
+  });
+
+  it('tells a screen reader which fields were refused', async () => {
+    mockSignInEmail.mockResolvedValue({ error: { status: 401 } });
+    await renderWithTheme(<SignIn />);
+    expect(screen.getByLabelText('Password').props.accessibilityHint).toBeUndefined();
+    await fireEvent.changeText(screen.getByLabelText('Work email'), 'tm.one@example.test');
+    await fireEvent.changeText(screen.getByLabelText('Password'), 'wrong');
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+    await screen.findByText('That email and password do not match a Citius account.');
+    expect(screen.getByLabelText('Work email').props.accessibilityHint).toBe('Invalid entry.');
+    expect(screen.getByLabelText('Password').props.accessibilityHint).toBe('Invalid entry.');
+    await fireEvent.changeText(screen.getByLabelText('Password'), 'wrong2');
+    expect(screen.getByLabelText('Password').props.accessibilityHint).toBeUndefined();
   });
 
   it('flags only the empty field when one is missing', async () => {
