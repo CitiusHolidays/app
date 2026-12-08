@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { Alert, type AlertButton, AppState, Platform, Share } from 'react-native';
+import { KeyboardEvents } from 'react-native-keyboard-controller';
 
 import Announce from '@/app/announce';
 import { type FieldPush, type SyncItem, syncKey } from '@/features/field-sync/queue';
@@ -12,6 +13,7 @@ const mockPack = buildTripPack({ batches, commandCenter, complete: true, savedAt
 const mockJobCard = commandCenter.jobCard;
 const mockEnqueue = jest.fn();
 const mockReplace = jest.fn();
+const mockSetOptions = jest.fn();
 
 jest.mock('@/lib/storage/device-store', () => ({
   openDeviceStore: async () => jest.requireActual('@citius/data').createMemoryStore(),
@@ -25,6 +27,7 @@ const mockAllowLeave = jest.fn();
 const mockGuard: { onBlocked?: (event: { repeat: () => void }) => void; prevent: boolean } = { prevent: false };
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: (...args: unknown[]) => mockReplace(...args) },
+  useNavigation: () => ({ setOptions: mockSetOptions }),
   usePreventRemove: (prevent: boolean, onBlocked: (event: { repeat: () => void }) => void) => {
     mockGuard.prevent = prevent;
     mockGuard.onBlocked = onBlocked;
@@ -70,6 +73,8 @@ describe('announcement composer', () => {
     mockSyncItems.length = 0;
     mockReplace.mockReset();
     mockAllowLeave.mockReset();
+    mockSetOptions.mockReset();
+    jest.mocked(KeyboardEvents.addListener).mockClear();
     mockGuard.prevent = false;
     alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     // Android's share sheet reports "shared" whether or not the message went out.
@@ -191,6 +196,34 @@ describe('announcement composer', () => {
     expect(repeat).toHaveBeenCalledTimes(1);
     // The guard turns off with the leave, so navigation does not warn that it is still on.
     expect(mockGuard.prevent).toBe(false);
+  });
+
+  it('grows the iOS sheet to full height as the keyboard rises, and keeps it there', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    await renderWithTheme(
+      <AppStoreProvider fallback={null}>
+        <Announce />
+      </AppStoreProvider>
+    );
+    await screen.findByLabelText('Message');
+    expect(mockSetOptions).not.toHaveBeenCalled();
+    const willShow = jest.mocked(KeyboardEvents.addListener).mock.calls.find(([event]) => event === 'keyboardWillShow');
+    expect(willShow).toBeDefined();
+    await act(async () => (willShow?.[1] as () => void)());
+    expect(mockSetOptions).toHaveBeenCalledWith({ sheetAllowedDetents: [1] });
+    // Nothing shrinks it again when the keyboard goes: what was written stays in view.
+    expect(jest.mocked(KeyboardEvents.addListener).mock.calls.some(([event]) => event === 'keyboardWillHide')).toBe(false);
+  });
+
+  it('leaves the Android modal to the keyboard-aware scroll', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await renderWithTheme(
+      <AppStoreProvider fallback={null}>
+        <Announce />
+      </AppStoreProvider>
+    );
+    await screen.findByLabelText('Message');
+    expect(jest.mocked(KeyboardEvents.addListener).mock.calls.some(([event]) => event === 'keyboardWillShow')).toBe(false);
   });
 
   it('opens the checklist after a share without the discard question', async () => {

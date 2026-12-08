@@ -1,7 +1,7 @@
 import { Button, Chip, ChipRow, haptic, Icon, ListCard, ProblemBanner, QuietState, Row, SectionTitle, space, StatusPill, Surface, Text, TextField, useAppTheme } from '@citius/ui';
 import { router, usePreventRemove } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Share, View } from 'react-native';
+import { Alert, Platform, Share, View } from 'react-native';
 
 import { Screen } from '@/components/kit';
 import {
@@ -22,7 +22,14 @@ import { syncKey } from '@/features/field-sync/queue';
 import { useStaff } from '@/features/gate/session';
 import { useTrips } from '@/features/trips/trips-context';
 import { localId } from '@/lib/ids';
+import { useFullSheetWhileTyping } from '@/lib/use-full-sheet-while-typing';
 import { logEvent } from '@/lib/safe-log';
+
+/**
+ * iOS: the compose sheet's native header floats over the page (a form sheet lays the page out from
+ * its top edge), so the page takes the system's inset for it rather than starting under the title.
+ */
+const SHEET_INSET = Platform.OS === 'ios' ? ({ contentInsetAdjustmentBehavior: 'automatic' } as const) : {};
 
 /** The office records announcements of up to this many characters. */
 const MAX_ANNOUNCEMENT_LENGTH = 4000;
@@ -40,8 +47,10 @@ export default function Announce() {
   const [body, setBody] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
+  // iOS: the sheet opens at 60% and the keyboard takes it to full height.
+  useFullSheetWhileTyping();
 
-  // A message not yet shared is lost on close, so closing asks first (swipe down or back).
+  // A message not yet shared is lost on close, so closing asks first (the sheet swiped down, or back).
   const allowLeave = usePreventRemove(Boolean(body.trim()) && !leaving, ({ repeat }) => {
     Alert.alert('Discard this message?', 'It has not been shared, and it is not kept.', [
       { style: 'cancel', text: 'Keep editing' },
@@ -58,7 +67,7 @@ export default function Announce() {
 
   if (!pack || !selected) {
     return (
-      <Screen tabBar={false}>
+      <Screen tabBar={false} {...SHEET_INSET}>
         <Surface>
           <QuietState text="Save the trip pack first (Trip tab), then write an announcement." />
         </Surface>
@@ -99,7 +108,7 @@ export default function Announce() {
   };
 
   return (
-    <Screen tabBar={false}>
+    <Screen tabBar={false} {...SHEET_INSET}>
       <View style={{ gap: space.sm }}>
         <ChipRow label="Send to" showLabel>
           <Chip label="Your group" onPress={() => setAudience({ kind: 'trip' })} selected={audience.kind === 'trip'} />

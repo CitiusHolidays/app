@@ -15,6 +15,8 @@ jest.mock('react-native-reanimated', () => {
     cancelAnimation: () => undefined,
     default: { createAnimatedComponent: (component: unknown) => component, View },
     Easing: { bezier: () => () => 0, ease: () => 0, inOut: () => () => 0 },
+    Extrapolation: { CLAMP: 'clamp', EXTEND: 'extend', IDENTITY: 'identity' },
+    interpolate: () => 0,
     FadeIn: builder,
     isSharedValue: () => false,
     FadeInDown: builder,
@@ -32,6 +34,8 @@ jest.mock('react-native-reanimated', () => {
     },
     ReduceMotion: { Always: 'always', Never: 'never', System: 'system' },
     LayoutAnimationConfig: Fragment,
+    useAnimatedReaction: () => undefined,
+    useAnimatedScrollHandler: () => undefined,
     useAnimatedStyle: (factory: () => object) => factory(),
     useReducedMotion: () => false,
     // One value per component, kept across renders, as Reanimated does.
@@ -51,6 +55,10 @@ jest.mock('react-native-reanimated', () => {
     withTiming: (to: unknown) => to,
   };
 });
+// Worklets' native runtime is not there under Jest: a worklet's call back to React runs at once.
+jest.mock('react-native-worklets', () => ({
+  scheduleOnRN: (fn: (...args: unknown[]) => void, ...args: unknown[]) => fn(...args),
+}));
 // FlashList's own Jest setup: a 400×900 window and 100pt rows, so the first screens of a list render.
 require('@shopify/flash-list/jestSetup');
 // The keyboard controller's own Jest mock: plain ScrollView stand-ins, no native module.
