@@ -1,8 +1,9 @@
 import { useToday } from '@citius/core/clock';
-import { Icon, PressableScale, SkeletonReveal, space, Text, useAppTheme } from '@citius/ui';
+import { CSS_EASE_OUT, Icon, motion, PressableScale, SkeletonReveal, space, Text, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { DestinationCover } from '@/components/destination-cover';
 import { FreshnessStamp } from '@/components/freshness';
@@ -85,7 +86,7 @@ function HeroFacts({ jobCardId, jobCode }: { jobCardId: string; jobCode: string 
   const today = useToday();
   const { pack, packProblem, tripsProblem, tripsSavedAt } = useTrips('pack', 'packProblem', 'tripsProblem', 'tripsSavedAt');
   const savedAt = pack?.savedAt ?? tripsSavedAt;
-  const fresh = canReachServer && !(packProblem ?? tripsProblem) && savedAt;
+  const fresh = Boolean(canReachServer && !(packProblem ?? tripsProblem) && savedAt);
   const batches = pack?.batches.length ?? 0;
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs + 2 }}>
@@ -94,7 +95,18 @@ function HeroFacts({ jobCardId, jobCode }: { jobCardId: string; jobCode: string 
         <HeroTag icon={<Icon color={theme.color.onGlass} ios="bus" md="directions_bus" size={13} />} label={`${batches} ${batches === 1 ? 'batch' : 'batches'}`} />
       ) : null}
       <WaitingTag jobCardId={jobCardId} />
-      {fresh ? <HeroTag label={freshnessLabel(fresh, today).replace('Saved, updated', 'Updated')} tone="live" /> : null}
+      {/* The freshness pill keeps its place from the first frame and only fades, so the office
+          being reached a moment after launch does not add a row of pills and jump the title. */}
+      {savedAt ? (
+        <Animated.View
+          accessibilityElementsHidden={!fresh}
+          importantForAccessibility={fresh ? 'auto' : 'no-hide-descendants'}
+          style={{ opacity: fresh ? 1 : 0, transitionDuration: motion.contentInsert, transitionProperty: 'opacity', transitionTimingFunction: CSS_EASE_OUT }}
+          testID="hero-fresh"
+        >
+          <HeroTag label={freshnessLabel(savedAt, today).replace('Saved, updated', 'Updated')} tone="live" />
+        </Animated.View>
+      ) : null}
     </View>
   );
 }

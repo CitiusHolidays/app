@@ -1,10 +1,11 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import Today from '@/app/(app)/index';
 import { REAL, setFakes } from '@/features/specimens/fakes';
 import { batches, commandCenter, jobCard, tourManagers, travellers } from '@/features/trip-pack/fixtures';
 import { buildTripPack } from '@/features/trip-pack/trip-pack';
-import { darkTheme, lightColoursDrawn, renderWithTheme } from '@/test/render';
+import { darkTheme, lightColoursDrawn, renderWithTheme, withTheme } from '@/test/render';
 
 const mockPack = buildTripPack({ batches, commandCenter, complete: true, savedAt: Date.now(), tourManagers, travellers });
 const mockEmptyPack = buildTripPack({ batches, commandCenter, complete: true, savedAt: Date.now(), tourManagers, travellers: [] });
@@ -153,6 +154,24 @@ describe('today screen', () => {
     await act(async () => pullToRefresh());
     expect(mockToast).toHaveBeenCalledWith('Offline. Showing what is saved on this phone.', 'saved', expect.objectContaining({ graphic: expect.objectContaining({ stalled: true }) }));
     expect(mockRefreshTrips).not.toHaveBeenCalled();
+  });
+
+  it('keeps the "Updated" pill\'s place while the office is not reached yet, so the title does not jump when it is', async () => {
+    const fresh = () => StyleSheet.flatten(screen.getByTestId('hero-fresh', { includeHiddenElements: true }).props.style);
+    mockSession.online = false;
+    try {
+      const view = await renderWithTheme(<Today />);
+      // Laid out from the first frame, unseen and unread.
+      expect(fresh()).toMatchObject({ opacity: 0 });
+      expect(screen.queryByText(/^Updated /)).not.toBeOnTheScreen();
+      mockSession.online = true;
+      await view.rerender(withTheme(<Today />));
+      // It only fades in.
+      expect(fresh()).toMatchObject({ opacity: 1, transitionProperty: 'opacity' });
+      expect(screen.getByText(/^Updated /)).toBeOnTheScreen();
+    } finally {
+      mockSession.online = true;
+    }
   });
 
   it('marks the trip on show with a check, gives every status as text, and confirms a switch', async () => {
