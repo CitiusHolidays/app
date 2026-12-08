@@ -61,10 +61,10 @@ describe('buildTripPack', () => {
     expect(build(false).complete).toBe(false);
   });
 
-  it('labels batches by reference, sorted', () => {
+  it('labels batches by reference, sorted, with their travel dates', () => {
     expect(build().batches).toEqual([
-      { id: 'tb_1', label: 'Bus 1' },
-      { id: 'tb_2', label: 'Bus 2' },
+      { id: 'tb_1', label: 'Bus 1', travelEndDate: '2026-11-10', travelStartDate: '2026-11-05' },
+      { id: 'tb_2', label: 'Bus 2', travelEndDate: '2026-11-11', travelStartDate: '2026-11-06' },
     ]);
   });
 
@@ -72,7 +72,7 @@ describe('buildTripPack', () => {
     const extra = [...batches, { ...batches[0]!, batchReference: 'Bus 3', id: 'tb_3' }];
     const onlyBus1 = travellers.filter((row) => row.travelBatchId === 'tb_1');
     const pack = buildTripPack({ batches: extra, commandCenter, complete: true, savedAt: SAVED_AT, tourManagers, travellers: onlyBus1 });
-    expect(pack.batches).toEqual([{ id: 'tb_1', label: 'Bus 1' }]);
+    expect(pack.batches.map((batch) => batch.id)).toEqual(['tb_1']);
     expect(pack.roster.map((entry) => entry.id).sort()).toEqual(['t_1', 't_2']);
     // A contact for another batch still names it.
     const other = buildTripPack({

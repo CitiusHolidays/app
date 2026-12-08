@@ -26,6 +26,8 @@ export function useTodayCount(pack: TripPack | null, jobCardId: string | null) {
     everyone: answer.startsWith('All'),
     missing: summary.missing,
     present: summary.present,
+    /** Who is marked here at the current stop (with the specimen fake applied, as shown). */
+    presentIds: present,
     expected: summary.expected,
     stopLabel: summary.stopLabel,
     tallies: busTallies(pack, present),

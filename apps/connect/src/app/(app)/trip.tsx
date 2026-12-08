@@ -4,17 +4,27 @@ import { type ScheduleStep, tripSchedule } from '@citius/core/src/schedule';
 import { ActionPill, Arrive, Avatar, Banner, Icon, ListCard, ListCardCell, QuietState, Row, Segmented, space, StatusPill, Surface, Text, useAppTheme } from '@citius/ui';
 import { router, useLocalSearchParams } from 'expo-router';
 import { memo, type ReactNode, useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { FreshnessStamp } from '@/components/freshness';
 import { TripBand } from '@/components/trip-band';
 import { CallButton, Screen, ScreenList } from '@/components/kit';
+import { MarkShape } from '@/components/shapes';
 import { useAnnouncements } from '@/features/announcements/use-announcements';
+import { BusCaption } from '@/features/headcount/roster-rows';
 import { canOpenPassportInApp, passportWindowLine } from '@/features/passports/passport-window';
 import { useFieldPassports } from '@/features/passports/use-field-passports';
 import { PackMissing } from '@/features/trip-pack/pack-missing';
 import { packOf, type PackStatus } from '@/features/trip-pack/pack-status';
-import { callingPill, groupRoster, type RosterGroup, rosterMeta } from '@/features/trip-pack/roster';
+import {
+  callingPill,
+  groupRoster,
+  type RosterGroup,
+  rosterMeta,
+  tripRosterItems,
+  tripRosterItemType,
+  tripRosterKey,
+} from '@/features/trip-pack/roster';
 import { contactKey, type RosterEntry, type TripPack } from '@/features/trip-pack/trip-pack';
 import { resolveTripView, type TripView } from '@/features/trips/trip-view';
 import { useStaff } from '@/features/gate/session';
@@ -22,6 +32,7 @@ import { TripSectionSkeleton } from '@/features/trips/skeletons';
 import { tripsPending } from '@/features/trips/trips-list';
 import { useTrips } from '@/features/trips/trips-context';
 import { TripsStatus } from '@/features/trips/trips-status';
+import { useTodayCount } from '@/features/trips/use-today-count';
 import { useToast } from '@/lib/toast';
 import { formatDateRange, WEEKDAY_DATE } from '@/lib/dates';
 
@@ -31,39 +42,24 @@ const VIEWS: { label: string; value: TripView }[] = [
   { label: 'Contacts', value: 'contacts' },
 ];
 
-/** What the roster list draws: the lines above the groups, each group's heading, and its travellers. */
-type RosterItem =
-  | { kind: 'intro' }
-  | { group: RosterGroup; kind: 'group'; window: string | null }
-  | { entry: RosterEntry; first: boolean; kind: 'traveller'; last: boolean };
-
 /**
- * The roster as one flat list, so it can be virtualized: each batch is a heading item followed by
- * its travellers, and the lines above the groups are the first item.
+ * How many are travelling, what the marks mean, and anything the tour manager should know before
+ * reading the list.
  */
-function rosterItems(groups: readonly RosterGroup[], windowLine: (group: RosterGroup) => string | null): RosterItem[] {
-  const items: RosterItem[] = [{ kind: 'intro' }];
-  for (const group of groups) {
-    items.push({ group, kind: 'group', window: windowLine(group) });
-    group.entries.forEach((entry, index) => {
-      items.push({ entry, first: index === 0, kind: 'traveller', last: index === group.entries.length - 1 });
-    });
-  }
-  return items;
-}
-
-const rosterKey = (item: RosterItem) =>
-  item.kind === 'intro' ? 'intro' : item.kind === 'group' ? `group:${item.group.id}` : `traveller:${item.entry.id}`;
-const rosterItemType = (item: RosterItem) => item.kind;
-
-/** How many are travelling, and anything the tour manager should know before reading the list. */
-function RosterIntro({ groups, online, pack }: { groups: readonly RosterGroup[]; online: boolean; pack: TripPack }) {
+function RosterIntro({ groups, online, pack, stopLabel }: { groups: readonly RosterGroup[]; online: boolean; pack: TripPack; stopLabel: string | null }) {
   const travelling = pack.roster.filter((entry) => entry.travelling).length;
   return (
-    <View style={{ gap: space.lg }}>
-      <Text tabular tone="muted" variant="secondary">
-        {travelling} travelling in your group · {pack.batches.length} {pack.batches.length === 1 ? 'travel batch' : 'travel batches'}
-      </Text>
+    <View style={styles.intro}>
+      <View style={styles.introLines}>
+        <Text tabular tone="muted" variant="secondary">
+          {travelling} travelling in your group · {pack.batches.length} {pack.batches.length === 1 ? 'travel batch' : 'travel batches'}
+        </Text>
+        {stopLabel && groups.length > 0 ? (
+          <Text tone="muted" variant="secondary">
+            Marks show today’s headcount at the current stop, {stopLabel}.
+          </Text>
+        ) : null}
+      </View>
       {online ? null : (
         <Text tone="muted" variant="secondary">
           Passports open here only when you are online.
@@ -83,41 +79,36 @@ function RosterIntro({ groups, online, pack }: { groups: readonly RosterGroup[];
   );
 }
 
-/** A batch's heading over its card: its name, how many travel, and its passport window. */
-const RosterGroupHeading = memo(function RosterGroupHeading({ group, window }: { group: RosterGroup; window: string | null }) {
+/**
+ * A traveller's state at today's headcount by shape (pick 19), the same mark as the headcount
+ * roster: a filled check for here, a dashed ring for not marked yet, and a dash for someone not
+ * travelling, who is listed but never counted.
+ */
+function RosterMark({ here }: { here: boolean | null }) {
+  const theme = useAppTheme();
+  if (here !== null) return <MarkShape here={here} size={MARK_SIZE} />;
   return (
-    <View style={{ gap: space.sm, paddingBottom: space.sm, paddingTop: space.lg }}>
-      <View
-        accessible
-        accessibilityLabel={`${group.label}, ${group.travelling} travelling`}
-        accessibilityRole="header"
-        style={{ alignItems: 'baseline', flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: space.xs }}
-      >
-        <Text style={{ flexShrink: 1 }} numberOfLines={1} variant="bodyStrong">
-          {group.label}
-        </Text>
-        <Text tabular tone="muted" variant="label">
-          {group.travelling} travelling
-        </Text>
-      </View>
-      {window ? (
-        <Text style={{ paddingHorizontal: space.xs }} tone="muted" variant="secondary">
-          {window}
-        </Text>
-      ) : null}
+    <View importantForAccessibility="no-hide-descendants" style={styles.mark}>
+      <Icon color={theme.color.muted} ios="minus" md="remove" size={16} />
     </View>
   );
-});
+}
 
-/** One traveller, in its slice of the batch's card. Memoized: a re-render of the list skips it. */
+/**
+ * One traveller, in its slice of the batch's card: their mark, name, documents and calling, and a
+ * Call button at the thumb's edge. Memoized: a re-render of the list skips it, and a new mark
+ * redraws only that traveller's row.
+ */
 const RosterCell = memo(function RosterCell({
   entry,
   first,
+  here,
   last,
   passport,
 }: {
   entry: RosterEntry;
   first: boolean;
+  here: boolean | null;
   last: boolean;
   /** Only while online: offline, no passport is offered. */
   passport: FieldPassportRow | undefined;
@@ -127,7 +118,7 @@ const RosterCell = memo(function RosterCell({
   return (
     <ListCardCell first={first} last={last}>
       <Row
-        accessibilityLabel={[entry.name, meta, `calling: ${pill.label}`].filter(Boolean).join(', ')}
+        accessibilityLabel={[entry.name, here === null ? '' : here ? 'here' : 'not marked here', meta, `calling: ${pill.label}`].filter(Boolean).join(', ')}
         detail={
           entry.phone || passport?.available ? (
             <>
@@ -149,7 +140,7 @@ const RosterCell = memo(function RosterCell({
           ) : undefined
         }
         last={last}
-        leading={<Avatar name={entry.name} />}
+        leading={<RosterMark here={here} />}
         subtitle={meta || undefined}
         title={entry.name}
         trailing={entry.phone ? <CallButton name={entry.name} phone={entry.phone} /> : <StatusPill kind={pill.kind} label={pill.label} />}
@@ -160,40 +151,36 @@ const RosterCell = memo(function RosterCell({
 
 const STATE_WORDS = { current: 'today', done: 'done', undated: '', upcoming: 'coming up' } as const;
 
-/** One stop on the timeline: a node joined to the next by a rule. */
+/**
+ * One stop on the timeline, its node drawn by shape (pick 19): a filled check for a day done, a
+ * ring around a dot for today, a dashed ring for a day coming up, and a small dot for an undated
+ * line. A rule joins it to the next.
+ */
 function Step({ last, step }: { last: boolean; step: ScheduleStep }) {
   const theme = useAppTheme();
   const date = step.date ? WEEKDAY_DATE.format(step.date) : null;
   const heading = [step.dayLabel, date].filter(Boolean).join(' · ');
   const node =
-    step.state === 'done' ? (
-      <View style={{ alignItems: 'center', backgroundColor: theme.color.successSoft, borderRadius: 11, height: 22, justifyContent: 'center', width: 22 }}>
-        <Icon color={theme.color.success} ios="checkmark" md="check" size={11} />
-      </View>
-    ) : step.state === 'current' ? (
-      <View style={{ alignItems: 'center', borderColor: theme.color.accent, borderRadius: 11, borderWidth: 2, height: 22, justifyContent: 'center', width: 22 }}>
-        <View style={{ backgroundColor: theme.color.accent, borderRadius: 4, height: 8, width: 8 }} />
-      </View>
-    ) : step.state === 'upcoming' ? (
-      <View style={{ backgroundColor: theme.color.card, borderColor: theme.color.pending, borderRadius: 11, borderStyle: 'dashed', borderWidth: 1.2, height: 22, width: 22 }} />
+    step.state === 'done' || step.state === 'upcoming' ? (
+      <MarkShape here={step.state === 'done'} size={NODE} />
     ) : (
-      <View style={{ alignItems: 'center', height: 22, justifyContent: 'center', width: 22 }}>
-        <View style={{ backgroundColor: theme.color.controlBorder, borderRadius: 4, height: 8, width: 8 }} />
+      <View style={styles.node}>
+        {step.state === 'current' ? (
+          <Icon color={theme.color.accent} ios="smallcircle.filled.circle" md="radio_button_checked" size={NODE} />
+        ) : (
+          <View style={[styles.dot, { backgroundColor: theme.color.controlBorder }]} />
+        )}
       </View>
     );
   return (
-    <View
-      accessible
-      accessibilityLabel={[heading, STATE_WORDS[step.state], step.text].filter(Boolean).join(', ')}
-      style={{ flexDirection: 'row', gap: space.md }}
-    >
-      <View style={{ alignItems: 'center', width: 22 }}>
+    <View accessible accessibilityLabel={[heading, STATE_WORDS[step.state], step.text].filter(Boolean).join(', ')} style={styles.step}>
+      <View style={styles.rail}>
         {node}
-        {last ? null : <View style={{ backgroundColor: theme.color.rule, flex: 1, marginVertical: 4, minHeight: 12, width: 2 }} />}
+        {last ? null : <View style={[styles.railRule, { backgroundColor: theme.color.rule }]} />}
       </View>
-      <View style={{ flex: 1, gap: 2, paddingBottom: last ? 0 : space.lg, paddingTop: 2 }}>
+      <View style={last ? styles.stepText : styles.stepTextGap}>
         {heading ? (
-          <View style={{ alignItems: 'center', flexDirection: 'row', gap: space.sm }}>
+          <View style={styles.stepHeading}>
             <Text tabular tone="muted" variant="label">
               {heading}
             </Text>
@@ -217,9 +204,9 @@ function Step({ last, step }: { last: boolean; step: ScheduleStep }) {
 function Schedule({ now, pack }: { now: number; pack: TripPack }) {
   const { steps, summary } = tripSchedule(pack.schedule.itineraryText, pack.travelStartDate, pack.travelEndDate, now);
   return (
-    <Surface style={{ gap: space.lg }}>
+    <Surface style={styles.schedule}>
       {summary ? (
-        <View style={{ gap: 2 }}>
+        <View style={styles.summary}>
           <Text variant="section">{summary}</Text>
           <Text tone="muted" variant="secondary">
             The day-by-day plan is on the proposal. These are the days of the trip.
@@ -236,7 +223,7 @@ function Schedule({ now, pack }: { now: number; pack: TripPack }) {
         </View>
       )}
       {pack.schedule.proposalCode ? (
-        <Surface style={{ alignItems: 'center', flexDirection: 'row', gap: space.sm }} variant="inset">
+        <Surface style={styles.proposal} variant="inset">
           <Text tone="muted" variant="label">
             From proposal
           </Text>
@@ -382,32 +369,40 @@ function TripPackList({
   const now = useNow();
   const { online, passports } = useFieldPassports(jobCardId);
   const ready = packOf(packStatus);
+  // Today's headcount at the current stop: each batch's meter and each traveller's mark.
+  const count = useTodayCount(ready, jobCardId);
   const groups = ready && section === 'roster' ? groupRoster(ready) : [];
   const passportById = new Map<string, FieldPassportRow>((passports?.travellers ?? []).map((row) => [row.travellerId, row]));
   // A batch shares one trip window; the first traveller with a scan speaks for the group.
-  const windowLine = (group: RosterGroup) => {
+  const passportLine = (group: RosterGroup) => {
     const window = group.entries.map((entry) => passportById.get(entry.id)).find((row) => row?.hasPassportScan);
     return window && passports ? passportWindowLine(window, now, passports.timeZone) : null;
   };
   // Rows are drawn only near the screen (a virtualized list), so a 300-person roster opens at once.
-  const items = ready && section === 'roster' ? rosterItems(groups, windowLine) : [];
+  const items = ready && section === 'roster' ? tripRosterItems(groups, count?.presentIds ?? null, passportLine) : [];
   return (
     <ScreenList
       data={items}
-      getItemType={rosterItemType}
+      getItemType={tripRosterItemType}
       header={header}
-      keyExtractor={rosterKey}
+      keyExtractor={tripRosterKey}
       onRefresh={onRefresh}
       refreshing={refreshing}
       renderItem={({ item }) => {
         switch (item.kind) {
           case 'intro':
-            return ready ? <RosterIntro groups={groups} online={online} pack={ready} /> : null;
+            return ready ? <RosterIntro groups={groups} online={online} pack={ready} stopLabel={count?.stopLabel ?? null} /> : null;
           case 'group':
-            return <RosterGroupHeading group={item.group} window={item.window} />;
+            return <BusCaption first={false} meter={item.meter} note={item.note} tally={item.tally} window={item.group.departure} />;
           case 'traveller':
             return (
-              <RosterCell entry={item.entry} first={item.first} last={item.last} passport={online ? passportById.get(item.entry.id) : undefined} />
+              <RosterCell
+                entry={item.entry}
+                first={item.first}
+                here={item.here}
+                last={item.last}
+                passport={online ? passportById.get(item.entry.id) : undefined}
+              />
             );
         }
       }}
@@ -419,3 +414,24 @@ function TripPackList({
     </ScreenList>
   );
 }
+
+/** The traveller's mark, and a node on the schedule's timeline: both the size of a 19 shape. */
+const MARK_SIZE = 28;
+const NODE = 22;
+
+const styles = StyleSheet.create({
+  dot: { borderRadius: 4, height: 8, width: 8 },
+  intro: { gap: space.lg },
+  introLines: { gap: 2 },
+  mark: { alignItems: 'center', height: MARK_SIZE, justifyContent: 'center', width: MARK_SIZE },
+  node: { alignItems: 'center', height: NODE, justifyContent: 'center', width: NODE },
+  proposal: { alignItems: 'center', flexDirection: 'row', gap: space.sm },
+  rail: { alignItems: 'center', width: NODE },
+  railRule: { flex: 1, marginVertical: 4, minHeight: 12, width: 2 },
+  schedule: { gap: space.lg },
+  step: { flexDirection: 'row', gap: space.md },
+  stepHeading: { alignItems: 'center', flexDirection: 'row', gap: space.sm },
+  stepText: { flex: 1, gap: 2, paddingTop: 2 },
+  stepTextGap: { flex: 1, gap: 2, paddingBottom: space.lg, paddingTop: 2 },
+  summary: { gap: 2 },
+});
