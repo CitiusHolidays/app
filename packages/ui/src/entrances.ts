@@ -165,7 +165,8 @@ export function useHeldEntrance(
     if (!go) return;
     progress.set(
       reduced
-        ? withTiming(1, { duration: reducedDuration, easing: EASE_OUT })
+        ? // The fade is the reduced-motion design itself, so the system setting must not skip it.
+          withTiming(1, { duration: reducedDuration, easing: EASE_OUT, reduceMotion: ReduceMotion.Never })
         : withDelay(delay, withTiming(1, { duration, easing: EASE_OUT })),
     );
   }, [delay, duration, go, progress, reduced, reducedDuration]);
