@@ -23,9 +23,10 @@ function arrive(tripId: string) {
   router.push({ params: { id: tripId }, pathname: '/trip/[id]' });
 }
 
-const { from, progress, shown, to } = flightMotion;
+const { from, homeward, progress, shown, to } = flightMotion;
 
 function land() {
+  homeward.set(false);
   hiddenTrip.set('');
   flightStore.set(null);
 }
@@ -64,6 +65,7 @@ export function FlightOverlay() {
       to.set({ height: target, width, x: 0, y: 0 });
       progress.set(0);
       shown.set(1);
+      homeward.set(false);
       hiddenTrip.set(current.tripId);
       progress.set(withTiming(1, { duration: GROW_MS, easing: EASE_SHEET }));
       if (PUSH_AT_MS === 0) {
@@ -80,12 +82,14 @@ export function FlightOverlay() {
       to.set(rect);
       progress.set(1);
       shown.set(1);
+      homeward.set(true);
       hiddenTrip.set(current.tripId);
       progress.set(
         withSpring(0, { ...motion.spring.release, overshootClamping: true, velocity: -Math.abs(velocityY) / distance }, (finished) => {
           if (finished) {
             // The card shows again in the frame the photo goes, not a JS round trip later.
             shown.set(0);
+            homeward.set(false);
             hiddenTrip.set('');
             scheduleOnRN(land);
           }

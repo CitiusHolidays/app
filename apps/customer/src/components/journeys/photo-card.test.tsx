@@ -4,7 +4,7 @@ import { StyleSheet } from 'react-native';
 
 import { renderWithTheme } from '@/test/render';
 
-import { hiddenTrip } from './flight';
+import { flightMotion, hiddenTrip } from './flight';
 import { PhotoCard } from './photo-card';
 
 jest.mock('@/lib/env', () => ({ WEBSITE_URL: 'https://example.com' }));
@@ -37,7 +37,10 @@ const now = new Date(2026, 10, 3, 10).getTime();
 const card = (summary: TripSummary) => <PhotoCard height={300} now={now} onOpen={jest.fn()} trip={summary} width={350} />;
 
 describe('photo card', () => {
-  afterEach(() => hiddenTrip.set(''));
+  afterEach(() => {
+    hiddenTrip.set('');
+    flightMotion.homeward.set(false);
+  });
 
   it("shows the traveller's own name, group and children as chips", async () => {
     await renderWithTheme(card(trip));
@@ -68,13 +71,24 @@ describe('photo card', () => {
     expect(onPressIn).toHaveBeenCalledWith(trip);
   });
 
+  const opacities = () => {
+    const found = [];
+    for (let node = screen.getByText('Bali') as { parent: unknown; props: { style?: unknown } } | null; node; node = node.parent as typeof node) {
+      found.push(StyleSheet.flatten(node.props.style as never)?.opacity);
+    }
+    return found;
+  };
+
   it('hides while its photo is flying into the trip, so it is never drawn twice', async () => {
     hiddenTrip.set('t1');
     await renderWithTheme(card(trip));
-    const opacities = [];
-    for (let node = screen.getByText('Bali') as { parent: unknown; props: { style?: unknown } } | null; node; node = node.parent as typeof node) {
-      opacities.push(StyleSheet.flatten(node.props.style as never)?.opacity);
-    }
-    expect(opacities).toContain(0);
+    expect(opacities()).toContain(0);
+  });
+
+  it('stays hidden while its photo flies home into it, as a rail card', async () => {
+    hiddenTrip.set('t1');
+    flightMotion.homeward.set(true);
+    await renderWithTheme(card(trip));
+    expect(opacities()).toContain(0);
   });
 });

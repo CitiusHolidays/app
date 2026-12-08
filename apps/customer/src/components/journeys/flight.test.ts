@@ -1,4 +1,4 @@
-import { flightMotion, hideFlight, primeStore, showFlightAt } from './flight';
+import { cardOpacity, flightMotion, hideFlight, primeStore, showFlightAt } from './flight';
 
 const photo = { path: '/images/kashmir.jpg', placeholder: 'L00000fQfQfQfQfQfQfQfQfQfQfQ' };
 
@@ -13,6 +13,13 @@ describe('the card in flight', () => {
     expect(flightMotion.shown.get()).toBe(1);
   });
 
+  it('is on its way home once let go, and not while the page is still under the finger', () => {
+    showFlightAt({ height: 400, width: 300, x: 45, y: 260 });
+    expect(flightMotion.homeward.get()).toBe(true);
+    hideFlight();
+    expect(flightMotion.homeward.get()).toBe(false);
+  });
+
   it('mounts the pressed card once, however often it is pressed', () => {
     const listener = jest.fn();
     const stop = primeStore.subscribe(listener);
@@ -23,5 +30,25 @@ describe('the card in flight', () => {
     expect(listener).toHaveBeenCalledTimes(2);
     expect(primeStore.get()).toMatchObject({ cardPixelWidth: 750, tripId: 'trip-2' });
     stop();
+  });
+});
+
+describe('a Journeys card while its photo flies', () => {
+  it('draws every other card as usual', () => {
+    expect(cardOpacity('bali', 'kashmir', false, false)).toBe(1);
+    expect(cardOpacity('bali', '', true, false)).toBe(1);
+  });
+
+  it('hides the card whose photo grows out, and while its trip is up, so the photo is never drawn twice', () => {
+    expect(cardOpacity('kashmir', 'kashmir', false, true)).toBe(0);
+    expect(cardOpacity('kashmir', 'kashmir', false, false)).toBe(0);
+  });
+
+  it('draws the cover again under the photo flying home, so the top of Journeys is never a blank ground', () => {
+    expect(cardOpacity('kashmir', 'kashmir', true, true)).toBe(1);
+  });
+
+  it('keeps a rail card hidden on the way home, where its photo would show beside the one in flight', () => {
+    expect(cardOpacity('kashmir', 'kashmir', true, false)).toBe(0);
   });
 });

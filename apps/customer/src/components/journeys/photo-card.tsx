@@ -11,7 +11,7 @@ import { datesAndNights } from '@/features/trips/labels';
 import { photoWidth } from '@/features/trips/cover';
 import { useI18n } from '@/i18n/i18n';
 
-import { hiddenTrip, primeStore, type Rect } from './flight';
+import { cardOpacity, flightMotion, hiddenTrip, primeStore, type Rect } from './flight';
 
 export interface CardOpen {
   /** The card on screen, in window points, and the pixel width of its photo file. */
@@ -23,13 +23,12 @@ export interface CardOpen {
 /**
  * What a card needs to grow into its trip: a frame to measure, the pixel width of its photo file
  * (the flight reuses that file, mounted on press-in by `prime`), and its hiding while its photo
- * is in flight.
+ * is in flight (`underFlight`: drawn again under the photo flying home; see `cardOpacity`).
  */
-export function useCardOpen(trip: TripSummary, width: number, onOpen: (open: CardOpen) => void) {
+export function useCardOpen(trip: TripSummary, width: number, onOpen: (open: CardOpen) => void, underFlight = false) {
   const frame = useRef<ComponentRef<typeof View>>(null);
   const pixelWidth = photoWidth(Math.ceil(width * PixelRatio.get()));
-  // The card whose photo is flying into the trip hides, so the photo is never drawn twice.
-  const hide = useAnimatedStyle(() => ({ opacity: hiddenTrip.get() === trip.tripId ? 0 : 1 }));
+  const hide = useAnimatedStyle(() => ({ opacity: cardOpacity(trip.tripId, hiddenTrip.get(), flightMotion.homeward.get(), underFlight) }));
   const open = () => {
     const view = frame.current;
     if (!view) return onOpen({ pixelWidth, rect: null, trip });

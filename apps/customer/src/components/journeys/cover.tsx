@@ -37,7 +37,8 @@ function LeadCover({ height, kicker, now, onOpen, onPressIn, title, trip }: { he
   const insets = useSafeAreaInsets();
   const i18n = useI18n();
   const { width } = useWindowDimensions();
-  const { frame, hide, open, pixelWidth, prime } = useCardOpen(trip, width, onOpen);
+  // The cover is the whole top of Journeys: it is drawn again under the photo flying home into it.
+  const { frame, hide, open, pixelWidth, prime } = useCardOpen(trip, width, onOpen, true);
   const { live, stage, text } = tripTimingText(i18n, trip, now);
   const chips = partyChips(i18n, trip);
   return (

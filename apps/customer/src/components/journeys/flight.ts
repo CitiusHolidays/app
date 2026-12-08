@@ -57,29 +57,50 @@ export function useFlight() {
 export const hiddenTrip = makeMutable('');
 
 /**
+ * How a Journeys card draws while a trip's photo may be in flight (UI thread). Every card but the
+ * one in flight draws as usual. That one hides while its photo grows out and while the trip is up,
+ * so the photo is never drawn twice. On the way home, a card drawn `underFlight` (the cover, which
+ * fills the top of Journeys) shows again under the photo as it flies back, so the top of the screen
+ * is the cover's own photo around it rather than a blank ground; a rail card stays hidden, as the
+ * photo flying into it would otherwise show beside a second copy.
+ */
+export function cardOpacity(tripId: string, hidden: string, homeward: boolean, underFlight: boolean): number {
+  'worklet';
+  if (hidden !== tripId) return 1;
+  return homeward && underFlight ? 1 : 0;
+}
+
+/**
  * The flying photo's motion, shared so the trip's drag-back can put the photo exactly where it let
  * go of the page in the same UI frame that hides the page (no frame without the photo). `from` is
- * the card's slot, `to` the other end, `progress` 0 at the card and 1 at `to`, `shown` its opacity.
+ * the card's slot, `to` the other end, `progress` 0 at the card and 1 at `to`, `shown` its opacity,
+ * and `homeward` whether it is flying back into its card (see `cardOpacity`).
  */
 export const flightMotion = {
   from: makeMutable<Rect>({ height: 0, width: 0, x: 0, y: 0 }),
+  homeward: makeMutable(false),
   progress: makeMutable(0),
   shown: makeMutable(0),
   to: makeMutable<Rect>({ height: 0, width: 0, x: 0, y: 0 }),
 };
 
-/** Drawn at `rect` in place of the page being let go (UI thread). */
+/**
+ * Drawn at `rect` in place of the page being let go (UI thread), already on its way home: the
+ * cover comes back under it in the same frame, before Journeys hears the trip has closed.
+ */
 export function showFlightAt(rect: Rect) {
   'worklet';
   flightMotion.to.set(rect);
   flightMotion.progress.set(1);
   flightMotion.shown.set(1);
+  flightMotion.homeward.set(true);
 }
 
 /** Hidden under a page being dragged, so Journeys shows the card's empty slot, not a second photo. */
 export function hideFlight() {
   'worklet';
   flightMotion.shown.set(0);
+  flightMotion.homeward.set(false);
 }
 
 /**
