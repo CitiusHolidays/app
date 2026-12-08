@@ -1,7 +1,5 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import { Platform } from 'react-native';
-import ReactNativeBlobUtil from 'react-native-blob-util';
 
 import { logEvent } from '@/lib/safe-log';
 
@@ -10,38 +8,35 @@ import type { ReceiptFile } from './outbox';
 import { storageIdOf } from './upload-answer';
 
 /**
- * Receipts wait in the receipts folder of the app's documents until the server holds them (their
- * expense's proof is attached), and are deleted then. The OS never clears that folder, so a
- * receipt queued offline waits as long as it takes. It still never leaves the phone in a backup:
- * on iOS the folder is marked excluded from iCloud backup, and on Android the app's Auto Backup
- * rules (set by expo-secure-store) back up shared preferences only, never files.
+ * Receipts wait in the expense-receipts folder of the app's documents until the server holds them
+ * (their expense's proof is attached), and are deleted then. The OS never clears that folder, so a
+ * receipt queued offline waits as long as it takes. It goes into the phone's backup with the queue
+ * that waits for it: on iOS both the queue and the photos are in the iCloud backup, so the same
+ * phone restored from its backup has every queued expense with its photo. A different phone gets
+ * the photos but not the queue (the queue's key stays on the phone it was made on), and start-up
+ * deletes the photos a day later as nothing waits for them. On Android neither is backed up (the
+ * app's Auto Backup rules, set by expo-secure-store, back up shared preferences only).
  */
 function receiptsDirectory() {
-  return new Directory(Paths.document, 'receipts');
+  return new Directory(Paths.document, 'expense-receipts');
 }
 
 /**
- * Where the previous build kept receipts: the cache, which the OS may clear when storage runs low.
- * Receipts still waiting there are moved into the receipts folder at start-up (`settleReceipts`).
+ * Where earlier builds kept receipts. Receipts still waiting there are moved into the
+ * expense-receipts folder at start-up (`settleReceipts`), and the old folders go:
+ * - `Documents/receipts` is flagged on iOS as excluded from backup, and the flag cannot be cleared
+ *   from the app, so the folder is left rather than reused;
+ * - the cache, which the OS may clear when storage runs low.
  */
-function cachedReceiptsDirectory() {
-  return new Directory(Paths.cache, 'receipts');
+function earlierReceiptsDirectories() {
+  return [new Directory(Paths.document, 'receipts'), new Directory(Paths.cache, 'receipts')];
 }
 
-/** The receipts folder, made when it is missing and kept out of iCloud backup. */
-async function openReceiptsDirectory() {
+/** The receipts folder, made when it is missing. */
+function openReceiptsDirectory() {
   const directory = receiptsDirectory();
   if (!directory.exists) {
     directory.create({ idempotent: true, intermediates: true });
-  }
-  if (Platform.OS === 'ios') {
-    try {
-      // The flag is on the folder, so it covers every receipt in it, now and later.
-      await ReactNativeBlobUtil.ios.excludeFromBackupKey(directory.uri.replace(/^file:\/\//, '').replace(/\/$/, ''));
-    } catch (error) {
-      // The receipt is still kept: losing it would cost the tour manager the expense.
-      logEvent('expense.receipt-backup-exclusion-failed', error);
-    }
   }
   return directory;
 }
@@ -51,14 +46,18 @@ const nameOf = (uri: string) => uri.slice(uri.lastIndexOf('/') + 1);
 
 /**
  * The receipt's file on this phone, or null when it is gone. It is looked for where it was saved,
- * then by its name in the receipts folder: a receipt saved by the previous build points into the
- * cache until it is moved, and iOS may move the app's folders when the app is updated.
+ * then by its name in the receipts folder and the folders earlier builds used: a receipt saved by
+ * an earlier build points into its old folder until it is moved, and iOS may move the app's
+ * folders when the app is updated.
  */
 function receiptFile(receipt: ReceiptFile) {
   const saved = new File(receipt.uri);
   if (saved.exists) return saved;
-  const kept = new File(receiptsDirectory(), nameOf(receipt.uri));
-  return kept.exists ? kept : null;
+  for (const directory of [receiptsDirectory(), ...earlierReceiptsDirectories()]) {
+    const kept = new File(directory, nameOf(receipt.uri));
+    if (kept.exists) return kept;
+  }
+  return null;
 }
 
 /** Whether the receipt photo is still on this phone. */
@@ -132,7 +131,8 @@ function extensionFor(mimeType: string) {
  * or a failed upload, and costs a few hundred KB to send instead of several MB.
  */
 export async function keepReceipt(image: PickedImage, id: string, crop: CropShare | null = null): Promise<ReceiptFile> {
-  const [directory, smaller] = await Promise.all([openReceiptsDirectory(), shrink(image, crop)]);
+  const directory = openReceiptsDirectory();
+  const smaller = await shrink(image, crop);
   const mimeType = smaller ? 'image/jpeg' : image.mimeType || 'image/jpeg';
   const extension = extensionFor(mimeType);
   const destination = new File(directory, `${id}.${extension}`);
@@ -158,9 +158,9 @@ export function deleteReceipt(receipt: ReceiptFile) {
   }
 }
 
-/** Every receipt on this phone, on sign-out: the receipts folder and the previous build's cache. */
+/** Every receipt on this phone, on sign-out: the receipts folder and the folders earlier builds used. */
 export function deleteAllReceipts() {
-  for (const directory of [receiptsDirectory(), cachedReceiptsDirectory()]) {
+  for (const directory of [receiptsDirectory(), ...earlierReceiptsDirectories()]) {
     if (directory.exists) {
       directory.delete();
     }
@@ -176,23 +176,23 @@ const LEFT_BEHIND_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Run once at start-up with the receipts the saved expenses still wait for (`needsReceipt`). Those
- * still in the cache, saved by the previous build, are moved into the receipts folder before the
- * OS can clear them, and the cache folder goes. Any other photo there is deleted: the server
- * already holds it, or a form left it behind (`LEFT_BEHIND_MS`).
+ * still in a folder an earlier build used are moved into the receipts folder, and the old folder
+ * goes. Any other photo is deleted: the server already holds it, or a form left it behind
+ * (`LEFT_BEHIND_MS`).
  */
 export async function settleReceipts(waiting: ReceiptFile[], now: number) {
-  const directory = await openReceiptsDirectory();
+  const directory = openReceiptsDirectory();
   const names = new Set(waiting.map((receipt) => nameOf(receipt.uri)));
-  const cached = cachedReceiptsDirectory();
-  if (cached.exists) {
-    const moves = cached.list().flatMap((entry) => {
+  for (const earlier of earlierReceiptsDirectories()) {
+    if (!earlier.exists) continue;
+    const moves = earlier.list().flatMap((entry) => {
       if (!(entry instanceof File) || !names.has(entry.name)) return [];
       const kept = new File(directory, entry.name);
       return kept.exists ? [] : [entry.move(kept)];
     });
-    // Only once every move has landed: a failed one leaves the cache folder for the next start.
+    // Only once every move has landed: a failed one leaves the old folder for the next start.
     await Promise.all(moves);
-    cached.delete();
+    earlier.delete();
   }
   for (const entry of directory.list()) {
     if (entry instanceof File && !names.has(entry.name) && now - (entry.lastModified ?? now) > LEFT_BEHIND_MS) {
