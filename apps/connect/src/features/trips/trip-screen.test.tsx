@@ -57,6 +57,10 @@ jest.mock('@/features/trips/trips-context', () => ({ useTrips: () => mockTrips }
 const mockAnnouncements: { body: string }[] = [];
 jest.mock('@/features/announcements/use-announcements', () => ({ useAnnouncements: () => ({ log: mockAnnouncements }) }));
 jest.mock('@/features/passports/use-field-passports', () => ({ useFieldPassports: () => mockPassports }));
+// Today's headcount at the current stop: Asha (Bus 1) is marked here; null is "not read yet".
+let mockCount: { presentIds: ReadonlySet<string>; stopLabel: string } | null = null;
+const markedAsha = () => ({ presentIds: new Set(['t_2']), stopLabel: 'Hotel lobby' });
+jest.mock('@/features/trips/use-today-count', () => ({ useTodayCount: () => mockCount }));
 jest.mock('@/features/gate/session', () => ({
   useStaff: () => ({ name: 'Test Tour Manager', roles: ['Tour Manager'], staffId: 'staff_1' }),
   useStaffSession: () => ({ gate: { kind: 'staff', offline: false }, online: true }),
@@ -72,6 +76,7 @@ describe('trip screen', () => {
     mockPush.mockReset();
     mockPassports.online = true;
     mockPassports.passports = null;
+    mockCount = markedAsha();
   });
 
   it('opens on the view Today links to', async () => {
@@ -85,14 +90,39 @@ describe('trip screen', () => {
   it('shows the roster grouped by batch by default, and keeps the param in step when switching', async () => {
     await renderWithTheme(<TripPackScreen />);
     expect(screen.getByRole('tab', { name: 'Roster' })).toBeSelected();
-    expect(screen.getByLabelText('Bus 1, 2 travelling')).toBeOnTheScreen();
-    expect(screen.getByLabelText('Bus 2, 1 travelling')).toBeOnTheScreen();
-    expect(screen.getByLabelText(/^Asha Example, VIP .*calling: Called$/)).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Bus 1, 1 of 2 here, Travels 5 Nov – 10 Nov' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Bus 2, 0 of 1 here, Travels 6 Nov – 11 Nov' })).toBeOnTheScreen();
+    expect(screen.getByLabelText(/^Asha Example, here, VIP .*calling: Called$/)).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByRole('tab', { name: 'Schedule' }));
     expect(mockSetParams).toHaveBeenCalledWith({ view: 'schedule' });
     expect(screen.getByText('Ubud tour.')).toBeOnTheScreen();
     expect(screen.getByText('PR-TEST-1')).toBeOnTheScreen();
+  });
+
+  it("marks each traveller by shape from today's headcount, and leaves out who is not travelling", async () => {
+    await renderWithTheme(<TripPackScreen />);
+    expect(screen.getByText("Marks show today’s headcount at the current stop, Hotel lobby.")).toBeOnTheScreen();
+    expect(screen.getByLabelText(/^Asha Example, here, /)).toBeOnTheScreen();
+    expect(screen.getByLabelText(/^Zed Example, not marked here, /)).toBeOnTheScreen();
+    expect(screen.getByLabelText(/^Bina Example, not marked here, /)).toBeOnTheScreen();
+    // Cancelled: listed with documents, but no mark and not in Bus 2's count.
+    expect(screen.getByLabelText(/^Chand Example, Client · .*Not travelling, calling/)).toBeOnTheScreen();
+  });
+
+  it('says All here on a bus everyone is marked in', async () => {
+    mockCount = { presentIds: new Set(['t_1', 't_2']), stopLabel: 'Hotel lobby' };
+    await renderWithTheme(<TripPackScreen />);
+    expect(screen.getByRole('header', { name: 'Bus 1, All 2 here, Travels 5 Nov – 10 Nov' })).toBeOnTheScreen();
+    expect(screen.getByText('All 2 here')).toBeOnTheScreen();
+  });
+
+  it("says how many travel, with no meter, until today's headcount is read, so it never shows a false 0", async () => {
+    mockCount = null;
+    await renderWithTheme(<TripPackScreen />);
+    expect(screen.getByRole('header', { name: 'Bus 1, 2 travelling, Travels 5 Nov – 10 Nov' })).toBeOnTheScreen();
+    expect(screen.queryByText(/ of \d+ here$/)).toBeNull();
+    expect(screen.queryByText(/today’s headcount/)).toBeNull();
   });
 
   it('follows a new view param while the tab stays open', async () => {
@@ -235,8 +265,16 @@ describe('trip screen', () => {
     expect(screen.queryByRole('button', { name: /^Passport,/ })).toBeNull();
   });
 
-  it('draws from the dark tokens alone in the dark', async () => {
+  it('draws the roster, marks and meters from the dark tokens alone in the dark', async () => {
     await renderWithTheme(<TripPackScreen />, darkTheme);
+    expect(screen.getByRole('header', { name: /^Bus 1, 1 of 2 here/ })).toBeOnTheScreen();
+    expect(lightColoursDrawn()).toEqual([]);
+  });
+
+  it('draws the schedule timeline from the dark tokens alone in the dark', async () => {
+    mockParams.view = 'schedule';
+    await renderWithTheme(<TripPackScreen />, darkTheme);
+    expect(screen.getByText('Ubud tour.')).toBeOnTheScreen();
     expect(lightColoursDrawn()).toEqual([]);
   });
 });

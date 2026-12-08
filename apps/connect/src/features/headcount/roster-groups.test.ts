@@ -1,7 +1,7 @@
 import { batches, commandCenter, tourManagers, travellers } from '@/features/trip-pack/fixtures';
 import { buildTripPack, type RosterEntry } from '@/features/trip-pack/trip-pack';
 
-import { busMeter, busTallies, NO_BUS, rosterItems, tallyLine } from './roster-groups';
+import { busMeter, busTallies, captionCount, NO_BUS, rosterItems, tallyLine } from './roster-groups';
 
 const pack = buildTripPack({ batches, commandCenter, complete: true, savedAt: 1, tourManagers, travellers });
 const travelling = pack.roster.filter((entry) => entry.travelling);
@@ -76,5 +76,14 @@ describe('rosterItems', () => {
     const items = rosterItems(travelling, tallies, true);
     const asha = items.find((item) => item.kind === 'person' && item.entry.id === 't_2');
     expect(asha?.kind === 'person' && asha.entry).toBe(travelling.find((entry) => entry.id === 't_2'));
+  });
+});
+
+describe('captionCount', () => {
+  it('says the count in words beside the meter, how many travel without one, and nobody for an empty bus', () => {
+    expect(captionCount({ here: 75, total: 150 }, busMeter(75, 150))).toBe('75 of 150 here');
+    expect(captionCount({ here: 150, total: 150 }, busMeter(150, 150))).toBe('All 150 here');
+    expect(captionCount({ here: 0, total: 150 }, null)).toBe('150 travelling');
+    expect(captionCount({ here: 0, total: 0 }, null)).toBe('Nobody travelling');
   });
 });
