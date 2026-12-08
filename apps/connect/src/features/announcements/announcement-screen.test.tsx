@@ -1,3 +1,4 @@
+import type { AppTheme } from '@citius/ui';
 import type { KeyValueStore } from '@citius/data';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { Share } from 'react-native';
@@ -10,7 +11,7 @@ import { savePack } from '@/features/trip-pack/pack-store';
 import { batches, commandCenter, tourManagers, travellers } from '@/features/trip-pack/fixtures';
 import { buildTripPack } from '@/features/trip-pack/trip-pack';
 import { AppStoreProvider } from '@/lib/app-store';
-import { renderWithTheme } from '@/test/render';
+import { darkTheme, lightColoursDrawn, renderWithTheme } from '@/test/render';
 
 import { announcementsKey, createAnnouncement } from './announcements';
 
@@ -32,11 +33,12 @@ const announcement = createAnnouncement({ audience: { batchId: 'tb_1', kind: 'ba
 const otherPack = { ...mockPack, destination: 'Goa', expiresAt: Number.MAX_SAFE_INTEGER, jobCardId: 'jc_other', jobCode: 'JC-OTHER' };
 const otherAnnouncement = createAnnouncement({ audience: { kind: 'trip' }, body: 'Ferry at noon', id: 'ann_2', now: 200, pack: otherPack });
 
-async function renderDetail() {
+async function renderDetail(theme?: AppTheme) {
   return renderWithTheme(
     <AppStoreProvider fallback={null}>
       <AnnouncementDetail />
-    </AppStoreProvider>
+    </AppStoreProvider>,
+    theme
   );
 }
 
@@ -100,5 +102,10 @@ describe('announcement detail', () => {
     await renderDetail();
     expect(await screen.findByLabelText('No travellers in this audience, so there is nobody to tick.')).toBeOnTheScreen();
     expect(screen.queryByText(/Tick each traveller/)).not.toBeOnTheScreen();
+  });
+
+  it('draws from the dark tokens alone in the dark', async () => {
+    await renderDetail(darkTheme);
+    expect(lightColoursDrawn()).toEqual([]);
   });
 });

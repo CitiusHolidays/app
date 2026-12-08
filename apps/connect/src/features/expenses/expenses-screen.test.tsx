@@ -3,7 +3,7 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import { Alert, type AlertButton } from 'react-native';
 
 import Expenses from '@/app/(app)/expenses';
-import { renderWithTheme } from '@/test/render';
+import { darkTheme, lightColoursDrawn, renderWithTheme } from '@/test/render';
 
 import { createOutboxItem, type OutboxItem } from './outbox';
 import { serverExpenses } from './server-expenses';
@@ -130,5 +130,10 @@ describe('the server list state', () => {
     expect(serverExpenses({ canQuery: false, hasTrip: true, result })).toEqual({ kind: 'offline' });
     expect(serverExpenses({ canQuery: true, hasTrip: true, result: undefined })).toEqual({ kind: 'loading' });
     expect(serverExpenses({ canQuery: true, hasTrip: true, result })).toEqual({ complete: false, kind: 'loaded', rows: result.page });
+  });
+
+  it('draws from the dark tokens alone in the dark', async () => {
+    await renderWithTheme(<Expenses />, darkTheme);
+    expect(lightColoursDrawn()).toEqual([]);
   });
 });

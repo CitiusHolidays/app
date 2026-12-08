@@ -1,5 +1,5 @@
 import type { KeyValueStore } from '@citius/data';
-import { Avatar } from '@citius/ui';
+import { type AppTheme, Avatar } from '@citius/ui';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { AccessibilityInfo, Alert, type AlertButton } from 'react-native';
 
@@ -11,7 +11,7 @@ import { enqueuePush, syncKey } from '@/features/field-sync/queue';
 import { batches, commandCenter, tourManagers, travellers } from '@/features/trip-pack/fixtures';
 import { buildTripPack, type TripPack } from '@/features/trip-pack/trip-pack';
 import { AppStoreProvider } from '@/lib/app-store';
-import { renderWithTheme } from '@/test/render';
+import { darkTheme, lightColoursDrawn, renderWithTheme } from '@/test/render';
 
 import { headcountKey, headcountMarkKey, localDay, startHeadcount, togglePresent } from './headcount';
 
@@ -40,11 +40,12 @@ jest.mock('@/features/expenses/outbox-context', () => ({ useOutbox: () => ({ ite
 
 const lastPush = () => mockSync.enqueue.mock.calls.at(-1)?.[0] as FieldPush;
 
-async function renderHeadcount() {
+async function renderHeadcount(theme?: AppTheme) {
   return renderWithTheme(
     <AppStoreProvider fallback={null}>
       <Headcount />
-    </AppStoreProvider>
+    </AppStoreProvider>,
+    theme
   );
 }
 
@@ -290,5 +291,11 @@ describe('headcount screen', () => {
     } finally {
       setFakes(() => REAL);
     }
+  });
+
+  it('draws from the dark tokens alone in the dark', async () => {
+    await renderHeadcount(darkTheme);
+    expect(await screen.findByLabelText('0 of 3 here')).toBeOnTheScreen();
+    expect(lightColoursDrawn()).toEqual([]);
   });
 });

@@ -1,6 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react-native';
 
-import { renderWithTheme } from '@/test/render';
+import { darkTheme, lightColoursDrawn, renderWithTheme } from '@/test/render';
 
 import { StillConnecting } from './still-connecting';
 
@@ -12,9 +12,19 @@ describe('still connecting', () => {
   it('offers a retry and a way out instead of a bare spinner', async () => {
     await renderWithTheme(<StillConnecting />);
     expect(screen.getByText('Still connecting')).toBeOnTheScreen();
-    fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     expect(mockRetry).toHaveBeenCalledTimes(1);
-    fireEvent.press(screen.getByRole('button', { name: 'Sign out' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign out' }));
     expect(mockSignOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('draws from the dark tokens alone in the dark', async () => {
+    await renderWithTheme(<StillConnecting />, darkTheme);
+    expect(lightColoursDrawn()).toEqual([]);
+  });
+
+  it('is caught by the dark check when drawn from the light tokens, so the check can fail', async () => {
+    await renderWithTheme(<StillConnecting />);
+    expect(lightColoursDrawn().length).toBeGreaterThan(0);
   });
 });

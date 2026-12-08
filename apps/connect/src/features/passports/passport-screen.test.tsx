@@ -7,7 +7,7 @@ import { AppState, type AppStateStatus } from 'react-native';
 import PassportViewer from '@/app/passport/[id]';
 import { AppStoreProvider } from '@/lib/app-store';
 import { fakeFileSystem } from '@/test/fake-file-system';
-import { renderWithTheme, withTheme } from '@/test/render';
+import { darkTheme, lightColoursDrawn, renderWithTheme, withTheme } from '@/test/render';
 
 let mockStore: KeyValueStore & { writes: string[] };
 const mockSession = { online: true };
@@ -430,5 +430,11 @@ describe('passport viewer', () => {
   it('blocks screenshots and recordings while a passport is open', async () => {
     await renderViewer();
     expect(mockPreventCapture).toHaveBeenCalledWith('passport');
+  });
+
+  it('draws from the dark tokens alone in the dark', async () => {
+    await renderWithTheme(viewer(), darkTheme);
+    expect(await screen.findByText('Passport')).toBeOnTheScreen();
+    expect(lightColoursDrawn()).toEqual([]);
   });
 });

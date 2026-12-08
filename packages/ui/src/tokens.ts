@@ -101,6 +101,15 @@ export interface AppTheme {
     onGlass: string;
     /** Secondary words over a photo, under a scrim. */
     onGlassMuted: string;
+    /** Night under a photo: what shows before the picture loads, and the ground it fades into. */
+    photoGround: string;
+    /** The lighter navy at the top of the no-photo poster. */
+    photoGroundRaised: string;
+    /** Scrim over a photo, top to foot: darkened top, clear middle, deeper foot under white words. */
+    scrimTop: string;
+    scrimClear: string;
+    scrimFoot: string;
+    scrimDeep: string;
     onPrimary: string;
     /** Placeholder bars on the dark layer (a trip card loading). */
     placeholderOnDark: string;
@@ -289,7 +298,13 @@ const overDark = {
   onDarkWarning: palette.amber[300],
   onGlass: "#ffffff",
   onGlassMuted: "rgba(255, 255, 255, 0.84)",
+  photoGround: palette.night[950],
+  photoGroundRaised: "#1b2547",
   placeholderOnDark: "rgba(255, 255, 255, 0.14)",
+  scrimClear: "rgba(11, 16, 38, 0)",
+  scrimDeep: "rgba(11, 16, 38, 0.94)",
+  scrimFoot: "rgba(11, 16, 38, 0.62)",
+  scrimTop: "rgba(11, 16, 38, 0.5)",
 } as const;
 
 /**

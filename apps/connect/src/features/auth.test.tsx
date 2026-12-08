@@ -2,7 +2,7 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import { AccessibilityInfo, Platform } from 'react-native';
 
 import SignIn from '@/app/sign-in';
-import { renderWithTheme } from '@/test/render';
+import { darkTheme, lightColoursDrawn, renderWithTheme } from '@/test/render';
 
 const mockSignInEmail = jest.fn();
 jest.mock('@/lib/clients', () => ({
@@ -71,5 +71,10 @@ describe('sign-in screen', () => {
     expect(await screen.findByText('Citius could not sign you in just now. Try again in a minute.')).toBeOnTheScreen();
     expect(screen.queryByText('That email and password do not match a Citius account.')).not.toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled();
+  });
+
+  it('draws from the dark tokens alone in the dark', async () => {
+    await renderWithTheme(<SignIn />, darkTheme);
+    expect(lightColoursDrawn()).toEqual([]);
   });
 });

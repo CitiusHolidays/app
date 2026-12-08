@@ -104,12 +104,16 @@ function useScreenChrome({ header, kicker, onRefresh, refreshing, tabBar = true,
     keyboardShouldPersistTaps: 'handled',
     refreshControl: onRefresh ? (
       <RefreshControl
+        // The spinner in the scheme's colours: Android draws it on a disc that is white by default.
+        colors={[theme.color.primary]}
         onRefresh={() => {
           // A light tap as the pull commits, on the same frame the spinner starts.
           pull();
           onRefresh();
         }}
+        progressBackgroundColor={theme.color.card}
         refreshing={Boolean(refreshing)}
+        tintColor={theme.color.muted}
       />
     ) : undefined,
     style: { backgroundColor: theme.color.ground },

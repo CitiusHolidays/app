@@ -20,13 +20,13 @@ export function TripBand({ cover, kicker, meta, title }: { cover: DestinationPho
     >
       <DestinationCover photo={cover} />
       <View style={{ flex: 1, gap: space.xs, justifyContent: 'flex-end', padding: space.lg + 2 }}>
-        <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.86)' }} variant="mono">
+        <Text numberOfLines={1} style={{ color: theme.color.onGlassMuted }} variant="mono">
           {kicker}
         </Text>
-        <Text numberOfLines={2} style={{ color: '#ffffff' }} variant="display">
+        <Text numberOfLines={2} style={{ color: theme.color.onGlass }} variant="display">
           {title}
         </Text>
-        <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.82)' }} variant="secondary">
+        <Text numberOfLines={1} style={{ color: theme.color.onGlassMuted }} variant="secondary">
           {meta}
         </Text>
       </View>

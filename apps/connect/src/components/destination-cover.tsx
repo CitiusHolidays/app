@@ -1,4 +1,5 @@
 import type { DestinationPhoto } from '@citius/backend';
+import { useAppTheme } from '@citius/ui';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
@@ -12,9 +13,10 @@ const mark = require('@/assets/images/splash-icon.png');
 
 /** Connect navy with the link mark low on the right: the cover when Citius has no photo of the place. */
 function Poster() {
+  const theme = useAppTheme();
   return (
     <View style={StyleSheet.absoluteFill}>
-      <LinearGradient colors={['#1b2547', '#0c1124']} end={{ x: 0.2, y: 1 }} start={{ x: 0.9, y: 0 }} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={[theme.color.photoGroundRaised, theme.color.photoGround]} end={{ x: 0.2, y: 1 }} start={{ x: 0.9, y: 0 }} style={StyleSheet.absoluteFill} />
       <Image contentFit="contain" source={mark} style={{ height: 220, opacity: 0.22, position: 'absolute', right: -36, top: -12, width: 220 }} />
     </View>
   );
@@ -49,6 +51,7 @@ function useCoverStep(path: string | null) {
  * any picture. Under reduced motion the layers swap without fading.
  */
 export function DestinationCover({ photo }: { photo: DestinationPhoto | null }) {
+  const theme = useAppTheme();
   const reduced = useReducedMotion();
   const window = useWindowDimensions();
   const { fail, step } = useCoverStep(photo?.path ?? null);
@@ -62,7 +65,7 @@ export function DestinationCover({ photo }: { photo: DestinationPhoto | null }) 
     <View
       importantForAccessibility="no-hide-descendants"
       pointerEvents="none"
-      style={[StyleSheet.absoluteFill, { backgroundColor: '#0c1124' }]}
+      style={[StyleSheet.absoluteFill, { backgroundColor: theme.color.photoGround }]}
     >
       {photo ? (
         <Image
@@ -90,7 +93,7 @@ export function DestinationCover({ photo }: { photo: DestinationPhoto | null }) 
         />
       ) : null}
       <LinearGradient
-        colors={['rgba(12,17,36,0.5)', 'rgba(12,17,36,0)', 'rgba(12,17,36,0.62)', 'rgba(12,17,36,0.94)']}
+        colors={[theme.color.scrimTop, theme.color.scrimClear, theme.color.scrimFoot, theme.color.scrimDeep]}
         locations={[0, 0.26, 0.55, 1]}
         style={StyleSheet.absoluteFill}
       />

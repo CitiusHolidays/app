@@ -4,7 +4,7 @@ import Today from '@/app/(app)/index';
 import { REAL, setFakes } from '@/features/specimens/fakes';
 import { batches, commandCenter, jobCard, tourManagers, travellers } from '@/features/trip-pack/fixtures';
 import { buildTripPack } from '@/features/trip-pack/trip-pack';
-import { renderWithTheme } from '@/test/render';
+import { darkTheme, lightColoursDrawn, renderWithTheme } from '@/test/render';
 
 const mockPack = buildTripPack({ batches, commandCenter, complete: true, savedAt: Date.now(), tourManagers, travellers });
 const mockEmptyPack = buildTripPack({ batches, commandCenter, complete: true, savedAt: Date.now(), tourManagers, travellers: [] });
@@ -229,5 +229,11 @@ describe('today screen', () => {
     } finally {
       setFakes(() => REAL);
     }
+  });
+
+  it('draws from the dark tokens alone in the dark', async () => {
+    await renderWithTheme(<Today />, darkTheme);
+    expect(screen.getByText('Up next')).toBeOnTheScreen();
+    expect(lightColoursDrawn()).toEqual([]);
   });
 });

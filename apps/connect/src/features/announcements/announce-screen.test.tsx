@@ -6,7 +6,7 @@ import { type FieldPush, type SyncItem, syncKey } from '@/features/field-sync/qu
 import { batches, commandCenter, tourManagers, travellers } from '@/features/trip-pack/fixtures';
 import { buildTripPack } from '@/features/trip-pack/trip-pack';
 import { AppStoreProvider } from '@/lib/app-store';
-import { renderWithTheme } from '@/test/render';
+import { darkTheme, lightColoursDrawn, renderWithTheme } from '@/test/render';
 
 const mockPack = buildTripPack({ batches, commandCenter, complete: true, savedAt: 0, tourManagers, travellers });
 const mockJobCard = commandCenter.jobCard;
@@ -198,5 +198,16 @@ describe('announcement composer', () => {
     await writeAndShare();
     expect(mockAllowLeave).toHaveBeenCalledTimes(1);
     expect(mockAllowLeave.mock.invocationCallOrder[0]).toBeLessThan(mockReplace.mock.invocationCallOrder[0] ?? 0);
+  });
+
+  it('draws from the dark tokens alone in the dark', async () => {
+    await renderWithTheme(
+      <AppStoreProvider fallback={null}>
+        <Announce />
+      </AppStoreProvider>,
+      darkTheme
+    );
+    expect(await screen.findByLabelText('Message')).toBeOnTheScreen();
+    expect(lightColoursDrawn()).toEqual([]);
   });
 });

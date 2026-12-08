@@ -6,7 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import Inbox from '@/app/(app)/inbox';
 import NotificationDetail from '@/app/notification/[id]';
-import { renderWithTheme } from '@/test/render';
+import { darkTheme, lightColoursDrawn, renderWithTheme } from '@/test/render';
 
 import { inboxState } from './use-inbox';
 
@@ -167,5 +167,13 @@ describe('notification detail', () => {
     const spy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
     await expect(renderWithTheme(<NotificationDetail />)).rejects.toThrow('[CONVEX Q] Server Error');
     spy.mockRestore();
+  });
+
+  it('draws from the dark tokens alone in the dark, the inbox and a notification', async () => {
+    mockState.rows = [unreadRow];
+    await renderWithTheme(<Inbox />, darkTheme);
+    expect(lightColoursDrawn()).toEqual([]);
+    await renderWithTheme(<NotificationDetail />, darkTheme);
+    expect(lightColoursDrawn()).toEqual([]);
   });
 });
