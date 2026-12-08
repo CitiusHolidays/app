@@ -1,5 +1,5 @@
 import { act, renderHook, screen } from '@testing-library/react-native';
-import { Platform, StyleSheet } from 'react-native';
+import { Dimensions, Platform, StyleSheet } from 'react-native';
 
 import { renderWithTheme } from '@/test/render';
 
@@ -105,5 +105,25 @@ describe.each(['android', 'ios'] as const)('a kept island room on %s', (os) => {
     // Up to about twice the size the 36pt capsule holds the label; past that the line sets it.
     expect(compactRoom(1)).toBe(compactRoom(2));
     expect(compactRoom(3)).toBe(Math.round(16 * 3 + 2 * StyleSheet.hairlineWidth + 12));
+  });
+
+  it('follows the reader making text larger while the screen is open, at once and with no slide', async () => {
+    const window = Dimensions.get('window');
+    const textSize = async (fontScale: number) => {
+      await act(async () => Dimensions.set({ screen: { ...window, fontScale }, window: { ...window, fontScale } }));
+    };
+    try {
+      await textSize(1);
+      const { result } = await renderHook(() => useIslandRoom({ kept: true }));
+      const shifts = jest.spyOn(result.current.shift, 'set');
+      await textSize(3);
+      expect(result.current.height.get()).toBe(compactRoom(3));
+      // The island arriving at that size finds its room there.
+      islandIn(result.current, false)({ targetHeight: compactRoom(3) - 12 } as Parameters<ReturnType<typeof islandIn>>[0]);
+      expect(result.current.height.get()).toBe(compactRoom(3));
+      expect(shifts).not.toHaveBeenCalled();
+    } finally {
+      await textSize(window.fontScale);
+    }
   });
 });

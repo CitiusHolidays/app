@@ -55,7 +55,7 @@ function HeadcountHero({ answer, stopLabel, tallies, updatedAt }: { answer: stri
   return (
     <Surface style={{ gap: space.lg }} variant="hero">
       <CountLabel text={`Headcount · ${stopLabel}`} />
-      <CountBlock answer={answer} live tallies={tallies} updatedAt={updatedAt} />
+      <CountBlock answer={answer} holdRoom live tallies={tallies} updatedAt={updatedAt} />
     </Surface>
   );
 }
