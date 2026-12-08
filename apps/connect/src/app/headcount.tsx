@@ -202,7 +202,11 @@ function Count({
   const stopUndo = useUndoable<typeof NEW_STOP>();
   const startStop = (name: string, restore: () => void) =>
     stopUndo.offer(NEW_STOP, {
-      commit: () => send(newStop(name)),
+      commit: () => {
+        // A new stop starts with its own rows: the room held for the last stop's rows goes.
+        setRowsRoom(0);
+        send(newStop(name));
+      },
       detail: `${whole.stopLabel} stays in today's record: ${headcountAnswer(whole, pack)}.`,
       text: name ? `Starting ${name}` : 'Starting a new stop',
       tone: 'done',

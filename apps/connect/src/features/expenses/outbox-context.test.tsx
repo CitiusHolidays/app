@@ -170,12 +170,28 @@ describe('expense outbox provider', () => {
     // The server holds the photo on the draft, but the expense is not submitted: the phone keeps its copy.
     expect(mockDeleteReceipt).not.toHaveBeenCalled();
 
-    // The next run submits it with the photo the server already holds, and only then is the copy deleted.
+    // A run before its backoff is up leaves it waiting, photo kept.
     submitFails = false;
     await act(async () => handles.outbox?.enqueue(expense('ob_2')));
     expect(await screen.findByText('items:ob_1=pending,ob_2=done')).toBeOnTheScreen();
     expect(mockDeleteReceipt).toHaveBeenCalledWith(expense('ob_2').receipt);
     expect(mockDeleteReceipt).not.toHaveBeenCalledWith(item.receipt);
+
+    // The run after its backoff is up submits it with the photo the server already holds (no second
+    // draft, no second upload), and only then is the copy deleted.
+    const created = createdRefs();
+    const uploads = mockUploadReceipt.mock.calls.length;
+    const later = Date.now() + 60_000;
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(later);
+    try {
+      await act(async () => handles.outbox?.enqueue(expense('ob_3')));
+      expect(await screen.findByText('items:ob_1=done,ob_2=done,ob_3=done')).toBeOnTheScreen();
+    } finally {
+      clock.mockRestore();
+    }
+    expect(createdRefs()).toEqual([...created, 'ob_3']);
+    expect(mockUploadReceipt).toHaveBeenCalledTimes(uploads + 1);
+    expect(mockDeleteReceipt).toHaveBeenCalledWith(item.receipt);
   });
 
   it('keeps the photo of an expense whose submit was refused, and a retry submits it without uploading it again', async () => {

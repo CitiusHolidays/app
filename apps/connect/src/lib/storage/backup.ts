@@ -20,4 +20,4 @@ export async function keepOutOfBackup(folderUri: string) {
 }
 
 /** A file URL for a plain path, as SQLite gives its folder. */
-export const fileUrl = (path: string) => `file://${encodeURI(path)}`;
+export const fileUrl = (path: string) => `file://${path.split('/').map(encodeURIComponent).join('/')}`;
