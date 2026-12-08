@@ -1,5 +1,6 @@
 import { useNow } from '@citius/core/clock';
-import { Icon, NOTICE_IN, NOTICE_OUT, NoticeRoom, space, Text, TEXT_SWAP_IN, TEXT_SWAP_OUT, useAppTheme } from '@citius/ui';
+import { SERVER_STALL_MS } from '@citius/data';
+import { Icon, NOTICE_IN, NOTICE_OUT, NoticeRoom, space, Text, TEXT_SWAP_IN, TEXT_SWAP_OUT, useAppTheme, useShowAfter } from '@citius/ui';
 import Animated, { LayoutAnimationConfig, useReducedMotion } from 'react-native-reanimated';
 
 import { useI18n } from '@/i18n/i18n';
@@ -30,14 +31,24 @@ function FreshnessLine({ offline, savedAt }: { offline: boolean; savedAt: number
 }
 
 /**
+ * Online, a saved copy is only a stand-in for the live answer, which can take a few seconds on a
+ * slow link (a cold start opens from the saved copy): it says when it was saved only once the
+ * server counts as not answering (SERVER_STALL_MS, as the session does), so a screen does not
+ * show the line and then close it up a moment later.
+ */
+export const SAVED_LINE_AFTER_MS = SERVER_STALL_MS;
+
+/**
  * "Updated 07:12" ("Updated 7 Dec, 07:12" from an earlier day), with an offline note when the phone
- * cannot reach Citius. The line sits in a `NoticeRoom` (F6): when it arrives or goes (the phone
+ * cannot reach Citius. Online, the saved time shows only when the live answer is late
+ * (SAVED_LINE_AFTER_MS, 8 s). The line sits in a `NoticeRoom` (F6): when it arrives or goes (the phone
  * losing or finding signal with nothing saved to show), the blocks under it slide to make room
  * (200 ms in, 150 out) instead of jumping in one frame. `gap` is the space the screen keeps between
  * its blocks and `edge` the side of the line it falls on, so an empty line takes no room.
  */
 export function Freshness({ edge, gap, offline, savedAt }: { edge?: 'top' | 'bottom'; gap?: number; offline: boolean; savedAt: number | null }) {
-  const shown = offline || savedAt !== null;
+  const late = useShowAfter(!offline && savedAt !== null, SAVED_LINE_AFTER_MS);
+  const shown = offline || (savedAt !== null && late);
   // Going offline, or saved data arriving, swaps the line in place (a 4pt rise over 150ms) as the
   // old one leaves. Opening a screen shows the line as it is: only a real change moves it.
   return (

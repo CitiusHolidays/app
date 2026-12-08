@@ -1,10 +1,10 @@
 import { NOTICE_IN, NOTICE_OUT, TEXT_SWAP_IN, TEXT_SWAP_OUT } from '@citius/ui';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
 import { renderWithTheme, themed } from '@/test/render';
 
-import { Freshness } from './freshness';
+import { Freshness, SAVED_LINE_AFTER_MS } from './freshness';
 
 jest.mock('@/lib/env', () => ({ WEBSITE_URL: 'https://example.com' }));
 jest.mock('@/components/destination-cover', () => ({ DestinationCover: () => null }));
@@ -85,6 +85,41 @@ describe('freshness line', () => {
     await rerender(themed(<Freshness edge="bottom" gap={28} offline savedAt={null} />));
     expect(room().height).toBe(20);
     expect(position(holding(line(), 'onLayout'))).toBe('absolute');
+  });
+});
+
+describe('freshness line for a saved copy, online', () => {
+  const savedAt = new Date(2026, 11, 7, 7, 51).getTime();
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date(2026, 11, 7, 9, 0));
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it('says nothing while the live answer is on its way, so the screen never shows the line and then closes it up (N13)', async () => {
+    const { rerender } = await renderWithTheme(<Freshness edge="bottom" gap={28} offline={false} savedAt={savedAt} />);
+    expect(screen.queryByText(/Updated/)).toBeNull();
+    expect(room()).toMatchObject({ height: 0, marginBottom: -28 });
+    // The live answer lands seconds later (1.35 s on a loaded simulator's cold start, more on 3G):
+    // nothing was shown, so nothing moves.
+    await act(async () => jest.advanceTimersByTime(3000));
+    await rerender(themed(<Freshness edge="bottom" gap={28} offline={false} savedAt={null} />));
+    await act(async () => jest.advanceTimersByTime(SAVED_LINE_AFTER_MS));
+    expect(screen.queryByText(/Updated/)).toBeNull();
+    expect(room()).toMatchObject({ height: 0, marginBottom: -28 });
+  });
+
+  it('says when the copy was saved once the live answer is late', async () => {
+    await renderWithTheme(<Freshness edge="bottom" gap={28} offline={false} savedAt={savedAt} />);
+    await act(async () => jest.advanceTimersByTime(SAVED_LINE_AFTER_MS - 1));
+    expect(screen.queryByText(/Updated/)).toBeNull();
+    await act(async () => jest.advanceTimersByTime(1));
+    expect(screen.getByText('Updated 07:51')).toBeOnTheScreen();
+  });
+
+  it('says it at once offline', async () => {
+    await renderWithTheme(<Freshness offline savedAt={savedAt} />);
+    expect(screen.getByText(/Updated 07:51$/)).toBeOnTheScreen();
   });
 });
 
