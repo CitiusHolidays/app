@@ -1,4 +1,4 @@
-import { Icon, PressableScale, space, Text, useAppTheme } from '@citius/ui';
+import { Icon, PressableScale, space, SwapText, useAppTheme } from '@citius/ui';
 import { NativeTabs } from 'expo-router/native-tabs';
 import { StyleSheet, View } from 'react-native';
 
@@ -15,7 +15,8 @@ export interface AccessoryTrip {
 /**
  * The trip happening now or next, above the tab bar (board pick 01, iOS 26): its destination and
  * today's stop, or when it starts. Expanded, it reads in two lines with a live dot; tucked inline
- * beside the minimised tab bar, one line. Tapping it opens the trip.
+ * beside the minimised tab bar, one line. Tapping it opens the trip. When the stop changes, its
+ * words swap in place with a 4 pt rise (F4; a cross-fade under reduced motion).
  */
 export function TodayAccessory({ destination, label, line, live, onPress }: AccessoryTrip) {
   const theme = useAppTheme();
@@ -25,17 +26,17 @@ export function TodayAccessory({ destination, label, line, live, onPress }: Acce
     <PressableScale accessibilityLabel={label} accessibilityRole="button" onPress={onPress} style={[styles.row, { minHeight: theme.minTarget, paddingHorizontal: inline ? space.md : space.lg }]}>
       <View style={[styles.dot, { backgroundColor: live ? theme.color.live : theme.color.primary }]} />
       {inline ? (
-        <Text numberOfLines={1} style={styles.text} variant="label">
-          {destination} · {line}
-        </Text>
+        <SwapText numberOfLines={1} style={styles.text} variant="label">
+          {`${destination} · ${line}`}
+        </SwapText>
       ) : (
         <View style={styles.text}>
-          <Text numberOfLines={1} variant="bodyStrong">
+          <SwapText numberOfLines={1} variant="bodyStrong">
             {destination}
-          </Text>
-          <Text numberOfLines={1} tone="muted" variant="label">
+          </SwapText>
+          <SwapText numberOfLines={1} tone="muted" variant="label">
             {line}
-          </Text>
+          </SwapText>
         </View>
       )}
       <Icon color={theme.color.muted} ios="chevron.right" md="chevron_right" size={14} />

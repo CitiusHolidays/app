@@ -1,21 +1,21 @@
 import type { FieldPassportRow } from '@citius/backend';
 import { useNow } from '@citius/core/clock';
 import { type ScheduleStep, tripSchedule } from '@citius/core/src/schedule';
-import { ActionPill, Arrive, Avatar, Banner, Icon, ListCard, ListCardCell, QuietState, Row, Segmented, space, StatusPill, Surface, Text, useAppTheme } from '@citius/ui';
+import { ActionPill, Avatar, Banner, Icon, ListCard, ListCardCell, QuietState, Row, Segmented, SkeletonReveal, space, StatusPill, Surface, Text, useAppTheme } from '@citius/ui';
 import { router, useLocalSearchParams } from 'expo-router';
 import { memo, type ReactNode, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { FreshnessStamp } from '@/components/freshness';
 import { TripBand } from '@/components/trip-band';
-import { CallButton, Screen, ScreenList } from '@/components/kit';
+import { CallButton, Screen, SCREEN_GAP, ScreenList } from '@/components/kit';
 import { MarkShape } from '@/components/shapes';
 import { useAnnouncements } from '@/features/announcements/use-announcements';
 import { BusCaption } from '@/features/headcount/roster-rows';
 import { canOpenPassportInApp, passportWindowLine } from '@/features/passports/passport-window';
 import { useFieldPassports } from '@/features/passports/use-field-passports';
 import { PackMissing } from '@/features/trip-pack/pack-missing';
-import { packOf, type PackStatus } from '@/features/trip-pack/pack-status';
+import { packOf, packPending, type PackStatus } from '@/features/trip-pack/pack-status';
 import {
   callingPill,
   groupRoster,
@@ -298,10 +298,17 @@ function AnnouncementsEntry({ jobCardId }: { jobCardId: string }) {
  * and is drawn by the screen's virtualized list; this draws everything else.
  */
 function TripPackSection({ now, pack, packStatus, section }: { now: number; pack: TripPack | null; packStatus: PackStatus; section: TripView }) {
+  // Crossfades in over the placeholder only when the pack arrives after it; switching sections swaps at once.
+  return (
+    <SkeletonReveal loading={packPending(packStatus)} skeleton={<TripSectionSkeleton section={section} />}>
+      {packSection(now, pack, packStatus, section)}
+    </SkeletonReveal>
+  );
+}
+
+/** What the section shows once the pack is settled: nothing for the roster, which the list draws. */
+function packSection(now: number, pack: TripPack | null, packStatus: PackStatus, section: TripView) {
   switch (packStatus.kind) {
-    case 'loading':
-    case 'fetching':
-      return <TripSectionSkeleton section={section} />;
     case 'none':
     case 'failed':
     case 'off':
@@ -309,8 +316,9 @@ function TripPackSection({ now, pack, packStatus, section }: { now: number; pack
     case 'ready':
     case 'stale':
       if (!pack || section === 'roster') return null;
-      // Fades in only when the pack arrives after the placeholder; switching sections swaps at once.
-      return <Arrive>{section === 'schedule' ? <Schedule now={now} pack={pack} /> : <Contacts pack={pack} />}</Arrive>;
+      return section === 'schedule' ? <Schedule now={now} pack={pack} /> : <Contacts pack={pack} />;
+    default:
+      return null;
   }
 }
 
@@ -332,7 +340,11 @@ export default function TripPackScreen() {
 
   if (!selected) {
     return (
-      <Screen title="Trip">{tripsPending(tripsStatus) ? <TripSectionSkeleton section={section} /> : <TripsStatus />}</Screen>
+      <Screen title="Trip">
+        <SkeletonReveal loading={tripsPending(tripsStatus)} skeleton={<TripSectionSkeleton section={section} />}>
+          <TripsStatus />
+        </SkeletonReveal>
+      </Screen>
     );
   }
 
@@ -407,7 +419,7 @@ function TripPackList({
         }
       }}
     >
-      <FreshnessStamp problem={packProblem} savedAt={pack?.savedAt ?? null} />
+      <FreshnessStamp gap={SCREEN_GAP} problem={packProblem} savedAt={pack?.savedAt ?? null} />
       {pack ? <AnnouncementsEntry jobCardId={jobCardId} /> : null}
       <Segmented label="Trip pack section" onChange={setSection} options={VIEWS} value={section} />
       <TripPackSection now={now} pack={ready} packStatus={packStatus} section={section} />

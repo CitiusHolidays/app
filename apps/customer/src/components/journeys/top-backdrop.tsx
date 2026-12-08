@@ -1,4 +1,4 @@
-import { useAppTheme } from '@citius/ui';
+import { useAppTheme, useReducedTransparency } from '@citius/ui';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useId } from 'react';
@@ -66,21 +66,34 @@ export function useScrollY() {
  * ground of the scheme, so the status icons that suit the ground (dark on paper, light in dark
  * mode) read on it; over a photo it stays clear and the icons are light. Over a photo that scrolls
  * up, the photo's own base (`colour`) makes a night band that keeps the icons light.
+ *
+ * Under Reduce Transparency (A1) the veil is solid: no fading edge, and it is either in or out,
+ * switching halfway through its range rather than passing through see-through.
  */
 export function StatusBarBackdrop({ colour, scrollY, stops }: { colour?: string; scrollY: SharedValue<number>; stops: VeilStops }) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
+  const solid = useReducedTransparency();
   const ground = colour ?? theme.color.ground;
   const height = insets.top + VEIL_FADE;
   const { input, output } = stops;
-  const shown = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.get(), input, output, Extrapolation.CLAMP) }));
+  const shown = useAnimatedStyle(() => {
+    const opacity = interpolate(scrollY.get(), input, output, Extrapolation.CLAMP);
+    return { opacity: solid ? (opacity < 0.5 ? 0 : 1) : opacity };
+  });
   return (
-    <Animated.View importantForAccessibility="no-hide-descendants" pointerEvents="none" style={[styles.backdrop, { height }, shown]}>
-      <LinearGradient
-        colors={[ground, ground, clearOf(ground)]}
-        locations={[0, insets.top / height, 1]}
-        style={StyleSheet.absoluteFill}
-      />
+    <Animated.View
+      importantForAccessibility="no-hide-descendants"
+      pointerEvents="none"
+      style={[styles.backdrop, { height }, solid ? { backgroundColor: ground } : null, shown]}
+    >
+      {solid ? null : (
+        <LinearGradient
+          colors={[ground, ground, clearOf(ground)]}
+          locations={[0, insets.top / height, 1]}
+          style={StyleSheet.absoluteFill}
+        />
+      )}
     </Animated.View>
   );
 }

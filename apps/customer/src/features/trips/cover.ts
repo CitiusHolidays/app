@@ -1,3 +1,5 @@
+import { motion } from '@citius/ui';
+
 import { parseCalendarDay } from '@/lib/calendar-day';
 import { WEBSITE_URL } from '@/lib/env';
 
@@ -33,3 +35,17 @@ export function tripNights(start: string | null, end: string | null) {
   if (from === null || to === null || to <= from) return null;
   return Math.round((to - from) / 86_400_000);
 }
+
+/**
+ * How each layer fades over the one under it (I19, E10): a cross-dissolve, eased out. The preview
+ * over the BlurHash takes 150 ms and the sharp photo over the preview 350. Under reduced motion
+ * the sharp photo takes 150 too, never 0: the dissolve is opacity, which reduced motion keeps, and
+ * a blur turning sharp in one frame is a flash. Off (0) only for a copy of a photo already on
+ * screen (`fade` off), which has nothing to arrive.
+ */
+export function coverTransitions(fade: boolean, reduced: boolean) {
+  const dissolve = (ms: number) => ({ duration: fade ? ms : 0, effect: 'cross-dissolve' as const, timing: 'ease-out' as const });
+  return { preview: dissolve(motion.imagePreview), sharp: dissolve(reduced ? motion.imagePreview : motion.imageReveal) };
+}
+
+export type CoverTransitions = ReturnType<typeof coverTransitions>;

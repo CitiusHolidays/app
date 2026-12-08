@@ -1,12 +1,12 @@
 import type { NotificationRow } from '@citius/backend';
 import { useNow } from '@citius/core/clock';
-import { ListCardCell, PlaceholderBar, PlaceholderRows, QuietState, Row, SectionTitle, space, Surface, Text, useAppTheme } from '@citius/ui';
+import { ListCardCell, PlaceholderBar, PlaceholderRows, QuietState, Row, SectionTitle, SkeletonReveal, space, Surface, Text, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
 import { memo } from 'react';
 import { View } from 'react-native';
 
 import { FreshnessStamp } from '@/components/freshness';
-import { ScreenList } from '@/components/kit';
+import { SCREEN_GAP, ScreenList } from '@/components/kit';
 import { notificationHref } from '@/features/inbox/notification-href';
 import { fullTime, relativeTime } from '@/features/inbox/relative-time';
 import { useInbox } from '@/features/inbox/use-inbox';
@@ -131,13 +131,16 @@ export default function Inbox() {
       }}
       title="Inbox"
     >
-      <FreshnessStamp savedAt={savedAt} />
-      {state.kind === 'reading' || state.kind === 'fetching' ? <InboxSkeleton /> : null}
-      {state.kind === 'unreachable' ? (
-        <Surface>
-          <QuietState text="Connect to load your inbox. It stays on this phone once it has loaded." />
-        </Surface>
-      ) : null}
+      <FreshnessStamp gap={SCREEN_GAP} savedAt={savedAt} />
+      {/* The rows are a virtualized list and never animate (they are recycled): the placeholder
+          fades out from over them, and a note that it cannot load fades in. */}
+      <SkeletonReveal loading={state.kind === 'reading' || state.kind === 'fetching'} skeleton={<InboxSkeleton />}>
+        {state.kind === 'unreachable' ? (
+          <Surface>
+            <QuietState text="Connect to load your inbox. It stays on this phone once it has loaded." />
+          </Surface>
+        ) : null}
+      </SkeletonReveal>
     </ScreenList>
   );
 }

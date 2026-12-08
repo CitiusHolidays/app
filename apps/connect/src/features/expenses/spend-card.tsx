@@ -1,4 +1,4 @@
-import { Button, citius, face, Icon, SkeletonBlock, SkeletonLine, space, Surface, Text, useAppTheme } from '@citius/ui';
+import { Button, citius, face, Icon, SkeletonBlock, SkeletonLine, SkeletonReveal, space, Surface, Text, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
@@ -57,13 +57,14 @@ export function SpendCard({ entries, label, loading, partial }: { entries: Spend
         <Text variant="label">{label}</Text>
         <Icon color={theme.color.muted} ios="creditcard" md="account_balance_wallet" size={18} />
       </View>
-      {loading ? <SpendSkeleton /> : null}
-      {!loading && !main ? (
+      {/* The total and the split crossfade in over their placeholder (F1). */}
+      <SkeletonReveal loading={loading} skeleton={<SpendSkeleton />} style={{ gap: space.lg }}>
+      {!main ? (
         <Text tone="muted" variant="section">
           Nothing spent yet
         </Text>
       ) : null}
-      {!loading && main ? (
+      {main ? (
         <View
           accessible
           accessibilityLabel={`${label}: ${totals.map((total) => formatMoney(total.total, total.currency)).join(', ')}`}
@@ -89,7 +90,7 @@ export function SpendCard({ entries, label, loading, partial }: { entries: Spend
           ))}
         </View>
       ) : null}
-      {!loading && main && split.length > 0 ? (
+      {main && split.length > 0 ? (
         <View
           accessible
           accessibilityLabel={`${main.currency} by category: ${split.map((part) => `${part.category} ${Math.round(part.share * 100)} percent`).join(', ')}`}
@@ -121,6 +122,7 @@ export function SpendCard({ entries, label, loading, partial }: { entries: Spend
           </View>
         </View>
       ) : null}
+      </SkeletonReveal>
       {partial ? (
         <Text tone="muted" variant="secondary">
           Counts the first {SERVER_PAGE_SIZE} expenses on the server only.

@@ -1,6 +1,8 @@
 import type { DestinationPhoto } from '@citius/backend/customer';
+import { motion } from '@citius/ui';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 
+import { coverTransitions } from '@/features/trips/cover';
 import { renderWithTheme, themed } from '@/test/render';
 
 import { DestinationCover } from './destination-cover';
@@ -75,5 +77,21 @@ describe('destination cover', () => {
     await fail(sharp(bali));
     await screen.rerender(themed(<DestinationCover photo={goa} />));
     expect(layer(sharp(goa))).toBeOnTheScreen();
+  });
+});
+
+describe('cover transitions', () => {
+  const dissolve = (duration: number) => ({ duration, effect: 'cross-dissolve', timing: 'ease-out' });
+
+  it('dissolves the preview over its BlurHash in 150 ms and the sharp photo over it in 350', () => {
+    expect(coverTransitions(true, false)).toEqual({ preview: dissolve(motion.imagePreview), sharp: dissolve(motion.imageReveal) });
+  });
+
+  it('keeps a 150 ms dissolve under reduced motion: a blur turning sharp in one frame is a flash', () => {
+    expect(coverTransitions(true, true)).toEqual({ preview: dissolve(motion.imagePreview), sharp: dissolve(motion.imagePreview) });
+  });
+
+  it('swaps at once for a copy of a photo already on screen', () => {
+    expect(coverTransitions(false, true)).toEqual({ preview: dissolve(0), sharp: dissolve(0) });
   });
 });

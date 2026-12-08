@@ -1,4 +1,4 @@
-import { ActionPill, Banner, Button, PageTitle, QuietState, space, Surface, Text, useAppTheme } from '@citius/ui';
+import { ActionPill, Banner, Button, PageTitle, QuietState, SkeletonReveal, space, Surface, Text, useAppTheme } from '@citius/ui';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { usePreventScreenCapture } from 'expo-screen-capture';
@@ -79,8 +79,21 @@ function ScanImage({
   );
 }
 
-/** Everything the viewer can show in place of a PDF: the scan, its loading state or why it is not there. */
-function ScanBody({
+/**
+ * Everything the viewer can show in place of a PDF: the scan, its loading state or why it is not
+ * there. The scan's card crossfades in over its placeholder (F1).
+ */
+function ScanBody(props: Parameters<typeof ScanAnswer>[0]) {
+  const loading = !props.offline && props.view.kind === 'loading';
+  return (
+    <SkeletonReveal loading={loading} skeleton={<PassportSkeleton />}>
+      {loading ? null : <ScanAnswer {...props} />}
+    </SkeletonReveal>
+  );
+}
+
+/** The scan, or why it is not there, once it is no longer loading. */
+function ScanAnswer({
   offline,
   view,
   ...image
@@ -103,7 +116,7 @@ function ScanBody({
   }
   switch (view.kind) {
     case 'loading':
-      return <PassportSkeleton />;
+      return null;
     case 'image':
       return <ScanImage {...image} view={view} />;
     case 'pdf':
