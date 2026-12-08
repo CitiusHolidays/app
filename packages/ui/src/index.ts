@@ -7,6 +7,7 @@ export * from "./icon";
 export * from "./initials";
 export * from "./layout";
 export * from "./motion-views";
+export * from "./notice-room";
 export * from "./primitives";
 export * from "./rows";
 export * from "./shake";

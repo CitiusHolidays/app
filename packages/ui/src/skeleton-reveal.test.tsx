@@ -1,5 +1,5 @@
 import { act, render, screen } from "@testing-library/react-native";
-import { Text } from "react-native";
+import { StyleSheet, Text } from "react-native";
 import * as Reanimated from "react-native-reanimated";
 
 import { revealTimings, SkeletonReveal } from "./skeleton";
@@ -61,6 +61,16 @@ describe("revealTimings", () => {
 });
 
 describe("SkeletonReveal", () => {
+  it("shows nothing for 300 ms, then the whole skeleton, chrome and all (R9)", async () => {
+    await render(<Reveal loading />);
+    const opacity = () => StyleSheet.flatten(layerOf("Placeholder")?.props.style)?.opacity;
+    expect(opacity()).toBe(0);
+    await act(() => jest.advanceTimersByTime(motion.showAfter - 1));
+    expect(opacity()).toBe(0);
+    await act(() => jest.advanceTimersByTime(1));
+    expect(opacity()).toBeUndefined();
+  });
+
   it("crossfades a slow load into its content", async () => {
     const { rerender } = await render(<Reveal loading />);
     await act(() => jest.advanceTimersByTime(motion.showAfter));

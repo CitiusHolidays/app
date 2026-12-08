@@ -52,12 +52,13 @@ jest.mock('react-native-reanimated', () => {
       });
       return shared;
     },
-    // Animations jump to their end, so a shared value set with one reads as its target.
+    // Animations jump to their end, so a shared value set with one reads as its target. `withTiming`
+    // records its calls: a worklet keeps the function it was built with, so a later spy never sees it.
     withDelay: (_delay: number, animation: unknown) => animation,
     withRepeat: (animation: unknown) => animation,
     withSequence: () => 0,
     withSpring: (to: unknown) => to,
-    withTiming: (to: unknown) => to,
+    withTiming: jest.fn((to: unknown) => to),
   };
 });
 // Worklets' native runtime is not there under Jest: a call across threads, either way, runs at once.

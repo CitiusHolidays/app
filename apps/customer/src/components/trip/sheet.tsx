@@ -69,7 +69,7 @@ export function TripSheet({
   const choice = upNext(steps, tripStage(detail.trip, now), now);
   return (
     <>
-      <Freshness offline={offline} savedAt={savedAt} />
+      <Freshness edge="bottom" gap={space.lg + 4} offline={offline} savedAt={savedAt} />
       {detail.trip.role === 'organizer' ? (
         <Banner>
           <Text variant="secondary">{t('trip.organizerNote')}</Text>

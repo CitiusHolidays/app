@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
-import { renderWithTheme } from '@/test/render';
+import { renderWithTheme, themed } from '@/test/render';
 
 import { Freshness } from './freshness';
 
@@ -31,5 +32,17 @@ describe('freshness line', () => {
     jest.spyOn(Date, 'now').mockReturnValue(new Date(2026, 11, 12, 9, 0).getTime());
     await renderWithTheme(<Freshness offline savedAt={savedAt} />);
     expect(screen.getByText(/Updated 7 Dec, 15:43$/)).toBeOnTheScreen();
+  });
+
+  it('keeps an empty room while there is nothing to say, so going offline slides the blocks under it (X-3, F6)', async () => {
+    const { rerender } = await renderWithTheme(<Freshness edge="bottom" gap={28} offline={false} savedAt={null} />);
+    const room = () => StyleSheet.flatten(screen.getByTestId('notice-room').props.style);
+    // Online with nothing saved: no line, and the room takes the screen's gap back.
+    expect(screen.queryByText(/offline/)).toBeNull();
+    expect(room()).toMatchObject({ height: 0, marginBottom: -28 });
+    // Offline: the line arrives in the same room, which opens to it (on the UI thread, eased).
+    await rerender(themed(<Freshness edge="bottom" gap={28} offline savedAt={null} />));
+    expect(screen.getByText(/offline/)).toBeOnTheScreen();
+    expect(screen.getByTestId('notice-room')).toBeOnTheScreen();
   });
 });

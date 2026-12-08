@@ -8,7 +8,7 @@ import { useEffect, useMemo } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
-import { JourneysCover } from '@/components/journeys/cover';
+import { COVER_GAP, JourneysCover } from '@/components/journeys/cover';
 import { FirstViewportProvider, useFirstViewport } from '@/components/journeys/first-viewport';
 import { flightStore } from '@/components/journeys/flight';
 import { FlightOverlay } from '@/components/journeys/flight-overlay';
@@ -60,6 +60,40 @@ function NoTrips() {
 }
 
 /**
+ * What sits above the trips: the freshness line (or "not saved"), the waiting invite and the empty
+ * state. The freshness line comes first; the cover's gap falls under it only when a block follows.
+ */
+function JourneysStatus({
+  count,
+  offline,
+  onInvite,
+  trips,
+  waiting,
+}: {
+  count: number;
+  offline: boolean;
+  onInvite: () => void;
+  trips: ReturnType<typeof useJourneysData>['trips'];
+  waiting: boolean;
+}) {
+  const shown = trips.status === 'live' || trips.status === 'saved';
+  const empty = shown && count === 0;
+  const followed = waiting || empty;
+  return (
+    <>
+      {trips.status === 'unavailable' ? (
+        <NotSaved />
+      ) : (
+        <Freshness edge="bottom" gap={followed ? COVER_GAP : 0} offline={offline} savedAt={trips.status === 'live' ? null : trips.savedAt} />
+      )}
+      {waiting ? <InvitePass kind="waiting" onPress={onInvite} /> : null}
+      {empty ? <NoTrips /> : null}
+      {shown ? <ObserveInteractiveMarker params={{ saved: trips.status === 'saved', trips: count }} /> : null}
+    </>
+  );
+}
+
+/**
  * Journeys: the trip happening now or next as a full-bleed cover, then upcoming and past trips
  * (past trips stay) as rails of peek cards, and the invite pass. Virtualised, so only the cards on
  * or near the screen are mounted and load their photos. A card opened grows into its trip; under
@@ -102,14 +136,7 @@ export default function Journeys() {
   };
 
   const waiting = Boolean(pendingInvite);
-  const status = (
-    <>
-      {trips.status === 'unavailable' ? <NotSaved /> : <Freshness offline={offline} savedAt={trips.status === 'live' ? null : trips.savedAt} />}
-      {waiting ? <InvitePass kind="waiting" onPress={openInvite} /> : null}
-      {shown && list.length === 0 ? <NoTrips /> : null}
-      {shown ? <ObserveInteractiveMarker params={{ saved: trips.status === 'saved', trips: list.length }} /> : null}
-    </>
-  );
+  const status = <JourneysStatus count={list.length} offline={offline} onInvite={openInvite} trips={trips} waiting={waiting} />;
   return (
     <View style={{ backgroundColor: theme.color.ground, flex: 1 }}>
       <FirstViewportProvider value={firstViewport}>

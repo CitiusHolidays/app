@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react-native';
+import { act, render, screen } from '@testing-library/react-native';
 
-import { customerTheme, ThemeProvider } from '@citius/ui';
+import { customerTheme, motion, ThemeProvider } from '@citius/ui';
 
 import Journeys from '@/app/(tabs)/index';
 import Updates from '@/app/(tabs)/updates';
@@ -82,11 +82,19 @@ describe('loading placeholders', () => {
     expect(fills.some((style) => style?.backgroundColor === customerTheme.color.photoBase)).toBe(false);
   });
 
-  it('Updates shows its placeholder while trips load, not an empty screen', async () => {
-    await withTheme(<Updates />);
-    const placeholder = screen.getByLabelText('Loading');
-    expect(placeholder).toBeOnTheScreen();
-    expect(hiddenByAncestor(placeholder)).toBe(false);
+  it('Updates shows its placeholder while trips load, not an empty screen, once 300 ms have passed (R9)', async () => {
+    jest.useFakeTimers();
+    try {
+      await withTheme(<Updates />);
+      const placeholder = screen.getByLabelText('Loading');
+      expect(placeholder).toBeOnTheScreen();
+      // A load that answers inside 300 ms never flashes the placeholder.
+      expect(hiddenByAncestor(placeholder)).toBe(true);
+      await act(() => jest.advanceTimersByTime(motion.showAfter));
+      expect(hiddenByAncestor(screen.getByLabelText('Loading'))).toBe(false);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('the cover placeholder reads as one loading element, not a pile of empty lines', async () => {

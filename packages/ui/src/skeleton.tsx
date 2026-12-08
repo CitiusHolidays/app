@@ -209,7 +209,8 @@ export function useSkeletonSeen(loading: boolean) {
 
 /**
  * A skeleton turning into its content (F1, CH10): one crossfade on the container, never an
- * entrance per row. While `loading`, the `skeleton` (or whatever stands in: an offline note); once
+ * entrance per row. While `loading`, nothing for the first 300 ms (`motion.showAfter`, R9), then
+ * the `skeleton` (or whatever stands in: an offline note), chrome and all; once
  * it ends, `children`. The skeleton fades out over 150 ms as the content fades in over 250 ms, both
  * from the same frame, so there is never a blank frame between them. A load that ends before the
  * skeleton would show (300 ms, `motion.showAfter`) swaps straight to the content with no fade, and
@@ -237,7 +238,8 @@ export function SkeletonReveal({
   return (
     <>
       {loading ? (
-        <Animated.View exiting={seen ? fades.skeletonOut : undefined} key="skeleton" style={style}>
+        // Nothing shows for the first 300 ms (R9): the layer is there, laid out, but clear until then.
+        <Animated.View exiting={seen ? fades.skeletonOut : undefined} key="skeleton" style={[style, seen ? null : styles.waiting]}>
           {skeleton}
         </Animated.View>
       ) : null}

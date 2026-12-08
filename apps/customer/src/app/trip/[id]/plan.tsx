@@ -8,6 +8,7 @@ import { View } from 'react-native';
 
 import { Freshness } from '@/components/freshness';
 import { Screen } from '@/components/kit';
+import { DAY_BAR_GAP } from '@/components/plan/day-bar';
 import { DayPlanList } from '@/components/plan/day-plan-list';
 import { PlanSkeleton } from '@/components/skeletons';
 import { NotSaved, TripUnavailable } from '@/components/trip-states';
@@ -70,7 +71,7 @@ function Plan({ detail, offline, savedAt }: { detail: TripDetail; offline: boole
   );
   return (
     <DayPlanList
-      footer={<Freshness offline={offline} savedAt={savedAt} />}
+      footer={<Freshness gap={DAY_BAR_GAP} offline={offline} savedAt={savedAt} />}
       header={
         <View style={{ gap: space.md, paddingBottom: space.xl }}>
           <PageTitle kicker={trip.groupName} meta={tripDates(i18n, trip)} title={programme?.title || trip.destination} />
