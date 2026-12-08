@@ -208,8 +208,17 @@ describe('today screen', () => {
       onTour('Day 1 (2026-12-06): Arrive.\nDay 2 (2026-12-07): 07:30 coaches leave for Amber Fort … 16:00 bazaar walk.');
       setChoices((previous) => ({ ...previous, variants: { ...previous.variants, todayNext: 'B' } }));
       await renderWithTheme(<Today />);
-      expect(screen.getByLabelText(/^Next departure, 07:30, in 1 h 30, 07:30 coaches leave/)).toBeOnTheScreen();
+      // The line under the hero does not repeat its time.
+      expect(screen.getByLabelText(/^Next departure, 07:30, in 1 h 30, Coaches leave for Amber Fort … 16:00 bazaar walk$/)).toBeOnTheScreen();
       expect(screen.queryByText('Day 2')).toBeNull();
+    });
+
+    it('does not repeat the hero time in the up-next card', async () => {
+      onTour('Day 2 (2026-12-07): 09:00 team-building at the resort, 15:30 Hawa Mahal visit, 20:00 awards night.');
+      setChoices((previous) => ({ ...previous, variants: { ...previous.variants, todayNext: 'A' } }));
+      await renderWithTheme(<Today />);
+      expect(screen.getByText('Team-building at the resort, 15:30 Hawa Mahal visit, 20:00 awards night')).toBeOnTheScreen();
+      expect(screen.queryByText(/^09:00 team-building/)).toBeNull();
     });
 
     it('leads with the reporting note when today has no programme line', async () => {

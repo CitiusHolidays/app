@@ -1,4 +1,4 @@
-import { clockTimes, countdownLabel, dayPlan, firstTime, minutesUntil, programmeLine, upcomingTime } from './day-plan';
+import { clockTimes, countdownLabel, dayPlan, firstTime, minutesUntil, programmeLine, upcomingTime, withoutLeadingTime } from './day-plan';
 
 const ITINERARY = 'Day 1: Arrive Jaipur, hotel check-in.\nDay 2: City Palace.\nDay 3: Amber Fort, bus 7:30 pm from the lobby.\nDay 4-5: Udaipur';
 const pack = (itineraryText: string, note?: string) => ({
@@ -104,6 +104,29 @@ describe('the test server programme', () => {
     expect(upcomingTime(times, at(7, 30))).toBe('07:30');
     expect(upcomingTime(times, at(9))).toBe('16:00');
     expect(upcomingTime(times, at(17))).toBeNull();
+  });
+});
+
+describe('withoutLeadingTime', () => {
+  const LINE = '09:00 team-building at the resort, 15:30 Hawa Mahal visit, 20:00 awards night';
+
+  it('drops the time the hero already shows, and keeps the later ones', () => {
+    expect(withoutLeadingTime(LINE, '09:00')).toBe('Team-building at the resort, 15:30 Hawa Mahal visit, 20:00 awards night');
+    expect(withoutLeadingTime('9.00 am - lobby call', '09:00')).toBe('Lobby call');
+    expect(withoutLeadingTime('07:30: coaches leave', '07:30')).toBe('Coaches leave');
+  });
+
+  it('leaves the line alone when it opens with another time, no time, or only the time', () => {
+    expect(withoutLeadingTime(LINE, '15:30')).toBe(LINE);
+    expect(withoutLeadingTime('Amber Fort, bus 07:30', '07:30')).toBe('Amber Fort, bus 07:30');
+    expect(withoutLeadingTime('09:00', '09:00')).toBe('09:00');
+    expect(withoutLeadingTime(LINE, null)).toBe(LINE);
+  });
+
+  it('reads the test server line from the programme to the card', () => {
+    const programme = 'Day 3 (2026-12-08): 09:00 team-building at the resort, 15:30 Hawa Mahal visit, 20:00 awards night.';
+    const title = programmeLine(programme, 3, new Date(2026, 11, 8, 5, 34).getTime());
+    expect(withoutLeadingTime(title ?? '', '09:00')).toBe('Team-building at the resort, 15:30 Hawa Mahal visit, 20:00 awards night');
   });
 });
 
