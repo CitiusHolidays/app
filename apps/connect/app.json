@@ -197,7 +197,13 @@
         }
       ],
       "expo-image",
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "../../packages/ui/plugin/with-android-dialog-theme.js",
+        {
+          "palette": "staff"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

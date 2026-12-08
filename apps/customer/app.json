@@ -264,7 +264,13 @@
           }
         }
       ],
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "../../packages/ui/plugin/with-android-dialog-theme.js",
+        {
+          "palette": "customer"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

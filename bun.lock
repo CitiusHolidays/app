@@ -163,6 +163,7 @@
         "@types/node": "^26.6.6",
       },
       "peerDependencies": {
+        "expo": "*",
         "expo-font": "*",
         "expo-haptics": "*",
         "expo-symbols": "*",
