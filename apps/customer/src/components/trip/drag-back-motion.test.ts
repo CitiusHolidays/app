@@ -1,4 +1,4 @@
-import { follow, heroRectAt, LET_GO, pageTransform, pastLine, project, REARM_BY, rubberBand, scaleFor } from './drag-back-motion';
+import { follow, heroRectAt, LET_GO, pageTransform, pastLine, project, REARM_BY, rubberBand, scaleFor, slopFor } from './drag-back-motion';
 
 const SCREEN = { height: 800, width: 400 };
 
@@ -64,5 +64,10 @@ describe('the drag-back gesture', () => {
       past = next;
     }
     expect(ticks).toBe(2);
+  });
+
+  it("takes the pull on Android before the page's ScrollView does (8 dp system slop)", () => {
+    expect(slopFor('android')).toBeLessThan(8);
+    expect(slopFor('ios')).toBe(12);
   });
 });

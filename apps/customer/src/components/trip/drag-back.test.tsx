@@ -38,11 +38,15 @@ async function page({ onRelease = jest.fn(), revealOnLanding }: { onRelease?: je
 
 const on = (name: string) => gesture.config[name] as Handler;
 
-/** A finger down at y 300, past the slop and on down by `moves` (translation, velocity). */
+/**
+ * A finger down at y 300, past the slop and on down by `moves` (distance from where it came down,
+ * velocity). The pan's own translation restarts at activation, 6 to 12 points short: the page
+ * follows the finger, so the test sends a translation that is short by the slop.
+ */
 function drag(moves: [number, number][]) {
   on('onTouchesDown')({ changedTouches: [{ absoluteX: 200, absoluteY: 300 }], numberOfTouches: 1 });
   on('onActivate')({});
-  for (const [translationY, velocityY] of moves) on('onUpdate')({ translationY, velocityY });
+  for (const [moved, velocityY] of moves) on('onUpdate')({ absoluteY: 300 + moved, translationY: moved - 12, velocityY });
 }
 
 describe('the trip page that drags back into its card', () => {
@@ -82,6 +86,15 @@ describe('the trip page that drags back into its card', () => {
     expect(jest.mocked(haptic).mock.calls).toEqual([['selection'], ['selection']]);
     on('onDeactivate')({ velocityY: 0 });
     expect(haptic).toHaveBeenCalledTimes(2);
+    expect(onRelease).toHaveBeenCalledTimes(1);
+  });
+
+  it('measures the drag from where the finger came down, so a finger just past the line sends it home', async () => {
+    const onRelease = jest.fn();
+    await page({ onRelease });
+    // The pan's translation reads 7 points short of the line here; the finger is 5 past it.
+    drag([[LET_GO + 5, 0]]);
+    on('onDeactivate')({ velocityY: 0 });
     expect(onRelease).toHaveBeenCalledTimes(1);
   });
 

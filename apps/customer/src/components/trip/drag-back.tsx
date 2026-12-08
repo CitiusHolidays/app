@@ -19,8 +19,10 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { flightMotion, hideFlight, type Rect, showFlightAt } from '../journeys/flight';
 import { dragBackExit, GROW_MS, hasLanded, LANDING_WAIT_MS, REVEAL_MS } from '../journeys/grown-trip';
-import { follow, heroRectAt, pageTransform, pastLine, SLOP } from './drag-back-motion';
+import { follow, heroRectAt, pageTransform, pastLine, slopFor } from './drag-back-motion';
 
+/** How far down the pull goes before the page takes it from the scroll (`slopFor`). */
+const ACTIVATE_AT = slopFor(Platform.OS);
 /** The page coming up over the landed photo. */
 const REVEAL = { duration: REVEAL_MS, easing: EASE_OUT };
 /** The page leaving where no photo flies home (`dragBackExit`: fade). */
@@ -166,11 +168,13 @@ export function DragBack({
         GestureStateManager.fail(event.handlerTag);
         return;
       }
-      if (dy > SLOP) GestureStateManager.activate(event.handlerTag);
+      if (dy > ACTIVATE_AT) GestureStateManager.activate(event.handlerTag);
     },
     onUpdate: (event) => {
       'worklet';
-      const d = follow(event.translationY, height);
+      // From where the finger came down, not the pan's translation: that restarts when the pan
+      // activates, past the slop, and the page would trail the finger by the slop all the way.
+      const d = follow(event.absoluteY - startY.get(), height);
       drag.set(d);
       const next = pastLine(past.get(), d, event.velocityY);
       if (next === past.get()) return;

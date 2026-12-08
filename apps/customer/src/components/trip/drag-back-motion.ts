@@ -8,8 +8,20 @@ import type { Rect } from '../journeys/flight';
 
 /** Past this, by distance or by where the fling was going, the trip goes back into its card. */
 export const LET_GO = 140;
-/** Pull this far down before the page takes the touch from the scroll. */
+/** Pull this far down before the page takes the touch from the scroll (iOS). */
 export const SLOP = 12;
+/**
+ * Android: the page's ScrollView takes a vertical drag once it passes the system touch slop (8 dp),
+ * even at the top where there is nothing to scroll, and the drag-back never gets the touch. So the
+ * page takes it first, under that slop. A finger's events come a few points apart, so a 12 pt slop
+ * always lost; only a synthetic jump past both in one event ever won.
+ */
+export const ANDROID_SLOP = 6;
+
+/** How far down the pull goes before the page takes the touch, on `os`. */
+export function slopFor(os: string) {
+  return os === 'android' ? ANDROID_SLOP : SLOP;
+}
 /**
  * Once past the line, the drag counts as short again only this far back above it, so a finger
  * resting on the line ticks once, not on every tremor.
