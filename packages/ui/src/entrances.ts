@@ -145,6 +145,41 @@ export function useRiseIn(index: number, delay = 0) {
 }
 
 /**
+ * An entrance held until `go` (a screen opened under the launch splash waits until the splash has
+ * left, so the entrance is seen rather than its last frames), then played once: it fades in over
+ * `duration` after `delay`, rising `rise` points and settling from `fromScale` as it does. The part
+ * is laid out (and can be tapped) from the first frame. Reduced motion: a fade over
+ * `reducedDuration` (150 ms), with no travel, no scale and no delay.
+ */
+export function useHeldEntrance(
+  go: boolean,
+  {
+    delay = 0,
+    duration = motion.fast,
+    fromScale = 1,
+    reducedDuration = motion.quick,
+    rise = 0,
+  }: { delay?: number; duration?: number; fromScale?: number; reducedDuration?: number; rise?: number } = {},
+) {
+  const reduced = useReducedMotion();
+  const progress = useSharedValue(0);
+  useEffect(() => {
+    if (!go) return;
+    progress.set(
+      reduced
+        ? // The fade is the reduced-motion design itself, so the system setting must not skip it.
+          withTiming(1, { duration: reducedDuration, easing: EASE_OUT, reduceMotion: ReduceMotion.Never })
+        : withDelay(delay, withTiming(1, { duration, easing: EASE_OUT })),
+    );
+  }, [delay, duration, go, progress, reduced, reducedDuration]);
+  return useAnimatedStyle(() => {
+    const p = progress.get();
+    if (reduced) return { opacity: p };
+    return { opacity: p, transform: [{ translateY: (1 - p) * rise }, { scale: fromScale + (1 - fromScale) * p }] };
+  });
+}
+
+/**
  * A rare, earned moment arriving (a success badge, an empty state's mark): it pops from 85% with a
  * slight overshoot. It does not turn: a turn on a circle shows nothing and on a tick reads as a
  * wobble (R6). `rotate` (degrees it starts turned by, settling upright) is there for a mark whose

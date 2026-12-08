@@ -244,6 +244,33 @@ describe("TextField", () => {
     await themed(<TextField hint="As on the passport" label="Full name" />);
     expect(screen.getByLabelText("Full name").props.accessibilityHint).toBe("As on the passport");
   });
+
+  it("tells a screen reader a refused entry is invalid, ahead of the field's own hints, and stops once it is valid", async () => {
+    const hint = () => screen.getByLabelText("Full name").props.accessibilityHint;
+    await themed(<TextField accessibilityHint="Double-tap to edit." hint="As on the passport" invalid label="Full name" />);
+    expect(hint()).toBe("Invalid entry. As on the passport Double-tap to edit.");
+    await themed(<TextField invalid label="Full name" />);
+    expect(hint()).toBe("Invalid entry.");
+    await themed(<TextField accessibilityHint="Double-tap to edit." hint="As on the passport" label="Full name" />);
+    expect(hint()).toBe("As on the passport Double-tap to edit.");
+    await themed(<TextField label="Full name" />);
+    expect(hint()).toBeUndefined();
+  });
+
+  it("draws a refused entry's border in the danger colour, focused or not, and the normal one once it is valid (I21)", async () => {
+    const border = () => {
+      let node = screen.getByLabelText("Password").parent;
+      while (node && !(node.props.style && "borderColor" in node.props.style)) node = node.parent;
+      return node?.props.style.borderColor;
+    };
+    await themed(<TextField invalid label="Password" />);
+    expect(border()).toBe(staffTheme.color.danger);
+    await act(async () => fireEvent(screen.getByLabelText("Password"), "focus"));
+    expect(border()).toBe(staffTheme.color.danger);
+    await themed(<TextField label="Password" />);
+    await act(async () => fireEvent(screen.getByLabelText("Password"), "focus"));
+    expect(border()).toBe(staffTheme.color.accent);
+  });
 });
 
 describe("people and states", () => {

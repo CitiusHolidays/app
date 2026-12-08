@@ -1,12 +1,12 @@
 import type { TripSummary } from '@citius/backend/customer';
 import { usePerfMark } from '@citius/core/perf';
 import { useToday } from '@citius/core/clock';
-import { Icon, space, Surface, SurfaceIn, Text, useAppTheme } from '@citius/ui';
+import { Icon, motion, space, staggerDelay, Surface, Text, useAppTheme, useHeldEntrance } from '@citius/ui';
 import { ObserveInteractiveMarker } from 'expo-observe';
 import { router } from 'expo-router';
 import { useEffect, useMemo } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
 
 import { COVER_GAP, JourneysCover } from '@/components/journeys/cover';
 import { FirstViewportProvider, useFirstViewport } from '@/components/journeys/first-viewport';
@@ -15,6 +15,7 @@ import { FlightOverlay } from '@/components/journeys/flight-overlay';
 import { InvitePass } from '@/components/journeys/invite-pass';
 import type { CardOpen } from '@/components/journeys/photo-card';
 import { Freshness } from '@/components/freshness';
+import { useLaunchShown } from '@/components/launch-curtain';
 import { NotSaved } from '@/components/trip-states';
 import { featuredTrip, journeyRows } from '@/features/trips/model';
 import { prefetchCover } from '@/features/trips/prefetch-cover';
@@ -28,26 +29,33 @@ function openTrip(tripId: string) {
   router.push({ params: { id: tripId }, pathname: '/trip/[id]' });
 }
 
+/** The `index`-th part of the empty state's mark (CH6): fades in and settles from 96% over 250 ms. */
+const ringIn = (index: number) => ({ delay: staggerDelay(index) ?? 0, fromScale: motion.scale.surface });
+const MARK_IN = ringIn(0);
+const INNER_RING_IN = ringIn(1);
+const OUTER_RING_IN = ringIn(2);
+
 /**
  * First run: the mark settles, then the two soft rings around it, once (the owner's empty-state
  * reference). Each fades in from 96% over 250 ms, 0, 40 and 70 ms apart, without turning (CH6);
- * the words are there from the first frame. Reduced motion: they fade.
+ * the words are there from the first frame. On a cold start it waits for the launch screen to
+ * leave, so the stagger is seen. Reduced motion: they fade together over 150 ms.
  */
 function NoTrips() {
   const theme = useAppTheme();
   const { t } = useI18n();
+  const shown = useLaunchShown();
+  const markIn = useHeldEntrance(shown, MARK_IN);
+  const innerIn = useHeldEntrance(shown, INNER_RING_IN);
+  const outerIn = useHeldEntrance(shown, OUTER_RING_IN);
   return (
     <Surface variant="hero" style={styles.empty}>
       <View style={styles.rings}>
-        <SurfaceIn index={2} style={[styles.outerRing, { borderColor: theme.color.border }]}>
-          <View />
-        </SurfaceIn>
-        <SurfaceIn index={1} style={[styles.innerRing, { borderColor: theme.color.border }]}>
-          <View />
-        </SurfaceIn>
-        <SurfaceIn index={0} style={[styles.mark, { backgroundColor: theme.color.inset }]}>
+        <Animated.View style={[styles.outerRing, { borderColor: theme.color.border }, outerIn]} testID="empty-ring-outer" />
+        <Animated.View style={[styles.innerRing, { borderColor: theme.color.border }, innerIn]} testID="empty-ring-inner" />
+        <Animated.View style={[styles.mark, { backgroundColor: theme.color.inset }, markIn]} testID="empty-mark">
           <Icon color={theme.color.primary} ios="airplane.departure" md="flight_takeoff" size={28} />
-        </SurfaceIn>
+        </Animated.View>
       </View>
       <Text accessibilityRole="header" variant="section">
         {t('journeys.emptyTitle')}

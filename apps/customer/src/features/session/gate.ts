@@ -22,7 +22,9 @@ export interface GateInput {
  * - No session cookie: sign-in at once. Without a cookie the server cannot know the phone, so
  *   there is nothing to ask it.
  * - A cookie and saved trips: signed in at once, on the saved trips. Convex checks the session in
- *   the background; screens say "Updated …" until it is in (`sessionReach`).
+ *   the background (`sessionReach`). Screens say "Updated …" if the live answer is not in by
+ *   SERVER_STALL_MS (at once while offline), and keep saying it until the live answer replaces
+ *   the saved copy.
  * - A cookie but nothing saved: there is nothing to show, so it waits for the server (or, after
  *   SERVER_STALL_MS, opens the empty saved view and says the server cannot be reached).
  * Only a server that says the session is gone signs it out. `offline` is the phone's connection,

@@ -1,14 +1,15 @@
-import { EASE_OUT, haptic, Icon, motion, PressableScale, ProblemBanner, space, staggerDelay, Text, TextField, useAppTheme, useShake } from '@citius/ui';
+import { EASE_OUT, haptic, Icon, motion, PressableScale, ProblemBanner, space, staggerDelay, Text, TextField, useAppTheme, useHeldEntrance, useShake } from '@citius/ui';
 import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
-import Animated, { FadeIn, FadeInUp, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
+import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { canSignIn, signInWithEmail } from '@/features/gate/sign-in';
+import { revealApp, useLaunchGone } from '@/lib/launch';
 import { OPEN_TIMEOUT_MS, type SignInState } from '@/features/gate/sign-in-state';
 import { useAnnounce } from '@/lib/use-announce';
 
@@ -17,24 +18,22 @@ const artwork = require('@/assets/images/sign-in-udaipur.webp');
 const mark = require('@/assets/images/icon.png');
 
 /**
- * One entrance as the screen opens, never again (CH4): the photo fades in (0–350 ms, decoration,
- * no scale); the mark leads, rising 12 pt over 250 ms ease-out from 0; the form follows 40 ms
- * behind it, so it is in place and usable by 290 ms. Reduced motion: the three fade (150 ms for
- * the mark and the form), with no rise.
+ * One entrance as the screen opens, never again (CH4), from the moment it can be seen (on a cold
+ * start, once the launch splash has gone): the photo fades in (0–350 ms, decoration, no scale);
+ * the mark leads, rising 12 pt over 250 ms ease-out from 0; the form follows 40 ms behind it, so
+ * it is in place by 290 ms (and can be used from the first frame). Reduced motion: the three fade
+ * over 150 ms, with no rise.
  */
-const PHOTO_IN = FadeIn.duration(motion.imageReveal).easing(EASE_OUT);
-const PHOTO_IN_REDUCED = FadeIn.duration(motion.imagePreview).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
-const rise = (delay: number) =>
-  FadeInUp.duration(motion.fast).delay(delay).easing(EASE_OUT).withInitialValues({ transform: [{ translateY: motion.distance.medium }] });
-const MARK_IN = rise(staggerDelay(0) ?? 0);
-const SHEET_IN = rise(staggerDelay(1) ?? 0);
-const ARRIVE_REDUCED = FadeIn.duration(motion.quick).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
+const PHOTO_IN = { duration: motion.imageReveal, reducedDuration: motion.imagePreview };
+const MARK_IN = { delay: staggerDelay(0) ?? 0, rise: motion.distance.medium };
+const SHEET_IN = { delay: staggerDelay(1) ?? 0, rise: motion.distance.medium };
 const PROBLEM_IN = FadeIn.duration(motion.contentInsert).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
 /**
  * Room kept under the focused field. Typing the email, the password field and the Sign in button
  * stay in view below it; typing the password, the button does.
  */
 const SIGN_IN_CLEARANCE = 200;
+const NOTHING_FLAGGED = { email: false, password: false };
 
 /** Staff sign in with their existing email and password. There is no sign-up in this app. */
 export default function SignIn() {
@@ -46,6 +45,9 @@ export default function SignIn() {
   const [password, setPassword] = useState('');
   const [reveal, setReveal] = useState(false);
   const [state, setState] = useState<SignInState>({ kind: 'idle' });
+  // The fields a refusal points at draw a danger border (I21) until the person edits them or sends
+  // again: each try starts clear, and only a new refusal flags them.
+  const [flagged, setFlagged] = useState(NOTHING_FLAGGED);
   const busy = state.kind === 'submitting' || state.kind === 'done';
   const problem = state.kind === 'refused' || state.kind === 'error' ? state.message : null;
   useAnnounce(problem);
@@ -57,24 +59,32 @@ export default function SignIn() {
     );
     return () => clearTimeout(timer);
   }, [state.kind]);
-  const reduced = useReducedMotion();
+  const shown = useLaunchGone();
+  const photoIn = useHeldEntrance(shown, PHOTO_IN);
+  const markIn = useHeldEntrance(shown, MARK_IN);
+  const sheetIn = useHeldEntrance(shown, SHEET_IN);
   // A refused sign-in shakes the fields with the shared shake (8, -6, 4, 0 pt, 240 ms) on the same
-  // frame as the error buzz (I21). Reduced motion: no shake; the message still fades in.
+  // frame as the error buzz (I21), and their borders go danger. Reduced motion: no shake; the
+  // borders still go danger and the message still fades in.
   const { shake: refuse, style: shakeStyle } = useShake();
 
   const submit = async () => {
     if (!canSignIn || busy) return;
     if (!email.trim() || !password) {
       setState({ kind: 'refused', message: 'Enter your work email and password.' });
+      setFlagged({ email: !email.trim(), password: !password });
       refuse();
       return;
     }
     setState({ kind: 'submitting' });
+    setFlagged(NOTHING_FLAGGED);
     const next = await signInWithEmail(email.trim(), password);
     // Only the person's own mistake shakes the fields; anything else just buzzes.
     if (next.kind === 'done') haptic('success');
-    else if (next.kind === 'refused') refuse();
-    else haptic('error');
+    else if (next.kind === 'refused') {
+      setFlagged({ email: true, password: true });
+      refuse();
+    } else haptic('error');
     setState(next);
   };
 
@@ -87,10 +97,11 @@ export default function SignIn() {
       <Animated.View
         importantForAccessibility="no-hide-descendants"
         pointerEvents="none"
-        entering={reduced ? PHOTO_IN_REDUCED : PHOTO_IN}
-        style={{ height: photoHeight, left: 0, position: 'absolute', right: 0, top: 0 }}
+        style={[{ height: photoHeight, left: 0, position: 'absolute', right: 0, top: 0 }, photoIn]}
       >
-        <Image contentFit="cover" source={artwork} style={StyleSheet.absoluteFill} />
+        {/* Drawn means the screen is really on show: on a cold start the splash goes then (or at
+            once if the photo cannot be drawn). */}
+        <Image contentFit="cover" onDisplay={revealApp} onError={revealApp} source={artwork} style={StyleSheet.absoluteFill} />
         <LinearGradient
           colors={[theme.color.scrimTop, theme.color.scrimClear, theme.color.scrimTitle, theme.color.photoGround]}
           locations={[0, 0.3, 0.72, 1]}
@@ -107,7 +118,7 @@ export default function SignIn() {
         keyboardShouldPersistTaps="handled"
       >
         <View style={{ minHeight: photoHeight - 64, justifyContent: 'flex-end', paddingBottom: space.xl, paddingHorizontal: theme.frame + space.xs, paddingTop: insets.top + space.xl }}>
-          <Animated.View accessibilityRole="header" accessible entering={reduced ? ARRIVE_REDUCED : MARK_IN} style={{ gap: space.md }}>
+          <Animated.View accessibilityRole="header" accessible style={[{ gap: space.md }, markIn]}>
             <Image accessibilityIgnoresInvertColors source={mark} style={{ borderRadius: 14, height: 56, width: 56 }} />
             <View style={{ gap: space.xs }}>
               <Text style={{ color: theme.color.onGlass, fontSize: 40, lineHeight: 44 }} variant="display">
@@ -120,16 +131,18 @@ export default function SignIn() {
           </Animated.View>
         </View>
         <Animated.View
-          entering={reduced ? ARRIVE_REDUCED : SHEET_IN}
-          style={{
-            backgroundColor: theme.color.ground,
-            borderTopLeftRadius: 32,
-            borderTopRightRadius: 32,
-            gap: space.lg,
-            paddingBottom: insets.bottom + space.xl,
-            paddingHorizontal: theme.frame + space.xs,
-            paddingTop: space.xl,
-          }}
+          style={[
+            {
+              backgroundColor: theme.color.ground,
+              borderTopLeftRadius: 32,
+              borderTopRightRadius: 32,
+              gap: space.lg,
+              paddingBottom: insets.bottom + space.xl,
+              paddingHorizontal: theme.frame + space.xs,
+              paddingTop: space.xl,
+            },
+            sheetIn,
+          ]}
         >
           <View style={{ gap: space.xs }}>
             <Text variant="display">Welcome back</Text>
@@ -145,8 +158,12 @@ export default function SignIn() {
               icon={{ ios: 'envelope', md: 'mail' }}
               inputMode="email"
               keyboardType="email-address"
+              invalid={flagged.email}
               label="Work email"
-              onChangeText={setEmail}
+              onChangeText={(text) => {
+                setEmail(text);
+                setFlagged((was) => (was.email ? { ...was, email: false } : was));
+              }}
               placeholder="name@citiusholidays.com"
               onSubmitEditing={() => passwordRef.current?.focus()}
               returnKeyType="next"
@@ -158,8 +175,12 @@ export default function SignIn() {
               autoCapitalize="none"
               autoComplete="current-password"
               icon={{ ios: 'lock', md: 'lock' }}
+              invalid={flagged.password}
               label="Password"
-              onChangeText={setPassword}
+              onChangeText={(text) => {
+                setPassword(text);
+                setFlagged((was) => (was.password ? { ...was, password: false } : was));
+              }}
               onSubmitEditing={() => void submit()}
               ref={passwordRef}
               returnKeyType="go"

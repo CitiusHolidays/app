@@ -181,13 +181,19 @@ export function Segmented<T extends string>({
   );
 }
 
+/** What a screen reader says first about a field whose entry was refused. */
+const INVALID_HINT = "Invalid entry.";
+
 /**
  * A labelled field. `icon` sits inside the field on the left; `trailing` (a small control, such as
- * a show-password toggle) sits on the right. The border turns Citius blue while the field has focus.
+ * a show-password toggle) sits on the right. The border turns Citius blue while the field has focus,
+ * and the danger colour while `invalid` (a refused entry, until the person edits it), focused or not.
  */
 export function TextField({
+  accessibilityHint,
   hint,
   icon,
+  invalid = false,
   label,
   onBlur,
   onFocus,
@@ -198,12 +204,17 @@ export function TextField({
 }: TextInputProps & {
   hint?: string;
   icon?: IconNames;
+  /** The entry was refused: the border goes danger (I21). The screen clears it on the next edit. */
+  invalid?: boolean;
   label: string;
   ref?: Ref<ComponentRef<typeof TextInput>>;
   trailing?: ReactNode;
 }) {
   const theme = useAppTheme();
   const [focused, setFocused] = useState(false);
+  // React Native has no invalid state for assistive tech, so a screen reader hears it first in the
+  // hint, ahead of the field's own hints (the label stays the field's name, for Voice Control).
+  const spokenHint = [invalid ? INVALID_HINT : undefined, hint, accessibilityHint].filter(Boolean).join(" ") || undefined;
   return (
     <View style={styles.fieldStack}>
       <Text variant="label">{label}</Text>
@@ -211,7 +222,7 @@ export function TextField({
         style={{
           alignItems: rest.multiline ? "flex-start" : "center",
           backgroundColor: theme.color.surface,
-          borderColor: focused ? theme.color.accent : theme.color.controlBorder,
+          borderColor: invalid ? theme.color.danger : focused ? theme.color.accent : theme.color.controlBorder,
           borderRadius: theme.radius.control,
           borderWidth: 1,
           flexDirection: "row",
@@ -225,7 +236,7 @@ export function TextField({
         {icon ? <Icon color={focused ? theme.color.accent : theme.color.muted} ios={icon.ios} md={icon.md} size={18} /> : null}
         <TextInput
           ref={ref}
-          accessibilityHint={hint}
+          accessibilityHint={spokenHint}
           accessibilityLabel={label}
           onBlur={(event) => {
             setFocused(false);

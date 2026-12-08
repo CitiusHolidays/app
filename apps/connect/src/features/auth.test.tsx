@@ -1,7 +1,10 @@
-import { fireEvent, screen } from '@testing-library/react-native';
-import { AccessibilityInfo, Platform } from 'react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { AccessibilityInfo, Platform, StyleSheet } from 'react-native';
+
+import { staffTheme } from '@citius/ui';
 
 import SignIn from '@/app/sign-in';
+import { resetLaunchForTests } from '@/lib/launch';
 import { darkTheme, lightColoursDrawn, renderWithTheme } from '@/test/render';
 
 const mockSignInEmail = jest.fn();
@@ -9,8 +12,71 @@ jest.mock('@/lib/clients', () => ({
   clients: { auth: { signIn: { email: (...args: unknown[]) => mockSignInEmail(...args) } } },
 }));
 
+/** The border colour of the field box around the input labelled `label`. */
+function borderOf(label: string) {
+  let node = screen.getByLabelText(label).parent;
+  while (node && !(node.props.style && 'borderColor' in node.props.style)) node = node.parent;
+  return node?.props.style.borderColor as string | undefined;
+}
+
+jest.mock('expo-splash-screen', () => ({ hideAsync: jest.fn(async () => undefined), preventAutoHideAsync: jest.fn(async () => undefined), setOptions: jest.fn() }));
+const SplashScreen = jest.requireMock<{ hideAsync: jest.Mock }>('expo-splash-screen');
+
+type JsonNode = { children?: JsonNode[] | null; props: Record<string, unknown>; type: string } | string | null;
+
+/** Every drawn element that reports when its image is on screen. */
+function imagesReporting() {
+  const found: { props: Record<string, unknown> }[] = [];
+  const walk = (node: JsonNode | JsonNode[]) => {
+    if (Array.isArray(node)) return node.forEach(walk);
+    if (!node || typeof node === 'string') return;
+    if (typeof node.props.onDisplay === 'function') found.push(node);
+    node.children?.forEach(walk);
+  };
+  walk(screen.toJSON() as JsonNode | JsonNode[]);
+  return found;
+}
+
+/** The opacity of the nearest view at or above the node with `text`. */
+function opacityAbove(text: string) {
+  let node = screen.getByText(text).parent;
+  while (node) {
+    const style = StyleSheet.flatten(node.props.style) as { opacity?: number } | undefined;
+    if (style?.opacity !== undefined) return style.opacity;
+    node = node.parent;
+  }
+  return undefined;
+}
+
 describe('sign-in screen', () => {
-  beforeEach(() => mockSignInEmail.mockReset());
+  beforeEach(() => {
+    mockSignInEmail.mockReset();
+    SplashScreen.hideAsync.mockClear();
+    // Every test starts as a cold start, the splash up, whatever ran before it.
+    resetLaunchForTests();
+  });
+
+  it('on a cold start, takes the splash away once its photo is drawn and only then plays its entrance (S6, CH4)', async () => {
+    jest.useFakeTimers();
+    try {
+      await renderWithTheme(<SignIn />);
+      // Mounted under the splash: nothing has asked it to go, and the entrance is held.
+      expect(SplashScreen.hideAsync).not.toHaveBeenCalled();
+      expect(opacityAbove('Citius Connect')).toBe(0);
+      expect(opacityAbove('Welcome back')).toBe(0);
+      const [photo] = imagesReporting();
+      await act(async () => (photo?.props.onDisplay as () => void)());
+      expect(SplashScreen.hideAsync).toHaveBeenCalledTimes(1);
+      // Once the splash's 150 ms fade is over, the mark and the form come in.
+      await act(async () => jest.advanceTimersByTime(150));
+      // (The stand-in Reanimated draws an animated style when the screen renders: type to render.)
+      await fireEvent.changeText(screen.getByLabelText('Work email'), 't');
+      expect(opacityAbove('Citius Connect')).toBe(1);
+      expect(opacityAbove('Welcome back')).toBe(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 
   it('asks for both fields before calling the server', async () => {
     await renderWithTheme(<SignIn />);
@@ -36,6 +102,72 @@ describe('sign-in screen', () => {
     await fireEvent.changeText(screen.getByLabelText('Password'), 'wrong');
     await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
     expect(await screen.findByText('That email and password do not match a Citius account.')).toBeOnTheScreen();
+  });
+
+  it('draws the refused fields with a danger border until each one is edited (I21)', async () => {
+    mockSignInEmail.mockResolvedValue({ error: { status: 401 } });
+    await renderWithTheme(<SignIn />);
+    await fireEvent.changeText(screen.getByLabelText('Work email'), 'tm.one@example.test');
+    await fireEvent.changeText(screen.getByLabelText('Password'), 'wrong');
+    expect(borderOf('Password')).not.toBe(staffTheme.color.danger);
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+    await screen.findByText('That email and password do not match a Citius account.');
+    expect(borderOf('Work email')).toBe(staffTheme.color.danger);
+    expect(borderOf('Password')).toBe(staffTheme.color.danger);
+    await fireEvent.changeText(screen.getByLabelText('Password'), 'wrong2');
+    expect(borderOf('Password')).not.toBe(staffTheme.color.danger);
+    expect(borderOf('Work email')).toBe(staffTheme.color.danger);
+  });
+
+  it('starts each try with no field flagged: after a refusal, a resend that fails to connect leaves both fields plain (I21)', async () => {
+    mockSignInEmail.mockResolvedValueOnce({ error: { status: 401 } });
+    await renderWithTheme(<SignIn />);
+    await fireEvent.changeText(screen.getByLabelText('Work email'), 'tm.one@example.test');
+    await fireEvent.changeText(screen.getByLabelText('Password'), 'wrong');
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+    await screen.findByText('That email and password do not match a Citius account.');
+    // Only the password is corrected; the email keeps its flag until the person sends again.
+    await fireEvent.changeText(screen.getByLabelText('Password'), 'synthetic-password');
+    expect(borderOf('Work email')).toBe(staffTheme.color.danger);
+    let answer: (value: unknown) => void = () => undefined;
+    mockSignInEmail.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+    // While it is sent, neither field is marked wrong.
+    expect(borderOf('Work email')).not.toBe(staffTheme.color.danger);
+    expect(borderOf('Password')).not.toBe(staffTheme.color.danger);
+    await act(async () => answer(Promise.reject(new TypeError('Network request failed'))));
+    expect(await screen.findByText('Could not reach Citius. Check your connection and try again.')).toBeOnTheScreen();
+    expect(borderOf('Work email')).not.toBe(staffTheme.color.danger);
+    expect(borderOf('Password')).not.toBe(staffTheme.color.danger);
+    // A new refusal flags them again.
+    mockSignInEmail.mockResolvedValueOnce({ error: { status: 401 } });
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+    await screen.findByText('That email and password do not match a Citius account.');
+    expect(borderOf('Work email')).toBe(staffTheme.color.danger);
+    expect(borderOf('Password')).toBe(staffTheme.color.danger);
+  });
+
+  it('tells a screen reader which fields were refused', async () => {
+    mockSignInEmail.mockResolvedValue({ error: { status: 401 } });
+    await renderWithTheme(<SignIn />);
+    expect(screen.getByLabelText('Password').props.accessibilityHint).toBeUndefined();
+    await fireEvent.changeText(screen.getByLabelText('Work email'), 'tm.one@example.test');
+    await fireEvent.changeText(screen.getByLabelText('Password'), 'wrong');
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+    await screen.findByText('That email and password do not match a Citius account.');
+    expect(screen.getByLabelText('Work email').props.accessibilityHint).toBe('Invalid entry.');
+    expect(screen.getByLabelText('Password').props.accessibilityHint).toBe('Invalid entry.');
+    await fireEvent.changeText(screen.getByLabelText('Password'), 'wrong2');
+    expect(screen.getByLabelText('Password').props.accessibilityHint).toBeUndefined();
+  });
+
+  it('flags only the empty field when one is missing', async () => {
+    await renderWithTheme(<SignIn />);
+    await fireEvent.changeText(screen.getByLabelText('Work email'), 'tm.one@example.test');
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+    await screen.findByText('Enter your work email and password.');
+    expect(borderOf('Password')).toBe(staffTheme.color.danger);
+    expect(borderOf('Work email')).not.toBe(staffTheme.color.danger);
   });
 
   it('reads the error out to VoiceOver on iOS, where live regions do not exist', async () => {

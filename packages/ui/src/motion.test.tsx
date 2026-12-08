@@ -2,7 +2,7 @@ import { act, render, renderHook, screen } from '@testing-library/react-native';
 
 import * as Haptics from 'expo-haptics';
 
-import { usePop, useSurfaceIn } from './entrances';
+import { useHeldEntrance, usePop, useSurfaceIn } from './entrances';
 import { useShake } from './shake';
 import { useShowAfter } from './show-after';
 import { DelayedSpinner } from './states';
@@ -84,6 +84,29 @@ describe('usePop', () => {
   it('turns only when a caller asks, settling upright', async () => {
     const { result } = await renderHook(() => usePop(0, motion.emphasis, -14));
     expect(result.current).toMatchObject({ transform: [{ scale: motion.scale.popFrom }, { rotate: '-14deg' }] });
+  });
+});
+
+describe('useHeldEntrance', () => {
+  const reanimated = jest.requireMock<{ useReducedMotion: () => boolean; withTiming: jest.Mock }>('react-native-reanimated');
+  afterEach(() => jest.restoreAllMocks());
+
+  it('starts nothing until it is cued, then fades in from its first frame', async () => {
+    reanimated.withTiming.mockClear();
+    const { rerender, result } = await renderHook(({ go }: { go: boolean }) => useHeldEntrance(go, { rise: 12 }), { initialProps: { go: false } });
+    expect(result.current).toMatchObject({ opacity: 0, transform: [{ translateY: 12 }, { scale: 1 }] });
+    expect(reanimated.withTiming).not.toHaveBeenCalled();
+    await rerender({ go: true });
+    expect(reanimated.withTiming).toHaveBeenCalledWith(1, expect.objectContaining({ duration: motion.fast }));
+  });
+
+  it('under reduced motion, fades over 150 ms even though the system setting skips animations (R-1)', async () => {
+    jest.spyOn(reanimated, 'useReducedMotion').mockReturnValue(true);
+    reanimated.withTiming.mockClear();
+    const { result } = await renderHook(() => useHeldEntrance(true, { rise: 12 }));
+    expect(reanimated.withTiming).toHaveBeenCalledWith(1, expect.objectContaining({ duration: motion.quick, reduceMotion: 'never' }));
+    // No travel: opacity is all it animates.
+    expect(result.current).not.toHaveProperty('transform');
   });
 });
 

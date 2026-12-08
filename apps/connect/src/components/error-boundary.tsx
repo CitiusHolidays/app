@@ -1,8 +1,9 @@
 import { Button, MessageScreen } from '@citius/ui';
-import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { Component, type ErrorInfo, type ReactNode, useEffect } from 'react';
 
 import { isAccessRevokedError } from '@/features/gate/access-revoked';
 import { SignOutButton } from '@/features/gate/sign-out-button';
+import { revealApp } from '@/lib/launch';
 import { logEvent } from '@/lib/safe-log';
 
 interface Props {
@@ -25,6 +26,9 @@ interface State {
 const OK: State = { status: 'ok' };
 
 function Fallback({ onRetry, onSignOut, revoked }: { onRetry: () => void; onSignOut: () => Promise<void>; revoked: boolean }) {
+  // A failure while the app was still starting took away the screen that would have hidden the
+  // splash: this screen must not stay behind it.
+  useEffect(revealApp, []);
   return (
     <MessageScreen
       actions={

@@ -2,11 +2,17 @@ import { act, render, screen } from '@testing-library/react-native';
 import { PixelRatio, StyleSheet, Text } from 'react-native';
 import { useEffect } from 'react';
 
-import { CURTAIN_OUT_MS, FIRST_PAINT_LIMIT_MS, LaunchCurtain, TEXTURE_LAYERS, useLaunchDone, useLaunchPainted, useLaunchShown } from './launch-curtain';
+import { CURTAIN_GONE_LIMIT_MS, CURTAIN_OUT_MS, FIRST_PAINT_LIMIT_MS, LaunchCurtain, TEXTURE_LAYERS, useLaunchDone, useLaunchPainted, useLaunchShown } from './launch-curtain';
+import { planeFrame } from './launch-planes';
 
 /** Every timed animation started, by duration; a delay would show up as `withDelay`. */
 const mockTimings: number[] = [];
 const mockDelays: number[] = [];
+/**
+ * When set, a timed animation's end is held until the test calls `finish` (as a busy UI thread
+ * holds the curtain's fade on a cold start); otherwise timings finish at once.
+ */
+const mockHeld: { hold: boolean; ends: ((finished: boolean) => void)[] } = { ends: [], hold: false };
 
 // Motion is checked on device; here timings finish at once so the hand-off logic can be tested.
 jest.mock('react-native-reanimated', () => {
@@ -44,7 +50,8 @@ jest.mock('react-native-reanimated', () => {
     },
     withTiming: (to: unknown, config: { duration?: number } | undefined, done?: (finished: boolean) => void) => {
       mockTimings.push(config?.duration ?? 0);
-      done?.(true);
+      if (mockHeld.hold && done) mockHeld.ends.push(done);
+      else done?.(true);
       return to;
     },
     Easing: { bezier: () => () => 0, inOut: () => () => 0, sin: () => 0 },
@@ -88,6 +95,16 @@ function PhotoScreen({ drawn }: { drawn: boolean }) {
   return <Text>{shown ? 'Entrance started' : 'Entrance held'}</Text>;
 }
 
+/** A first screen with an entrance held for the launch, ready when told. */
+function EntranceWhen({ ready }: { ready: boolean }) {
+  const done = useLaunchDone();
+  const shown = useLaunchShown();
+  useEffect(() => {
+    if (ready) done();
+  }, [done, ready]);
+  return <Text>{shown ? 'Entrance started' : 'Entrance held'}</Text>;
+}
+
 /** The first image is the texture; it reports onDisplay once decoded. */
 function showTexture() {
   const [image] = screen.getAllByTestId('image');
@@ -100,6 +117,8 @@ describe('launch curtain', () => {
     SplashScreen.hideAsync.mockClear();
     mockTimings.length = 0;
     mockDelays.length = 0;
+    mockHeld.hold = false;
+    mockHeld.ends.length = 0;
   });
   afterEach(() => jest.useRealTimers());
 
@@ -202,7 +221,7 @@ describe('launch curtain', () => {
     expect(splashOptions).toEqual({ duration: CURTAIN_OUT_MS, fade: true });
   });
 
-  it('waits for the first screen\'s photo, then leaves onto it and starts its entrance', async () => {
+  it('waits for the first screen\'s photo, leaves onto it, and starts its entrance once it has gone (CH11, then CH3)', async () => {
     const view = await render(
       <LaunchCurtain>
         <PhotoScreen drawn={false} />
@@ -217,7 +236,68 @@ describe('launch curtain', () => {
     );
     expect(SplashScreen.hideAsync).toHaveBeenCalledTimes(1);
     expect(screen.queryByLabelText('Citius')).not.toBeOnTheScreen();
+    // The splash takes CURTAIN_OUT_MS to fade: an entrance started now would play under it.
+    expect(screen.getByText('Entrance held')).toBeOnTheScreen();
+    await act(async () => jest.advanceTimersByTime(CURTAIN_OUT_MS - 1));
+    expect(screen.getByText('Entrance held')).toBeOnTheScreen();
+    await act(async () => jest.advanceTimersByTime(1));
     expect(screen.getByText('Entrance started')).toBeOnTheScreen();
+  });
+
+  it('over the curtain, starts the first screen\'s entrance only once the curtain\'s fade has finished, however late (C-1)', async () => {
+    const view = await render(
+      <LaunchCurtain>
+        <EntranceWhen ready={false} />
+      </LaunchCurtain>
+    );
+    await act(async () => showTexture());
+    expect(screen.getByLabelText('Citius')).toBeOnTheScreen();
+    // The UI thread is busy with the first screen's mount: the fade's end comes late.
+    mockHeld.hold = true;
+    await view.rerender(
+      <LaunchCurtain>
+        <EntranceWhen ready />
+      </LaunchCurtain>
+    );
+    await act(async () => jest.advanceTimersByTime(CURTAIN_OUT_MS * 4));
+    expect(screen.getByLabelText('Citius')).toBeOnTheScreen();
+    expect(screen.getByText('Entrance held')).toBeOnTheScreen();
+    await act(async () => mockHeld.ends.forEach((end) => end(true)));
+    expect(screen.queryByLabelText('Citius')).not.toBeOnTheScreen();
+    expect(screen.getByText('Entrance started')).toBeOnTheScreen();
+  });
+
+  it('never holds the entrance for good when the curtain\'s fade does not report its end', async () => {
+    const view = await render(
+      <LaunchCurtain>
+        <EntranceWhen ready={false} />
+      </LaunchCurtain>
+    );
+    await act(async () => showTexture());
+    mockHeld.hold = true;
+    await view.rerender(
+      <LaunchCurtain>
+        <EntranceWhen ready />
+      </LaunchCurtain>
+    );
+    await act(async () => jest.advanceTimersByTime(CURTAIN_GONE_LIMIT_MS - 1));
+    expect(screen.getByText('Entrance held')).toBeOnTheScreen();
+    await act(async () => jest.advanceTimersByTime(1));
+    expect(screen.getByText('Entrance started')).toBeOnTheScreen();
+  });
+
+  it('fades the planes where they are on the way out, with no lift (F14)', () => {
+    // Mid-exit and at its end, at rest or caught mid-breath: never moved away, only fading.
+    for (const hover of [0, 1]) {
+      for (const exit of [0.5, 1]) {
+        const frame = planeFrame(exit, hover, 1.5);
+        expect(frame.opacity).toBeCloseTo(1 - exit);
+        for (const step of frame.transform) {
+          for (const offset of Object.values(step)) expect(Math.abs(offset)).toBeLessThanOrEqual(4 * (1 - exit) * 1.5);
+        }
+      }
+    }
+    expect(planeFrame(1, 1, 1.5).transform).toEqual([{ translateX: 0 }, { translateY: -0 }]);
   });
 
   it('never waits longer than the limit for a photo that is not drawn', async () => {
@@ -230,6 +310,7 @@ describe('launch curtain', () => {
     expect(SplashScreen.hideAsync).not.toHaveBeenCalled();
     await act(async () => jest.advanceTimersByTime(1));
     expect(SplashScreen.hideAsync).toHaveBeenCalledTimes(1);
+    await act(async () => jest.advanceTimersByTime(CURTAIN_OUT_MS));
     expect(screen.getByText('Entrance started')).toBeOnTheScreen();
   });
 

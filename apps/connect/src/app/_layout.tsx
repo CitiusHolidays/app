@@ -12,12 +12,13 @@ import {
   useAppTheme,
   useSchemeTheme,
 } from '@citius/ui';
-import { Stack } from 'expo-router';
+import { Image } from 'expo-image';
+import { type ErrorBoundaryProps, ErrorBoundary as RouterErrorBoundary, Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import * as SystemUI from 'expo-system-ui';
 import { StatusBar } from 'expo-status-bar';
 import { type ReactNode, useEffect } from 'react';
-import { LogBox, Platform, View } from 'react-native';
+import { LogBox, Platform, StyleSheet, View } from 'react-native';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { useReducedMotion } from 'react-native-reanimated';
 
@@ -29,6 +30,7 @@ import { StillConnecting } from '@/features/gate/still-connecting';
 import { TripsProvider } from '@/features/trips/trips-context';
 import { AppStoreProvider } from '@/lib/app-store';
 import { clients } from '@/lib/clients';
+import { FIRST_PAINT_LIMIT_MS, revealApp } from '@/lib/launch';
 import { useOnline } from '@/lib/network';
 import { publicConfig } from '@/lib/env';
 import { composeOptions, passportOptions } from '@/lib/sheet-options';
@@ -45,23 +47,30 @@ perfMark('connect', 'root-module');
 // so they are stripped from exported navigation metrics.
 Observe.configure({ integrations: { 'expo-router': { filteredParams: ['token', 'id', 'code'] } } });
 
+/** The native splash, drawn in React: the same navy (app.json) with the same mark, 160 pt wide. */
+const LAUNCH_NAVY = '#0B1026';
+const splashMark = require('@/assets/images/splash-icon.png');
+
+/**
+ * What shows while the session is worked out: the launch splash itself, so the hand-off from the
+ * native splash (or a later wait, such as signing out) shows no light screen in either scheme.
+ * A long wait adds a spinner under the mark after 300 ms.
+ */
 function Waiting() {
-  const theme = useAppTheme();
   return (
-    <View
-      accessibilityLabel="Loading Citius Connect"
-      style={{ alignItems: 'center', backgroundColor: theme.color.ground, flex: 1, justifyContent: 'center' }}
-    >
-      <DelayedSpinner color={theme.color.primary} />
+    <View accessibilityLabel="Loading Citius Connect" style={styles.launch}>
+      <StatusBar style="light" />
+      <Image accessible={false} contentFit="contain" source={splashMark} style={styles.launchMark} />
+      <View style={styles.launchSpinner}>
+        <DelayedSpinner color="#ffffff" />
+      </View>
     </View>
   );
 }
 
 function MissingConfiguration() {
   const theme = useAppTheme();
-  useEffect(() => {
-    void SplashScreen.hideAsync();
-  }, []);
+  useEffect(revealApp, []);
   return (
     <View style={{ backgroundColor: theme.color.ground, flex: 1, gap: 12, justifyContent: 'center', padding: 24 }}>
       <Text accessibilityRole="header" variant="title">
@@ -73,6 +82,15 @@ function MissingConfiguration() {
       </Text>
     </View>
   );
+}
+
+/**
+ * An error above the app's own boundary (a provider failing as the app starts): Expo Router's
+ * error screen, brought out from under the launch splash.
+ */
+export function ErrorBoundary(props: ErrorBoundaryProps) {
+  useEffect(revealApp, []);
+  return <RouterErrorBoundary {...props} />;
 }
 
 /** Trip data, the expense outbox and the field sync queue exist only for a verified tour manager. */
@@ -97,10 +115,14 @@ function Shell() {
   // Under reduced motion every push and pop cross-fades (screens that set their own animation too).
   const reduced = useReducedMotion();
   useEffect(() => {
-    if (gate.kind !== 'loading') {
-      perfMark('connect', 'gate-resolved');
-      void SplashScreen.hideAsync();
-    }
+    if (gate.kind === 'loading') return;
+    perfMark('connect', 'gate-resolved');
+    // Signed out, the first screen is sign-in, led by its photo: sign-in takes the splash away once
+    // the photo is drawn (an earlier hide leaves the splash onto the screen it replaces). This only
+    // makes sure a photo that never reports in cannot hold the splash.
+    if (gate.kind !== 'signedOut') return revealApp();
+    const limit = setTimeout(revealApp, FIRST_PAINT_LIMIT_MS);
+    return () => clearTimeout(limit);
   }, [gate.kind]);
   if (gate.kind === 'loading') {
     return <Waiting />;
@@ -206,5 +228,11 @@ function RootLayout() {
     </ThemeProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  launch: { alignItems: 'center', backgroundColor: LAUNCH_NAVY, flex: 1, justifyContent: 'center' },
+  launchMark: { height: 160, width: 160 },
+  launchSpinner: { left: 0, position: 'absolute', right: 0, top: '50%', transform: [{ translateY: 112 }] },
+});
 
 export default ObserveRoot.wrap(RootLayout);
