@@ -124,6 +124,7 @@ function Shell() {
           <Stack.Screen name="expense-new" options={{ presentation: 'modal', title: 'New expense' }} />
           <Stack.Screen name="passport/[id]" options={{ headerShown: false, presentation: 'fullScreenModal', title: 'Passport' }} />
           <Stack.Screen name="notification/[id]" options={{ title: 'Notification' }} />
+          <Stack.Screen name="licences" options={{ title: 'Licences' }} />
         </Stack.Protected>
         {/* The design-system specimen, signed in or not: dev builds and EXPO_PUBLIC_SPECIMEN=1 only. */}
         <Stack.Protected guard={SPECIMEN}>

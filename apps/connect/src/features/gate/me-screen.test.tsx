@@ -9,6 +9,8 @@ const mockSession = {
   online: true,
   signOut: jest.fn(async () => undefined),
 };
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({ router: { push: (href: string) => mockPush(href) } }));
 const mockField = { items: [] as { kind: string; status: string }[] };
 const mockOutbox = { items: [] as { status: string }[] };
 
@@ -59,5 +61,11 @@ describe('me screen', () => {
   it('draws from the dark tokens alone in the dark', async () => {
     await renderWithTheme(<Me />, darkTheme);
     expect(lightColoursDrawn()).toEqual([]);
+  });
+
+  it('opens the font licences', async () => {
+    await renderWithTheme(<Me />);
+    await fireEvent.press(screen.getByRole('button', { name: /^Licences/ }));
+    expect(mockPush).toHaveBeenCalledWith('/licences');
   });
 });

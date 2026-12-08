@@ -20,7 +20,7 @@ export const FAKES = {
 
 export type Fake = keyof typeof FAKES;
 export type FakeOf<F extends Fake> = (typeof FAKES)[F]['options'][number];
-export type Fakes = { [F in Fake]: FakeOf<F> };
+type Fakes = { [F in Fake]: FakeOf<F> };
 
 export const REAL: Fakes = { connection: 'real', headcount: 'real', island: 'real', refusedStop: 'real' };
 

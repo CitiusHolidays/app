@@ -1,5 +1,6 @@
 import { Avatar, Banner, Button, ListCard, Row, SectionTitle, space, StatusPill, Tag, Text, useAppTheme } from '@citius/ui';
 import Constants from 'expo-constants';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Platform, View } from 'react-native';
 
@@ -94,6 +95,7 @@ export default function Me() {
         <SectionTitle>App</SectionTitle>
         <ListCard>
           <Row subtitle={sync.text} subtitleLines={0} title="Sync to the office" trailing={<StatusPill kind={sync.kind} label={sync.label} />} />
+          <Row chevron onPress={() => router.push('/licences')} subtitle="The typefaces in this app" title="Licences" />
           <Row
             accessibilityLabel={`App version, ${version}`}
             last
