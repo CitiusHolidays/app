@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { clearOf } from '@/lib/clear';
 import { logEvent } from '@/lib/safe-log';
+import { useToastRoom } from '@/lib/toast';
 
 /**
  * Connect's own pieces: the scrolling screens (keyboard-aware, with a virtualized list), the
@@ -113,6 +114,7 @@ interface ScreenChrome {
 function useScreenChrome({ header, kicker, onRefresh, refreshing, tabBar = true, title }: ScreenChrome) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
+  const toastRoom = useToastRoom();
   const opens = Boolean(title || header);
   // iOS tab screens let the system inset the content for the status bar ('automatic');
   // Android tab screens and header-less stack screens make room for it themselves.
@@ -140,7 +142,8 @@ function useScreenChrome({ header, kicker, onRefresh, refreshing, tabBar = true,
     style: { backgroundColor: theme.color.ground },
   } satisfies ScrollViewProps;
   return {
-    bottom: insets.bottom + (tabBar ? TAB_BAR_CLEARANCE : space.xxl),
+    // While a toast shows, the content can scroll up clear of it.
+    bottom: Math.max(insets.bottom + (tabBar ? TAB_BAR_CLEARANCE : space.xxl), toastRoom),
     opening: header ?? (title ? <PageTitle kicker={kicker} title={title} /> : null),
     scroll,
     top,

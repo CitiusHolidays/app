@@ -13,6 +13,13 @@ export function deleteReceipt() {}
 
 export function deleteAllReceipts() {}
 
+/** The picked blob lives as long as the page; a reload loses it, and the upload says so. */
+export function receiptOnPhone() {
+  return true;
+}
+
+export async function settleReceipts() {}
+
 export async function uploadReceipt(url: string, receipt: ReceiptFile) {
   const picked = await fetch(receipt.uri);
   if (!picked.ok) {

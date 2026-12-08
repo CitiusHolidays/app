@@ -15,6 +15,7 @@ const mockTrips = { selected: tripA as typeof tripA | null, trips: [tripA, tripB
 const mockEnqueue = jest.fn();
 const mockDeleteReceipt = jest.fn();
 const mockKeepReceipt = jest.fn();
+const mockOnPhone = { value: true };
 const mockBack = jest.fn();
 const mockAllowLeave = jest.fn();
 /** What the screen last asked of usePreventRemove: whether to guard, and what to do when it does. */
@@ -55,6 +56,7 @@ jest.mock('@/features/expenses/receipt-files', () => ({
     mockKeepReceipt(...args);
     return { fileName: 'receipt.jpg', mimeType: 'image/jpeg', size: 10, uri: 'file:///cache/receipts/r.jpg' };
   },
+  receiptOnPhone: () => mockOnPhone.value,
 }));
 jest.mock('expo-image-picker', () => ({
   getPendingResultAsync: async () => null,
@@ -115,6 +117,7 @@ describe('new expense screen', () => {
     mockEnqueue.mockReset();
     mockDeleteReceipt.mockReset();
     mockKeepReceipt.mockReset();
+    mockOnPhone.value = true;
     jest.mocked(Haptics.notificationAsync).mockClear();
     mockBack.mockReset();
     mockAllowLeave.mockReset();
@@ -250,6 +253,19 @@ describe('new expense screen', () => {
     expect(mockAllowLeave).toHaveBeenCalled();
     expect(mockAllowLeave.mock.invocationCallOrder[0]).toBeLessThan(mockBack.mock.invocationCallOrder[0] ?? 0);
     expect(mockDeleteReceipt).not.toHaveBeenCalled();
+  });
+
+  it('does not save an expense whose receipt photo has gone from the phone, and asks for it again', async () => {
+    await renderWithTheme(<NewExpense />);
+    await fillForm();
+    mockOnPhone.value = false;
+    await save();
+    expect(mockEnqueue).not.toHaveBeenCalled();
+    expect(mockBack).not.toHaveBeenCalled();
+    expect(screen.getByText('The receipt photo is no longer on this phone. Take or choose it again.')).toBeOnTheScreen();
+    expect(screen.queryByLabelText('Receipt photo')).not.toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Take receipt photo' })).toBeOnTheScreen();
+    expect(Haptics.notificationAsync).toHaveBeenCalledWith('error');
   });
 
   it('draws from the dark tokens alone in the dark', async () => {

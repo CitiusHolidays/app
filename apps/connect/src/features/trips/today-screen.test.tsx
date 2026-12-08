@@ -54,7 +54,7 @@ jest.mock('@/features/headcount/use-headcount', () => ({
     state: jobCardId ? jest.requireActual('@/features/headcount/headcount').startHeadcount(jobCardId, Date.now()) : null,
   }),
 }));
-jest.mock('@/lib/toast', () => ({ useToast: () => mockToast }));
+jest.mock('@/lib/toast', () => ({ ...jest.requireActual('@/lib/toast'), useToast: () => mockToast }));
 jest.mock('expo-sqlite/kv-store', () => ({ __esModule: true, default: { getItemSync: () => null, setItemSync: () => undefined } }));
 
 type Node = { children?: readonly (Node | string)[]; props: Record<string, unknown> };

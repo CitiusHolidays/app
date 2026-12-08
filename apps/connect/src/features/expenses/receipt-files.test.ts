@@ -1,4 +1,4 @@
-import { deleteAllReceipts, keepReceipt, receiptSize, uploadReceipt } from './receipt-files';
+import { deleteAllReceipts, deleteReceipt, keepReceipt, receiptOnPhone, receiptSize, settleReceipts, uploadReceipt } from './receipt-files';
 
 const mockResize = jest.fn();
 const mockSave = jest.fn();
@@ -27,58 +27,116 @@ jest.mock('expo-image-manipulator', () => ({
   SaveFormat: { JPEG: 'jpeg' },
 }));
 
-const mockDeleted: string[] = [];
-const mockCopies: string[] = [];
+/**
+ * The phone's disk as the receipt code sees it: files by URI with their last-modified time, and
+ * the folders that exist. Folders are `file:///app/Documents` (kept until the app deletes them)
+ * and `file:///app/Library/Caches` (the OS may clear it when storage runs low).
+ */
+const mockDisk = new Map<string, number>();
+const mockFolders = new Set<string>();
+const mockClock = { now: 1_000_000 };
+const mockBackupExcluded: string[] = [];
 const mockUpload = { body: '', status: 200 };
+const mockUploaded: string[] = [];
+
+jest.mock('react-native-blob-util', () => ({
+  __esModule: true,
+  default: { ios: { excludeFromBackupKey: async (path: string) => void mockBackupExcluded.push(path) } },
+}));
 
 jest.mock('expo-file-system', () => {
   const pathOf = (parent: unknown, name?: string) =>
     [typeof parent === 'string' ? parent : (parent as { uri: string }).uri, name].filter(Boolean).join('/');
+  class File {
+    uri: string;
+    constructor(parent: unknown, name?: string) {
+      this.uri = pathOf(parent, name);
+    }
+    get exists() {
+      return mockDisk.has(this.uri);
+    }
+    get name() {
+      return this.uri.slice(this.uri.lastIndexOf('/') + 1);
+    }
+    get size() {
+      return this.exists ? 2048 : 0;
+    }
+    get lastModified() {
+      return mockDisk.get(this.uri) ?? null;
+    }
+    async copy(destination: { uri: string }) {
+      mockDisk.set(destination.uri, mockClock.now);
+    }
+    async move(destination: { uri: string }) {
+      if (!this.exists) throw new Error(`No file at ${this.uri}`);
+      mockDisk.set(destination.uri, mockDisk.get(this.uri) ?? mockClock.now);
+      mockDisk.delete(this.uri);
+      this.uri = destination.uri;
+    }
+    delete() {
+      if (!this.exists) throw new Error(`No file at ${this.uri}`);
+      mockDisk.delete(this.uri);
+    }
+    async upload() {
+      if (!this.exists) throw new Error(`No file at ${this.uri}`);
+      mockUploaded.push(this.uri);
+      return { ...mockUpload };
+    }
+  }
   class Directory {
     uri: string;
     constructor(parent: unknown, name?: string) {
       this.uri = pathOf(parent, name);
     }
     get exists() {
-      return true;
+      return mockFolders.has(this.uri);
     }
-    create() {}
+    create() {
+      mockFolders.add(this.uri);
+    }
     delete() {
-      mockDeleted.push(this.uri);
+      mockFolders.delete(this.uri);
+      for (const uri of [...mockDisk.keys()]) if (uri.startsWith(`${this.uri}/`)) mockDisk.delete(uri);
     }
-  }
-  class File {
-    uri: string;
-    size = 2048;
-    constructor(parent: unknown, name?: string) {
-      this.uri = pathOf(parent, name);
-    }
-    get exists() {
-      return true;
-    }
-    async copy(destination: { uri: string }) {
-      mockCopies.push(destination.uri);
-    }
-    async upload() {
-      return { ...mockUpload };
+    list() {
+      return [...mockDisk.keys()].filter((uri) => uri.slice(0, uri.lastIndexOf('/')) === this.uri).map((uri) => new File(uri));
     }
   }
   return {
     Directory,
     File,
-    // Documents are backed up to iCloud and Android Auto Backup; caches are not.
     Paths: { cache: { uri: 'file:///app/Library/Caches' }, document: { uri: 'file:///app/Documents' } },
   };
 });
 
+const CACHE = 'file:///app/Library/Caches';
+const KEPT = 'file:///app/Documents/receipts';
+const DAY = 24 * 60 * 60 * 1000;
+
+/** Puts a file on the disk, as the app or an earlier build left it. */
+function onDisk(uri: string, modified = mockClock.now) {
+  mockFolders.add(uri.slice(0, uri.lastIndexOf('/')));
+  mockDisk.set(uri, modified);
+}
+const receiptAt = (uri: string) => ({ fileName: 'receipt.jpg', mimeType: 'image/jpeg', size: 2048, uri });
+
+beforeEach(() => {
+  mockDisk.clear();
+  mockFolders.clear();
+  mockBackupExcluded.length = 0;
+  mockUploaded.length = 0;
+  mockClock.now = 1_000_000;
+});
+
 describe('receipt files', () => {
   beforeEach(() => {
-    mockDeleted.length = 0;
-    mockCopies.length = 0;
     mockResize.mockReset();
     mockCrop.mockReset();
     mockSave.mockReset();
-    mockSave.mockResolvedValue({ height: 1536, uri: 'file:///manipulator/out.jpg', width: 2048 });
+    mockSave.mockImplementation(async () => {
+      onDisk('file:///manipulator/out.jpg');
+      return { height: 1536, uri: 'file:///manipulator/out.jpg', width: 2048 };
+    });
     mockManipulateFails = false;
   });
 
@@ -86,7 +144,7 @@ describe('receipt files', () => {
     const receipt = await keepReceipt({ height: 3024, mimeType: 'image/heic', uri: 'file:///picker/tmp.heic', width: 4032 }, 'exp_2');
     expect(mockResize).toHaveBeenCalledWith({ height: null, width: 2048 });
     expect(mockSave).toHaveBeenCalledWith({ compress: 0.8, format: 'jpeg' });
-    expect(receipt).toMatchObject({ mimeType: 'image/jpeg', uri: 'file:///app/Library/Caches/receipts/exp_2.jpg' });
+    expect(receipt).toMatchObject({ mimeType: 'image/jpeg', uri: `${KEPT}/exp_2.jpg` });
   });
 
   it('cuts the photo to the crop frame, in pixels of the upright image, then shrinks what is left', async () => {
@@ -104,23 +162,89 @@ describe('receipt files', () => {
   it('keeps the original when the photo cannot be shrunk, so no receipt is lost', async () => {
     mockManipulateFails = true;
     const receipt = await keepReceipt({ height: 3024, mimeType: 'image/png', uri: 'file:///picker/tmp.png', width: 4032 }, 'exp_3');
-    expect(receipt).toMatchObject({ mimeType: 'image/png', uri: 'file:///app/Library/Caches/receipts/exp_3.png' });
+    expect(receipt).toMatchObject({ mimeType: 'image/png', uri: `${KEPT}/exp_3.png` });
   });
 
-  it('keeps receipt photos where device backups do not copy them', async () => {
+  it('keeps a receipt where the OS never clears it (not the cache), and out of iCloud backup', async () => {
     const receipt = await keepReceipt({ mimeType: 'image/jpeg', uri: 'file:///picker/tmp.jpg' }, 'exp_1');
-    expect(receipt.uri).toBe('file:///app/Library/Caches/receipts/exp_1.jpg');
-    expect(mockCopies).toEqual(['file:///app/Library/Caches/receipts/exp_1.jpg']);
+    expect(receipt.uri).toBe(`${KEPT}/exp_1.jpg`);
+    expect(receipt.uri.startsWith(`${CACHE}/`)).toBe(false);
+    expect(mockDisk.has(`${KEPT}/exp_1.jpg`)).toBe(true);
+    expect([...mockDisk.keys()].filter((uri) => uri.startsWith(`${CACHE}/`))).toEqual([]);
+    expect(mockBackupExcluded).toEqual(['/app/Documents/receipts']);
   });
 
-  it('deletes receipts from the cache, and from the documents folder used by earlier builds', () => {
+  it('deletes every receipt on sign-out: the receipts folder and the cache the previous build used', () => {
+    onDisk(`${KEPT}/exp_1.jpg`);
+    onDisk(`${CACHE}/receipts/exp_2.jpg`);
     deleteAllReceipts();
-    expect(mockDeleted.sort()).toEqual(['file:///app/Documents/receipts', 'file:///app/Library/Caches/receipts']);
+    expect([...mockDisk.keys()]).toEqual([]);
+  });
+
+  it('deletes a discarded receipt, and does nothing when it is already gone', async () => {
+    const receipt = await keepReceipt({ mimeType: 'image/jpeg', uri: 'file:///picker/tmp.jpg' }, 'exp_6');
+    deleteReceipt(receipt);
+    expect(mockDisk.has(receipt.uri)).toBe(false);
+    expect(() => deleteReceipt(receipt)).not.toThrow();
+  });
+
+  it('says whether the photo is still on the phone, wherever it is kept', async () => {
+    const receipt = await keepReceipt({ mimeType: 'image/jpeg', uri: 'file:///picker/tmp.jpg' }, 'exp_7');
+    expect(receiptOnPhone(receipt)).toBe(true);
+    mockDisk.delete(receipt.uri);
+    expect(receiptOnPhone(receipt)).toBe(false);
+  });
+});
+
+describe('settleReceipts (start-up)', () => {
+  it('moves receipts queued by the previous build out of the cache, and they still upload', async () => {
+    const queued = receiptAt(`${CACHE}/receipts/exp_old.jpg`);
+    onDisk(queued.uri);
+    await settleReceipts([queued], mockClock.now);
+    expect(mockDisk.has(`${KEPT}/exp_old.jpg`)).toBe(true);
+    expect(mockFolders.has(`${CACHE}/receipts`)).toBe(false);
+    // The saved item still points at the cache: it is found in the receipts folder by its name.
+    expect(receiptOnPhone(queued)).toBe(true);
+    Object.assign(mockUpload, { body: JSON.stringify({ storageId: 'storage_1' }), status: 200 });
+    await expect(uploadReceipt('https://upload.example.test/1', queued)).resolves.toBe('storage_1');
+    expect(mockUploaded).toEqual([`${KEPT}/exp_old.jpg`]);
+    deleteReceipt(queued);
+    expect(mockDisk.has(`${KEPT}/exp_old.jpg`)).toBe(false);
+  });
+
+  it('finds a receipt by its name when iOS has moved the app folder since it was saved', async () => {
+    const saved = receiptAt('file:///old-container/Documents/receipts/exp_8.jpg');
+    onDisk(`${KEPT}/exp_8.jpg`);
+    expect(receiptOnPhone(saved)).toBe(true);
+  });
+
+  it('deletes receipts nothing waits for: one the server holds, or one a closed form left a day ago', async () => {
+    onDisk(`${KEPT}/exp_waiting.jpg`, mockClock.now - 3 * DAY);
+    onDisk(`${KEPT}/exp_attached.jpg`, mockClock.now - 3 * DAY);
+    onDisk(`${KEPT}/exp_form_now.jpg`, mockClock.now - 60_000);
+    onDisk(`${CACHE}/receipts/exp_unqueued.jpg`);
+    await settleReceipts([receiptAt(`${KEPT}/exp_waiting.jpg`)], mockClock.now);
+    expect([...mockDisk.keys()].sort()).toEqual([`${KEPT}/exp_form_now.jpg`, `${KEPT}/exp_waiting.jpg`]);
+    expect(mockBackupExcluded).toEqual(['/app/Documents/receipts']);
+  });
+
+  it('keeps the receipt already in the receipts folder when the cache holds one of the same name', async () => {
+    onDisk(`${KEPT}/exp_9.jpg`, 5);
+    onDisk(`${CACHE}/receipts/exp_9.jpg`, 7);
+    await settleReceipts([receiptAt(`${CACHE}/receipts/exp_9.jpg`)], mockClock.now);
+    expect(mockDisk.get(`${KEPT}/exp_9.jpg`)).toBe(5);
+    expect(mockFolders.has(`${CACHE}/receipts`)).toBe(false);
   });
 });
 
 describe('uploadReceipt', () => {
-  const receipt = { fileName: 'receipt.jpg', mimeType: 'image/jpeg', size: 2048, uri: 'file:///receipts/ob_1.jpg' };
+  const receipt = receiptAt(`${KEPT}/ob_1.jpg`);
+  beforeEach(() => onDisk(receipt.uri));
+
+  it('refuses, in words the outbox shows, when the photo is no longer on the phone', async () => {
+    mockDisk.delete(receipt.uri);
+    await expect(uploadReceipt('https://upload.example.test/1', receipt)).rejects.toMatchObject({ data: 'Receipt file missing' });
+  });
 
   it('returns the storage id the upload answered with', async () => {
     Object.assign(mockUpload, { body: JSON.stringify({ storageId: 'storage_1' }), status: 200 });

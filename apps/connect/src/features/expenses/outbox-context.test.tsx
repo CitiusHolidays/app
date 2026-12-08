@@ -13,13 +13,26 @@ let mockStore: KeyValueStore;
 const mockMutation = jest.fn();
 const mockAction = jest.fn();
 
-jest.mock('@/lib/storage/device-store', () => ({ openDeviceStore: async () => mockStore }));
+let mockOpenFails = false;
+jest.mock('@/lib/storage/device-store', () => ({
+  openDeviceStore: async () => {
+    if (mockOpenFails) throw new Error('database is locked');
+    return mockStore;
+  },
+}));
 jest.mock('@/features/gate/session', () => ({
   useStaffSession: () => ({ gate: { kind: 'staff', offline: false, staff: { name: 'T', roles: ['Tour Manager'], staffId: 'staff_1' } }, online: true }),
 }));
 const mockConvex = { action: (...args: unknown[]) => mockAction(...args), mutation: (...args: unknown[]) => mockMutation(...args) };
 jest.mock('convex/react', () => ({ useConvex: () => mockConvex }));
-jest.mock('./receipt-files', () => ({ deleteReceipt: jest.fn(), uploadReceipt: async () => 'storage_1' }));
+const mockDeleteReceipt = jest.fn();
+const mockSettleReceipts = jest.fn();
+const mockUploadReceipt = jest.fn();
+jest.mock('./receipt-files', () => ({
+  deleteReceipt: (...args: unknown[]) => mockDeleteReceipt(...args),
+  settleReceipts: async (...args: unknown[]) => mockSettleReceipts(...args),
+  uploadReceipt: async (...args: unknown[]) => mockUploadReceipt(...args),
+}));
 
 function expense(id: string) {
   return createOutboxItem({
@@ -56,7 +69,9 @@ const createdRefs = () =>
   mockMutation.mock.calls.filter(([ref]) => getFunctionName(ref as Parameters<typeof getFunctionName>[0]).endsWith('createExpense')).map(([, args]) => (args as { clientRef: string }).clientRef);
 
 beforeEach(() => {
-  mockStore = jest.requireActual('@citius/data').createMemoryStore();
+  // Stands in for the phone's encrypted store (the memory store says it is not).
+  mockStore = { ...jest.requireActual<typeof import('@citius/data')>('@citius/data').createMemoryStore(), encrypted: true };
+  mockOpenFails = false;
   mockMutation.mockReset();
   mockAction.mockReset();
   mockMutation.mockImplementation(async (ref: Parameters<typeof getFunctionName>[0], args: { clientRef?: string }) =>
@@ -66,6 +81,10 @@ beforeEach(() => {
     getFunctionName(ref).endsWith('generateExpenseUploadUrl') ? 'https://upload.example/1' : null
   );
   handles.outbox = null;
+  mockDeleteReceipt.mockReset();
+  mockSettleReceipts.mockReset();
+  mockUploadReceipt.mockReset();
+  mockUploadReceipt.mockResolvedValue('storage_1');
 });
 
 describe('expense outbox provider', () => {
@@ -115,5 +134,72 @@ describe('expense outbox provider', () => {
     await act(async () => releaseSecond());
     expect(await screen.findByText('items:ob_1=done,ob_2=done')).toBeOnTheScreen();
     expect(createdRefs()).toEqual(['ob_2', 'ob_1']);
+  });
+
+  it('deletes the photo once the server holds it as the proof, even when the submit after it fails', async () => {
+    mockMutation.mockImplementation(async (ref: Parameters<typeof getFunctionName>[0], args: { clientRef?: string }) => {
+      const name = getFunctionName(ref);
+      if (name.endsWith('submitExpenseForApproval')) throw new TypeError('Network request failed');
+      return name.endsWith('createExpense') ? { id: `exp_${args.clientRef}` } : null;
+    });
+    await renderApp();
+    await screen.findByText('items:none');
+    const item = expense('ob_1');
+    await act(async () => handles.outbox?.enqueue(item));
+    await waitFor(() => expect(mockDeleteReceipt).toHaveBeenCalledWith(item.receipt));
+    const [saved] = (await mockStore.getJSON<OutboxItem[]>(outboxKey)) ?? [];
+    expect(saved).toMatchObject({ stage: 'attached', status: 'pending' });
+  });
+
+  it('keeps the photo while the upload has not reached the server', async () => {
+    mockUploadReceipt.mockRejectedValue(new TypeError('Network request failed'));
+    await renderApp();
+    await screen.findByText('items:none');
+    await act(async () => handles.outbox?.enqueue(expense('ob_1')));
+    await waitFor(() => expect(mockUploadReceipt).toHaveBeenCalled());
+    const [saved] = (await mockStore.getJSON<OutboxItem[]>(outboxKey)) ?? [];
+    expect(saved).toMatchObject({ stage: 'created', status: 'pending' });
+    expect(mockDeleteReceipt).not.toHaveBeenCalled();
+  });
+
+  it('deletes the photo with an expense deleted from the phone', async () => {
+    const refused = { ...expense('ob_1'), problem: 'No reporting manager is set for you.', status: 'needsAttention' as const };
+    await mockStore.setJSON(outboxKey, [refused]);
+    await renderApp();
+    expect(await screen.findByText('items:ob_1=needsAttention')).toBeOnTheScreen();
+    await act(async () => handles.outbox?.discard('ob_1'));
+    expect(await screen.findByText('items:none')).toBeOnTheScreen();
+    expect(mockDeleteReceipt).toHaveBeenCalledWith(refused.receipt);
+  });
+
+  it('settles the receipts once at start-up with the photos the saved expenses still wait for, before sending', async () => {
+    const waiting = expense('ob_1');
+    const attached = { ...expense('ob_2'), expenseId: 'exp_ob_2', stage: 'attached' as const, status: 'pending' as const };
+    await mockStore.setJSON(outboxKey, [waiting, attached]);
+    let finishSettling: () => void = () => undefined;
+    mockSettleReceipts.mockReturnValue(
+      new Promise<void>((resolve) => {
+        finishSettling = resolve;
+      })
+    );
+    await renderApp();
+    await screen.findByText('items:ob_1=pending,ob_2=pending');
+    expect(mockSettleReceipts).toHaveBeenCalledTimes(1);
+    expect(mockSettleReceipts.mock.calls[0]?.[0]).toEqual([waiting.receipt]);
+    // A receipt being moved is not sent until it has landed.
+    expect(createdRefs()).toEqual([]);
+    await act(async () => finishSettling());
+    await waitFor(() => expect(createdRefs()).toEqual(['ob_1']));
+    expect(mockSettleReceipts).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves every photo alone when the store would not open this time and fell back to memory', async () => {
+    // The saved queue is on the disk, unread: the empty queue in memory says nothing about it.
+    mockOpenFails = true;
+    await renderApp();
+    await screen.findByText('items:none');
+    await act(async () => undefined);
+    expect(mockSettleReceipts).not.toHaveBeenCalled();
+    expect(mockDeleteReceipt).not.toHaveBeenCalled();
   });
 });

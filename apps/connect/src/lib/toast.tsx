@@ -42,6 +42,8 @@ const FADE_REDUCED = { duration: motion.quick, easing: EASE_OUT, reduceMotion: R
 type ShowToast = (text: string, tone?: Toast['tone'], extra?: ToastExtra) => () => void;
 const NO_TOAST = () => () => undefined;
 const ToastContext = createContext<ShowToast>(NO_TOAST);
+/** How far up from the bottom of the screen the showing toast reaches, with a gap; 0 with none. */
+const ToastRoomContext = createContext(0);
 
 /** At most 32 cells; a bigger count is drawn to scale. */
 const GRID_CELLS = 32;
@@ -123,6 +125,7 @@ function ToastCard({
   below,
   onGone,
   onLeave,
+  onMeasure,
   onPause,
   onResume,
   toast,
@@ -130,6 +133,7 @@ function ToastCard({
   /** Points from the toast's foot to the bottom of the screen: how far a swipe has to send it. */
   below: number;
   onGone: (id: number) => void;
+  onMeasure: (id: number, height: number) => void;
   onLeave: (id: number, exit: ToastExit) => boolean;
   onPause: () => void;
   onResume: () => void;
@@ -228,7 +232,10 @@ function ToastCard({
   });
 
   const look = useAnimatedStyle(() => ({ opacity: opacity.get(), transform: [{ translateY: y.get() }] }));
-  const measure = (event: LayoutChangeEvent) => size.set(event.nativeEvent.layout.height);
+  const measure = (event: LayoutChangeEvent) => {
+    size.set(event.nativeEvent.layout.height);
+    onMeasure(id, event.nativeEvent.layout.height);
+  };
   const act = () => {
     if (leaving) return;
     // Its time may have run out, or a swipe sent it off, in the frame before it was drawn leaving:
@@ -385,6 +392,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     };
   }, [flush]);
   const gone = useCallback((id: number) => setToasts((list) => dropToast(list, id)), []);
+  const [measured, setMeasured] = useState<{ height: number; id: number } | null>(null);
+  const measure = useCallback(
+    (id: number, height: number) => setMeasured((last) => (last?.id === id && last.height === height ? last : { height, id })),
+    []
+  );
   const pause = useCallback(() => timer.current?.pause(), []);
   const resume = useCallback(() => timer.current?.resume(), []);
 
@@ -406,14 +418,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   // `useReanimatedKeyboardAnimation`, which would also switch Android to adjustResize for every screen.
   const keyboard = useKeyboardContext().reanimated;
   const clearOfKeyboard = useAnimatedStyle(() => ({ transform: [{ translateY: -keyboardLift(keyboard.height.get(), bottom) }] }));
+  // Scrolling screens keep this much room below their content while the toast shows, so whatever
+  // it covers (the row that rose into a deleted one's place) can be scrolled clear of it.
+  const room = live ? bottom + (measured?.id === live.id ? measured.height : TOAST_HEIGHT) + space.md : 0;
   return (
     <ToastContext value={show}>
-      {children}
+      <ToastRoomContext value={room}>{children}</ToastRoomContext>
       {toasts.length > 0 ? (
         <Animated.View pointerEvents="box-none" style={[styles.layer, { bottom, left: theme.frame, right: theme.frame }, clearOfKeyboard]} testID="toast-layer">
           <GestureHandlerRootView pointerEvents="box-none" style={styles.stack}>
             {toasts.map((toast) => (
-              <ToastCard below={bottom} key={toast.id} onGone={gone} onLeave={leave} onPause={pause} onResume={resume} toast={toast} />
+              <ToastCard below={bottom} key={toast.id} onGone={gone} onLeave={leave} onMeasure={measure} onPause={pause} onResume={resume} toast={toast} />
             ))}
           </GestureHandlerRootView>
         </Animated.View>
@@ -426,6 +441,11 @@ export function useToast() {
   return use(ToastContext);
 }
 
+/** Points from the bottom of the screen that the showing toast covers, with a gap; 0 with none. */
+export function useToastRoom() {
+  return use(ToastRoomContext);
+}
+
 const styles = StyleSheet.create({
   action: { alignItems: 'center', justifyContent: 'center', marginRight: -space.sm, paddingHorizontal: space.sm },
   badge: { alignItems: 'center', borderRadius: 16, height: 32, justifyContent: 'center', width: 32 },
@@ -434,8 +454,11 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 2 },
   layer: { position: 'absolute' },
   leaving: { bottom: 0, position: 'absolute' },
-  /** The toasts' own root under the layer: as tall as what it holds, so a leaving toast keeps its place. */
-  stack: { alignSelf: 'stretch' },
+  /**
+   * The toasts' own root under the layer: as tall as what it holds, so a leaving toast keeps its
+   * place, and as wide as the layer up to 420 pt (a tablet), centred.
+   */
+  stack: { alignSelf: 'center', maxWidth: 420, width: '100%' },
   link: { height: 1.5, width: 8 },
   stepPair: { alignItems: 'center', flexDirection: 'row' },
   steps: { alignItems: 'center', flexDirection: 'row' },
@@ -445,7 +468,9 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     gap: space.md,
-    maxWidth: 420,
+    // A share of the stack, never a fixed width: with a fixed maxWidth wider than the stack, a
+    // toast whose words run long is laid out at that width and spills past the screen's edges.
+    maxWidth: '100%',
     paddingHorizontal: space.lg,
     paddingVertical: space.md,
   },
