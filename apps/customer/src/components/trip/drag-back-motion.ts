@@ -81,11 +81,39 @@ export function heroRectAt(drag: number, grabY: number, screen: { height: number
 
 /**
  * Whether letting go now would send the trip home: the drag, carried on by the finger's speed,
- * ends past the line. `wasPast` is the answer a moment ago; once past, the drag stays past until
- * it is `REARM_BY` back above the line, so the haptic marking the crossing fires once per crossing.
+ * ends past the line. `wasPast` is whether the drag had crossed it (`crossLine`); once past, the
+ * line sits `REARM_BY` higher, so a release just short of where it ticked still goes home.
  */
 export function pastLine(wasPast: boolean, drag: number, velocityY: number) {
   'worklet';
   const line = wasPast ? LET_GO - REARM_BY : LET_GO;
   return drag + project(velocityY) > line;
+}
+
+/**
+ * Where the drag stands against the line, for the haptic that marks crossing it: `past`, and the
+ * drag at the moment it crossed (`at`).
+ */
+export interface Crossing {
+  at: number;
+  past: boolean;
+}
+
+/** A drag that has not crossed the line. */
+export const SHORT: Crossing = { at: 0, past: false };
+
+/**
+ * The crossing after a pan update (G3: one `selection` per crossing, re-armed when it crosses
+ * back). It crosses when letting go would send the trip home (`pastLine`), and crosses back only
+ * once the page itself has come `REARM_BY` back up from where it crossed (and from the line) with
+ * the release short again. The finger's speed, which carries a flick past the line, comes in
+ * noisy: a pause, or one slow sample in a flick, drops the projection for a frame, and re-arming on
+ * the projection alone ticked again as it came back (Android: 4 ticks for 2 crossings, 2 for one
+ * flick). The page's own position does not jump about like that.
+ */
+export function crossLine(was: Crossing, drag: number, velocityY: number): Crossing {
+  'worklet';
+  if (!was.past) return pastLine(false, drag, velocityY) ? { at: drag, past: true } : was;
+  const back = drag < Math.min(was.at, LET_GO) - REARM_BY && !pastLine(true, drag, velocityY);
+  return back ? SHORT : was;
 }

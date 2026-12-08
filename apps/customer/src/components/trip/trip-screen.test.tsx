@@ -1,10 +1,14 @@
 import { render, screen } from '@testing-library/react-native';
+import { isValidElement, type ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { customerTheme, ThemeProvider } from '@citius/ui';
 
 import TripScreen from '@/app/trip/[id]/index';
 const mockAddListener = jest.fn(() => () => undefined);
+/** What each gesture detector drew around (its child) and with which gesture, and the drag-back pan's config. */
+const mockDetected: { child: ReactNode; gesture: unknown }[] = [];
+const mockPan: { config: Record<string, unknown>; gesture: object } = { config: {}, gesture: { pan: true } };
 
 jest.mock('expo-image', () => {
   const { View } = jest.requireActual('react-native');
@@ -20,9 +24,15 @@ jest.mock('expo-router', () => ({
 // The real module (its Jest setup mocks the native side) for the kit's press gestures; the drag-back pan is stubbed.
 jest.mock('react-native-gesture-handler', () => ({
   ...jest.requireActual('react-native-gesture-handler'),
-  GestureDetector: ({ children }: { children: React.ReactNode }) => children,
+  GestureDetector: ({ children, gesture }: { children: React.ReactNode; gesture: unknown }) => {
+    mockDetected.push({ child: children, gesture });
+    return children;
+  },
   GestureStateManager: { activate: jest.fn(), fail: jest.fn() },
-  usePanGesture: () => ({}),
+  usePanGesture: (config: Record<string, unknown>) => {
+    mockPan.config = config;
+    return mockPan.gesture;
+  },
 }));
 jest.mock('@citius/ui/src/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('@/lib/env', () => ({ WEBSITE_URL: 'https://www.citiusholidays.com' }));
@@ -93,6 +103,16 @@ describe('the trip screen', () => {
   it('floats Call, Plan, Updates and Email in the tray', async () => {
     await show();
     for (const label of ['Call', 'Plan', 'Updates', 'Email']) expect(screen.getByRole('button', { name: label })).toBeOnTheScreen();
+  });
+
+  it("has the page's content scroll wait for the drag-back, so a pull at the top takes the page (iOS)", async () => {
+    mockDetected.length = 0;
+    await show();
+    // The page's own scroll (the one reporting its offset), wrapped so the drag-back can hold it.
+    const scroll = mockDetected.find(({ child }) => isValidElement<{ onScroll?: unknown }>(child) && child.props.onScroll !== undefined);
+    expect(scroll).toBeDefined();
+    expect(scroll?.gesture).not.toBe(mockPan.gesture);
+    expect(mockPan.config.block).toBe(scroll?.gesture);
   });
 
   it('listens for the way back on iOS, to fly the card home', async () => {

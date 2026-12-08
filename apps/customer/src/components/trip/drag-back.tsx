@@ -1,11 +1,12 @@
 import { EASE_OUT, haptic, motion, useAppTheme } from '@citius/ui';
-import { type ReactNode, useEffect, useState } from 'react';
+import { createContext, type ReactElement, type ReactNode, use, useEffect, useState } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { GestureDetector, GestureStateManager, usePanGesture } from 'react-native-gesture-handler';
+import { GestureDetector, GestureStateManager, type NativeGesture, useNativeGesture, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
   Extrapolation,
   interpolate,
+  ReduceMotion,
   type SharedValue,
   useAnimatedReaction,
   useAnimatedStyle,
@@ -19,14 +20,41 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { flightMotion, hideFlight, type Rect, showFlightAt } from '../journeys/flight';
 import { dragBackExit, GROW_MS, hasLanded, LANDING_WAIT_MS, REVEAL_MS } from '../journeys/grown-trip';
-import { follow, heroRectAt, pageTransform, pastLine, slopFor } from './drag-back-motion';
+import { type Crossing, crossLine, follow, heroRectAt, pageTransform, pastLine, SHORT, slopFor } from './drag-back-motion';
 
 /** How far down the pull goes before the page takes it from the scroll (`slopFor`). */
 const ACTIVATE_AT = slopFor(Platform.OS);
 /** The page coming up over the landed photo. */
 const REVEAL = { duration: REVEAL_MS, easing: EASE_OUT };
-/** The page leaving where no photo flies home (`dragBackExit`: fade). */
-const FADE_OUT = { duration: motion.exit, easing: EASE_OUT };
+/**
+ * The page leaving where no photo flies home (`dragBackExit`: fade), reduced motion included (G1:
+ * "the trip fades out over 150"), which is why it never defers to the system setting: Reanimated
+ * would otherwise make it a cut.
+ */
+const FADE_OUT = { duration: motion.exit, easing: EASE_OUT, reduceMotion: ReduceMotion.Never };
+/**
+ * A short pull let go under reduced motion (G1): it settles home, no overshoot and no fling
+ * carried into it. Set never to defer to the system, or Reanimated snaps it home in one frame.
+ */
+const SETTLE_HOME = { ...motion.spring.settle, overshootClamping: true, reduceMotion: ReduceMotion.Never };
+/** Where iOS's scroll and the drag-back meet: the page's ScrollView, which waits on the pan (`DragBackScroll`). */
+const BLOCKS_SCROLL = Platform.OS === 'ios';
+/** The page's scroll as a gesture, for `DragBackScroll` (iOS only). */
+const ScrollGesture = createContext<NativeGesture | null>(null);
+
+/**
+ * Wraps the trip page's ScrollView (its only child) so, on iOS, its scrolling waits for the
+ * drag-back to decide: the pull at the top is the page's from the first point, and the
+ * drag-back fails at once for anything else (sideways, upward, the page scrolled), leaving the
+ * scroll as it was. Without it, UIKit's scroll pan takes the touch before the 12 pt slop and the
+ * page never moves (B2). Android keeps its own order (the page takes the pull under the system
+ * slop, `ANDROID_SLOP`), so this draws the child alone there.
+ */
+export function DragBackScroll({ children }: { children: ReactElement }) {
+  const gesture = use(ScrollGesture);
+  if (!gesture) return children;
+  return <GestureDetector gesture={gesture}>{children}</GestureDetector>;
+}
 /** How long past the grow's end the page waits for it before coming up anyway. */
 const REVEAL_LATE_MS = 250;
 /** Where the page's reveal is: waiting for the landing, waiting (capped) for its first paint, under way. */
@@ -79,7 +107,8 @@ export function DragBack({
   const { height, width } = useWindowDimensions();
   const exit = dragBackExit(Platform.OS, reduced, flying);
   const drag = useSharedValue(0);
-  const past = useSharedValue(false);
+  /** Whether the drag has crossed the line, for the one haptic per crossing (`crossLine`). */
+  const crossing = useSharedValue<Crossing>(SHORT);
   const rounded = useSharedValue(0);
   const released = useSharedValue(0);
   const startX = useSharedValue(0);
@@ -114,20 +143,24 @@ export function DragBack({
     return () => clearTimeout(timer);
   }, [reveal, revealed, waitsForLanding]);
 
+  // The page's own scroll, as a gesture the pan can hold (iOS). RN's content touches stay as they
+  // were: not delayed while the scroll decides.
+  const scroll = useNativeGesture({ delaysChildPressedState: false, enabled: BLOCKS_SCROLL });
   const pan = usePanGesture({
+    block: BLOCKS_SCROLL ? scroll : undefined,
     manualActivation: true,
     onActivate: () => {
       'worklet';
       cancelAnimation(drag);
       taken.set(true);
-      past.set(false);
+      crossing.set(SHORT);
       rounded.set(1);
       if (flying) hideFlight();
     },
     onDeactivate: (event) => {
       'worklet';
       const d = drag.get();
-      if (pastLine(past.get(), d, event.velocityY)) {
+      if (pastLine(crossing.get().past, d, event.velocityY)) {
         const rect = heroRectAt(d, startY.get(), { height, width }, heroHeight);
         if (exit === 'fly') {
           showFlightAt(rect);
@@ -144,10 +177,10 @@ export function DragBack({
         }
         return;
       }
-      past.set(false);
-      const spring = reduced ? { ...motion.spring.settle, overshootClamping: true } : motion.spring.release;
+      crossing.set(SHORT);
+      const spring = reduced ? SETTLE_HOME : { ...motion.spring.release, velocity: event.velocityY };
       drag.set(
-        withSpring(0, { ...spring, velocity: event.velocityY }, (finished) => {
+        withSpring(0, spring, (finished) => {
           // Square again only once it is home; grabbed on the way, it stays rounded.
           if (finished) rounded.set(0);
         })
@@ -182,11 +215,12 @@ export function DragBack({
       // activates, past the slop, and the page would trail the finger by the slop all the way.
       const d = follow(event.absoluteY - startY.get(), height);
       drag.set(d);
-      const next = pastLine(past.get(), d, event.velocityY);
-      if (next === past.get()) return;
-      past.set(next);
+      const was = crossing.get();
+      const next = crossLine(was, d, event.velocityY);
+      if (next.past === was.past) return;
+      crossing.set(next);
       // Once per crossing, in the frame it crosses (never per frame, never on release).
-      if (next) scheduleOnRN(haptic, 'selection');
+      if (next.past) scheduleOnRN(haptic, 'selection');
     },
   });
 
@@ -208,7 +242,7 @@ export function DragBack({
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: theme.color.photoBase }, dim]} />
       <GestureDetector gesture={pan}>
         <Animated.View onLayout={() => laidOut.set(true)} style={[styles.fill, styles.clip, corners, page]}>
-          {children}
+          <ScrollGesture value={BLOCKS_SCROLL ? scroll : null}>{children}</ScrollGesture>
         </Animated.View>
       </GestureDetector>
     </View>
