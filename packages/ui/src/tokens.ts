@@ -111,6 +111,8 @@ export interface AppTheme {
     scrimFaint: string;
     scrimClear: string;
     scrimFoot: string;
+    /** Behind type at the top of a photo (the poster hero's title block): white reads at 4.5:1 over a white picture. */
+    scrimTitle: string;
     /** A trip under way: the live dot, today's day. Citius orange in both appearances. */
     live: string;
     /** Progress over a photo: the trip's days gone (Citius lime) on a faint track. */
@@ -321,6 +323,7 @@ const overDark = {
   scrimFaint: "rgba(11, 16, 38, 0.05)",
   scrimClear: "rgba(11, 16, 38, 0)",
   scrimFoot: "rgba(11, 16, 38, 0.94)",
+  scrimTitle: "rgba(11, 16, 38, 0.68)",
   live: palette.amber[400],
   progressOnPhoto: palette.lime[300],
   progressTrackOnPhoto: "rgba(255, 255, 255, 0.22)",

@@ -12,7 +12,7 @@ import { datesAndNights } from '@/features/trips/labels';
 import { photoWidth } from '@/features/trips/cover';
 import { useI18n } from '@/i18n/i18n';
 
-import { hiddenTrip, type Rect } from './flight';
+import { hiddenTrip, primeStore, type Rect } from './flight';
 
 function markLeadCoverSharp() {
   perfMark('customer', 'lead-cover-sharp');
@@ -27,7 +27,8 @@ export interface CardOpen {
 
 /**
  * What a card needs to grow into its trip: a frame to measure, the pixel width of its photo file
- * (the flight reuses that file), and its hiding while its photo is in flight.
+ * (the flight reuses that file, mounted on press-in by `prime`), and its hiding while its photo
+ * is in flight.
  */
 export function useCardOpen(trip: TripSummary, width: number, onOpen: (open: CardOpen) => void) {
   const frame = useRef<ComponentRef<typeof View>>(null);
@@ -39,7 +40,8 @@ export function useCardOpen(trip: TripSummary, width: number, onOpen: (open: Car
     if (!view) return onOpen({ pixelWidth, rect: null, trip });
     view.measureInWindow((x, y, measuredWidth, measuredHeight) => onOpen({ pixelWidth, rect: { height: measuredHeight, width: measuredWidth, x, y }, trip }));
   };
-  return { frame, hide, open, pixelWidth };
+  const prime = () => primeStore.set({ cardPixelWidth: pixelWidth, photo: trip.cover, tripId: trip.tripId });
+  return { frame, hide, open, pixelWidth, prime };
 }
 
 /**
@@ -69,7 +71,7 @@ export function PhotoCard({
 }) {
   const theme = useAppTheme();
   const i18n = useI18n();
-  const { frame, hide, open, pixelWidth } = useCardOpen(trip, width, onOpen);
+  const { frame, hide, open, pixelWidth, prime } = useCardOpen(trip, width, onOpen);
   const { live, stage, text } = tripTimingText(i18n, trip, now);
   const chips = partyChips(i18n, trip);
   return (
@@ -77,7 +79,10 @@ export function PhotoCard({
       accessibilityLabel={[trip.destination, datesAndNights(i18n, trip), text, trip.groupName].join(', ')}
       accessibilityRole="button"
       onPress={open}
-      onPressIn={() => onPressIn?.(trip)}
+      onPressIn={() => {
+        prime();
+        onPressIn?.(trip);
+      }}
     >
       <Animated.View style={hide}>
         <View

@@ -7,7 +7,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { haptic } from '@/lib/haptic';
 
-import type { Rect } from '../journeys/flight';
+import { hideFlight, type Rect, showFlightAt } from '../journeys/flight';
 
 /** Where a fling was heading if the finger had kept decelerating (Apple's decay). */
 function project(velocity: number) {
@@ -29,21 +29,27 @@ const SLOP = 12;
 
 /**
  * Drag a trip back into its card (board pick 33): at the top of the page, a downward pull takes
- * the whole page under the finger. It shrinks and follows, rounded like a card, over a dimming
- * ground. Let go past the line (or flung past it) and the page hands its photo's rect and the
- * finger's speed to Journeys, which flies the card the rest of the way home; short of it, the
- * page springs back with the finger's speed and a light tap. A pull that starts sideways, or
- * while the page is scrolled, is left to the scroll.
+ * the whole page under the finger. It shrinks and follows, rounded like a card, over Journeys
+ * (still drawn under the trip: see the trip route's options in `app-shell.tsx`) with a dimming
+ * veil, the card's slot empty. Let go past the line (or flung past it) and, in the same UI frame,
+ * the page goes and Journeys' copy of the photo takes its place at the same rect (`flying`); the
+ * page then hands that rect and the finger's speed to Journeys, which flies the card the rest of
+ * the way home while the route pops under it. Short of the line, the page springs back with the
+ * finger's speed and a light tap. A pull that starts sideways, or while the page is scrolled, is
+ * left to the scroll.
  */
 export function DragBack({
   children,
   enabled,
+  flying,
   heroHeight,
   onRelease,
   scrollY,
 }: {
   children: ReactNode;
   enabled: boolean;
+  /** The page grew out of a Journeys card whose photo can fly it home. */
+  flying: boolean;
   heroHeight: number;
   onRelease: (rect: Rect, velocityY: number) => void;
   scrollY: SharedValue<number>;
@@ -62,6 +68,7 @@ export function DragBack({
     onActivate: () => {
       'worklet';
       cancelAnimation(drag);
+      if (flying) hideFlight();
     },
     onDeactivate: (event) => {
       'worklet';
@@ -69,6 +76,7 @@ export function DragBack({
       if (projected > LET_GO) {
         const s = scaleFor(drag.get(), height);
         const rect = { height: heroHeight * s, width: width * s, x: (width / 2) * (1 - s), y: (height / 2) * (1 - s) + drag.get() * 0.5 };
+        if (flying) showFlightAt(rect);
         released.set(1);
         scheduleOnRN(onRelease, rect, event.velocityY);
         return;

@@ -29,8 +29,9 @@ function dayName(i18n: I18n, step: Pick<ScheduleStep, 'dayLabel'>) {
 }
 
 /**
- * The words on the up-next card: its label, the day as the figure with its weekday, the day's
- * first line, when it is ("In 12 days · 21 Nov"), the rest of the day, and the day after it.
+ * The words on the up-next card: its label, the day as the figure with its date ("Mon, 7 Dec"),
+ * the day's first line, how far away it is ("In 12 days"; nothing for today), the rest of the
+ * day, and the day after it. The date is said once, beside the figure.
  */
 export function upNextText(i18n: I18n, choice: UpNext) {
   const { step } = choice;
@@ -46,6 +47,16 @@ export function upNextText(i18n: I18n, choice: UpNext) {
     title: stepTitle(step) || null,
     today,
     weekday: step.date ? i18n.weekday(step.date) : null,
-    when: [when, step.date ? i18n.date(step.date) : null].filter(Boolean).join(' · '),
+    when,
   };
+}
+
+/**
+ * A day with its date, "Day 3 · Mon, 7 Dec": the mono line over a day card in the plan pager and
+ * the heading of a day in the full plan. The weekday format already carries the date, so it is
+ * said once.
+ */
+export function dayAndDate(i18n: I18n, step: Pick<ScheduleStep, 'date' | 'dayLabel'>) {
+  const day = dayNumber(step.dayLabel);
+  return [day ? i18n.t('plan.day', { day }) : null, step.date ? i18n.weekday(step.date) : null].filter(Boolean).join(' · ');
 }

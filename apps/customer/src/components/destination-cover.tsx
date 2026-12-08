@@ -73,9 +73,10 @@ function useSharpSource(photo: DestinationPhoto | null, width: number | null) {
  * cover's real pixel width and the website's full quality, each fading over the last. Everything
  * is kept on the phone, so the next time it opens sharp. Lists are virtualised, so a cover far
  * down a list is not mounted and loads nothing until it nears the screen. The foot is darkened so
- * white type reads on any picture. Under reduced motion the layers swap without fading.
+ * white type reads on any picture. Under reduced motion (or `fade` off) the layers swap without fading.
  */
 export function DestinationCover({
+  fade = true,
   holdPixelWidth,
   photo,
   onSharp,
@@ -84,6 +85,8 @@ export function DestinationCover({
   scrim = 'bottom',
   style,
 }: {
+  /** Fade each layer in as it arrives. Off for a copy of a photo already on screen (a card in flight). */
+  fade?: boolean;
   /**
    * The pixel width of a sharp copy already on the phone (the Journeys card this cover grew out
    * of). It is drawn under the sharp layer, so the photo stays sharp while this size loads.
@@ -103,7 +106,7 @@ export function DestinationCover({
   style?: StyleProp<ViewStyle>;
 }) {
   const theme = useAppTheme();
-  const reduced = useReducedMotion();
+  const instant = useReducedMotion() || !fade;
   const [layoutWidth, setLayoutWidth] = useState<number | null>(null);
   const width = pixelWidth ? photoWidth(pixelWidth) : layoutWidth ? photoWidth(Math.ceil(layoutWidth * PixelRatio.get())) : null;
   const { failed, source } = useSharpSource(photo, width);
@@ -125,7 +128,7 @@ export function DestinationCover({
           recyclingKey={`${photo.path}:preview`}
           source={{ uri: coverUri(photo.path, PREVIEW_WIDTH) }}
           style={StyleSheet.absoluteFill}
-          transition={reduced ? 0 : 150}
+          transition={instant ? 0 : 150}
         />
       ) : (
         <Poster />
@@ -143,7 +146,7 @@ export function DestinationCover({
           recyclingKey={source}
           source={{ uri: source }}
           style={StyleSheet.absoluteFill}
-          transition={reduced ? 0 : 350}
+          transition={instant ? 0 : 350}
         />
       ) : null}
       {scrim === 'none' ? null : <CoverScrim kind={scrim} />}

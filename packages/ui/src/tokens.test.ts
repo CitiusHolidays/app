@@ -60,6 +60,13 @@ describe.each([staffTheme, staffDarkTheme, customerTheme, customerDarkTheme])('$
     expect(contrast(over(c.onPhotoFaint, footOnWhite), footOnWhite)).toBeGreaterThanOrEqual(4.5);
   });
 
+  it('keeps the poster title block (dates, chips) at 4.5:1 over a white picture', () => {
+    const titleOnWhite = over(c.scrimTitle, '#ffffff');
+    expect(contrast(c.onGlass, titleOnWhite)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(over(c.onPhotoMuted, titleOnWhite), titleOnWhite)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(c.onGlass, over(c.glass, titleOnWhite))).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('keeps the bright timing pill readable over a dark picture', () => {
     expect(contrast(c.onGlassLight, over(c.glassLight, c.photoBase))).toBeGreaterThanOrEqual(4.5);
   });

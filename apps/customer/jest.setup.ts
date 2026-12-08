@@ -9,7 +9,7 @@ jest.mock('react-native-reanimated', () => {
     __esModule: true,
     cancelAnimation: () => undefined,
     cubicBezier: () => 'ease-out',
-    default: { FlatList: RN.FlatList, ScrollView: RN.ScrollView, Text: RN.Text, View: RN.View },
+    default: { createAnimatedComponent: (component: unknown) => component, FlatList: RN.FlatList, ScrollView: RN.ScrollView, Text: RN.Text, View: RN.View },
     Extrapolation: { CLAMP: 'clamp', EXTEND: 'extend', IDENTITY: 'identity' },
     Easing: { bezier: curve, ease: () => 0, in: curve, inOut: curve, linear: () => 0, out: curve },
     FadeIn: chain,

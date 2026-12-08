@@ -1,9 +1,7 @@
 import type { TripSummary } from '@citius/backend/customer';
 import { perfMark } from '@citius/core/perf';
 import { PageTitle, PressableScale, space, Spacer, TAB_BAR_CLEARANCE, Text, useAppTheme } from '@citius/ui';
-import { FlashList } from '@shopify/flash-list';
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useMemo } from 'react';
+import { useMemo } from 'react';
 import { Platform, RefreshControl, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,13 +12,14 @@ import { partyChips, tripTimingText } from '@/features/trips/card-text';
 import { datesAndNights } from '@/features/trips/labels';
 import { useI18n } from '@/i18n/i18n';
 
+import { AnimatedFlashList } from './animated-list';
 import type { JourneysLayoutProps } from './layout-props';
 import { type CardOpen, useCardOpen } from './photo-card';
 import { JourneyRail } from './rail';
 import { journeyRails } from './rails';
 import { cardSizes } from './sizes';
 import { CoverSkeleton } from './skeletons';
-import { setPhotoUnderStatusBar } from './status-bar';
+import { StatusBarBackdrop, useJourneysScroll } from './top-backdrop';
 
 function markLeadCoverSharp() {
   perfMark('customer', 'lead-cover-sharp');
@@ -37,7 +36,7 @@ function LeadCover({ height, kicker, now, onOpen, onPressIn, title, trip }: { he
   const insets = useSafeAreaInsets();
   const i18n = useI18n();
   const { width } = useWindowDimensions();
-  const { frame, hide, open, pixelWidth } = useCardOpen(trip, width, onOpen);
+  const { frame, hide, open, pixelWidth, prime } = useCardOpen(trip, width, onOpen);
   const { live, stage, text } = tripTimingText(i18n, trip, now);
   const chips = partyChips(i18n, trip);
   return (
@@ -46,7 +45,10 @@ function LeadCover({ height, kicker, now, onOpen, onPressIn, title, trip }: { he
         accessibilityLabel={[trip.destination, datesAndNights(i18n, trip), text, trip.groupName].join(', ')}
         accessibilityRole="button"
         onPress={open}
-        onPressIn={() => onPressIn(trip)}
+        onPressIn={() => {
+          prime();
+          onPressIn(trip);
+        }}
       >
         <Animated.View style={hide}>
           <View collapsable={false} ref={frame} style={[styles.cover, { backgroundColor: theme.color.photoBase, height }]}>
@@ -109,54 +111,54 @@ export function JourneysCover({ footer, kicker, loading, onOpen, onPressIn, refr
     return row && row.kind === 'lead' ? row.trip : null;
   }, [rows]);
   const rails = useMemo(() => journeyRails(rows, true), [rows]);
-  const photoTop = Boolean(lead) || loading;
   // The cover's edge, where the paper takes over under the status bar.
   const edge = sizes.cover - insets.top - theme.radius.hero;
-  useFocusEffect(
-    useCallback(() => {
-      setPhotoUnderStatusBar(photoTop);
-      return () => setPhotoUnderStatusBar(false);
-    }, [photoTop])
-  );
+  // Light status icons while the lead trip's photo is under them; the scheme's on paper (and over
+  // the loading cover, which is paper-toned in light mode).
+  const { onScroll, scrollY } = useJourneysScroll(lead ? edge : null);
+  const coverTop = Boolean(lead) || loading;
   return (
-    <FlashList
-      ListFooterComponent={
-        <>
-          {footer ? <View style={{ paddingHorizontal: theme.frame, paddingTop: space.sm }}>{footer}</View> : null}
-          <Spacer height={insets.bottom + TAB_BAR_CLEARANCE} />
-        </>
-      }
-      ListHeaderComponent={
-        <>
-          {lead ? (
-            <LeadCover height={sizes.cover} kicker={kicker} now={today} onOpen={onOpen} onPressIn={onPressIn} title={title} trip={lead} />
-          ) : loading ? (
-            <CoverSkeleton height={sizes.cover} label={t('common.loading')} />
-          ) : (
-            <View style={{ paddingHorizontal: theme.frame }}>
-              <Spacer height={insets.top + space.md} />
-              <PageTitle kicker={kicker} title={title} />
-            </View>
-          )}
-          <View style={{ gap: space.lg + 4, marginTop: lead ? -space.sm : space.lg, paddingBottom: space.lg, paddingHorizontal: theme.frame }}>{status}</View>
-        </>
-      }
-      contentInsetAdjustmentBehavior="never"
-      data={rails}
-      keyExtractor={(rail) => rail.key}
-      onScroll={(event) => setPhotoUnderStatusBar(photoTop && event.nativeEvent.contentOffset.y < edge)}
-      refreshControl={
-        <RefreshControl
-          onRefresh={refresh.onRefresh}
-          progressViewOffset={Platform.OS === 'android' ? insets.top : undefined}
-          refreshing={refresh.refreshing}
-          tintColor={photoTop ? theme.color.onGlass : theme.color.muted}
-        />
-      }
-      renderItem={({ item }) => <JourneyRail now={today} onOpen={onOpen} onPressIn={onPressIn} rail={item} />}
-      scrollEventThrottle={64}
-      style={{ backgroundColor: theme.color.ground }}
-    />
+    <View style={styles.fill}>
+      <AnimatedFlashList
+        ListFooterComponent={
+          <>
+            {footer ? <View style={{ paddingHorizontal: theme.frame, paddingTop: space.sm }}>{footer}</View> : null}
+            <Spacer height={insets.bottom + TAB_BAR_CLEARANCE} />
+          </>
+        }
+        ListHeaderComponent={
+          <>
+            {lead ? (
+              <LeadCover height={sizes.cover} kicker={kicker} now={today} onOpen={onOpen} onPressIn={onPressIn} title={title} trip={lead} />
+            ) : loading ? (
+              <CoverSkeleton height={sizes.cover} kicker={kicker} label={t('common.loading')} title={title} />
+            ) : (
+              <View style={{ paddingHorizontal: theme.frame }}>
+                <Spacer height={insets.top + space.md} />
+                <PageTitle kicker={kicker} title={title} />
+              </View>
+            )}
+            <View style={{ gap: space.lg + 4, marginTop: coverTop ? -space.sm : space.lg, paddingBottom: space.lg, paddingHorizontal: theme.frame }}>{status}</View>
+          </>
+        }
+        contentInsetAdjustmentBehavior="never"
+        data={rails}
+        keyExtractor={(rail) => rail.key}
+        onScroll={onScroll}
+        refreshControl={
+          <RefreshControl
+            onRefresh={refresh.onRefresh}
+            progressViewOffset={Platform.OS === 'android' ? insets.top : undefined}
+            refreshing={refresh.refreshing}
+            tintColor={lead ? theme.color.onGlass : theme.color.muted}
+          />
+        }
+        renderItem={({ item }) => <JourneyRail now={today} onOpen={onOpen} onPressIn={onPressIn} rail={item} />}
+        scrollEventThrottle={16}
+        style={{ backgroundColor: theme.color.ground }}
+      />
+      <StatusBarBackdrop from={coverTop ? edge - space.md : 0} scrollY={scrollY} to={coverTop ? edge : space.md} />
+    </View>
   );
 }
 
@@ -164,5 +166,6 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingTop: space.xs },
   cover: { overflow: 'hidden' },
   coverBody: { flex: 1, justifyContent: 'space-between' },
+  fill: { flex: 1 },
   footTop: { alignItems: 'flex-end', flexDirection: 'row', justifyContent: 'space-between' },
 });

@@ -2,26 +2,34 @@ import { motion, useAppTheme } from '@citius/ui';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect } from 'react';
 import { StyleSheet, useWindowDimensions } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { CoverScrim, DestinationCover } from '@/components/destination-cover';
 import { heroHeight } from '@/components/trip/hero-size';
 
-import { type Flight, flightStore, hiddenTrip, type Rect, useFlight } from './flight';
+import { type Flight, flightMotion, flightStore, hiddenTrip, type Rect, useFlight, useFlightPrime } from './flight';
 
 /** The iOS sheet curve: the card is a surface opening up. */
 const EASE_SHEET = Easing.bezier(...motion.easeDrawer);
 /** As long as the platform's own push, so opening a trip never feels slower than before. */
-const GROW_MS = 380;
+export const GROW_MS = 380;
+/**
+ * When the trip is pushed, before the photo lands: the trip takes a moment to mount and then fades
+ * in, so pushed now its title and chips arrive as the photo settles, not a beat after it. By here
+ * the sheet curve has the photo within a few points of the hero.
+ */
+export const PUSH_AT_MS = 220;
 
 function arrive(tripId: string) {
   const flight = flightStore.get();
-  if (flight?.tripId !== tripId) return;
+  if (flight?.tripId !== tripId || flight.phase !== 'out') return;
   flightStore.set({ ...flight, phase: 'open' });
   router.push({ params: { id: tripId }, pathname: '/trip/[id]' });
 }
+
+const { from, progress, shown, to } = flightMotion;
 
 function land() {
   hiddenTrip.set('');
@@ -38,9 +46,11 @@ function lerpRect(a: Rect, b: Rect, t: number): Rect {
  * The card's photo in flight, drawn over Journeys (see `flight.ts`). The copy is laid out at the
  * hero's full size and transformed down to wherever it is: scale and translate on the outside,
  * an opposite scale on the photo inside so it never stretches, only crops. The card's own
- * darkening fades as the hero's comes up. Out: 380 ms on the iOS sheet curve, then the trip is
- * pushed (it fades in over an identical photo). Back: a spring from where the trip was let go,
- * carrying the finger's speed, into the card's slot.
+ * darkening fades as the hero's comes up. Out: 380 ms on the iOS sheet curve, the trip pushed
+ * just before it lands (it fades in over an identical photo). Back: a spring from where the trip
+ * was let go, carrying the finger's speed, into the card's slot. The photo is mounted, unseen,
+ * when the card is pressed (`primeStore`), from the card's own file, so it is there from the
+ * flight's first frame instead of a blank rounded block.
  */
 export function FlightOverlay({ hero }: { hero: 'A' | 'B' }) {
   const theme = useAppTheme();
@@ -48,10 +58,7 @@ export function FlightOverlay({ hero }: { hero: 'A' | 'B' }) {
   const { height: screenHeight, width } = useWindowDimensions();
   const target = heroHeight(hero, screenHeight, insets.top);
   const flight = useFlight();
-  const from = useSharedValue<Rect>({ height: 0, width: 0, x: 0, y: 0 });
-  const to = useSharedValue<Rect>({ height: target, width, x: 0, y: 0 });
-  const progress = useSharedValue(0);
-  const shown = useSharedValue(0);
+  const prime = useFlightPrime();
 
   const phase = flight?.phase;
   const tripId = flight?.tripId;
@@ -64,11 +71,9 @@ export function FlightOverlay({ hero }: { hero: 'A' | 'B' }) {
       progress.set(0);
       shown.set(1);
       hiddenTrip.set(current.tripId);
-      progress.set(
-        withTiming(1, { duration: GROW_MS, easing: EASE_SHEET }, (finished) => {
-          if (finished) scheduleOnRN(arrive, current.tripId);
-        })
-      );
+      progress.set(withTiming(1, { duration: GROW_MS, easing: EASE_SHEET }));
+      const timer = setTimeout(() => arrive(current.tripId), PUSH_AT_MS);
+      return () => clearTimeout(timer);
     }
     if (phase === 'back' && current.release) {
       const { rect, velocityY } = current.release;
@@ -87,7 +92,7 @@ export function FlightOverlay({ hero }: { hero: 'A' | 'B' }) {
         })
       );
     }
-  }, [from, phase, progress, shown, target, to, tripId, width]);
+  }, [phase, target, tripId, width]);
 
   // Back on Journeys with a flight that never reported its way back (a link replaced the trip):
   // put the card back at once.
@@ -98,7 +103,7 @@ export function FlightOverlay({ hero }: { hero: 'A' | 'B' }) {
         shown.set(0);
         land();
       }
-    }, [shown])
+    }, [])
   );
 
   const outer = useAnimatedStyle(() => {
@@ -123,7 +128,10 @@ export function FlightOverlay({ hero }: { hero: 'A' | 'B' }) {
   const cardScrim = useAnimatedStyle(() => ({ opacity: 1 - progress.get() }));
   const heroScrim = useAnimatedStyle(() => ({ opacity: progress.get() }));
 
-  if (!flight) return null;
+  // The photo in flight, else the pressed card's photo waiting unseen (same file, so it stays
+  // mounted, already decoded, when the flight starts).
+  const subject = flight ? { photo: flight.photo, pixelWidth: flight.cardPixelWidth } : prime ? { photo: prime.photo, pixelWidth: prime.cardPixelWidth } : null;
+  if (!subject) return null;
   return (
     <Animated.View
       importantForAccessibility="no-hide-descendants"
@@ -131,7 +139,7 @@ export function FlightOverlay({ hero }: { hero: 'A' | 'B' }) {
       style={[styles.flight, { backgroundColor: theme.color.photoBase, borderRadius: theme.radius.hero, height: target, width }, outer]}
     >
       <Animated.View style={[StyleSheet.absoluteFill, inner]}>
-        <DestinationCover photo={flight.photo} pixelWidth={flight.cardPixelWidth} priority="high" scrim="none" />
+        <DestinationCover fade={false} photo={subject.photo} pixelWidth={subject.pixelWidth} priority="high" scrim="none" />
       </Animated.View>
       <Animated.View style={[StyleSheet.absoluteFill, cardScrim]}>
         <CoverScrim kind="bottom" />

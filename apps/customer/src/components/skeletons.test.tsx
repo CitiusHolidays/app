@@ -71,6 +71,20 @@ describe('loading placeholders', () => {
     expect(hiddenByAncestor(placeholder)).toBe(false);
   });
 
+  it.each(['A', 'B', 'C'])('Journeys %s keeps its date and title while trips load', async (layout) => {
+    mockJourneys = layout;
+    await withTheme(<Journeys />);
+    expect(screen.getByRole('header', { name: /Journeys/ })).toBeOnTheScreen();
+  });
+
+  it('draws the loading cover in the paper skeleton colours in light mode, not the night layer', async () => {
+    await withTheme(<CoverSkeleton height={600} kicker="Monday, 7 December" label="Loading" title="Journeys" />);
+    const fills: ({ backgroundColor?: string } | null | undefined)[] = [];
+    for (let node = screen.getByRole('header') as Rendered | null; node; node = node.parent) fills.push(...([node.props.style].flat(Infinity) as typeof fills));
+    expect(fills.some((style) => style?.backgroundColor === customerTheme.color.track)).toBe(true);
+    expect(fills.some((style) => style?.backgroundColor === customerTheme.color.photoBase)).toBe(false);
+  });
+
   it('Updates shows its placeholder while trips load, not an empty screen', async () => {
     await withTheme(<Updates />);
     const placeholder = screen.getByLabelText('Loading');
@@ -81,7 +95,7 @@ describe('loading placeholders', () => {
   it.each([
     ['stack', <StackSkeleton key="a" label="Loading" />],
     ['rails', <RailsSkeleton key="b" label="Loading" />],
-    ['cover', <CoverSkeleton height={600} key="c" label="Loading" />],
+    ['cover', <CoverSkeleton height={600} key="c" kicker="Monday, 7 December" label="Loading" title="Journeys" />],
   ])('the %s placeholder reads as one loading element, not a pile of empty lines', async (_name, element) => {
     await withTheme(element);
     expect(screen.getAllByLabelText('Loading')).toHaveLength(1);

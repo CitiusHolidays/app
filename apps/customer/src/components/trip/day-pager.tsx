@@ -3,7 +3,7 @@ import { space, Text, useAppTheme } from '@citius/ui';
 import { FlashList } from '@shopify/flash-list';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { dayNumber } from '@/features/trips/model';
+import { dayAndDate } from '@/features/trips/card-text';
 import { stepTitle } from '@/features/trips/up-next';
 import { useI18n } from '@/i18n/i18n';
 
@@ -75,10 +75,9 @@ function Gap() {
 function DayCard({ step, width }: { step: ScheduleStep; width: number }) {
   const theme = useAppTheme();
   const i18n = useI18n();
-  const day = dayNumber(step.dayLabel);
   const [, ...rest] = step.text.split('\n');
   const title = stepTitle(step) || (step.date ? i18n.weekday(step.date) : '');
-  const kicker = [day ? i18n.t('plan.day', { day }) : null, step.date ? `${i18n.weekday(step.date)} ${i18n.date(step.date)}` : null].filter(Boolean).join(' · ');
+  const kicker = dayAndDate(i18n, step);
   return (
     <View accessible style={[styles.card, { backgroundColor: theme.color.dark, borderRadius: 22, width }]}>
       <Text numberOfLines={1} tone="onDarkMuted" variant="mono">

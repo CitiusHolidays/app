@@ -105,7 +105,7 @@ export default function TripScreen() {
   if (detail === null) return <TripUnavailable />;
   const Hero = HEROES[variants.hero];
   return (
-    <DragBack enabled={grows} heroHeight={hero} onRelease={letGo} scrollY={scrollY}>
+    <DragBack enabled={grows} flying={heldPixelWidth !== undefined} heroHeight={hero} onRelease={letGo} scrollY={scrollY}>
       <View style={{ backgroundColor: theme.color.ground, flex: 1 }}>
         <Animated.ScrollView
           bounces={!grows}

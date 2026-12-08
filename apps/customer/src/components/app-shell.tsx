@@ -1,6 +1,6 @@
 import { perfMark } from '@citius/core/perf';
 import { customerThemes, face, useAppTheme, useSchemeTheme } from '@citius/ui';
-import { Stack } from 'expo-router';
+import { type NativeStackNavigationOptions, Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, View } from 'react-native';
 
@@ -10,6 +10,23 @@ import { useCustomerSession } from '@/features/session/session';
 import { useI18n } from '@/i18n/i18n';
 import { SPECIMEN } from '@/lib/specimen';
 import { useVariants } from '@/specimens/use-specimen';
+
+/**
+ * The trip grown from its card (variant "open" A). On Android it is a transparent modal: Android's
+ * stack detaches the screen under an opaque one once it is covered, so the drag-back would shrink
+ * the page over a bare window and, let go, wait for Journeys to be attached and drawn again (over a
+ * second, blank). Presented as translucent, Journeys stays drawn under the trip, so the dragged
+ * page shrinks over it and the card flies home at once. iOS keeps the plain stack: there a
+ * transparent modal would present the plan and updates screens modally, without their headers.
+ */
+const GROWN_TRIP: NativeStackNavigationOptions = {
+  animation: 'fade',
+  animationDuration: 220,
+  contentStyle: { backgroundColor: 'transparent' },
+  gestureEnabled: false,
+  headerShown: false,
+  presentation: Platform.OS === 'android' ? 'transparentModal' : 'card',
+};
 
 /** Also the store's fallback, above the theme provider, so it reads the theme pair itself. */
 export function Waiting() {
@@ -69,14 +86,7 @@ export function AppShell() {
             Grown from its card (variant "open" A), Journeys flies the card's photo up to the hero and
             the trip fades in over it, short, transparent and with its own drag-back in place of the
             edge swipe; pushed (B), it is the platform's push. */}
-        <Stack.Screen
-          name="trip/[id]/index"
-          options={
-            variants.open === 'A'
-              ? { animation: 'fade', animationDuration: 220, contentStyle: { backgroundColor: 'transparent' }, gestureEnabled: false, headerShown: false }
-              : { headerShown: false }
-          }
-        />
+        <Stack.Screen name="trip/[id]/index" options={variants.open === 'A' ? GROWN_TRIP : { headerShown: false }} />
         <Stack.Screen name="trip/[id]/plan" options={{ title: t('trip.plan') }} />
         <Stack.Screen name="trip/[id]/updates" options={{ title: t('trip.updates') }} />
         {/* A short interruption (paste a link): the platform's own sheet on iOS, with its grabber and

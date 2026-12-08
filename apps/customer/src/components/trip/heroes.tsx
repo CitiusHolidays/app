@@ -1,5 +1,6 @@
 import type { TripSummary } from '@citius/backend/customer';
 import { space, Text, useAppTheme } from '@citius/ui';
+import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, View } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -25,6 +26,28 @@ export interface HeroProps {
   trip: TripSummary;
 }
 
+/** How far below the title block its scrim fades out. */
+const TITLE_FADE = 48;
+
+/**
+ * The darkening behind the poster's title block, sized to it: from the top of the photo down to
+ * the last chip at the title scrim's strength (white type reads at 4.5:1 even over snow; see the
+ * tokens' contrast tests), then fading out just below. It rides with the words, not the photo.
+ */
+function TitleScrim() {
+  const theme = useAppTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <View
+      importantForAccessibility="no-hide-descendants"
+      pointerEvents="none"
+      style={[styles.titleScrim, { backgroundColor: theme.color.scrimTitle, left: -theme.frame, right: -theme.frame, top: -(insets.top + space.sm) }]}
+    >
+      <LinearGradient colors={[theme.color.scrimTitle, theme.color.scrimClear]} style={styles.titleFade} />
+    </View>
+  );
+}
+
 function Chips({ chips }: { chips: string[] }) {
   if (!chips.length) return null;
   return (
@@ -39,8 +62,9 @@ function Chips({ chips }: { chips: string[] }) {
 /**
  * Trip hero A, the poster (board pick 09): the photo fills the first screen, the destination in
  * the large serif at the top under the group's name in mono, its dates and the traveller's chips
- * below, and the trip's timing with its progress at the foot, just above the sheet's lip. It needs
- * only what the trip list holds, so it draws at once while the detail loads.
+ * below, and the trip's timing with its progress at the foot, just above the sheet's lip. The
+ * title block sits on its own scrim, so its dates and chips read on a bright photo. It needs only
+ * what the trip list holds, so it draws at once while the detail loads.
  */
 export function PosterHero({ chips, height, heldPixelWidth, now, scrollY, stagger, trip }: HeroProps) {
   const theme = useAppTheme();
@@ -52,6 +76,7 @@ export function PosterHero({ chips, height, heldPixelWidth, now, scrollY, stagge
       <HeroPhoto height={height} heldPixelWidth={heldPixelWidth} photo={trip.cover} scrim="top" scrollY={scrollY} />
       <View style={[styles.body, { paddingBottom: theme.radius.hero + space.lg, paddingHorizontal: theme.frame, paddingTop: insets.top + space.sm }]}>
         <View style={{ gap: space.md }}>
+          <TitleScrim />
           <RoundBackButton />
           <View accessible accessibilityRole="header" style={{ gap: space.xs + 2, paddingTop: space.sm }}>
             <StaggerLine enabled={stagger} index={0} scrollY={scrollY}>
@@ -131,4 +156,6 @@ export function FootHero({ chips, height, heldPixelWidth, now, scrollY, stagger,
 const styles = StyleSheet.create({
   body: { flex: 1, justifyContent: 'space-between' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  titleFade: { height: TITLE_FADE, left: 0, position: 'absolute', right: 0, top: '100%' },
+  titleScrim: { bottom: 0, position: 'absolute' },
 });
