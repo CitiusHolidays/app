@@ -29,14 +29,20 @@ export function CountLabel({ text }: { text: string }) {
  */
 export function CountBlock({
   answer,
+  holdRoom = false,
   live,
   tallies,
   updatedAt,
 }: {
   answer: string;
+  /**
+   * Keep the time's line while nobody is marked, so the first mark does not grow the card
+   * (headcount: the list under it being tapped).
+   */
+  holdRoom?: boolean;
   live?: boolean;
   tallies: readonly BusTally[];
-  /** When the stop last changed, shown at the end of the bus line. */
+  /** When the stop last changed, shown at the end of the bus line once someone is marked. */
   updatedAt?: number;
 }) {
   const theme = useAppTheme();
@@ -44,9 +50,6 @@ export function CountBlock({
   const expected = tallies.reduce((sum, tally) => sum + tally.total, 0);
   const everyone = answer.startsWith('All');
   const groups = tallies.map((tally) => ({ marked: tally.here, total: tally.total }));
-  const line = [tallies.length > 1 ? tallyLine(tallies) : null, updatedAt && present > 0 ? `Updated ${CLOCK.format(updatedAt)}` : null]
-    .filter(Boolean)
-    .join(' · ');
   return (
     <View accessibilityLabel={answer} accessibilityLiveRegion={live ? 'polite' : undefined} accessible style={{ gap: space.md }}>
       <View style={styles.answer}>
@@ -57,12 +60,29 @@ export function CountBlock({
         <EveryoneSeal shown={everyone} />
       </View>
       <TickBar groups={groups} />
-      {line ? (
-        <Text numberOfLines={2} tabular tone="muted" variant="meta">
-          {line}
+      <CountMeta holdRoom={holdRoom} present={present} tallies={tallies} updatedAt={updatedAt} />
+    </View>
+  );
+}
+
+/**
+ * Under the bar: each bus's count when there is more than one, then when the stop last changed.
+ * Held, the time's words are there unseen until the first mark; the figures are tabular, so they
+ * take the room the real time will.
+ */
+function CountMeta({ holdRoom, present, tallies, updatedAt }: { holdRoom: boolean; present: number; tallies: readonly BusTally[]; updatedAt?: number }) {
+  const busLine = tallies.length > 1 ? tallyLine(tallies) : '';
+  const updated = updatedAt !== undefined && present > 0;
+  if (!busLine && !updated && !holdRoom) return null;
+  return (
+    <Text numberOfLines={2} tabular tone="muted" variant="meta">
+      {busLine}
+      {updated || holdRoom ? (
+        <Text style={updated ? null : styles.unseen} tabular tone="muted" variant="meta">
+          {`${busLine ? ' · ' : ''}Updated ${CLOCK.format(updatedAt ?? 0)}`}
         </Text>
       ) : null}
-    </View>
+    </Text>
   );
 }
 
@@ -70,4 +90,5 @@ const styles = StyleSheet.create({
   answer: { alignItems: 'baseline', flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   label: { alignItems: 'center', flexDirection: 'row', gap: space.sm, justifyContent: 'space-between' },
   shrink: { flexShrink: 1 },
+  unseen: { color: 'transparent' },
 });

@@ -103,6 +103,55 @@ async function pressUndo() {
   });
 }
 
+/**
+ * What sets where the rows start: the island's room above the count, the count's last line (its
+ * characters, seen or held unseen, with every figure as 0: the figures are tabular, so a line of the
+ * same shape takes the same width and the same number of lines), and the sync line's slot under it
+ * (the pill there, drawn or held hidden, by its height). The slide that carries a change of room is
+ * not here: under Jest it is always at rest.
+ */
+const listStart = () => ({
+  countLine: screen
+    .queryAllByText(/Updated \d{2}:\d{2}$/, { includeHiddenElements: true })
+    .map((line) => textOf(line).replace(/\d/g, '0')),
+  room: StyleSheet.flatten(screen.getByTestId('island-room', { includeHiddenElements: true }).props.style).height as number,
+  syncSlot: screen
+    .queryAllByLabelText(/^(Waiting to sync|Synced to office)/, { includeHiddenElements: true })
+    .map((pill) => StyleSheet.flatten(pill.props.style).minHeight as number),
+});
+
+/** Whether the count's "Updated" time can be seen (held, its words are there but clear). */
+const timeSeen = () => {
+  const words = screen.getAllByText(/Updated \d{2}:\d{2}$/, { includeHiddenElements: true }).at(-1);
+  return StyleSheet.flatten(words?.props.style).color !== 'transparent';
+};
+
+/** All the characters a text draws, its nested spans' included. */
+function textOf(node: { readonly children: readonly unknown[] }): string {
+  return node.children.map((child) => (typeof child === 'string' ? child : textOf(child as typeof node))).join('');
+}
+
+/** The island arriving as it does on a phone: its entrance opens the room, then its layout reports its size. */
+async function islandArrives(label: string) {
+  const island = screen.getByLabelText(label);
+  const height = 36 + 2 * StyleSheet.hairlineWidth;
+  await act(async () => {
+    (island.props.entering as (values: { targetHeight: number }) => unknown)({ targetHeight: height });
+  });
+  // The lane around the capsule is what measures it.
+  let lane = island.parent;
+  while (lane && !lane.props.onLayout) lane = lane.parent;
+  if (!lane) throw new Error('no lane measures the island');
+  await fireEvent(lane, 'layout', { nativeEvent: { layout: { height, width: 240 } } });
+}
+
+/** The queue as the real one fills: each change of the stop waits to sync. */
+function queueAsTheAppDoes() {
+  mockSync.enqueue.mockImplementation((push: FieldPush) => {
+    mockSync.items = enqueuePush(mockSync.items, push, 'staff_1', Date.now());
+  });
+}
+
 describe('headcount screen', () => {
   let announce: jest.SpyInstance;
   let alert: jest.SpyInstance;
@@ -321,35 +370,7 @@ describe('headcount screen', () => {
     expect(mockSync.discard).toHaveBeenCalledWith([queued.key]);
   });
   it('keeps the list where it is while marks sync and the island comes and goes, so a tap lands on the row it was aimed at', async () => {
-    // The queue as the real one fills: each change of the stop waits to sync.
-    mockSync.enqueue.mockImplementation((push: FieldPush) => {
-      mockSync.items = enqueuePush(mockSync.items, push, 'staff_1', Date.now());
-    });
-    /**
-     * What sets where the rows start: the island's room above the count, and the sync line's slot
-     * under it (the pill there, drawn or held hidden, by its height). The slide that carries a
-     * change of room is not here: under Jest it is always at rest.
-     */
-    const listStart = () => ({
-      room: StyleSheet.flatten(screen.getByTestId('island-room', { includeHiddenElements: true }).props.style).height as number,
-      syncSlot: screen
-        .queryAllByLabelText(/^(Waiting to sync|Synced to office)/, { includeHiddenElements: true })
-        .map((pill) => StyleSheet.flatten(pill.props.style).minHeight as number),
-    });
-    /** The island arriving as it does on a phone: its entrance opens the room, then its layout reports its size. */
-    const islandArrives = async (label: string) => {
-      const island = screen.getByLabelText(label);
-      const height = 36 + 2 * StyleSheet.hairlineWidth;
-      await act(async () => {
-        (island.props.entering as (values: { targetHeight: number }) => unknown)({ targetHeight: height });
-      });
-      // The lane around the capsule is what measures it.
-      let lane = island.parent;
-      while (lane && !lane.props.onLayout) lane = lane.parent;
-      if (!lane) throw new Error('no lane measures the island');
-      await fireEvent(lane, 'layout', { nativeEvent: { layout: { height, width: 240 } } });
-    };
-
+    queueAsTheAppDoes();
     const view = await renderHeadcount();
     expect(await screen.findByLabelText('0 of 3 here')).toBeOnTheScreen();
     const starts = [listStart()];
@@ -390,6 +411,75 @@ describe('headcount screen', () => {
     expect(starts).toEqual(starts.map(() => starts[0]));
     expect(starts[0]?.room).toBeGreaterThan(0);
     expect(starts[0]?.syncSlot).toHaveLength(1);
+    expect(starts[0]?.countLine).toHaveLength(1);
+  });
+
+  it.each([
+    ['a trip without buses', 'unbatched'],
+    ['one bus chosen', 'Bus 1'],
+  ])('keeps the list where it is from the first mark back to none, on %s', async (_, bus) => {
+    if (bus === 'unbatched') {
+      // No buses on the trip: everyone is counted as one group.
+      mockTrips.pack = buildTripPack({ batches: [], commandCenter, complete: true, savedAt: Date.now(), tourManagers, travellers });
+    }
+    queueAsTheAppDoes();
+    await renderHeadcount();
+    if (bus !== 'unbatched') await fireEvent.press(await screen.findByRole('radio', { name: bus }));
+    expect(await screen.findByLabelText(/^0 of \d+ here$/)).toBeOnTheScreen();
+    const starts = [listStart()];
+    expect(timeSeen()).toBe(false);
+    // Nothing waits to sync yet, so the held pill is out of reach.
+    expect(screen.queryByLabelText('Waiting to sync')).not.toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Asha Example' }));
+    await islandArrives('Sending 1 to the office');
+    expect(await screen.findByLabelText(/^1 of \d+ here$/)).toBeOnTheScreen();
+    expect(timeSeen()).toBe(true);
+    starts.push(listStart());
+
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Asha Example' }));
+    expect(await screen.findByLabelText(/^0 of \d+ here$/)).toBeOnTheScreen();
+    expect(timeSeen()).toBe(false);
+    starts.push(listStart());
+
+    // The count's "Updated" line keeps its room before the first mark and after the last unmark.
+    expect(starts).toEqual(starts.map(() => starts[0]));
+    expect(starts[0]?.countLine).toEqual(['Updated 00:00']);
+  });
+
+  it('keeps the sync line\'s slot through the Undo of Stop sending, so the list does not move when the Undo goes', async () => {
+    mockSync.discard.mockImplementation((keys: string[]) => {
+      mockSync.items = mockSync.items.filter((item) => !keys.includes(item.key));
+    });
+    const view = await renderHeadcount();
+    await fireEvent.press(await screen.findByRole('checkbox', { name: 'Asha Example' }));
+    const [queued] = enqueuePush([], lastPush(), 'staff_1', Date.now());
+    if (!queued) throw new Error('no item');
+    mockSync.items = [refusedWith(queued, 'The office did not accept this.')];
+    await act(async () => view.rerender(withTheme(<AppStoreProvider fallback={null}><Headcount /></AppStoreProvider>)));
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Stop sending' }));
+    const during = listStart().syncSlot;
+    await toastExpires();
+    expect(mockSync.discard).toHaveBeenCalledWith([queued.key]);
+    // The queue drops the given-up stop, as the real one does.
+    await act(async () => view.rerender(withTheme(<AppStoreProvider fallback={null}><Headcount /></AppStoreProvider>)));
+    expect(screen.queryByText('The office did not accept this.')).not.toBeOnTheScreen();
+    // The held pill, unseen and out of reach, during the Undo and after it.
+    expect(during).toHaveLength(1);
+    expect(listStart().syncSlot).toEqual(during);
+    expect(screen.queryByLabelText('Waiting to sync')).not.toBeOnTheScreen();
+  });
+
+  it('holds the sync line\'s pill out of reach on both platforms until something waits to sync', async () => {
+    await renderHeadcount();
+    expect(await screen.findByLabelText('0 of 3 here')).toBeOnTheScreen();
+    expect(screen.queryByLabelText('Waiting to sync')).not.toBeOnTheScreen();
+    // Held, it is in the tree for its room, hidden from VoiceOver and from TalkBack.
+    const held = screen.getByLabelText('Waiting to sync', { includeHiddenElements: true });
+    let wrapper = held.parent;
+    while (wrapper && wrapper.props.accessibilityElementsHidden === undefined) wrapper = wrapper.parent;
+    expect(wrapper?.props).toEqual(expect.objectContaining({ accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' }));
   });
 
   it("offers a stop the office refused on an earlier day, which today's record no longer shows", async () => {

@@ -191,7 +191,11 @@ function StepDots({ step, steps }: { step: number; steps: number }) {
   );
 }
 
-/** The island's content for one state; each state crossfades as the capsule morphs around it. */
+/**
+ * The island's content for one state; each state crossfades as the capsule morphs around it. The
+ * compact capsule keeps its words to one line, as the orb pill does, so at any text size it is the
+ * height a kept room holds for it (`compactRoom`); the full words stay its accessibility label.
+ */
 function IslandContent({ island }: { island: IslandState }) {
   const theme = useAppTheme();
   switch (island.kind) {
@@ -199,7 +203,7 @@ function IslandContent({ island }: { island: IslandState }) {
       return (
         <View style={styles.compact}>
           <Icon color={theme.color.onDarkSuccess} ios="checkmark.circle.fill" md="check_circle" size={16} />
-          <Text tabular tone="onDark" variant="label">
+          <Text numberOfLines={1} tabular tone="onDark" variant="label">
             Synced {CLOCK.format(island.at)}
           </Text>
         </View>
@@ -208,7 +212,7 @@ function IslandContent({ island }: { island: IslandState }) {
       return (
         <View style={styles.compact}>
           <Orb kind="busy" size={14} />
-          <Text tone="onDark" variant="label">
+          <Text numberOfLines={1} tone="onDark" variant="label">
             {island.label}
           </Text>
         </View>
@@ -366,7 +370,7 @@ export interface IslandRoomState extends RoomValues {
  * With `kept`, the room is there from the first frame, the compact island's size, and stays while
  * the island is away: for a screen tapped fast while marks sync (headcount), where content moving
  * under the finger turns the next tap into a mark on the wrong row. It grows only if a taller
- * island arrives (a receipt's upload card), and then stays at that size. Its height changes once per change (no height animation:
+ * island arrives (a receipt's upload card) or the reader makes text larger, and then stays at that size. Its height changes once per change (no height animation:
  * that would lay out the whole screen every frame), and the content under it slides there as a
  * FLIP (E1): the slide jumps to minus the change, so the content shows where it was, then eases to
  * 0 with the capsule's morph. A change mid-slide starts from where the content is. Reduced motion:
@@ -378,9 +382,19 @@ export interface IslandRoomState extends RoomValues {
  */
 export function useIslandRoom({ kept = false }: { kept?: boolean } = {}): IslandRoomState {
   const { fontScale } = useWindowDimensions();
-  const height = useSharedValue(kept ? compactRoom(fontScale) : 0);
+  const compact = compactRoom(fontScale);
+  const height = useSharedValue(kept ? compact : 0);
   const shift = useSharedValue(0);
   const reduced = useReducedMotion();
+  // A kept room follows the reader's text size up (changed in Settings while the screen is open),
+  // at once and with no slide: the whole screen is laid out again at the new size anyway.
+  useEffect(() => {
+    if (!kept) return;
+    scheduleOnUI(() => {
+      'worklet';
+      if (height.get() < compact) height.set(compact);
+    });
+  }, [compact, height, kept]);
   const place = useCallback(
     (next: number) => {
       scheduleOnUI(() => {

@@ -43,17 +43,18 @@ export function SyncLine({
   const today = useToday();
   const { offer, pending } = useUndoable<string>();
   const summary = syncSummary(items);
-  if (summary.kind === 'none') {
-    // The same pill, unseen and out of reach, so the room matches at any text size.
-    return holdRoom ? (
-      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={{ opacity: 0 }}>
-        <StatusPill kind="neutral" label="Waiting to sync" />
-      </View>
-    ) : null;
-  }
+  // The same pill, unseen and out of reach, so the room matches at any text size.
+  const held = holdRoom ? (
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={{ opacity: 0 }}>
+      <StatusPill kind="neutral" label="Waiting to sync" />
+    </View>
+  ) : null;
+  if (summary.kind === 'none') return held;
   if (summary.kind === 'problem') {
     const key = summary.keys.join('|');
-    if (pending.has(key)) return null;
+    // Stopped, behind its Undo: the room it will have once given up, so the list does not move
+    // again when the Undo goes.
+    if (pending.has(key)) return held;
     const keys = summary.keys;
     const stop = () =>
       offer(key, {
