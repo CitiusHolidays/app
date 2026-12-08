@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Platform, View } from 'react-native';
 
+import { FieldRow } from '@/components/field-row';
 import { Screen } from '@/components/kit';
 import { useOutbox } from '@/features/expenses/outbox-context';
 import { useFieldSync } from '@/features/field-sync/field-sync-context';
@@ -73,7 +74,7 @@ export default function Me() {
       <View style={{ gap: space.md }}>
         <SectionTitle>On this phone</SectionTitle>
         <ListCard>
-          <Row
+          <FieldRow
             subtitle={
               persistent
                 ? `Trip packs, headcounts, announcements and unsent expenses are stored encrypted, on this phone only: they are left out of phone backups. Trip packs are deleted ${TRIP_PACK_TTL_DAYS} days after the trip ends.`
@@ -94,9 +95,9 @@ export default function Me() {
       <View style={{ gap: space.md }}>
         <SectionTitle>App</SectionTitle>
         <ListCard>
-          <Row subtitle={sync.text} subtitleLines={0} title="Sync to the office" trailing={<StatusPill kind={sync.kind} label={sync.label} />} />
+          <FieldRow subtitle={sync.text} subtitleLines={0} title="Sync to the office" trailing={<StatusPill kind={sync.kind} label={sync.label} />} />
           <Row chevron onPress={() => router.push('/licences')} subtitle="The typefaces in this app" title="Licences" />
-          <Row
+          <FieldRow
             accessibilityLabel={`App version, ${version}`}
             last
             title="App version"

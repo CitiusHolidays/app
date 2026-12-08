@@ -1,7 +1,7 @@
 import { useClock, useToday } from '@citius/core/clock';
 import { EASE_OUT, Icon, motion, PressableScale, space, SwapText, Text, Ticker, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated';
 
 import { Meter } from '@/components/shapes';
@@ -10,7 +10,7 @@ import { nobodyTravelling } from '@/features/headcount/headcount';
 import { busMeter } from '@/features/headcount/roster-groups';
 import { useDockedHeight } from '@/lib/bottom-chrome';
 
-import { ACCESSORY_HEIGHT } from './accessory-metrics';
+import { ACCESSORY_HEIGHT, accessoryLines, ACCESSORY_TEXT_CAP } from './accessory-metrics';
 import { dayPlan, upcomingTime } from './day-plan';
 import { useTrips } from './trips-context';
 import { useTodayCount } from './use-today-count';
@@ -84,9 +84,39 @@ function Subtitle({ words }: { words: AccessoryWords }) {
   );
 }
 
-/** The accessory's content: glyph, words and meter; the whole capsule opens Headcount. */
+/**
+ * The figure (or the connection) at the end of the one-line capsule. Up to the accessory's text cap
+ * it rolls (`Ticker`); past it the text would outgrow the capsule's fixed height, so it is capped
+ * there and swaps in place instead (`Ticker` has no cap of its own).
+ */
+function EndWords({ fontScale, words }: { fontScale: number; words: AccessoryWords }) {
+  if (words.note?.before) {
+    return (
+      <SwapText maxFontSizeMultiplier={ACCESSORY_TEXT_CAP} numberOfLines={1} style={styles.end} tabular tone="muted" variant="meta">
+        {words.note.text}
+      </SwapText>
+    );
+  }
+  if (fontScale > ACCESSORY_TEXT_CAP) {
+    return (
+      <SwapText maxFontSizeMultiplier={ACCESSORY_TEXT_CAP} numberOfLines={1} style={styles.end} tabular tone="muted" variant="meta">
+        {words.figure}
+      </SwapText>
+    );
+  }
+  return <Ticker accessible={false} preset="frequent" tone="muted" value={words.figure} variant="meta" />;
+}
+
+/**
+ * The accessory's content: glyph, words and meter; the whole capsule opens Headcount. Its height is
+ * fixed (the system's own accessory on iOS 26, the floating capsule elsewhere), so like the tab
+ * bar's labels its text stops growing at `ACCESSORY_TEXT_CAP`, and from a large text size it keeps
+ * to one line: the title, then the count. The capsule's spoken label always says everything.
+ */
 export function AccessoryContent({ compact, words }: { compact: boolean; words: AccessoryWords }) {
   const theme = useAppTheme();
+  const { fontScale } = useWindowDimensions();
+  const oneLine = compact || accessoryLines(fontScale) === 1;
   return (
     <PressableScale
       accessibilityHint="Opens Headcount"
@@ -105,22 +135,12 @@ export function AccessoryContent({ compact, words }: { compact: boolean; words: 
         </View>
       )}
       <View style={styles.words}>
-        <SwapText numberOfLines={1} tabular variant="bodyStrong">
+        <SwapText maxFontSizeMultiplier={ACCESSORY_TEXT_CAP} numberOfLines={1} tabular variant="bodyStrong">
           {words.title}
         </SwapText>
-        {compact ? null : <Subtitle words={words} />}
+        {oneLine ? null : <Subtitle words={words} />}
       </View>
-      {compact ? (
-        words.note?.before ? (
-          <SwapText tabular tone="muted" variant="meta">
-            {words.note.text}
-          </SwapText>
-        ) : (
-          <Ticker accessible={false} preset="frequent" tone="muted" value={words.figure} variant="meta" />
-        )
-      ) : (
-        <Meter meter={words.meter} />
-      )}
+      {oneLine ? <EndWords fontScale={fontScale} words={words} /> : <Meter meter={words.meter} />}
     </PressableScale>
   );
 }
@@ -161,6 +181,7 @@ const styles = StyleSheet.create({
   capsule: { borderWidth: StyleSheet.hairlineWidth, height: ACCESSORY_HEIGHT, justifyContent: 'center', maxWidth: 480, width: '100%' },
   content: { alignItems: 'center', flexDirection: 'row', gap: space.md, minHeight: 44, paddingLeft: space.sm, paddingRight: space.lg },
   dock: { alignItems: 'center', left: 0, position: 'absolute', right: 0 },
+  end: { flexShrink: 1 },
   glyph: { alignItems: 'center', borderRadius: 18, height: 36, justifyContent: 'center', width: 36 },
   note: { flexShrink: 1 },
   subtitle: { alignItems: 'center', flexDirection: 'row' },

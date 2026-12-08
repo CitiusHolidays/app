@@ -209,7 +209,16 @@ describe('trip screen', () => {
       expect(screen.getByText('Passports · Opens once the trip dates are set (India time)')).toBeOnTheScreen();
       expect(screen.queryByRole('button', { name: 'Passport, Zed Example' })).toBeNull();
       expect(screen.queryByRole('button', { name: 'Passport, Bina Example' })).toBeNull();
-      await fireEvent.press(screen.getByRole('button', { name: 'Passport, Asha Example' }));
+      const passport = screen.getByRole('button', { name: 'Passport, Asha Example' });
+      // M4: VoiceOver reads an `accessible` view as one element and never reaches a button inside it,
+      // so no ancestor of the Passport button may be one (the row's text is, beside it).
+      const wrappers: string[] = [];
+      for (let node = passport.parent; node; node = node.parent) {
+        if (node.props.accessible === true) wrappers.push(String(node.props.accessibilityLabel));
+      }
+      expect(wrappers).toEqual([]);
+      expect(screen.getByLabelText(/^Asha Example, .*calling: /)).toBeOnTheScreen();
+      await fireEvent.press(passport);
       expect(mockPush).toHaveBeenCalledWith({ params: { id: 't_2' }, pathname: '/passport/[id]' });
     } finally {
       jest.useRealTimers();
@@ -236,7 +245,16 @@ describe('trip screen', () => {
       // Nothing navigates to the viewer, so no audited read is made for a file nobody can see.
       expect(mockPush).not.toHaveBeenCalled();
 
-      await fireEvent.press(screen.getByRole('button', { name: 'Passport, Asha Example' }));
+      const passport = screen.getByRole('button', { name: 'Passport, Asha Example' });
+      // M4: VoiceOver reads an `accessible` view as one element and never reaches a button inside it,
+      // so no ancestor of the Passport button may be one (the row's text is, beside it).
+      const wrappers: string[] = [];
+      for (let node = passport.parent; node; node = node.parent) {
+        if (node.props.accessible === true) wrappers.push(String(node.props.accessibilityLabel));
+      }
+      expect(wrappers).toEqual([]);
+      expect(screen.getByLabelText(/^Asha Example, .*calling: /)).toBeOnTheScreen();
+      await fireEvent.press(passport);
       expect(mockPush).toHaveBeenCalledWith({ params: { id: 't_2' }, pathname: '/passport/[id]' });
     } finally {
       jest.useRealTimers();

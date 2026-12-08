@@ -140,12 +140,14 @@ export function TodayNext() {
 }
 
 const styles = StyleSheet.create({
-  foot: { alignItems: 'center', flexDirection: 'row', gap: space.md, justifyContent: 'space-between' },
+  // Faces and the Schedule button share a line while they fit; at large text sizes the button wraps
+  // under the faces instead of running off the card.
+  foot: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: space.md, justifyContent: 'space-between' },
   head: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
   hereChip: { alignItems: 'center', flexDirection: 'row', gap: 6, minHeight: 30, paddingHorizontal: space.md },
   heroLine: { alignItems: 'baseline', flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   pill: { alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, flexDirection: 'row', gap: 6, minHeight: 44, paddingHorizontal: space.lg },
-  stack: { alignItems: 'center', flexDirection: 'row', gap: space.sm },
+  stack: { alignItems: 'center', flexDirection: 'row', flexShrink: 1, flexWrap: 'wrap', gap: space.sm },
   stackFace: { borderRadius: 17, borderWidth: 2 },
   upNext: { gap: space.md, padding: space.xl },
   words: { gap: 2 },

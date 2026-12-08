@@ -20,7 +20,7 @@ const submittedItemType = (item: SubmittedItem) => item.kind;
 
 /** "What have I spent and has it been sent?" */
 export default function Expenses() {
-  const { discard, items, retry } = useOutbox();
+  const { discard, holdBack, items, letGo, retry, sending } = useOutbox();
   const { selected, trips } = useTrips();
   const server = useServerExpenses(selected?.id ?? null);
   // The spend and the submitted list are the selected trip's; with no trip, everything on the phone.
@@ -65,7 +65,7 @@ export default function Expenses() {
         loading={server.kind === 'loading'}
         partial={server.kind === 'loaded' && !server.complete}
       />
-      <OnThisPhone entries={onPhone} gap={SCREEN_GAP} onDiscard={discard} onRetry={retry} />
+      <OnThisPhone entries={onPhone} gap={SCREEN_GAP} holdBack={holdBack} letGo={letGo} onDiscard={discard} onRetry={retry} sending={sending} />
       {listed ? null : (
         <View style={{ gap: space.md }}>
           <SectionTitle>{SUBMITTED_TITLE}</SectionTitle>

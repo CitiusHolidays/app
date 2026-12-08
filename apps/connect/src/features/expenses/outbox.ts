@@ -221,20 +221,31 @@ function refused(item: PendingItem, error: unknown, now: number): OutboxItem {
  * One run over the queue: sends this staff member's due items one at a time, in queue order, and
  * saves each outcome. Sequential on purpose: each item's saved stage is what a crash resumes from,
  * and a sign-out (`isCurrent` turning false) must stop the run before its next request.
+ *
+ * `claim(id)` is asked just before each item is sent: false skips it (it was deleted, or is waiting
+ * to be deleted, since the run began). Once claimed, the item is the one being sent until
+ * `release(id)`, which runs however the send ends.
  */
 export async function drainOutbox(run: {
+  claim?: (id: string) => boolean;
   deps: OutboxDeps;
   isCurrent: () => boolean;
   items: OutboxItem[];
   onSettled: (item: OutboxItem) => void;
+  release?: (id: string) => void;
   staffId: string;
 }) {
   for (const item of dueItems(run.items, run.deps.now(), run.staffId)) {
     if (!run.isCurrent()) return;
-    const result = await processItem(item, run.deps);
-    if (!run.isCurrent()) return;
-    await run.deps.save(result);
-    run.onSettled(result);
+    if (run.claim && !run.claim(item.id)) continue;
+    try {
+      const result = await processItem(item, run.deps);
+      if (!run.isCurrent()) return;
+      await run.deps.save(result);
+      run.onSettled(result);
+    } finally {
+      run.release?.(item.id);
+    }
   }
 }
 

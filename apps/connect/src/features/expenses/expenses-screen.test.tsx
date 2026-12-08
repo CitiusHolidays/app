@@ -12,7 +12,7 @@ import { serverExpenses } from './server-expenses';
 const tripA = { clientName: 'Client A', destination: 'Bali', id: 'jc_a', jobCode: 'JC-A', status: 'Confirmed', travelBatchCount: 1, travelEndDate: '2026-11-10', travelStartDate: '2026-11-04' };
 const tripB = { ...tripA, clientName: 'Client B', id: 'jc_b', jobCode: 'JC-B' };
 const mockTrips = { selected: tripA as typeof tripA | null, trips: [tripA, tripB] };
-const mockOutbox = { discard: jest.fn(), items: [] as OutboxItem[], retry: jest.fn() };
+const mockOutbox = { discard: jest.fn(), holdBack: jest.fn((_id: string) => true), items: [] as OutboxItem[], letGo: jest.fn(), retry: jest.fn(), sending: null as string | null };
 const mockSession = { gate: { kind: 'staff', offline: false }, online: true };
 let mockServer: { continueCursor: string; isDone: boolean; page: ExpenseRow[] } | undefined;
 
@@ -65,6 +65,9 @@ describe('expenses screen', () => {
   beforeEach(() => {
     jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     mockOutbox.discard.mockReset();
+    mockOutbox.holdBack.mockReset().mockReturnValue(true);
+    mockOutbox.letGo.mockReset();
+    mockOutbox.sending = null;
     mockOutbox.items = [];
     mockTrips.selected = tripA;
     mockTrips.trips = [tripA, tripB];
@@ -125,6 +128,52 @@ describe('expenses screen', () => {
       await act(async () => jest.advanceTimersByTime(4900));
       await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Undo' })));
       expect(screen.getByText('Tips')).toBeOnTheScreen();
+      await act(async () => jest.advanceTimersByTime(10_000));
+      expect(mockOutbox.discard).not.toHaveBeenCalled();
+    });
+
+    it('offers Delete for an expense still waiting to send, holding it back from sending until the toast goes', async () => {
+      // S1: an expense saved offline had no way off the phone before it sent.
+      mockOutbox.items = [item('ob_a', 'jc_a', 'Tips')];
+      await renderWithToasts();
+      // The pill is drawn beside Delete; screen readers hear it in the row's own label.
+      expect(screen.getByText('Saved on phone', { includeHiddenElements: true })).toBeOnTheScreen();
+      expect(screen.getByLabelText(/^₹900\.00, Tips, .*Saved on phone$/)).toBeOnTheScreen();
+      await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Delete, Tips, ₹900.00' })));
+      expect(mockOutbox.holdBack).toHaveBeenCalledWith('ob_a');
+      expect(screen.queryByText('Tips')).not.toBeOnTheScreen();
+      expect(screen.getByText(/Nothing was sent/)).toBeOnTheScreen();
+      await act(async () => jest.advanceTimersByTime(5200));
+      expect(mockOutbox.discard).toHaveBeenCalledWith('ob_a');
+      expect(mockOutbox.letGo).not.toHaveBeenCalled();
+    });
+
+    it('lets a held-back expense send again when its delete is undone', async () => {
+      mockOutbox.items = [item('ob_a', 'jc_a', 'Tips')];
+      await renderWithToasts();
+      await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Delete, Tips, ₹900.00' })));
+      await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Undo' })));
+      expect(mockOutbox.letGo).toHaveBeenCalledWith('ob_a');
+      expect(screen.getByText('Tips')).toBeOnTheScreen();
+      await act(async () => jest.advanceTimersByTime(10_000));
+      expect(mockOutbox.discard).not.toHaveBeenCalled();
+    });
+
+    it('offers no Delete for the expense being sent at this moment, and says it is sending', async () => {
+      mockOutbox.items = [item('ob_a', 'jc_a', 'Tips')];
+      mockOutbox.sending = 'ob_a';
+      await renderWithToasts();
+      expect(screen.getByText('Sending')).toBeOnTheScreen();
+      expect(screen.queryByRole('button', { name: /^Delete/ })).not.toBeOnTheScreen();
+    });
+
+    it('keeps the expense when its send started between the screen drawing and the tap', async () => {
+      mockOutbox.items = [item('ob_a', 'jc_a', 'Tips')];
+      mockOutbox.holdBack.mockReturnValue(false);
+      await renderWithToasts();
+      await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Delete, Tips, ₹900.00' })));
+      expect(screen.getByText('Tips')).toBeOnTheScreen();
+      expect(screen.getByText('Sending now')).toBeOnTheScreen();
       await act(async () => jest.advanceTimersByTime(10_000));
       expect(mockOutbox.discard).not.toHaveBeenCalled();
     });

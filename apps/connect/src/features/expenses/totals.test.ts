@@ -56,9 +56,14 @@ describe('trip spend', () => {
     expect(spendEntries(outbox, server).map((entry) => entry.amount)).toEqual([100, 50, 20]);
   });
 
-  it('counts everything on this phone when the server list is not available', () => {
-    const outbox = [queued({ amount: 30, id: 'q_1' }, sent('exp_1')), queued({ amount: 20, id: 'q_2' })];
-    expect(spendEntries(outbox, null).map((entry) => entry.amount)).toEqual([30, 20]);
+  it('counts only what still waits on this phone when the server list is not available (offline: "Saved on this phone")', () => {
+    // The gate saw "Saved on this phone 5,633.00 INR" beside one ₹1.00 expense: the sent ones were summed.
+    const outbox = [
+      queued({ amount: 5632, id: 'q_1' }, sent('exp_1')),
+      queued({ amount: 1, id: 'q_2' }),
+      queued({ amount: 7, id: 'q_3' }, { expenseId: 'exp_3', stage: 'created', status: 'pending' }),
+    ];
+    expect(spendEntries(outbox, null).map((entry) => entry.amount)).toEqual([1, 7]);
   });
 
   it('totals per currency without adding currencies together, most-used first', () => {

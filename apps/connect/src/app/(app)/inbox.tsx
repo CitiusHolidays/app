@@ -1,10 +1,11 @@
 import type { NotificationRow } from '@citius/backend';
 import { useNow } from '@citius/core/clock';
-import { ListCardCell, PlaceholderBar, PlaceholderRows, QuietState, Row, SectionTitle, SkeletonReveal, space, Surface, Text, useAppTheme } from '@citius/ui';
+import { ListCardCell, PlaceholderBar, PlaceholderRows, QuietState, SectionTitle, SkeletonReveal, space, Surface, Text, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
 import { memo } from 'react';
 import { View } from 'react-native';
 
+import { FieldRow } from '@/components/field-row';
 import { FreshnessStamp } from '@/components/freshness';
 import { SCREEN_GAP, ScreenList } from '@/components/kit';
 import { notificationHref } from '@/features/inbox/notification-href';
@@ -42,7 +43,7 @@ const NotificationCell = memo(function NotificationCell({
   const unread = !row.readAt;
   return (
     <ListCardCell first={first} last={last}>
-      <Row
+      <FieldRow
         accessibilityLabel={`${unread ? 'Unread. ' : ''}${row.title}. ${row.body}. ${fullTime(row.createdAt)}`}
         last={last}
         leading={<UnreadDot unread={unread} />}

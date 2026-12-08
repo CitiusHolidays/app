@@ -8,6 +8,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { FreshnessStamp } from '@/components/freshness';
 import { TripBand } from '@/components/trip-band';
+import { FieldRow } from '@/components/field-row';
 import { CallButton, Screen, SCREEN_GAP, ScreenList } from '@/components/kit';
 import { MarkShape } from '@/components/shapes';
 import { useAnnouncements } from '@/features/announcements/use-announcements';
@@ -117,28 +118,26 @@ const RosterCell = memo(function RosterCell({
   const meta = rosterMeta(entry);
   return (
     <ListCardCell first={first} last={last}>
-      <Row
+      <FieldRow
         accessibilityLabel={[entry.name, here === null ? '' : here ? 'here' : 'not marked here', meta, `calling: ${pill.label}`].filter(Boolean).join(', ')}
-        detail={
-          entry.phone || passport?.available ? (
-            <>
-              {entry.phone ? <StatusPill kind={pill.kind} label={pill.label} /> : null}
-              {passport?.available && canOpenPassportInApp(passport.mimeType) ? (
-                <ActionPill
-                  accessibilityLabel={`Passport, ${entry.name}`}
-                  icon={{ ios: 'person.text.rectangle', md: 'badge' }}
-                  label="Passport"
-                  onPress={() => router.push({ params: { id: entry.id }, pathname: '/passport/[id]' })}
-                />
-              ) : passport?.available ? (
-                // Opening it would be an audited read of a file nobody could see here.
-                <Text accessibilityLabel={`Passport for ${entry.name} can't be opened in the app`} tone="muted" variant="label">
-                  {"Passport can't be opened in the app"}
-                </Text>
-              ) : null}
-            </>
+        actions={
+          passport?.available ? (
+            canOpenPassportInApp(passport.mimeType) ? (
+              <ActionPill
+                accessibilityLabel={`Passport, ${entry.name}`}
+                icon={{ ios: 'person.text.rectangle', md: 'badge' }}
+                label="Passport"
+                onPress={() => router.push({ params: { id: entry.id }, pathname: '/passport/[id]' })}
+              />
+            ) : (
+              // Opening it would be an audited read of a file nobody could see here.
+              <Text accessibilityLabel={`Passport for ${entry.name} can't be opened in the app`} tone="muted" variant="label">
+                {"Passport can't be opened in the app"}
+              </Text>
+            )
           ) : undefined
         }
+        detail={entry.phone ? <StatusPill kind={pill.kind} label={pill.label} /> : undefined}
         last={last}
         leading={<RosterMark here={here} />}
         subtitle={meta || undefined}
@@ -246,7 +245,7 @@ function Contacts({ pack }: { pack: TripPack }) {
   return (
     <ListCard>
       {pack.contacts.map((contact, index) => (
-        <Row
+        <FieldRow
           key={contactKey(contact)}
           last={index === pack.contacts.length - 1}
           leading={<Avatar name={contact.name} />}
