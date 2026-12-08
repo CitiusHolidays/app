@@ -115,6 +115,12 @@ export const hi: Messages = {
   'countdown.today': 'आज शुरू',
   'countdown.tomorrow': 'कल शुरू',
   'plan.day': 'दिन {day}',
+  'plan.map': 'नक्शा',
+  'plan.mapLabel': '{place} नक्शे में देखें',
+  'plan.next': 'अगला',
+  'plan.nextStop': 'अगला पड़ाव: {stop}',
+  'plan.showNext': 'योजना में दिखाता है',
+  'plan.stay': 'ठहराव',
   'progress.day': '{total} में से दिन {day}',
 
   'trip.consentFailed': 'आपकी सहमति सेव नहीं हो सकी। फिर से कोशिश करें।',
