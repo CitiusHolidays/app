@@ -1,4 +1,4 @@
-import { Button, MessageScreen } from '@citius/ui';
+import { Button, MessageScreen, useAppTheme } from '@citius/ui';
 import { Stack, type ErrorBoundaryProps } from 'expo-router';
 import { Component, type ErrorInfo, type ReactNode, useEffect, useState } from 'react';
 import { Alert } from 'react-native';
@@ -79,10 +79,11 @@ export class AppErrorBoundary extends Component<Props, { failed: boolean }> {
  */
 export function ScreenError({ error, retry }: ErrorBoundaryProps) {
   const { t } = useI18n();
+  const theme = useAppTheme();
   useEffect(() => logEvent('app.screen-failed', error), [error]);
   return (
     <>
-      <Stack.Screen options={{ headerShown: false, statusBarStyle: 'dark' }} />
+      <Stack.Screen options={{ headerShown: false, statusBarStyle: theme.scheme === 'dark' ? 'light' : 'dark' }} />
       <MessageScreen
         actions={
           <>

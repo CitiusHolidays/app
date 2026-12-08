@@ -2,7 +2,7 @@ import type { InvitePreview } from '@citius/backend/customer';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 
 import Invite from '@/app/invite';
-import { renderWithTheme, themed } from '@/test/render';
+import { darkTheme, lightColoursDrawn, renderWithTheme, themed } from '@/test/render';
 
 import { inviteView, READY, type ValidInvite } from './invite-flow';
 
@@ -95,6 +95,12 @@ describe('invite screen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Accept invite' }));
     expect(screen.getByText('The invite could not be accepted. Try again.')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Accept invite' })).toBeEnabled();
+  });
+
+  it('draws from the dark tokens alone in the dark', async () => {
+    await renderWithTheme(<Invite />, darkTheme);
+    expect(screen.getByRole('button', { name: 'Accept invite' })).toBeOnTheScreen();
+    expect(lightColoursDrawn()).toEqual([]);
   });
 });
 

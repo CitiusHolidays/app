@@ -3,6 +3,7 @@ import { useAppTheme } from '@citius/ui';
 import { Redirect, router, Stack, useFocusEffect } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
 import { useCallback, useMemo, useRef } from 'react';
+import { Platform } from 'react-native';
 
 import { usePhotoUnderStatusBar } from '@/components/journeys/status-bar';
 import { type AccessoryTrip, TodayAccessory } from '@/components/today-accessory';
@@ -40,7 +41,11 @@ function useAccessoryTrip(enabled: boolean): AccessoryTrip | null {
   };
 }
 
-/** Traveller tabs, always labelled. Tabs never animate between each other. */
+/**
+ * Traveller tabs, always labelled. Tabs never animate between each other. iOS draws the bar itself
+ * and follows the phone's appearance, so it only takes the tint; Android's Material bar takes the
+ * theme's colours, so it matches the screens in light and dark.
+ */
 export default function CustomerTabs() {
   const theme = useAppTheme();
   const { t } = useI18n();
@@ -51,6 +56,7 @@ export default function CustomerTabs() {
   const accessory = useAccessoryTrip(signedIn);
   // Light icons while Journeys' cover photo is under the status bar, the scheme's otherwise.
   const photoUnder = usePhotoUnderStatusBar();
+  const android = Platform.OS === 'android';
   // An invite still waiting when the traveller reaches Journeys opens, once (after-sign-in.ts).
   useFocusEffect(
     useCallback(() => {
@@ -65,26 +71,34 @@ export default function CustomerTabs() {
   }
   return (
     <>
-    <Stack.Screen options={{ statusBarStyle: photoUnder || theme.scheme === 'dark' ? 'light' : 'dark' }} />
-    <NativeTabs labelStyle={{ selected: { color: theme.color.primary } }} labelVisibilityMode="labeled" tintColor={theme.color.primary}>
-      {accessory ? (
-        <NativeTabs.BottomAccessory>
-          <TodayAccessory {...accessory} />
-        </NativeTabs.BottomAccessory>
-      ) : null}
-      <NativeTabs.Trigger name="index">
-        <NativeTabs.Trigger.Label>{t('tabs.journeys')}</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon md="flight_takeoff" sf="airplane" />
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="updates">
-        <NativeTabs.Trigger.Label>{t('tabs.updates')}</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon md="campaign" sf="megaphone" />
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="me">
-        <NativeTabs.Trigger.Label>{t('tabs.me')}</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon md="person" sf="person.crop.circle" />
-      </NativeTabs.Trigger>
-    </NativeTabs>
+      <Stack.Screen options={{ statusBarStyle: photoUnder || theme.scheme === 'dark' ? 'light' : 'dark' }} />
+      <NativeTabs
+        backgroundColor={android ? theme.color.card : undefined}
+        iconColor={android ? { default: theme.color.muted, selected: theme.color.primary } : undefined}
+        indicatorColor={android ? theme.color.accentSoft : undefined}
+        labelStyle={{ default: android ? { color: theme.color.muted } : undefined, selected: { color: theme.color.primary } }}
+        labelVisibilityMode="labeled"
+        rippleColor={android ? theme.color.accentSoft : undefined}
+        tintColor={theme.color.primary}
+      >
+        {accessory ? (
+          <NativeTabs.BottomAccessory>
+            <TodayAccessory {...accessory} />
+          </NativeTabs.BottomAccessory>
+        ) : null}
+        <NativeTabs.Trigger name="index">
+          <NativeTabs.Trigger.Label>{t('tabs.journeys')}</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Icon md="flight_takeoff" sf="airplane" />
+        </NativeTabs.Trigger>
+        <NativeTabs.Trigger name="updates">
+          <NativeTabs.Trigger.Label>{t('tabs.updates')}</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Icon md="campaign" sf="megaphone" />
+        </NativeTabs.Trigger>
+        <NativeTabs.Trigger name="me">
+          <NativeTabs.Trigger.Label>{t('tabs.me')}</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Icon md="person" sf="person.crop.circle" />
+        </NativeTabs.Trigger>
+      </NativeTabs>
     </>
   );
 }

@@ -84,6 +84,7 @@ export function AppShell() {
         />
         <Stack.Screen name="language" options={{ title: t('language.title') }} />
         <Stack.Screen name="delete-account" options={{ title: t('delete.title') }} />
+        <Stack.Screen name="licences" options={{ title: t('licences.title') }} />
       </Stack.Protected>
       {/* The design-system specimen, signed in or not: dev builds and EXPO_PUBLIC_SPECIMEN=1 only. */}
       <Stack.Protected guard={SPECIMEN}>

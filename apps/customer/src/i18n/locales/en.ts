@@ -183,6 +183,7 @@ export const en = {
   'me.delete': 'Delete my account',
   'me.help': 'Help and contact',
   'me.language': 'Language',
+  'me.licences': 'Licences',
   'me.privacy': 'Privacy Policy',
   'me.signOut': 'Sign out',
   'me.signOutConfirmBody': 'Trips saved on this phone are removed. You can sign in again with an email link.',
@@ -196,6 +197,14 @@ export const en = {
   'language.body': 'Choose the language for the app. Trip plans and messages appear as Citius Holidays wrote them.',
   'language.comingSoon': 'Coming soon: {names}',
   'language.title': 'Language',
+
+  'licences.intro': 'Citius is set in these typefaces. Each is free software, used and shipped under its licence.',
+  'licences.title': 'Licences',
+  'licences.useCodes': 'Codes and dates',
+  'licences.useHindi': 'The interface in Hindi',
+  'licences.useIcons': 'Icons on Android',
+  'licences.useInterface': 'The interface',
+  'licences.useTitles': 'Titles',
 
   'delete.confirm': 'Delete my account',
   'delete.doneBody': 'Reference {reference}. A confirmation email is on its way.',

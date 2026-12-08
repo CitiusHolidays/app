@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { FlatList, Platform, RefreshControl, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useRefreshColours } from '@/components/refresh-colours';
 import { AnnouncementRows, UpdatesSkeleton } from '@/components/skeletons';
 import { tripDates } from '@/features/trips/labels';
 import { AnnouncementItem } from '@/components/trip-sections';
@@ -68,6 +69,7 @@ export default function Updates() {
   const { active } = splitTrips(trips.data ?? [], today);
   const shown = active.slice(0, MAX_TRIPS);
   const refresh = usePullRefresh(trips.status === 'live');
+  const refreshColours = useRefreshColours();
   return (
     <FlatList
       ItemSeparatorComponent={() => <View style={{ height: space.xl }} />}
@@ -93,7 +95,7 @@ export default function Updates() {
       }}
       contentInsetAdjustmentBehavior="automatic"
       data={shown}
-      refreshControl={<RefreshControl onRefresh={refresh.onRefresh} refreshing={refresh.refreshing} tintColor={theme.color.muted} />}
+      refreshControl={<RefreshControl {...refreshColours} onRefresh={refresh.onRefresh} refreshing={refresh.refreshing} />}
       initialNumToRender={2}
       keyExtractor={(trip) => trip.tripId}
       renderItem={({ item }) => <TripUpdates trip={item} />}

@@ -79,7 +79,8 @@ export default function Me() {
 
       <ListCard>
         <Row chevron leading={<Icon color={theme.color.muted} ios="hand.raised" md="privacy_tip" />} onPress={() => openUrl(PRIVACY_URL)} title={t('me.privacy')} />
-        <Row chevron last leading={<Icon color={theme.color.muted} ios="doc.text" md="description" />} onPress={() => openUrl(TERMS_URL)} title={t('me.terms')} />
+        <Row chevron leading={<Icon color={theme.color.muted} ios="doc.text" md="description" />} onPress={() => openUrl(TERMS_URL)} title={t('me.terms')} />
+        <Row chevron last leading={<Icon color={theme.color.muted} ios="textformat" md="text_fields" />} onPress={() => router.push('/licences')} title={t('me.licences')} />
       </ListCard>
 
       <ListCard>

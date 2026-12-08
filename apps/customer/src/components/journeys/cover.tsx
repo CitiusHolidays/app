@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DestinationCover } from '@/components/destination-cover';
 import { GlassChip, RoundChevron, TimingPill, TripProgress } from '@/components/photo-chrome';
+import { useRefreshColours } from '@/components/refresh-colours';
 import { partyChips, tripTimingText } from '@/features/trips/card-text';
 import { datesAndNights } from '@/features/trips/labels';
 import type { JourneyRow } from '@/features/trips/model';
@@ -134,6 +135,7 @@ export function JourneysCover({ footer, kicker, loading, onOpen, onPressIn, refr
   // the loading cover, which is paper-toned in light mode).
   const { onScroll, scrollY } = useJourneysScroll(lead ? edge : null);
   const coverTop = Boolean(lead) || loading;
+  const refreshColours = useRefreshColours(Boolean(lead));
   return (
     <View style={styles.fill}>
       <AnimatedFlashList
@@ -164,10 +166,10 @@ export function JourneysCover({ footer, kicker, loading, onOpen, onPressIn, refr
         onScroll={onScroll}
         refreshControl={
           <RefreshControl
+            {...refreshColours}
             onRefresh={refresh.onRefresh}
             progressViewOffset={Platform.OS === 'android' ? insets.top : undefined}
             refreshing={refresh.refreshing}
-            tintColor={lead ? theme.color.onGlass : theme.color.muted}
           />
         }
         renderItem={({ item }) => <JourneyRail now={today} onOpen={onOpen} onPressIn={onPressIn} rail={item} />}

@@ -1,7 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
 
 import DeleteAccount from '@/app/delete-account';
-import { renderWithTheme, themed } from '@/test/render';
+import { darkTheme, lightColoursDrawn, renderWithTheme, themed } from '@/test/render';
 
 import { deletionLinkSent, deletionProblem } from './deletion-step';
 
@@ -76,6 +76,16 @@ describe('delete account screen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Email me a link' }));
     expect(screen.getByText(SENT)).toBeOnTheScreen();
     expect(screen.getByText('Could not reach Citius Holidays. Check your connection and try again.')).toBeOnTheScreen();
+  });
+
+  it('draws from the dark tokens alone in the dark, on both steps', async () => {
+    await renderWithTheme(<DeleteAccount />, darkTheme);
+    expect(await screen.findByRole('button', { name: 'Email me a link' })).toBeOnTheScreen();
+    expect(lightColoursDrawn()).toEqual([]);
+    mockState.convex = answering('ready');
+    await act(async () => screen.rerender(themed(<DeleteAccount />, darkTheme)));
+    expect(await screen.findByRole('button', { name: 'Delete my account' })).toBeOnTheScreen();
+    expect(lightColoursDrawn()).toEqual([]);
   });
 });
 

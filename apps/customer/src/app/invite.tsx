@@ -100,7 +100,7 @@ function InviteCover({ trip }: { trip: ValidInvite['trip'] }) {
   const theme = useAppTheme();
   const { dayRange, t } = useI18n();
   return (
-    <View style={{ backgroundColor: theme.color.dark, borderRadius: theme.radius.hero, height: 300, overflow: 'hidden' }}>
+    <View style={{ backgroundColor: theme.color.photoBase, borderRadius: theme.radius.hero, height: 300, overflow: 'hidden' }}>
       <DestinationCover photo={trip?.cover ?? null} priority="high" />
       <View style={{ flex: 1, gap: space.sm, justifyContent: 'flex-end', padding: space.xl }}>
         {trip ? (
@@ -108,7 +108,7 @@ function InviteCover({ trip }: { trip: ValidInvite['trip'] }) {
             <Text style={DESTINATION_TYPE.invite} tone="onDark" variant="display">
               {trip.destination}
             </Text>
-            <Text style={{ color: 'rgba(255,255,255,0.85)' }}>{dayRange(trip.travelStartDate, trip.travelEndDate) ?? ''}</Text>
+            <Text style={{ color: theme.color.onPhotoMuted }}>{dayRange(trip.travelStartDate, trip.travelEndDate) ?? ''}</Text>
           </>
         ) : (
           <Text tone="onDark">{t('invite.tripHidden')}</Text>

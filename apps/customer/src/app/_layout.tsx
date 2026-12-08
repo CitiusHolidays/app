@@ -3,6 +3,7 @@ import { perfMark } from '@citius/core/perf';
 import { customerThemes, Text, ThemeProvider, themeForScript, useAppFonts, useAppTheme, useSchemeTheme } from '@citius/ui';
 import { Observe, ObserveRoot } from 'expo-observe';
 import * as SplashScreen from 'expo-splash-screen';
+import * as SystemUI from 'expo-system-ui';
 import { StatusBar } from 'expo-status-bar';
 import { type ReactNode, useEffect, useMemo } from 'react';
 import { LogBox, StyleSheet, View } from 'react-native';
@@ -96,9 +97,17 @@ function StoredApp() {
   );
 }
 
-/** Dark text on light grounds, light text in dark mode. */
-function SchemeStatusBar() {
-  return <StatusBar style={useSchemeTheme(customerThemes).scheme === 'dark' ? 'light' : 'dark'} />;
+/**
+ * Dark status icons on light grounds, light ones in dark mode; and the window behind every screen
+ * in the scheme's ground, so a transition, a sheet or the keyboard never flashes white in the dark
+ * (or night in the light).
+ */
+function SchemeChrome() {
+  const theme = useSchemeTheme(customerThemes);
+  useEffect(() => {
+    SystemUI.setBackgroundColorAsync(theme.color.ground).catch(() => undefined);
+  }, [theme.color.ground]);
+  return <StatusBar style={theme.scheme === 'dark' ? 'light' : 'dark'} />;
 }
 
 function RootLayout() {
@@ -112,7 +121,7 @@ function RootLayout() {
     <GestureHandlerRootView style={styles.root}>
     <LaunchCurtain>
       {/* Mounted first, so the loading screen's light status bar wins while it is up. */}
-      <SchemeStatusBar />
+      <SchemeChrome />
       {/* Auth sits above the store (as in Connect), so the session check starts while the store opens. */}
       {clients ? (
         <ConvexAuth clients={clients}>

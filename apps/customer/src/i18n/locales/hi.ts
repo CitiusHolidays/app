@@ -184,6 +184,7 @@ export const hi: Messages = {
   'me.delete': 'मेरा खाता हटाएँ',
   'me.help': 'मदद और संपर्क',
   'me.language': 'भाषा',
+  'me.licences': 'लाइसेंस',
   'me.privacy': 'गोपनीयता नीति',
   'me.signOut': 'साइन आउट करें',
   'me.signOutConfirmBody': 'इस फ़ोन पर सेव की गई यात्राएँ हट जाएँगी। आप ईमेल लिंक से फिर से साइन इन कर सकते हैं।',
@@ -197,6 +198,14 @@ export const hi: Messages = {
   'language.body': 'ऐप की भाषा चुनें। यात्रा का कार्यक्रम और संदेश वैसे ही दिखेंगे जैसे Citius Holidays ने लिखे हैं।',
   'language.comingSoon': 'जल्द आ रही हैं: {names}',
   'language.title': 'भाषा',
+
+  'licences.intro': 'Citius इन टाइपफ़ेस में लिखा गया है। हर टाइपफ़ेस मुफ़्त सॉफ़्टवेयर है, जिसे उसके लाइसेंस के तहत इस्तेमाल किया और ऐप के साथ दिया गया है।',
+  'licences.title': 'लाइसेंस',
+  'licences.useCodes': 'कोड और तारीख़ें',
+  'licences.useHindi': 'हिंदी में इंटरफ़ेस',
+  'licences.useIcons': 'Android पर आइकन',
+  'licences.useInterface': 'इंटरफ़ेस',
+  'licences.useTitles': 'शीर्षक',
 
   'delete.confirm': 'मेरा खाता हटाएँ',
   'delete.doneBody': 'संदर्भ {reference}। पुष्टि का ईमेल भेजा जा रहा है।',
