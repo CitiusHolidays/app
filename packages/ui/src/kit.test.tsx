@@ -1,8 +1,10 @@
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import * as Haptics from "expo-haptics";
+import { createGestureController, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
 import type { ReactElement } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import { Chip, ChipRow, RoundButton, Segmented, TextField } from "./controls";
+import { Chip, ChipRow, HoldButton, RoundButton, Segmented, TextField } from "./controls";
 import { MessageScreen } from "./layout";
 import { ThemeProvider } from "./primitives";
 import { initials } from "./initials";
@@ -155,6 +157,65 @@ describe("Segmented thumb on the UI thread", () => {
     await rerender(segmented("hotels", jest.fn()));
 
     expect(thumb()).toBe(2);
+  });
+});
+
+describe("HoldButton", () => {
+  const hold = (onCommit: () => void, extra: { busy?: boolean; hold?: boolean } = {}) =>
+    themed(<HoldButton holdLabel="Hold to save" label="Save expense" onCommit={onCommit} testID="save" {...extra} />);
+
+  beforeEach(() => jest.mocked(Haptics.impactAsync).mockClear());
+
+  it("commits when the hold completes, with a light haptic as the finger lands", async () => {
+    const onCommit = jest.fn();
+    await hold(onCommit);
+    expect(getByGestureTestId("save-hold").config.minDurationMs).toBe(1500);
+    const finger = createGestureController(getByGestureTestId("save-hold"));
+    await act(async () => finger.begin());
+    expect(Haptics.impactAsync).toHaveBeenCalledWith("light");
+    expect(onCommit).not.toHaveBeenCalled();
+    await act(async () => {
+      finger.activate();
+      finger.end();
+    });
+    expect(onCommit).toHaveBeenCalledTimes(1);
+  });
+
+  it("does nothing when let go before the hold completes", async () => {
+    const onCommit = jest.fn();
+    await hold(onCommit);
+    const finger = createGestureController(getByGestureTestId("save-hold"));
+    await act(async () => {
+      finger.begin();
+      finger.fail();
+    });
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it("is a plain button for a screen reader: activate commits at once", async () => {
+    const onCommit = jest.fn();
+    await hold(onCommit);
+    const button = screen.getByRole("button", { name: "Save expense" });
+    expect(button.props.accessibilityActions).toEqual([{ name: "activate" }]);
+    expect(screen.getByText("Hold to save")).toBeOnTheScreen();
+    await act(async () => fireEvent(button, "accessibilityAction", { nativeEvent: { actionName: "activate" } }));
+    expect(onCommit).toHaveBeenCalledTimes(1);
+  });
+
+  it("acts on a tap, under its plain label, when no hold is asked for", async () => {
+    const onCommit = jest.fn();
+    await hold(onCommit, { hold: false });
+    expect(screen.queryByText("Hold to save")).not.toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "Save expense" }));
+    expect(onCommit).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes no hold and no activate while busy", async () => {
+    const onCommit = jest.fn();
+    await hold(onCommit, { busy: true });
+    expect(getByGestureTestId("save-hold").config.enabled).toBe(false);
+    await act(async () => fireEvent(screen.getByRole("button", { name: "Save expense" }), "accessibilityAction", { nativeEvent: { actionName: "activate" } }));
+    expect(onCommit).not.toHaveBeenCalled();
   });
 });
 

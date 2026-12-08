@@ -102,7 +102,7 @@ describe('useShake', () => {
     expect(result.current.style).toEqual({ transform: [{ translateX: 0 }] });
     await act(() => result.current.shake());
     expect(Haptics.notificationAsync).toHaveBeenCalledWith(Haptics.NotificationFeedbackType.Error);
-    expect(motion.shake.legs.at(-1)).toBe(0);
+    expect(motion.shake.legs).toEqual([8, -6, 4, 0]);
     expect(motion.shake.legs.length * motion.shake.legMs).toBe(240);
   });
 });

@@ -2,6 +2,7 @@ import { deleteAllReceipts, keepReceipt, receiptSize, uploadReceipt } from './re
 
 const mockResize = jest.fn();
 const mockSave = jest.fn();
+const mockCrop = jest.fn();
 let mockManipulateFails = false;
 
 jest.mock('expo-image-manipulator', () => ({
@@ -9,7 +10,12 @@ jest.mock('expo-image-manipulator', () => ({
     manipulate: () => {
       if (mockManipulateFails) throw new Error('decode failed');
       const context = {
-        renderAsync: async () => ({ saveAsync: mockSave }),
+        crop: (rect: unknown) => {
+          mockCrop(rect);
+          return context;
+        },
+        // Decoded upright: a portrait photo the picker may have reported on its side.
+        renderAsync: async () => ({ height: 4032, saveAsync: mockSave, width: 3024 }),
         resize: (size: unknown) => {
           mockResize(size);
           return context;
@@ -70,6 +76,7 @@ describe('receipt files', () => {
     mockDeleted.length = 0;
     mockCopies.length = 0;
     mockResize.mockReset();
+    mockCrop.mockReset();
     mockSave.mockReset();
     mockSave.mockResolvedValue({ height: 1536, uri: 'file:///manipulator/out.jpg', width: 2048 });
     mockManipulateFails = false;
@@ -80,6 +87,18 @@ describe('receipt files', () => {
     expect(mockResize).toHaveBeenCalledWith({ height: null, width: 2048 });
     expect(mockSave).toHaveBeenCalledWith({ compress: 0.8, format: 'jpeg' });
     expect(receipt).toMatchObject({ mimeType: 'image/jpeg', uri: 'file:///app/Library/Caches/receipts/exp_2.jpg' });
+  });
+
+  it('cuts the photo to the crop frame, in pixels of the upright image, then shrinks what is left', async () => {
+    await keepReceipt({ height: 3024, mimeType: 'image/jpeg', uri: 'file:///picker/tmp.jpg', width: 4032 }, 'exp_4', { height: 0.5, width: 0.5, x: 0.25, y: 0.1 });
+    expect(mockCrop).toHaveBeenCalledWith({ height: 2016, originX: 756, originY: 403, width: 1512 });
+    // 1512 × 2016 is already within 2048 on the long edge: no resize.
+    expect(mockResize).not.toHaveBeenCalled();
+  });
+
+  it('does not crop when the frame was left on the whole photo', async () => {
+    await keepReceipt({ height: 3024, mimeType: 'image/jpeg', uri: 'file:///picker/tmp.jpg', width: 4032 }, 'exp_5', null);
+    expect(mockCrop).not.toHaveBeenCalled();
   });
 
   it('keeps the original when the photo cannot be shrunk, so no receipt is lost', async () => {

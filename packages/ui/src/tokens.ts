@@ -45,6 +45,11 @@ export const motion = {
   surfaceIn: 260,
   /** A surface on screen changing shape or making room (the island's morph): ease-in-out. */
   morph: 280,
+  /**
+   * A scroll the app starts itself (a refused field brought into view): the platform's own
+   * animation runs about this long, so what waits on it (the field's shake) starts after.
+   */
+  scrollInto: 300,
   /** A photo replacing its blurhash, and the photo it stands in for while it decodes. */
   imageReveal: 350,
   imagePreview: 150,
@@ -119,15 +124,7 @@ export const motion = {
    * Values still at their Phase 3 settings, named here so no app hard-codes a number. Each names
    * the audit item and brief that retunes it; delete the entry when that lands.
    */
-  shipped: {
-    /** I16 (M5): Connect sign-in mark and sheet rise. */
-    signInRise: 300,
-    /** I21 (M5): Connect sign-in refusal shake, each leg and the settle back. */
-    shakeLeg: 40,
-    shakeSettle: 80,
-    /** M5: a new expense's photo and an expense row arriving. */
-    expenseIn: 240,
-  },
+  shipped: {},
 } as const;
 
 /**

@@ -1,7 +1,9 @@
 import { useToday } from '@citius/core/clock';
 import { Banner, Button, EASE_OUT, motion, space, StatusPill, Text } from '@citius/ui';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
 import Animated, { FadeIn, FadeOut, LayoutAnimationConfig, ReduceMotion } from 'react-native-reanimated';
+
+import { useUndoable } from '@/lib/undo';
 
 import { syncedLabel, type SyncItem, syncSummary } from './queue';
 
@@ -12,21 +14,12 @@ import { syncedLabel, type SyncItem, syncSummary } from './queue';
 const SETTLE_IN = FadeIn.duration(motion.quick).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
 const SETTLE_OUT = FadeOut.duration(motion.swapOut).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
 
-/** Asks before giving up on a refused update: the office will not get it unless it changes again. */
-function confirmDiscard(onDiscard: () => void) {
-  Alert.alert(
-    'Stop sending this update?',
-    'It stays on this phone, but the office will not get it. If you change it later, the app tries again.',
-    [
-      { style: 'cancel', text: 'Keep' },
-      { onPress: onDiscard, style: 'destructive', text: 'Stop sending' },
-    ]
-  );
-}
-
 /**
  * The office copy, in one small line: "Synced to office 07:12" or "Waiting to sync". A refusal
  * says why and offers a retry, or to stop sending; a partial record says who the office left out.
+ *
+ * Stop sending asks nothing: the refusal leaves at once and a toast offers Undo for 5 s; the
+ * update is given up only when that toast goes without Undo (F7).
  */
 export function SyncLine({
   ignoredNote,
@@ -42,11 +35,21 @@ export function SyncLine({
 }) {
   // "Synced to office 07:12" adds the date once the sync is from an earlier day.
   const today = useToday();
+  const { offer, pending } = useUndoable<string>();
   const summary = syncSummary(items);
   if (summary.kind === 'none') {
     return null;
   }
   if (summary.kind === 'problem') {
+    const key = summary.keys.join('|');
+    if (pending.has(key)) return null;
+    const keys = summary.keys;
+    const stop = () =>
+      offer(key, {
+        commit: () => onDiscard(keys),
+        detail: 'It stays on this phone. If you change it later, the app tries again.',
+        text: 'Stopped sending',
+      });
     return (
       <Banner tone="danger">
         <Text variant="bodyStrong">Not synced to the office</Text>
@@ -55,7 +58,7 @@ export function SyncLine({
         </Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.sm }}>
           <Button label="Try again" onPress={() => onRetry(summary.keys)} variant="secondary" />
-          <Button label="Stop sending" onPress={() => confirmDiscard(() => onDiscard(summary.keys))} variant="secondary" />
+          <Button label="Stop sending" onPress={stop} variant="secondary" />
         </View>
       </Banner>
     );

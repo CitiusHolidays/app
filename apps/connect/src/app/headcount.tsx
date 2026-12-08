@@ -30,6 +30,7 @@ import type { RosterEntry, TripPack } from '@/features/trip-pack/trip-pack';
 import { useTrips } from '@/features/trips/trips-context';
 import { DAY_MONTH, parseDay } from '@/lib/dates';
 import { useToast } from '@/lib/toast';
+import { useUndoable } from '@/lib/undo';
 import { useAnnounce } from '@/lib/use-announce';
 import { useLingering } from '@/lib/use-lingering';
 
@@ -60,6 +61,8 @@ function HeadcountHero({ answer, stopLabel, tallies, updatedAt }: { answer: stri
 }
 
 const NOBODY: RosterItem[] = [];
+/** The one step this screen offers behind Undo: starting a new stop. */
+const NEW_STOP = 'newStop';
 const itemKey = (item: RosterItem) => item.key;
 const itemType = (item: RosterItem) => item.kind;
 
@@ -171,21 +174,39 @@ function Count({
   );
   const whole = summarize(current, pack.roster);
 
+  // A new stop waits behind a 5 s Undo toast before it starts: once started it goes to the office,
+  // which cannot take it back. Undo puts the typed name back.
+  const stopUndo = useUndoable<typeof NEW_STOP>();
+  const startStop = (name: string, restore: () => void) =>
+    stopUndo.offer(NEW_STOP, {
+      commit: () => send(newStop(name)),
+      detail: `${whole.stopLabel} stays in today's record: ${headcountAnswer(whole, pack)}.`,
+      text: name ? `Starting ${name}` : 'Starting a new stop',
+      tone: 'done',
+      undo: restore,
+    });
+
   const mark = (entry: RosterEntry) => {
-    const wasLast = !realPresent.has(entry.id) && summary.missing.length === 1 && summary.missing[0]?.id === entry.id;
-    // The buzz goes first, in the frame of the tap (E2): one `tick` a mark, and on the last mark of
-    // a stop one `success` in its place, at t=0 of the everyone-here moment (CH1).
+    // A traveller tapped while a new stop waits for its toast is here at that new stop: the stop
+    // starts now (its toast goes, Undo with it), and the mark lands on it.
+    stopUndo.settle(NEW_STOP);
+    // Read from the record as this tap leaves it, so a stop that just started counts from nobody.
+    const next = toggle(entry.id);
+    const after = next ? summarize(next, pack.roster, view.batch?.id) : null;
+    const wasLast = after !== null && after.missing.length === 0;
+    // The buzz goes in the frame of the tap (E2): one `tick` a mark, and on the last mark of a stop
+    // one `success` in its place, at t=0 of the everyone-here moment (CH1).
     haptic(wasLast ? 'success' : 'tick');
-    send(toggle(entry.id));
+    send(next);
     if (filter.show === 'missing') hold(entry.id);
-    if (wasLast) {
+    if (after && wasLast) {
       // The last tap of a stop: the seal pops, the count rolls to "All" and the sheen crosses the
       // bar, over by 600 ms. When the count is scrolled out of sight, a tick grid of everyone (board
       // pick 18) says it near the finger instead (R11: one message for one event).
-      const detail = `${view.batch ? `${view.batch.label} · ` : ''}${summary.expected} of ${summary.expected} at ${summary.stopLabel}`;
+      const detail = `${view.batch ? `${view.batch.label} · ` : ''}${after.expected} of ${after.expected} at ${after.stopLabel}`;
       void Promise.all([frameOf(heroRef.current), frameOf(viewportRef.current)]).then(([hero, viewport]) => {
         if (!completionToast(sealInView(hero, viewport))) return;
-        toast("Everyone's here", 'done', { detail, graphic: { kind: 'ticks', on: summary.expected, total: summary.expected } });
+        toast("Everyone's here", 'done', { detail, graphic: { kind: 'ticks', on: after.expected, total: after.expected } });
       });
     }
   };
@@ -206,7 +227,7 @@ function Count({
         footer={
           loaded ? (
             <>
-              <NextStop current={{ answer: headcountAnswer(whole, pack), label: whole.stopLabel }} onStart={(name) => send(newStop(name))} />
+              <NextStop onStart={startStop} />
               <EarlierStops stops={earlierStops(current, pack.roster, pack.complete)} />
               {/* Room for the orb pill, so it never covers the last button. */}
               <Spacer height={PILL_HEIGHT} />

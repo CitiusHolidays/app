@@ -3,6 +3,7 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 
 import { logEvent } from '@/lib/safe-log';
 
+import { type CropShare, pixelCrop } from './crop-frame';
 import type { ReceiptFile } from './outbox';
 import { storageIdOf } from './upload-answer';
 
@@ -46,11 +47,24 @@ export function receiptSize(width: number | undefined, height: number | undefine
   return width >= height ? { height: null, width: RECEIPT_LONG_EDGE } : { height: RECEIPT_LONG_EDGE, width: null };
 }
 
-/** A smaller JPEG of the photo, or null when it cannot be decoded (the original is kept then). */
-async function shrink(image: PickedImage) {
+/**
+ * A smaller JPEG of the photo, cut to `crop` when there is one, or null when it cannot be decoded
+ * (the original is kept then, uncropped). The crop is a share of the photo as it was shown, so it
+ * is turned into pixels of the decoded image (turned upright first), whatever the picker reported.
+ */
+async function shrink(image: PickedImage, crop: CropShare | null) {
   try {
-    const context = ImageManipulator.manipulate(image.uri);
-    const size = receiptSize(image.width, image.height);
+    let context = ImageManipulator.manipulate(image.uri);
+    let width = image.width;
+    let height = image.height;
+    if (crop) {
+      const upright = await context.renderAsync();
+      const cut = pixelCrop(crop, upright.width, upright.height);
+      context = ImageManipulator.manipulate(upright).crop(cut);
+      width = cut.width;
+      height = cut.height;
+    }
+    const size = receiptSize(width, height);
     if (size) context.resize(size);
     const rendered = await context.renderAsync();
     const result = await rendered.saveAsync({ compress: RECEIPT_QUALITY, format: SaveFormat.JPEG });
@@ -73,12 +87,12 @@ function extensionFor(mimeType: string) {
  * before anything else happens, so the receipt survives the picker cleaning up, the app restarting
  * or a failed upload, and costs a few hundred KB to send instead of several MB.
  */
-export async function keepReceipt(image: PickedImage, id: string): Promise<ReceiptFile> {
+export async function keepReceipt(image: PickedImage, id: string, crop: CropShare | null = null): Promise<ReceiptFile> {
   const directory = receiptsDirectory();
   if (!directory.exists) {
     directory.create({ idempotent: true, intermediates: true });
   }
-  const smaller = await shrink(image);
+  const smaller = await shrink(image, crop);
   const mimeType = smaller ? 'image/jpeg' : image.mimeType || 'image/jpeg';
   const extension = extensionFor(mimeType);
   const destination = new File(directory, `${id}.${extension}`);

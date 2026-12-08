@@ -2,7 +2,7 @@ import type { KeyValueStore } from '@citius/data';
 import { type AppTheme, Avatar } from '@citius/ui';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
-import { AccessibilityInfo, Alert, type AlertButton } from 'react-native';
+import { AccessibilityInfo, Alert } from 'react-native';
 
 import Headcount from '@/app/headcount';
 import { refusedWith, syncedAt } from '@/features/field-sync/fixtures';
@@ -12,6 +12,7 @@ import { enqueuePush, syncKey } from '@/features/field-sync/queue';
 import { batches, commandCenter, tourManagers, travellers } from '@/features/trip-pack/fixtures';
 import { buildTripPack, type TripPack } from '@/features/trip-pack/trip-pack';
 import { AppStoreProvider } from '@/lib/app-store';
+import type { ToastExtra } from '@/lib/toast-model';
 import { darkTheme, lightColoursDrawn, renderWithTheme } from '@/test/render';
 
 import { headcountKey, headcountMarkKey, localDay, startHeadcount, togglePresent } from './headcount';
@@ -39,9 +40,23 @@ jest.mock('@/features/field-sync/field-sync-context', () => ({ useFieldSync: () 
 jest.mock('@/features/gate/session', () => ({ useStaffSession: () => ({ gate: { kind: 'staff', offline: false }, online: true }) }));
 jest.mock('@/features/expenses/outbox-context', () => ({ useOutbox: () => ({ items: [] }) }));
 
-// The completion toast is checked by what the screen asks for, not drawn.
+// Toasts are checked by what the screen asks for, not drawn. Like the real layer, a newer toast
+// sends the one showing off, and a toast that leaves unused runs its `onExpire`, once.
 const mockToast = jest.fn();
-jest.mock('@/lib/toast', () => ({ ...jest.requireActual('@/lib/toast'), useToast: () => mockToast }));
+const mockShown: { extra: ToastExtra; gone: boolean }[] = [];
+function mockLeave(shown: { extra: ToastExtra; gone: boolean }, acted = false) {
+  if (shown.gone) return;
+  shown.gone = true;
+  if (!acted) shown.extra.onExpire?.();
+}
+function mockShow(text: string, tone?: string, extra: ToastExtra = {}) {
+  mockToast(text, tone, extra);
+  for (const shown of mockShown) mockLeave(shown);
+  const shown = { extra, gone: false };
+  mockShown.push(shown);
+  return () => mockLeave(shown);
+}
+jest.mock('@/lib/toast', () => ({ ...jest.requireActual('@/lib/toast'), useToast: () => mockShow }));
 
 // Every mocked host view shares one `measureInWindow`. The screen's own area fills the window
 // under the header; the count sits at `heroY` (scrolled away when negative).
@@ -64,12 +79,28 @@ async function renderHeadcount(theme?: AppTheme) {
   );
 }
 
-/** Presses one button of the Alert the screen just raised. */
-async function answerAlert(alert: jest.SpyInstance, text: string) {
-  const buttons = (alert.mock.calls.at(-1)?.[2] ?? []) as AlertButton[];
-  const button = buttons.find((candidate) => candidate.text === text);
-  if (!button) throw new Error(`no "${text}" button`);
-  await act(async () => button.onPress?.());
+/** The toast the screen asked for last, while it is still showing. */
+const showing = () => {
+  const last = mockShown.at(-1);
+  return last && !last.gone ? last : null;
+};
+
+/** The last toast leaves without Undo: its time ran out, so what it offered to undo happens. */
+async function toastExpires() {
+  const shown = showing();
+  if (!shown) throw new Error('no toast showing');
+  await act(async () => mockLeave(shown));
+}
+
+/** Undo is pressed on the last toast. */
+async function pressUndo() {
+  const shown = showing();
+  const action = shown?.extra.action;
+  if (!shown || action?.label !== 'Undo') throw new Error('no Undo showing');
+  await act(async () => {
+    mockLeave(shown, true);
+    action.onPress();
+  });
 }
 
 describe('headcount screen', () => {
@@ -82,6 +113,7 @@ describe('headcount screen', () => {
     mockSync.enqueue.mockReset();
     mockSync.retry.mockReset();
     mockSync.items = [];
+    mockShown.length = 0;
     announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
     alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   });
@@ -126,24 +158,26 @@ describe('headcount screen', () => {
     expect(mockSync.enqueue).not.toHaveBeenCalled();
   });
 
-  it('asks before starting a new stop, then starts it with nobody marked and lists the stop it left', async () => {
+  it('offers Undo instead of asking, then starts the stop with nobody marked and lists the stop it left', async () => {
     await renderHeadcount();
     await fireEvent.press(await screen.findByRole('checkbox', { name: 'Zed Example' }));
     await fireEvent.changeText(screen.getByLabelText('Next stop'), 'Temple car park');
     await fireEvent.press(screen.getByRole('button', { name: 'Start new stop' }));
-    expect(alert).toHaveBeenCalledWith(
-      'Start Temple car park?',
-      "Start of day stays in today's record: 1 of 3 here. The new stop starts with nobody marked.",
-      expect.any(Array)
+    expect(alert).not.toHaveBeenCalled();
+    expect(mockToast).toHaveBeenLastCalledWith(
+      'Starting Temple car park',
+      'done',
+      expect.objectContaining({ detail: "Start of day stays in today's record: 1 of 3 here." })
     );
 
-    // Cancel changes nothing, and keeps the typed name.
-    await answerAlert(alert, 'Cancel');
+    // Undo changes nothing, and puts the typed name back.
+    await pressUndo();
     expect(screen.getByLabelText('1 of 3 here')).toBeOnTheScreen();
     expect(screen.getByLabelText('Next stop').props.value).toBe('Temple car park');
 
     await fireEvent.press(screen.getByRole('button', { name: 'Start new stop' }));
-    await answerAlert(alert, 'Start stop');
+    expect(screen.getByLabelText('1 of 3 here')).toBeOnTheScreen();
+    await toastExpires();
     expect(await screen.findByLabelText('0 of 3 here')).toBeOnTheScreen();
     expect(screen.getByText(/Headcount · Temple car park/)).toBeOnTheScreen();
     expect(screen.getByLabelText('Next stop').props.value).toBe('');
@@ -151,15 +185,35 @@ describe('headcount screen', () => {
     expect(screen.getByLabelText(/^Start of day, Started \d{2}:\d{2} · 1 of 3 here$/)).toBeOnTheScreen();
   });
 
-  it("asks from the keyboard's Go key too, without reaching for the button", async () => {
+  it("starts from the keyboard's Go key too, without reaching for the button", async () => {
     await renderHeadcount();
     await fireEvent.press(await screen.findByRole('checkbox', { name: 'Zed Example' }));
     const field = screen.getByLabelText('Next stop');
     await fireEvent.changeText(field, 'Lunch stop');
     await fireEvent(field, 'submitEditing');
-    await answerAlert(alert, 'Start stop');
+    await toastExpires();
     expect(await screen.findByLabelText('0 of 3 here')).toBeOnTheScreen();
     expect(screen.getByText(/Headcount · Lunch stop/)).toBeOnTheScreen();
+  });
+
+  it('starts a waiting stop at the first tap, so the traveller is marked at the new stop', async () => {
+    await renderHeadcount();
+    await fireEvent.press(await screen.findByRole('checkbox', { name: 'Zed Example' }));
+    await fireEvent.changeText(screen.getByLabelText('Next stop'), 'Temple car park');
+    await fireEvent.press(screen.getByRole('button', { name: 'Start new stop' }));
+    expect(showing()?.extra.action?.label).toBe('Undo');
+
+    // Within the toast's 5 s, Asha is tapped: the stop starts now and its Undo goes with the toast.
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Asha Example' }));
+    expect(showing()).toBeNull();
+    expect(await screen.findByLabelText('1 of 3 here')).toBeOnTheScreen();
+    expect(screen.getByText(/Headcount · Temple car park/)).toBeOnTheScreen();
+    expect(screen.getByRole('checkbox', { name: 'Asha Example' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Zed Example' })).not.toBeChecked();
+    expect(lastPush().args).toMatchObject({ label: 'Temple car park', presentTravellerIds: ['t_2'] });
+    // The stop it left keeps only its own mark.
+    expect(screen.getByLabelText(/^Start of day, Started \d{2}:\d{2} · 1 of 3 here$/)).toBeOnTheScreen();
+    await expect(pressUndo()).rejects.toThrow('no Undo showing');
   });
 
   it('lets the seal say everyone is here when the count is in view, with no toast saying it again', async () => {
@@ -208,7 +262,7 @@ describe('headcount screen', () => {
 
     await fireEvent.changeText(screen.getByLabelText('Next stop'), 'Temple car park');
     await fireEvent.press(screen.getByRole('button', { name: 'Start new stop' }));
-    await answerAlert(alert, 'Start stop');
+    await toastExpires();
     expect(lastPush().args).toMatchObject({ label: 'Temple car park', presentTravellerIds: [] });
   });
 
@@ -253,12 +307,17 @@ describe('headcount screen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     expect(mockSync.retry).toHaveBeenCalledWith([queued.key]);
 
+    // Stop sending asks nothing: the refusal leaves, and Undo within the toast's time brings it back.
     await fireEvent.press(screen.getByRole('button', { name: 'Stop sending' }));
-    expect(alert).toHaveBeenCalledWith('Stop sending this update?', expect.stringMatching(/stays on this phone/), expect.any(Array));
-    await answerAlert(alert, 'Keep');
+    expect(alert).not.toHaveBeenCalled();
+    expect(mockToast).toHaveBeenLastCalledWith('Stopped sending', 'removed', expect.objectContaining({ detail: expect.stringMatching(/stays on this phone/) }));
+    expect(screen.queryByText('The office did not accept this.')).not.toBeOnTheScreen();
+    await pressUndo();
+    expect(screen.getByText('The office did not accept this.')).toBeOnTheScreen();
     expect(mockSync.discard).not.toHaveBeenCalled();
+    // Without Undo, it is given up once the toast goes.
     await fireEvent.press(screen.getByRole('button', { name: 'Stop sending' }));
-    await answerAlert(alert, 'Stop sending');
+    await toastExpires();
     expect(mockSync.discard).toHaveBeenCalledWith([queued.key]);
   });
   it("offers a stop the office refused on an earlier day, which today's record no longer shows", async () => {
@@ -279,7 +338,7 @@ describe('headcount screen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     expect(mockSync.retry).toHaveBeenCalledWith([refused.key]);
     await fireEvent.press(screen.getByRole('button', { name: 'Stop sending' }));
-    await answerAlert(alert, 'Stop sending');
+    await toastExpires();
     expect(mockSync.discard).toHaveBeenCalledWith([refused.key]);
   });
 

@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { ActionPill, Chip, ChipRow, RoundButton, Segmented, Tag, TextField } from "./controls";
+import { ActionPill, Chip, ChipRow, HoldButton, RoundButton, Segmented, Tag, TextField } from "./controls";
 import { Icon } from "./icon";
 import { MessageScreen, PageTitle, SectionTitle, Spacer } from "./layout";
 import { Rise } from "./motion-views";
@@ -251,6 +251,7 @@ function Kit({ theme }: { theme: AppTheme }) {
         <Button label="Danger" variant="danger" />
         <Button busy label="Busy" />
         <Button disabled label="Disabled" />
+        <HoldButton holdLabel="Hold to save" label="Hold to confirm" onCommit={() => undefined} />
         <View style={styles.wrap}>
           <RoundButton accessibilityLabel="Call" icon={{ ios: "phone.fill", md: "call" }} tint="primary" />
           <RoundButton accessibilityLabel="Close" icon={{ ios: "xmark", md: "close" }} />
