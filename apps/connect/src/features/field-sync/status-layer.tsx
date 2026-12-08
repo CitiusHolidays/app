@@ -1,6 +1,6 @@
 import { CSS_EASE_OUT, EASE_OUT, Icon, MORPH, motion, space, Text, useAppTheme } from '@citius/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { type LayoutChangeEvent, Platform, StyleSheet, View } from 'react-native';
+import { type LayoutChangeEvent, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
   type CSSTransitionProperties,
   FadeIn,
@@ -25,7 +25,7 @@ import { APP_LOCALE, CLOCK_OPTIONS } from '@/lib/dates';
 
 import { type FieldStatus, fieldStatus, type IslandState, islandState, orbState } from './field-status';
 import { useFieldSync } from './field-sync-context';
-import { islandIn, placeRoom, ROOM_GAP } from './island-motion';
+import { COMPACT_HEIGHT, compactRoom, islandIn, placeRoom, ROOM_GAP, type RoomValues } from './island-motion';
 
 /**
  * Where the phone stands with the office, as floating status:
@@ -237,11 +237,12 @@ function Island({ island, room, top }: { island: IslandState | null; room?: Isla
   const gone = !island;
   const place = room?.place;
   const roomHeight = room?.height;
+  const roomKept = room?.kept ?? false;
   const roomShift = room?.shift;
   // The entrance opens the room itself, from the capsule's size, in the frame it starts (see `islandIn`).
   const entering = useMemo(
-    () => islandIn(roomHeight && roomShift ? { height: roomHeight, shift: roomShift } : undefined, reduced),
-    [reduced, roomHeight, roomShift]
+    () => islandIn(roomHeight && roomShift ? { height: roomHeight, kept: roomKept, shift: roomShift } : undefined, reduced),
+    [reduced, roomHeight, roomKept, roomShift]
   );
   useEffect(() => {
     if (gone && place) place(0);
@@ -348,8 +349,8 @@ export function useIslandTop(tabs: boolean) {
 }
 
 /** The room the island takes at the top of a screen's content, from `useIslandRoom`. */
-export interface IslandRoomState {
-  /** The spacer's height: 0 while the island is away. It jumps once per change, never timed. */
+export interface IslandRoomState extends RoomValues {
+  /** The spacer's height: 0 while the island is away (unless kept). It jumps once per change, never timed. */
   height: SharedValue<number>;
   /** The island reports the room it needs here (its height and the gap under it), 0 as it goes. */
   place: (height: number) => void;
@@ -360,7 +361,12 @@ export interface IslandRoomState {
 /**
  * The island's room, kept by the screen. The island takes room at the top of the content on both
  * platforms, the way a Material banner does (R3): the screen's first block moves down while it
- * shows and back up as it goes, so it never covers the trip card's date line. Its height changes once per change (no height animation:
+ * shows and back up as it goes, so it never covers the trip card's date line.
+ *
+ * With `kept`, the room is there from the first frame, the compact island's size, and stays while
+ * the island is away: for a screen tapped fast while marks sync (headcount), where content moving
+ * under the finger turns the next tap into a mark on the wrong row. It grows only if a taller
+ * island arrives (a receipt's upload card), and then stays at that size. Its height changes once per change (no height animation:
  * that would lay out the whole screen every frame), and the content under it slides there as a
  * FLIP (E1): the slide jumps to minus the change, so the content shows where it was, then eases to
  * 0 with the capsule's morph. A change mid-slide starts from where the content is. Reduced motion:
@@ -370,20 +376,21 @@ export interface IslandRoomState {
  * same frame. Set from React instead, the new height landed a frame or two before the slide and the
  * content jumped to its end place and back as the island left.
  */
-export function useIslandRoom(): IslandRoomState {
-  const height = useSharedValue(0);
+export function useIslandRoom({ kept = false }: { kept?: boolean } = {}): IslandRoomState {
+  const { fontScale } = useWindowDimensions();
+  const height = useSharedValue(kept ? compactRoom(fontScale) : 0);
   const shift = useSharedValue(0);
   const reduced = useReducedMotion();
   const place = useCallback(
     (next: number) => {
       scheduleOnUI(() => {
         'worklet';
-        placeRoom(height, shift, next, reduced);
+        placeRoom({ height, kept, shift }, next, reduced);
       });
     },
-    [height, reduced, shift]
+    [height, kept, reduced, shift]
   );
-  return { height, place, shift };
+  return { height, kept, place, shift };
 }
 
 /** The island's room, above a screen's first block. */
@@ -395,7 +402,7 @@ export function IslandRoom({ room }: { room: IslandRoomState }) {
 
 const styles = StyleSheet.create({
   bottom: { alignItems: 'center', left: 0, paddingHorizontal: space.lg, position: 'absolute', right: 0 },
-  compact: { alignItems: 'center', flexDirection: 'row', gap: space.sm, minHeight: 36, paddingHorizontal: space.lg },
+  compact: { alignItems: 'center', flexDirection: 'row', gap: space.sm, minHeight: COMPACT_HEIGHT, paddingHorizontal: space.lg },
   dot: { borderRadius: 5, borderWidth: 1.5, height: 10, width: 10 },
   dotPair: { alignItems: 'center', flexDirection: 'row' },
   dots: { alignItems: 'center', flexDirection: 'row' },

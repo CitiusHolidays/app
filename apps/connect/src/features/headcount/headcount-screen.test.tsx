@@ -2,7 +2,7 @@ import type { KeyValueStore } from '@citius/data';
 import { type AppTheme, Avatar } from '@citius/ui';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
-import { AccessibilityInfo, Alert } from 'react-native';
+import { AccessibilityInfo, Alert, StyleSheet } from 'react-native';
 
 import Headcount from '@/app/headcount';
 import { refusedWith, syncedAt } from '@/features/field-sync/fixtures';
@@ -13,7 +13,7 @@ import { batches, commandCenter, tourManagers, travellers } from '@/features/tri
 import { buildTripPack, type TripPack } from '@/features/trip-pack/trip-pack';
 import { AppStoreProvider } from '@/lib/app-store';
 import type { ToastExtra } from '@/lib/toast-model';
-import { darkTheme, lightColoursDrawn, renderWithTheme } from '@/test/render';
+import { darkTheme, lightColoursDrawn, renderWithTheme, withTheme } from '@/test/render';
 
 import { headcountKey, headcountMarkKey, localDay, startHeadcount, togglePresent } from './headcount';
 
@@ -320,6 +320,78 @@ describe('headcount screen', () => {
     await toastExpires();
     expect(mockSync.discard).toHaveBeenCalledWith([queued.key]);
   });
+  it('keeps the list where it is while marks sync and the island comes and goes, so a tap lands on the row it was aimed at', async () => {
+    // The queue as the real one fills: each change of the stop waits to sync.
+    mockSync.enqueue.mockImplementation((push: FieldPush) => {
+      mockSync.items = enqueuePush(mockSync.items, push, 'staff_1', Date.now());
+    });
+    /**
+     * What sets where the rows start: the island's room above the count, and the sync line's slot
+     * under it (the pill there, drawn or held hidden, by its height). The slide that carries a
+     * change of room is not here: under Jest it is always at rest.
+     */
+    const listStart = () => ({
+      room: StyleSheet.flatten(screen.getByTestId('island-room', { includeHiddenElements: true }).props.style).height as number,
+      syncSlot: screen
+        .queryAllByLabelText(/^(Waiting to sync|Synced to office)/, { includeHiddenElements: true })
+        .map((pill) => StyleSheet.flatten(pill.props.style).minHeight as number),
+    });
+    /** The island arriving as it does on a phone: its entrance opens the room, then its layout reports its size. */
+    const islandArrives = async (label: string) => {
+      const island = screen.getByLabelText(label);
+      const height = 36 + 2 * StyleSheet.hairlineWidth;
+      await act(async () => {
+        (island.props.entering as (values: { targetHeight: number }) => unknown)({ targetHeight: height });
+      });
+      // The lane around the capsule is what measures it.
+      let lane = island.parent;
+      while (lane && !lane.props.onLayout) lane = lane.parent;
+      if (!lane) throw new Error('no lane measures the island');
+      await fireEvent(lane, 'layout', { nativeEvent: { layout: { height, width: 240 } } });
+    };
+
+    const view = await renderHeadcount();
+    expect(await screen.findByLabelText('0 of 3 here')).toBeOnTheScreen();
+    const starts = [listStart()];
+
+    // The first mark brings "Waiting to sync" and the island.
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Asha Example' }));
+    await islandArrives('Sending 1 to the office');
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Zed Example' }));
+    expect(await screen.findByLabelText('2 of 3 here')).toBeOnTheScreen();
+    starts.push(listStart());
+
+    // The stop lands: "Synced" on the island and in the line.
+    const landed = Date.now();
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+    try {
+      mockSync.items = mockSync.items.map((item) => syncedAt(item, landed));
+      await act(async () => view.rerender(withTheme(<AppStoreProvider fallback={null}><Headcount /></AppStoreProvider>)));
+      expect(screen.getByLabelText(/^Synced \d{2}:\d{2}$/)).toBeOnTheScreen();
+      starts.push(listStart());
+
+      // "Synced" leaves the island after its moment.
+      await act(async () => jest.advanceTimersByTime(3000));
+      await act(async () => view.rerender(withTheme(<AppStoreProvider fallback={null}><Headcount /></AppStoreProvider>)));
+      expect(screen.queryByLabelText(/^Synced \d{2}:\d{2}$/)).not.toBeOnTheScreen();
+      starts.push(listStart());
+    } finally {
+      jest.useRealTimers();
+    }
+
+    // The next mark brings the island back.
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Bina Example' }));
+    await islandArrives('Sending 1 to the office');
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Bina Example' }));
+    starts.push(listStart());
+
+    // The island's room and the sync line's slot are there from the first frame, so nothing above
+    // the rows changes height at a mark, at a sync, or as "Synced" leaves.
+    expect(starts).toEqual(starts.map(() => starts[0]));
+    expect(starts[0]?.room).toBeGreaterThan(0);
+    expect(starts[0]?.syncSlot).toHaveLength(1);
+  });
+
   it("offers a stop the office refused on an earlier day, which today's record no longer shows", async () => {
     const earlier = (jobCardId: string, clientStopId: string): FieldPush => ({
       args: { clientStopId, clientUpdatedAt: 1, day: '2026-11-05', jobCardId, label: 'Hotel lobby', presentTravellerIds: [], startedAt: 1 },

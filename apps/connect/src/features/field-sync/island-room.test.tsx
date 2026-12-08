@@ -3,7 +3,7 @@ import { Platform, StyleSheet } from 'react-native';
 
 import { renderWithTheme } from '@/test/render';
 
-import { islandIn } from './island-motion';
+import { compactRoom, islandIn } from './island-motion';
 import { IslandRoom, useIslandRoom } from './status-layer';
 
 // The status layer reads the session, the outbox, the sync queue and the trip; none matter here.
@@ -67,5 +67,43 @@ describe.each(['android', 'ios'] as const)('the island room on %s', (os) => {
     expect(height.get()).toBe(52);
     expect(shift.get()).toBe(0);
     expect(entrance.initialValues).toEqual({ opacity: 0 });
+  });
+});
+
+// Headcount keeps the room open while the screen is (the list never moves under a finger).
+describe.each(['android', 'ios'] as const)('a kept island room on %s', (os) => {
+  beforeEach(() => jest.replaceProperty(Platform, 'OS', os));
+
+  it('is open from the first frame at the compact island’s size, and the island arriving moves nothing', async () => {
+    const { result } = await renderHook(() => useIslandRoom({ kept: true }));
+    const { height, shift } = result.current;
+    const opened = height.get();
+    expect(opened).toBe(Math.round(36 + 2 * StyleSheet.hairlineWidth + 12));
+    const shifts = jest.spyOn(shift, 'set');
+    islandIn(result.current, false)({ targetHeight: 36 + 2 * StyleSheet.hairlineWidth } as Parameters<ReturnType<typeof islandIn>>[0]);
+    await act(async () => result.current.place(0));
+    expect(height.get()).toBe(opened);
+    expect(shifts).not.toHaveBeenCalled();
+  });
+
+  it('grows once for a taller island (the upload card), then holds that size as it goes', async () => {
+    const { result } = await renderHook(() => useIslandRoom({ kept: true }));
+    const opened = result.current.height.get();
+    const shifts = jest.spyOn(result.current.shift, 'set');
+    await act(async () => result.current.place(74));
+    expect(result.current.height.get()).toBe(74);
+    // The content slides from where it was by the growth alone.
+    expect(shifts.mock.calls[0]?.[0]).toBe(-(74 - opened));
+    shifts.mockClear();
+    await act(async () => result.current.place(49));
+    await act(async () => result.current.place(0));
+    expect(result.current.height.get()).toBe(74);
+    expect(shifts).not.toHaveBeenCalled();
+  });
+
+  it('makes room for text the reader has made larger', () => {
+    // Up to about twice the size the 36pt capsule holds the label; past that the line sets it.
+    expect(compactRoom(1)).toBe(compactRoom(2));
+    expect(compactRoom(3)).toBe(Math.round(16 * 3 + 2 * StyleSheet.hairlineWidth + 12));
   });
 });

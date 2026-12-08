@@ -1,4 +1,5 @@
-import { EASE_IN_OUT, EASE_OUT, motion, space } from '@citius/ui';
+import { EASE_IN_OUT, EASE_OUT, motion, space, staffTheme } from '@citius/ui';
+import { StyleSheet } from 'react-native';
 import { type EntryAnimationsValues, ReduceMotion, type SharedValue, withTiming } from 'react-native-reanimated';
 
 /**
@@ -8,6 +9,8 @@ import { type EntryAnimationsValues, ReduceMotion, type SharedValue, withTiming 
 
 /** Between the island and the first block under it, when it takes room. */
 export const ROOM_GAP = space.md;
+/** The compact capsule's least height ("Sending 3 to the office", "Synced 07:12"). */
+export const COMPACT_HEIGHT = 36;
 /** The island arrives from a slightly smaller capsule (a large surface, so 0.92, above the 0.85 floor). */
 const ISLAND_FROM = 0.92;
 const FADE_IN_TIMING = { duration: motion.contentInsert, easing: EASE_OUT };
@@ -17,15 +20,36 @@ const REDUCED_TIMING = { duration: motion.quick, easing: EASE_OUT, reduceMotion:
 /** The content making room slides with the capsule's morph: on screen, so ease-in-out. */
 const ROOM_TIMING = { duration: motion.morph, easing: EASE_IN_OUT };
 
+/** The room the island takes at the top of a screen: its spacer's height and the content's slide. */
+export interface RoomValues {
+  height: SharedValue<number>;
+  /** A kept room only ever grows: it holds its height while the island is away (see `useIslandRoom`). */
+  kept?: boolean;
+  shift: SharedValue<number>;
+}
+
+/**
+ * The compact island's room at the reader's text size: the capsule (its label's line, at least
+ * 36pt), its hairline edges and the gap under it, rounded as `placeRoom` rounds the room the
+ * island reports, so the island arriving finds its room already there. Connect's type scale is
+ * the same light and dark.
+ */
+export function compactRoom(fontScale: number) {
+  const label = staffTheme.type.label;
+  const scale = Math.min(fontScale, label.maxFontSizeMultiplier ?? fontScale);
+  return Math.round(Math.max(COMPACT_HEIGHT, label.lineHeight * scale) + 2 * StyleSheet.hairlineWidth + ROOM_GAP);
+}
+
 /**
  * Opens the island's room to `next` points: the height jumps there in one write, and the content
  * under it slides from where it was (minus the change) back to rest (E1). Height and slide are
  * written together on the UI thread, so the screen gets both in the same frame. Reduced motion:
- * the room changes at once, with no slide.
+ * the room changes at once, with no slide. A kept room never shrinks, so it moves nothing unless
+ * the island arrives taller than the room already is.
  */
-export function placeRoom(height: SharedValue<number>, shift: SharedValue<number>, next: number, reduced: boolean) {
+export function placeRoom({ height, kept, shift }: RoomValues, next: number, reduced: boolean) {
   'worklet';
-  const target = Math.round(next);
+  const target = kept === true ? Math.max(Math.round(next), height.get()) : Math.round(next);
   const change = target - height.get();
   if (change === 0) return;
   height.set(target);
@@ -43,10 +67,10 @@ export function placeRoom(height: SharedValue<number>, shift: SharedValue<number
  * size the layout animation is handed, so the capsule never shows over the card under it while
  * `onLayout` makes its way to React. Reduced motion: a 150 ms fade, and the room opens at once.
  */
-export function islandIn(room: { height: SharedValue<number>; shift: SharedValue<number> } | undefined, reduced: boolean) {
+export function islandIn(room: RoomValues | undefined, reduced: boolean) {
   return (values: EntryAnimationsValues) => {
     'worklet';
-    if (room) placeRoom(room.height, room.shift, values.targetHeight + ROOM_GAP, reduced);
+    if (room) placeRoom(room, values.targetHeight + ROOM_GAP, reduced);
     if (reduced) return { animations: { opacity: withTiming(1, REDUCED_TIMING) }, initialValues: { opacity: 0 } };
     return {
       animations: {
