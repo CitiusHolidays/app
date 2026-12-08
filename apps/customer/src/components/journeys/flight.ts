@@ -74,10 +74,13 @@ export function cardOpacity(tripId: string, hidden: string, homeward: boolean, u
  * The flying photo's motion, shared so the trip's drag-back can put the photo exactly where it let
  * go of the page in the same UI frame that hides the page (no frame without the photo). `from` is
  * the card's slot, `to` the other end, `progress` 0 at the card and 1 at `to`, `shown` its opacity,
- * and `homeward` whether it is flying back into its card (see `cardOpacity`).
+ * and `homeward` whether it is flying back into its card (see `cardOpacity`). `heroDrawn` is set by
+ * the trip's hero once its photo is on screen, so the page waits for it before it comes up over the
+ * photo in flight (Android; see `LANDING_WAIT_MS`).
  */
 export const flightMotion = {
   from: makeMutable<Rect>({ height: 0, width: 0, x: 0, y: 0 }),
+  heroDrawn: makeMutable(false),
   homeward: makeMutable(false),
   progress: makeMutable(0),
   shown: makeMutable(0),

@@ -103,6 +103,7 @@ export function DestinationCover({
   holdPixelWidth,
   photo,
   onSharp,
+  onShown,
   pixelWidth,
   priority = 'normal',
   scrim = 'bottom',
@@ -119,6 +120,8 @@ export function DestinationCover({
   holdPixelWidth?: number;
   /** Called when the full-quality photo has loaded. */
   onSharp?: () => void;
+  /** Called when a sharp photo is first drawn: the held copy, or the photo at this size. */
+  onShown?: () => void;
   photo: DestinationPhoto | null;
   /** Load this pixel width rather than the cover's own (a card growing reuses the card's file). */
   pixelWidth?: number;
@@ -142,12 +145,22 @@ export function DestinationCover({
     >
       <BaseLayer fallback={fallback} instant={instant} photo={photo} priority={priority} />
       {hold ? (
-        <Image cachePolicy="memory-disk" contentFit="cover" priority={priority} recyclingKey={hold} source={{ uri: hold }} style={StyleSheet.absoluteFill} transition={0} />
+        <Image
+          cachePolicy="memory-disk"
+          contentFit="cover"
+          onDisplay={onShown}
+          priority={priority}
+          recyclingKey={hold}
+          source={{ uri: hold }}
+          style={StyleSheet.absoluteFill}
+          transition={0}
+        />
       ) : null}
       {source ? (
         <Image
           cachePolicy="memory-disk"
           contentFit="cover"
+          onDisplay={onShown}
           onError={failed}
           onLoad={onSharp}
           priority={priority}

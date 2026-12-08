@@ -77,10 +77,10 @@ export default function Journeys() {
   // The trip most likely to be opened next: start its header photo now.
   const leadCover = featuredTrip(list, today)?.cover ?? null;
   useEffect(() => {
-    prefetchCover(leadCover, width);
+    prefetchCover(leadCover, width, 'disk');
   }, [leadCover, width]);
 
-  const onPressIn = (trip: TripSummary) => prefetchCover(trip.cover, width);
+  const onPressIn = (trip: TripSummary) => prefetchCover(trip.cover, width, 'memory');
   const onOpen = ({ pixelWidth, rect, trip }: CardOpen) => {
     if (!reduced && rect && !flightStore.get()) {
       flightStore.set({ card: rect, cardPixelWidth: pixelWidth, phase: 'out', photo: trip.cover, tripId: trip.tripId });

@@ -1,6 +1,6 @@
 import { motion } from '@citius/ui';
 
-import { closeEventFor, GROW_MS, grownTripOptions, hasLanded, LANDED_AT, pushAtMs, REVEAL_MS, revealsOnLanding } from './grown-trip';
+import { closeEventFor, dragBackExit, GROW_MS, grownTripOptions, hasLanded, LANDED_AT, pushAtMs, REVEAL_MS, revealsOnLanding } from './grown-trip';
 
 /** The sheet curve the grow runs on, solved for its progress at a fraction of the time. */
 function sheetCurve(time: number) {
@@ -68,5 +68,16 @@ describe('the trip grown from its card', () => {
   it('hands the photo back on close before Journeys is focused again on Android (as the trip unmounts)', () => {
     expect(closeEventFor('android')).toBe('unmount');
     expect(closeEventFor('ios')).toBe('transitionStart');
+  });
+
+  it('lets a dragged-back trip fly home only with motion on and a card to fly into; else it fades', () => {
+    expect(dragBackExit('android', false, true)).toBe('fly');
+    expect(dragBackExit('ios', false, true)).toBe('fly');
+    // No card: Android's route leaves with no animation of its own, so the page fades itself.
+    expect(dragBackExit('android', false, false)).toBe('fade');
+    // The route's own fade carries the page: iOS always, Android under reduced motion.
+    expect(dragBackExit('ios', false, false)).toBe('native');
+    expect(dragBackExit('android', true, true)).toBe('native');
+    expect(dragBackExit('ios', true, false)).toBe('native');
   });
 });
