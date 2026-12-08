@@ -1,6 +1,6 @@
-import { space, Text, useAppTheme } from '@citius/ui';
+import { space, Text, useAppTheme, useReducedMotion } from '@citius/ui';
 import { StyleSheet } from 'react-native';
-import Animated, { Extrapolation, interpolate, type SharedValue, useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
+import Animated, { Extrapolation, interpolate, type SharedValue, useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RoundBackButton } from '@/components/round-button';

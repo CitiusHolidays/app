@@ -10,6 +10,7 @@ import {
   ThemeProvider,
   useAppFonts,
   useAppTheme,
+  useReducedMotion,
   useSchemeTheme,
 } from '@citius/ui';
 import { Image } from 'expo-image';
@@ -20,7 +21,6 @@ import { StatusBar } from 'expo-status-bar';
 import { type ReactNode, useEffect } from 'react';
 import { LogBox, Platform, StyleSheet, View } from 'react-native';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
-import { useReducedMotion } from 'react-native-reanimated';
 
 import { AppErrorBoundary } from '@/components/error-boundary';
 import { OutboxProvider } from '@/features/expenses/outbox-context';

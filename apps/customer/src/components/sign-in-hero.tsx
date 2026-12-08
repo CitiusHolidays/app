@@ -1,9 +1,9 @@
-import { EASE_OUT, Icon, motion, space, Text, useAppTheme } from '@citius/ui';
+import { EASE_OUT, Icon, motion, space, Text, useAppTheme, useReducedMotion } from '@citius/ui';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useLaunchPainted, useLaunchShown } from '@/components/launch-curtain';

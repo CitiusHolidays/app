@@ -1,8 +1,8 @@
-import { EASE_DRAWER, motion, useAppTheme } from '@citius/ui';
+import { EASE_DRAWER, motion, useAppTheme, useReducedMotion } from '@citius/ui';
 import { router, useFocusEffect } from 'expo-router';
 import { type ReactNode, useCallback, useEffect } from 'react';
 import { Platform, StyleSheet, useWindowDimensions } from 'react-native';
-import Animated, { type SharedValue, useAnimatedStyle, useDerivedValue, useReducedMotion, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { type SharedValue, useAnimatedStyle, useDerivedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { CoverScrim, DestinationCover } from '@/components/destination-cover';

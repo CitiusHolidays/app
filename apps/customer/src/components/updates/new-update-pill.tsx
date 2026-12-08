@@ -1,6 +1,6 @@
-import { EASE_OUT, Icon, motion, PressableScale, space, Text, useAppTheme } from '@citius/ui';
+import { EASE_OUT, Icon, motion, PressableScale, space, Text, useAppTheme, useReducedMotion } from '@citius/ui';
 import { StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown, FadeOut, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, FadeOut, ReduceMotion } from 'react-native-reanimated';
 
 import { useI18n } from '@/i18n/i18n';
 

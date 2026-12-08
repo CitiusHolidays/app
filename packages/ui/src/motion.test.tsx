@@ -74,6 +74,8 @@ describe('DelayedSpinner', () => {
 });
 
 describe('usePop', () => {
+  afterEach(() => jest.restoreAllMocks());
+
   // The test's shared values hold their start, so the style is the pop's first frame.
   it('pops from 85% without turning', async () => {
     const { result } = await renderHook(() => usePop());
@@ -84,6 +86,15 @@ describe('usePop', () => {
   it('turns only when a caller asks, settling upright', async () => {
     const { result } = await renderHook(() => usePop(0, motion.emphasis, -14));
     expect(result.current).toMatchObject({ transform: [{ scale: motion.scale.popFrom }, { rotate: '-14deg' }] });
+  });
+
+  it('under reduced motion, fades over 150 ms even though the system setting skips animations (N1)', async () => {
+    const reanimated = jest.requireMock<{ useReducedMotion: () => boolean; withTiming: jest.Mock }>('react-native-reanimated');
+    jest.spyOn(reanimated, 'useReducedMotion').mockReturnValue(true);
+    reanimated.withTiming.mockClear();
+    const { result } = await renderHook(() => usePop(120));
+    expect(reanimated.withTiming).toHaveBeenCalledWith(1, expect.objectContaining({ duration: motion.quick, reduceMotion: 'never' }));
+    expect(result.current).not.toHaveProperty('transform');
   });
 });
 

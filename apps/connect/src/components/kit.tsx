@@ -1,14 +1,15 @@
-import { haptic, Icon, motion, PageTitle, RoundButton, space, Spacer, TAB_BAR_CLEARANCE, useAppTheme, usePop, useReducedTransparency } from '@citius/ui';
+import { EASE_OUT, haptic, Icon, motion, PageTitle, RoundButton, space, Spacer, TAB_BAR_CLEARANCE, useAppTheme, usePop, useReducedMotion, useReducedTransparency } from '@citius/ui';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
-import { type ComponentProps, type ComponentRef, type ReactNode, type Ref, useState } from 'react';
+import { type ComponentProps, type ComponentRef, type ReactNode, type Ref, useEffect, useState } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Linking, Platform, RefreshControl, type ScrollViewProps, StyleSheet, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
-import Animated, { LayoutAnimationConfig, type SharedValue, useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
+import Animated, { LayoutAnimationConfig, type SharedValue, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { clearOf } from '@/lib/clear';
 import { logEvent } from '@/lib/safe-log';
+import { guessBarTop } from '@/features/trips/accessory-metrics';
 import { useToastRoom } from '@/lib/toast';
 
 /**
@@ -111,7 +112,15 @@ interface ScreenChrome {
  * What every scrolling screen shares, a plain one or a long list: the scroll view's props, the
  * room above and below the content, and the opening (title or custom header).
  */
-function useScreenChrome({ header, kicker, onRefresh, refreshing, tabBar = true, title }: ScreenChrome) {
+interface DockRoom {
+  /**
+   * Room past the content's end for what floats over the screen's bottom (the tab accessory, the
+   * orb pill), so the last block scrolls clear of it. It eases shut with the rest of the room.
+   */
+  dockRoom?: number;
+}
+
+function useScreenChrome({ dockRoom = 0, header, kicker, onRefresh, refreshing, tabBar = true, title }: ScreenChrome & DockRoom) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const toastRoom = useToastRoom();
@@ -141,13 +150,40 @@ function useScreenChrome({ header, kicker, onRefresh, refreshing, tabBar = true,
     ) : undefined,
     style: { backgroundColor: theme.color.ground },
   } satisfies ScrollViewProps;
+  // iOS tab screens: the system insets the content for the tab bar and its native accessory
+  // ('automatic'), so the content already ends where the bar starts; below it there is a gap, and
+  // while a toast shows, room up to the toast's top (which `toastRoom` gives from the screen's
+  // bottom edge, so the bar is taken off). The bar is at least its pre-26 height over the home
+  // indicator on every iPhone, so the room is never short. Elsewhere the screen keeps the room
+  // itself: clear of the tab bar (or the home indicator), and while a toast shows, clear of it.
+  const bottom =
+    tabBar && Platform.OS === 'ios'
+      ? Math.max(space.lg + dockRoom, toastRoom - guessBarTop('ios', insets.bottom))
+      : Math.max(insets.bottom + (tabBar ? TAB_BAR_CLEARANCE : space.xxl) + dockRoom, toastRoom);
   return {
-    // While a toast shows, the content can scroll up clear of it.
-    bottom: Math.max(insets.bottom + (tabBar ? TAB_BAR_CLEARANCE : space.xxl), toastRoom),
+    bottom,
     opening: header ?? (title ? <PageTitle kicker={kicker} title={title} /> : null),
     scroll,
     top,
   };
+}
+
+/** The bottom room closing as a toast leaves: with the toast's exit (200 ms, ease-out). */
+const ROOM_CLOSE = { duration: motion.toastOut, easing: EASE_OUT };
+
+/**
+ * The room below a screen's content. It grows at once (a toast arriving needs it straight away, and
+ * growing below the content moves nothing on screen), and shrinks with the toast's exit: scrolled
+ * to the end, the content then glides down into the room it gives back instead of jumping. It has
+ * no children, so animating its height lays out only itself.
+ */
+function BottomRoom({ height }: { height: number }) {
+  const size = useSharedValue(height);
+  useEffect(() => {
+    size.set(height < size.get() ? withTiming(height, ROOM_CLOSE) : height);
+  }, [height, size]);
+  const style = useAnimatedStyle(() => ({ height: size.get() }));
+  return <Animated.View importantForAccessibility="no-hide-descendants" pointerEvents="none" style={style} testID="bottom-room" />;
 }
 
 /** A `Screen`'s scroll view, for a screen that scrolls a block into view (`useBringIntoView`). */
@@ -160,6 +196,7 @@ export type ScreenScroll = ComponentRef<typeof KeyboardAwareScrollView>;
  */
 export function Screen({
   children,
+  dockRoom,
   header,
   kicker,
   onRefresh,
@@ -169,8 +206,8 @@ export function Screen({
   tabBar = true,
   title,
   ...rest
-}: ScrollViewProps & ScreenChrome & { children: ReactNode; ref?: Ref<ScreenScroll> }) {
-  const { bottom, opening, scroll, top } = useScreenChrome({ header, kicker, onRefresh, refreshing, tabBar, title });
+}: ScrollViewProps & ScreenChrome & DockRoom & { children: ReactNode; ref?: Ref<ScreenScroll> }) {
+  const { bottom, opening, scroll, top } = useScreenChrome({ dockRoom, header, kicker, onRefresh, refreshing, tabBar, title });
   // Keyboard-aware: a focused field (headcount's next stop, an expense's description) scrolls clear
   // of the keyboard with room for the row under it, in step with the keyboard itself.
   return (
@@ -185,7 +222,7 @@ export function Screen({
             {children}
           </View>
         </LayoutAnimationConfig>
-        <Spacer height={bottom} />
+        <BottomRoom height={bottom} />
       </KeyboardAwareScrollView>
     </WithBackdrop>
   );
@@ -236,7 +273,7 @@ export function ScreenList<T>({
                 <View style={{ gap: SCREEN_GAP, paddingTop: SCREEN_GAP }}>{footer}</View>
               </LayoutAnimationConfig>
             ) : null}
-            <Spacer height={bottom} />
+            <BottomRoom height={bottom} />
           </>
         }
         ListHeaderComponent={

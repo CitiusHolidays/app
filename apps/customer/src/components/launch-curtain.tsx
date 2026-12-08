@@ -1,4 +1,4 @@
-import { citius, EASE_OUT } from '@citius/ui';
+import { citius, EASE_OUT, useReducedMotion } from '@citius/ui';
 import { Image } from 'expo-image';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -8,7 +8,6 @@ import { Screen, ScreenContainer } from 'react-native-screens';
 import Animated, {
   Easing,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withSequence,
   withTiming,

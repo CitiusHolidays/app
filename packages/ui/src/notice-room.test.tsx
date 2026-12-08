@@ -45,13 +45,30 @@ describe("resizeRoom", () => {
     expect(timing).toHaveBeenCalledWith(0, expect.objectContaining({ duration: motion.exit }));
   });
 
-  it("changes at once under reduced motion", async () => {
+  it("opens at once under reduced motion", async () => {
     const { height, open } = await room(0, 0);
     const timing = timings();
     resizeRoom(height, open, 40, true);
     expect(timing).not.toHaveBeenCalled();
     expect(height.get()).toBe(40);
     expect(open.get()).toBe(1);
+  });
+
+  it("under reduced motion, closes at once only after the notice's 150 ms fade-out, so the fade is not clipped", async () => {
+    const { height, open } = await room(40, 1);
+    const delay = jest.mocked(Reanimated.withDelay);
+    delay.mockClear();
+    const timing = timings();
+    resizeRoom(height, open, 0, true);
+    // Held for the notice's fade-out (NOTICE_OUT), whatever the system setting does to delays...
+    expect(delay).toHaveBeenCalledTimes(2);
+    for (const [wait, , reduceMotion] of delay.mock.calls) {
+      expect(wait).toBe(motion.exit);
+      expect(reduceMotion).toBe(Reanimated.ReduceMotion.Never);
+    }
+    // ...then it snaps shut, with no easing.
+    expect(timing).toHaveBeenCalledWith(0, { duration: 0 });
+    expect(timing).not.toHaveBeenCalledWith(0, expect.objectContaining({ duration: motion.exit }));
   });
 });
 

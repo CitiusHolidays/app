@@ -1,10 +1,9 @@
 import type { DestinationPhoto } from '@citius/backend/customer';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useAppTheme } from '@citius/ui';
+import { useAppTheme, useReducedMotion } from '@citius/ui';
 import { useState } from 'react';
 import { PixelRatio, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
 
 import { coverTransitions, type CoverTransitions, coverUri, originalCoverUri, PREVIEW_WIDTH, photoWidth } from '@/features/trips/cover';
 import { useOnline } from '@/lib/network';

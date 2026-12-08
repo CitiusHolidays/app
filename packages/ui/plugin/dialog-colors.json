@@ -1,7 +1,7 @@
 {
   "customer": {
     "dark": {
-      "citius_dialog_surface": "#1d1a16",
+      "citius_dialog_surface": "#35312c",
       "citius_dialog_title": "#f1ece6",
       "citius_dialog_body": "#b2ada8",
       "citius_dialog_action": "#aec7fe"
@@ -15,7 +15,7 @@
   },
   "staff": {
     "dark": {
-      "citius_dialog_surface": "#161a26",
+      "citius_dialog_surface": "#2b3140",
       "citius_dialog_title": "#e6edfe",
       "citius_dialog_body": "#a7aebe",
       "citius_dialog_action": "#aec7fe"

@@ -1,19 +1,22 @@
 import type { ReactNode } from "react";
 import { type LayoutChangeEvent, StyleSheet } from "react-native";
-import Animated, { type SharedValue, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
+import Animated, { ReduceMotion, type SharedValue, useAnimatedStyle, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
 import { scheduleOnUI } from "react-native-worklets";
 
 import { EASE_OUT } from "./entrances";
+import { useReducedMotion } from "./reduced-motion";
 import { motion } from "./tokens";
 
 /** The room opening (as a notice fades in) and closing (quicker, as it fades out). */
 const ROOM_OPEN = { duration: motion.contentInsert, easing: EASE_OUT };
 const ROOM_CLOSE = { duration: motion.exit, easing: EASE_OUT };
+/** A change at once, after a hold (reduced motion). */
+const SNAP = { duration: 0 };
 
 /**
  * Holds the room to `next` points tall. The first measure (the notice as the screen opened) and
- * reduced motion take it at once; a later change eases there, so what sits under the notice slides
- * rather than jumps. `open` takes the screen's gap next to the room in and out with it, so an empty
+ * reduced motion take it at once (reduced motion closes it once the notice has faded out); a later
+ * change eases there, so what sits under the notice slides rather than jumps. `open` takes the screen's gap next to the room in and out with it, so an empty
  * room takes no room at all. Written together on the UI thread, so both land in the same frame.
  */
 export function resizeRoom(height: SharedValue<number>, open: SharedValue<number>, next: number, reduced: boolean) {
@@ -21,9 +24,20 @@ export function resizeRoom(height: SharedValue<number>, open: SharedValue<number
   const target = Math.round(next);
   const was = height.get();
   const gap = target > 0 ? 1 : 0;
-  if (was < 0 || reduced) {
+  if (was < 0) {
     height.set(target);
     open.set(gap);
+    return;
+  }
+  if (reduced) {
+    if (target < was) {
+      // The notice fades out (NOTICE_OUT) in the room it had; the room goes once it has faded.
+      height.set(withDelay(motion.exit, withTiming(target, SNAP), ReduceMotion.Never));
+      open.set(withDelay(motion.exit, withTiming(gap, SNAP), ReduceMotion.Never));
+    } else {
+      height.set(target);
+      open.set(gap);
+    }
     return;
   }
   if (target === was) return;
@@ -38,7 +52,8 @@ export function resizeRoom(height: SharedValue<number>, open: SharedValue<number
  * ease-out) and its going closes the gap (150 ms), plain views and a virtualized list's rows alike,
  * with no layout animation on each of them. It is the one box whose size moves, for an occasional
  * event (P4). Until its first measure it sizes itself, so a screen opened offline shows the notice
- * in place on its first frame. Reduced motion: the room changes at once and the notice only fades.
+ * in place on its first frame. Reduced motion: the room changes at once and the notice only fades;
+ * a closing room waits for the notice's 150 ms fade-out, so the fade is not cut off.
  *
  * `gap` is the space the screen keeps between its blocks, and `edge` the side of the room it falls
  * on: 'top' when blocks come before the room, 'bottom' when the room is first and blocks follow.

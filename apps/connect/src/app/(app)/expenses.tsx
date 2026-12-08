@@ -3,7 +3,7 @@ import { View } from 'react-native';
 
 import type { ExpenseRow } from '@citius/backend';
 
-import { ScreenList } from '@/components/kit';
+import { SCREEN_GAP, ScreenList } from '@/components/kit';
 import { OnThisPhone, PartialServerList, type PhoneExpense, SubmittedCell, SubmittedList } from '@/features/expenses/expense-lists';
 import { useOutbox } from '@/features/expenses/outbox-context';
 import { useServerExpenses } from '@/features/expenses/server-expenses';
@@ -65,7 +65,7 @@ export default function Expenses() {
         loading={server.kind === 'loading'}
         partial={server.kind === 'loaded' && !server.complete}
       />
-      <OnThisPhone entries={onPhone} onDiscard={discard} onRetry={retry} />
+      <OnThisPhone entries={onPhone} gap={SCREEN_GAP} onDiscard={discard} onRetry={retry} />
       {listed ? null : (
         <View style={{ gap: space.md }}>
           <SectionTitle>{SUBMITTED_TITLE}</SectionTitle>

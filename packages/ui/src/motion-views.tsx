@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
 import type { StyleProp, ViewStyle } from "react-native";
-import Animated, { FadeIn, FadeOut, LayoutAnimationConfig, ReduceMotion, useReducedMotion } from "react-native-reanimated";
+import Animated, { FadeIn, FadeOut, LayoutAnimationConfig, ReduceMotion } from "react-native-reanimated";
 
 import { ARRIVE, EASE_OUT, TEXT_SWAP_IN, TEXT_SWAP_OUT, usePop, useRiseIn, useSurfaceIn } from "./entrances";
 import { Text, type TextProps } from "./primitives";
+import { useReducedMotion } from "./reduced-motion";
 import { motion } from "./tokens";
 
 /** One line of a short group arriving together; `index` places it in the stagger (past the fifth, it is simply there). */

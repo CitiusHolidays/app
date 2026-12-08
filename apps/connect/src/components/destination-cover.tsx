@@ -1,10 +1,9 @@
 import type { DestinationPhoto } from '@citius/backend';
-import { useAppTheme } from '@citius/ui';
+import { useAppTheme, useReducedMotion } from '@citius/ui';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
 import { PixelRatio, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
 
 import { cardPhotoWidth, coverUri, originalCoverUri, PREVIEW_WIDTH } from '@/features/trips/cover';
 import { useStaffSession } from '@/features/gate/session';

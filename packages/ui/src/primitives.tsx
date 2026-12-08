@@ -14,10 +14,11 @@ import {
   type ViewStyle,
 } from "react-native";
 import { GestureHandlerRootView, GestureDetector, useLongPressGesture } from "react-native-gesture-handler";
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
 
 import { useColorSchemeLive } from "./color-scheme";
 import { EASE_OUT } from "./entrances";
+import { MotionPreference, useReducedMotion } from "./reduced-motion";
 import { type AppTheme, citius, type Face, type FontRole, motion, type SansRole, space, type ThemePair, type TypeScale } from "./tokens";
 
 /**
@@ -39,7 +40,14 @@ const isSans = (role: FontRole): role is SansRole => role === "regular" || role 
 const ThemeContext = createContext<AppTheme | null>(null);
 
 export function ThemeProvider({ children, theme }: { children: ReactNode; theme: AppTheme }) {
-  return <ThemeContext.Provider value={theme}>{children}</ThemeContext.Provider>;
+  // The outermost theme also carries the live Reduce Motion setting to Reanimated (one per app).
+  const outermost = useContext(ThemeContext) === null;
+  return (
+    <ThemeContext.Provider value={theme}>
+      {outermost ? <MotionPreference /> : null}
+      {children}
+    </ThemeContext.Provider>
+  );
 }
 
 /**

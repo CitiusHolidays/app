@@ -1,4 +1,4 @@
-import { CSS_EASE_OUT, EASE_OUT, Icon, MORPH, motion, space, Text, useAppTheme } from '@citius/ui';
+import { CSS_EASE_OUT, EASE_OUT, Icon, MORPH, motion, space, Text, useAppTheme, useReducedMotion } from '@citius/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { type LayoutChangeEvent, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
@@ -8,7 +8,6 @@ import Animated, {
   ReduceMotion,
   type SharedValue,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
@@ -26,6 +25,7 @@ import { APP_LOCALE, CLOCK_OPTIONS } from '@/lib/dates';
 import { type FieldStatus, fieldStatus, type IslandState, islandState, orbState } from './field-status';
 import { useFieldSync } from './field-sync-context';
 import { COMPACT_HEIGHT, compactRoom, islandIn, placeRoom, ROOM_GAP, type RoomValues } from './island-motion';
+import { useTransientSynced } from './transient-synced';
 
 /**
  * Where the phone stands with the office, as floating status:
@@ -36,8 +36,6 @@ import { COMPACT_HEIGHT, compactRoom, islandIn, placeRoom, ROOM_GAP, type RoomVa
  */
 
 const CLOCK = new Intl.DateTimeFormat(APP_LOCALE, CLOCK_OPTIONS);
-/** How long "Synced" stays after a send lands. */
-const SYNCED_MS = 2400;
 /** One corner for the compact capsule and the upload card, so the morph has no radius to jump (I11). */
 const ISLAND_RADIUS = 22;
 /** The island leaving mirrors its arrival: it fades and shrinks to 0.96 into the top centre, quicker. */
@@ -93,21 +91,6 @@ export function useFieldStatus() {
     fakeConnection === 'real' ? real : { ...real, connection: fakeConnection === 'offline' ? 'offline' : 'connecting', upload: null };
   const island = fakeIsland === 'real' ? islandState(status) : FAKE_STATUS[fakeIsland];
   return { faked: fakeIsland !== 'real', island, orb: orbState(status), status };
-}
-
-/**
- * A synced island only for a moment after a send lands: a landing already there when the screen
- * opened is old news. Other states show as long as they hold.
- */
-function useTransientSynced(island: IslandState | null) {
-  const syncedAt = island?.kind === 'synced' ? island.at : null;
-  const [seen, setSeen] = useState(syncedAt);
-  useEffect(() => {
-    if (syncedAt === null || syncedAt === seen) return;
-    const timer = setTimeout(() => setSeen(syncedAt), SYNCED_MS);
-    return () => clearTimeout(timer);
-  }, [seen, syncedAt]);
-  return island?.kind === 'synced' && island.at === seen ? null : island;
 }
 
 /** The orb: still while offline, turning while it reaches for the office. */
@@ -280,6 +263,15 @@ function Island({ island, room, top }: { island: IslandState | null; room?: Isla
 
 /** The orb pill's height; screens leave this much room under their last block. */
 export const PILL_HEIGHT = 44;
+
+/**
+ * Whether the orb pill floats over the screen's bottom: the phone is offline or connecting, and no
+ * tab accessory shows the connection instead (`orbHosted`, as `StatusLayer` takes it).
+ */
+export function useOrbFloats(orbHosted: boolean) {
+  const { orb } = useFieldStatus();
+  return !orbHosted && orb !== null;
+}
 
 /** The orb pill, docked at the bottom. */
 function OrbPill({ afterIsland, bottom, orb }: { afterIsland: boolean; bottom: number; orb: NonNullable<ReturnType<typeof orbState>> }) {

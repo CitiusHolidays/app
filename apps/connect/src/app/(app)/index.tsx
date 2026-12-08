@@ -1,14 +1,14 @@
-import { ListCard, Row, SectionTitle, space, Spacer } from '@citius/ui';
+import { ListCard, Row, SectionTitle, space } from '@citius/ui';
 import { usePerfMark } from '@citius/core/perf';
 import { router } from 'expo-router';
 import { ObserveInteractiveMarker } from 'expo-observe';
 import { StyleSheet, View } from 'react-native';
 
 import { Screen } from '@/components/kit';
-import { IslandRoom, type IslandRoomState, StatusLayer, useIslandRoom, useIslandTop } from '@/features/field-sync/status-layer';
+import { IslandRoom, type IslandRoomState, PILL_HEIGHT, StatusLayer, useIslandRoom, useIslandTop, useOrbFloats } from '@/features/field-sync/status-layer';
 import { notificationHref } from '@/features/inbox/notification-href';
 import { useInbox } from '@/features/inbox/use-inbox';
-import { ACCESSORY_CLEARANCE, dockBottoms, NATIVE_ACCESSORY } from '@/features/trips/accessory-metrics';
+import { ACCESSORY_CLEARANCE, DOCK_GAP, dockBottoms, NATIVE_ACCESSORY } from '@/features/trips/accessory-metrics';
 import { TabDock, useBarTop } from '@/features/trips/tab-dock';
 import { type AccessoryWords, FloatingAccessory, useAccessoryWords } from '@/features/trips/today-accessory';
 import { HeadcountCard } from '@/features/trips/today-headcount';
@@ -82,10 +82,15 @@ export default function Today() {
   // The accessory shows the connection itself (the orb), so the orb pill stays away while it shows.
   const accessoryShown = words !== null;
   const floating = accessoryShown && !NATIVE_ACCESSORY ? words : null;
+  // Room past the last block for what floats over the bottom: the drawn accessory, or the orb pill
+  // where no accessory hosts it (the native accessory is inset by the system).
+  const orbFloats = useOrbFloats(accessoryShown);
+  const dockRoom = floating ? ACCESSORY_CLEARANCE : orbFloats ? DOCK_GAP + PILL_HEIGHT : 0;
   usePerfMark('connect', 'today-ready', pack != null);
   return (
     <View style={styles.fill}>
       <Screen
+        dockRoom={dockRoom}
         header={
           <View>
             <IslandRoom room={islandRoom} />
@@ -112,7 +117,6 @@ export default function Today() {
         <InboxPreview />
         <TripsStatus />
         <YourTrips />
-        {floating ? <Spacer height={ACCESSORY_CLEARANCE} /> : null}
         {pack != null ? <ObserveInteractiveMarker /> : null}
       </Screen>
       <TabDock>

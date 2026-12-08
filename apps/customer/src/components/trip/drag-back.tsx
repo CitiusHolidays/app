@@ -1,4 +1,4 @@
-import { EASE_OUT, haptic, motion, useAppTheme } from '@citius/ui';
+import { EASE_OUT, haptic, motion, useAppTheme, useReducedMotion } from '@citius/ui';
 import { createContext, type ReactElement, type ReactNode, use, useEffect, useState } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { GestureDetector, GestureStateManager, type NativeGesture, useNativeGesture, usePanGesture } from 'react-native-gesture-handler';
@@ -10,7 +10,6 @@ import Animated, {
   type SharedValue,
   useAnimatedReaction,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withDelay,
   withSpring,

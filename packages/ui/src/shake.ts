@@ -1,8 +1,9 @@
 import { useCallback } from "react";
-import { useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withTiming } from "react-native-reanimated";
+import { useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from "react-native-reanimated";
 
 import { EASE_IN_OUT } from "./entrances";
 import { haptic } from "./haptics";
+import { useReducedMotion } from "./reduced-motion";
 import { motion } from "./tokens";
 
 export interface ShakeOptions {

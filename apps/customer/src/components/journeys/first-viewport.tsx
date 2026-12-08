@@ -1,6 +1,6 @@
-import { EASE_OUT, motion, staggerDelay } from '@citius/ui';
+import { EASE_OUT, motion, staggerDelay, useReducedMotion } from '@citius/ui';
 import { createContext, type ReactNode, use, useEffect, useState } from 'react';
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 
 /**
  * CH7, an experiment behind a dev flag (`/dev/specimen`), for the owner to compare on a device:

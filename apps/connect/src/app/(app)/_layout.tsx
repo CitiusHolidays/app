@@ -2,6 +2,7 @@ import { useAppTheme } from '@citius/ui';
 import { NativeTabs } from 'expo-router/native-tabs';
 import { Platform } from 'react-native';
 
+import { CoveredScreen } from '@/components/covered-screen';
 import { NativeAccessoryContent } from '@/features/trips/native-accessory';
 import { NATIVE_ACCESSORY } from '@/features/trips/accessory-metrics';
 import { useAccessoryWords } from '@/features/trips/today-accessory';
@@ -10,14 +11,16 @@ import { useAccessoryWords } from '@/features/trips/today-accessory';
  * Tour manager tabs. Tabs never animate between each other. On iOS 26 the tab accessory (board
  * pick 01: next departure and the count, one tap from Headcount) is the system's own, on every tab.
  * iOS draws the bar itself and follows the phone's appearance, so it only takes the tint; Android's
- * Material bar takes the theme's colours, so it matches the screens in light and dark.
+ * Material bar takes the theme's colours, so it matches the screens in light and dark. While the
+ * Android passport viewer is over the tabs, they leave TalkBack's reach (`CoveredScreen`).
  */
 export default function StaffTabs() {
   const theme = useAppTheme();
   const words = useAccessoryWords();
   const android = Platform.OS === 'android';
   return (
-    <NativeTabs
+    <CoveredScreen>
+      <NativeTabs
       backgroundColor={android ? theme.color.card : undefined}
       iconColor={android ? { default: theme.color.muted, selected: theme.color.primary } : undefined}
       indicatorColor={android ? theme.color.accentSoft : undefined}
@@ -51,6 +54,7 @@ export default function StaffTabs() {
         <NativeTabs.Trigger.Label>Me</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon md="person" sf="person.crop.circle" />
       </NativeTabs.Trigger>
-    </NativeTabs>
+      </NativeTabs>
+    </CoveredScreen>
   );
 }

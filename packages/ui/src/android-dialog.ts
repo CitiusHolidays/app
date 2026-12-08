@@ -10,7 +10,7 @@ import { type AppTheme, customerThemes, staffThemes, type ThemePair } from "./to
 
 /** The Android colour resource each dialog part reads, and the theme colour it takes. */
 export const dialogColorRoles = {
-  /** The dialog's sheet: the theme's surface (white in light, the card step in dark). */
+  /** The dialog's sheet: the theme's surface (white). In the dark, see `darkDialogSurface`. */
   citius_dialog_surface: "surface",
   /** The title. */
   citius_dialog_title: "ink",
@@ -20,14 +20,23 @@ export const dialogColorRoles = {
   citius_dialog_action: "accent",
 } as const satisfies Record<string, keyof AppTheme["color"]>;
 
+/**
+ * In the dark the dialog's sheet is the raised step, not the surface. Android dims the screen
+ * behind a dialog, and the dark surface is the card step, one small step above the ground: on the
+ * dimmed screen the card barely stood out. The raised step is where Material 3 puts its own dark
+ * dialog (surface container high), and the text and actions still read at 4.5:1 on it.
+ */
+const darkDialogSurface = "darkRaised" satisfies keyof AppTheme["color"];
+
 export type DialogColorName = keyof typeof dialogColorRoles;
 export type DialogColors = Record<DialogColorName, string>;
 
 /** Which app's themes the plugin uses: `staff` for Connect, `customer` for the customer app. */
 export type DialogPalette = "staff" | "customer";
 
-function colorsFor(theme: AppTheme): DialogColors {
-  const entries = Object.entries(dialogColorRoles).map(([name, role]) => {
+function colorsFor(theme: AppTheme, scheme: "dark" | "light"): DialogColors {
+  const entries = Object.entries(dialogColorRoles).map(([name, token]) => {
+    const role = scheme === "dark" && name === "citius_dialog_surface" ? darkDialogSurface : token;
     const value = theme.color[role];
     // Android colour resources are #rrggbb (or #aarrggbb); the dialog parts are all opaque tokens.
     if (!/^#[0-9a-f]{6}$/i.test(value)) {
@@ -39,7 +48,7 @@ function colorsFor(theme: AppTheme): DialogColors {
 }
 
 function pairFor(themes: ThemePair) {
-  return { dark: colorsFor(themes.dark), light: colorsFor(themes.light) };
+  return { dark: colorsFor(themes.dark, "dark"), light: colorsFor(themes.light, "light") };
 }
 
 /** The dialog colours for both apps, light and dark: the content of `plugin/dialog-colors.json`. */

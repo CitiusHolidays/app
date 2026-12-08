@@ -1,8 +1,8 @@
 import type { TripDetail } from '@citius/backend/customer';
-import { Icon, type IconNames, PressableScale, space, Text, useAppTheme } from '@citius/ui';
+import { Icon, type IconNames, PressableScale, space, Text, useAppTheme, useReducedMotion } from '@citius/ui';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
-import Animated, { Extrapolation, interpolate, type SharedValue, useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
+import Animated, { Extrapolation, interpolate, type SharedValue, useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CITIUS_EMAIL } from '@/features/support/contacts';

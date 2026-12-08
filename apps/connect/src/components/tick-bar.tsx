@@ -1,8 +1,8 @@
-import { CSS_EASE_IN_OUT, CSS_EASE_OUT, motion, useAppTheme } from '@citius/ui';
+import { CSS_EASE_IN_OUT, CSS_EASE_OUT, motion, useAppTheme, useReducedMotion } from '@citius/ui';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { useReducedMotion } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 
 import { layoutTicks, TICK_LINE_GAP, type TickGroup, type TickRun } from '@/features/headcount/tick-layout';
 import { clearOf } from '@/lib/clear';

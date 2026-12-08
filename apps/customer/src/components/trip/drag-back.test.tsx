@@ -155,6 +155,9 @@ describe('the trip page that drags back into its card', () => {
     drag([[LET_GO + 20, 0]]);
     on('onDeactivate')({ velocityY: 0 });
     expect(fade).not.toHaveBeenCalledWith(1, expect.anything(), expect.anything());
+    // No photo flies home into its card: the page simply goes.
+    expect(flightMotion.shown.get()).toBe(0);
+    expect(flightMotion.homeward.get()).toBe(false);
     expect(onRelease).toHaveBeenCalledTimes(1);
   });
 

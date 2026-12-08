@@ -46,6 +46,8 @@ jest.mock('react-native-reanimated', () => {
     },
     LinearTransition: builder('LinearTransition'),
     ReduceMotion: { Always: 'always', Never: 'never', System: 'system' },
+    // Draws nothing; records what the app tells Reanimated about Reduce Motion.
+    ReducedMotionConfig: jest.fn(() => null),
     ZoomIn: builder('ZoomIn'),
     // Linear between the first and last stops, clamped: enough for a style at rest.
     interpolate: (value: number, input: number[], output: number[]) => {

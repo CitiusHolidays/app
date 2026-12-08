@@ -1,8 +1,7 @@
-import { space, StatusPill, Text, useAppTheme } from '@citius/ui';
+import { space, StatusPill, Text, useAppTheme, useReducedMotion } from '@citius/ui';
 import type { FlashListRef, ViewToken } from '@shopify/flash-list';
 import { type ReactElement, type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AnimatedFlashList } from '@/components/journeys/animated-list';

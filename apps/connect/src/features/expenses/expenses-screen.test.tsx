@@ -1,5 +1,5 @@
 import type { ExpenseRow } from '@citius/backend';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { AccessibilityInfo, Alert } from 'react-native';
 
 import Expenses from '@/app/(app)/expenses';
@@ -140,6 +140,26 @@ describe('expenses screen', () => {
       expect(mockOutbox.discard).toHaveBeenCalledTimes(1);
       expect(mockOutbox.discard).toHaveBeenCalledWith('ob_a');
     });
+  });
+
+  it('lets the On this phone section come and go in its own room, fading as one block, so the last delete does not drop it in one frame', async () => {
+    mockOutbox.items = [{ ...item('ob_a', 'jc_a', 'Tips'), problem: 'Refused.', stage: 'queued', status: 'needsAttention' }];
+    await renderWithToasts();
+    const rooms = screen.getAllByTestId('notice-room', { includeHiddenElements: true });
+    const room = rooms.find((candidate) => within(candidate).queryByText('On this phone'));
+    expect(room).toBeDefined();
+    // The block the room holds fades in and out as one (NOTICE_IN / NOTICE_OUT).
+    const section = screen.getByText('On this phone').parent?.parent;
+    expect(section?.props.entering).toBeDefined();
+    expect(section?.props.exiting).toBeDefined();
+
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'], now: 0 });
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(false);
+    await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Delete' })));
+    expect(screen.queryByText('On this phone')).not.toBeOnTheScreen();
+    // The room stays, empty, to close the gap as the section fades.
+    expect(screen.getAllByTestId('notice-room', { includeHiddenElements: true })).toHaveLength(rooms.length);
+    jest.useRealTimers();
   });
 
   it('holds the space of the loaded list while the server answers', async () => {

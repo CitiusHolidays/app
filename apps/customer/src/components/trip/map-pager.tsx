@@ -1,4 +1,4 @@
-import { FADE_IN, haptic, space, useAppTheme } from '@citius/ui';
+import { FADE_IN, haptic, space, useAppTheme, useReducedMotion } from '@citius/ui';
 import type { FlashListRef } from '@shopify/flash-list';
 import { type ReactElement, type Ref, useImperativeHandle, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -8,7 +8,6 @@ import Animated, {
   LayoutAnimationConfig,
   useAnimatedScrollHandler,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
