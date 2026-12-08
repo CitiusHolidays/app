@@ -130,7 +130,7 @@ function ToastCard({
   /** Points from the toast's foot to the bottom of the screen: how far a swipe has to send it. */
   below: number;
   onGone: (id: number) => void;
-  onLeave: (id: number, exit: ToastExit) => void;
+  onLeave: (id: number, exit: ToastExit) => boolean;
   onPause: () => void;
   onResume: () => void;
   toast: ShownToast;
@@ -231,8 +231,9 @@ function ToastCard({
   const measure = (event: LayoutChangeEvent) => size.set(event.nativeEvent.layout.height);
   const act = () => {
     if (leaving) return;
-    onLeave(id, 'acted');
-    toast.action?.onPress();
+    // Its time may have run out, or a swipe sent it off, in the frame before it was drawn leaving:
+    // then the step it offered to undo is already on its way, and Undo must not pretend otherwise.
+    if (onLeave(id, 'acted')) toast.action?.onPress();
   };
 
   return (
@@ -330,27 +331,35 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, []);
   /**
    * Toast `id` is leaving for `exit`: unless its action was the way out, its `onExpire` runs, once:
-   * at once (`now`, or a replaced toast), else after its exit (`expireAfter`).
+   * at once (`now`, or a replaced toast), else after its exit (`expireAfter`). Says whether this
+   * call decided how it left; false when it had already left another way.
    */
   const settle = useCallback(
     (id: number, exit: ToastExit, now = false) => {
-      if (!expiries.current.has(id)) return;
+      if (!expiries.current.has(id)) {
+        // Already on its way out with its step still waiting for the exit: a screen that needs the
+        // step done now (the next mark belongs to the new stop) gets it now.
+        if (now) flush(id);
+        return false;
+      }
       const expire = expiries.current.get(id);
       expiries.current.delete(id);
-      if (exit === 'acted' || !expire) return;
+      if (exit === 'acted' || !expire) return true;
       const wait = now ? 0 : expireAfter(exit);
       if (wait === 0) {
         expire();
-        return;
+        return true;
       }
       deferred.current.set(id, { expire, timer: setTimeout(() => flush(id), wait) });
+      return true;
     },
     [flush]
   );
   const leave = useCallback(
     (id: number, exit: ToastExit, now = false) => {
-      settle(id, exit, now);
+      const decided = settle(id, exit, now);
       setToasts((list) => leaveToast(list, id, exit));
+      return decided;
     },
     [settle]
   );

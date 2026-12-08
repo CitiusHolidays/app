@@ -265,5 +265,53 @@ describe('the toast', () => {
       await act(async () => jest.advanceTimersByTime(10_000));
       expect(onExpire).toHaveBeenCalledTimes(1);
     });
+
+    // Headcount: the first mark after "Start new stop" sends the toast off itself, so the mark lands
+    // on the new stop. It must still work while the toast is playing its exit.
+    it('runs it at once when the screen sends the toast off during its exit, and only once', async () => {
+      const onExpire = jest.fn();
+      await renderAsker({ label: 'Undo', onPress: jest.fn() }, onExpire);
+      await act(async () => fireEvent.press(screen.getByText('Delete')));
+      await act(async () => jest.advanceTimersByTime(5000));
+      expect(onExpire).not.toHaveBeenCalled();
+      await act(async () => fireEvent.press(screen.getByText('Go on')));
+      expect(onExpire).toHaveBeenCalledTimes(1);
+      await act(async () => jest.advanceTimersByTime(10_000));
+      expect(onExpire).toHaveBeenCalledTimes(1);
+    });
+
+    it('runs it at once when the screen sends the toast off while a swipe is carrying it away', async () => {
+      const onExpire = jest.fn();
+      await renderAsker({ label: 'Undo', onPress: jest.fn() }, onExpire);
+      await act(async () => fireEvent.press(screen.getByText('Delete')));
+      const finger = createGestureController(getByGestureTestId('toast-1-pan'));
+      await act(async () => {
+        finger.begin();
+        finger.activate();
+        finger.update({ translationY: 60 });
+        finger.end({ translationY: 60, velocityY: 100 });
+      });
+      expect(onExpire).not.toHaveBeenCalled();
+      await act(async () => fireEvent.press(screen.getByText('Go on')));
+      expect(onExpire).toHaveBeenCalledTimes(1);
+      await act(async () => jest.advanceTimersByTime(1000));
+      expect(onExpire).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not undo when its time ran out in the frame before Undo was pressed', async () => {
+      const onPress = jest.fn();
+      const onExpire = jest.fn();
+      await renderAsker({ label: 'Undo', onPress }, onExpire);
+      await act(async () => fireEvent.press(screen.getByText('Delete')));
+      const undo = screen.getByRole('button', { name: 'Undo' });
+      // The time runs out and Undo is pressed before the toast is drawn leaving.
+      await act(async () => {
+        jest.advanceTimersByTime(5000);
+        fireEvent.press(undo);
+      });
+      await act(async () => jest.advanceTimersByTime(200));
+      expect(onPress).not.toHaveBeenCalled();
+      expect(onExpire).toHaveBeenCalledTimes(1);
+    });
   });
 });
