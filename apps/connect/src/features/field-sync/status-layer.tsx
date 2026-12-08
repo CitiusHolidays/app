@@ -1,11 +1,10 @@
 import { EASE_IN_OUT, EASE_OUT, Icon, MORPH, motion, space, Text, useAppTheme } from '@citius/ui';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { type LayoutChangeEvent, Platform, StyleSheet, View } from 'react-native';
 import Animated, {
   FadeIn,
   FadeOut,
   type SharedValue,
-  useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withTiming,
@@ -46,7 +45,7 @@ const ISLAND_IN = () => {
   };
 };
 const CONTENT_IN = FadeIn.duration(motion.stateChange).delay(80);
-/** The room under the island grows and shrinks with the capsule's morph. */
+/** The content making room slides with the capsule's morph: on screen, so ease-in-out. */
 const ROOM_TIMING = { duration: motion.morph, easing: EASE_IN_OUT };
 
 /**
@@ -55,7 +54,7 @@ const ROOM_TIMING = { duration: motion.morph, easing: EASE_IN_OUT };
  * while it shows and back up as it goes, so it never covers the trip card. iOS hangs it over the
  * content, from the top of the screen like the system's own.
  */
-const ISLAND_TAKES_ROOM = Platform.OS === 'android';
+const islandTakesRoom = () => Platform.OS === 'android';
 /** Between the island and the first block under it, when it takes room. */
 const ROOM_GAP = space.md;
 const CONTENT_OUT = FadeOut.duration(motion.swapOut);
@@ -208,20 +207,16 @@ function IslandContent({ island }: { island: IslandState }) {
 }
 
 /** The island, at the top of the screen. It reports its height to `room` where it takes room. */
-function Island({ island, room, top }: { island: IslandState | null; room?: SharedValue<number>; top: number }) {
+function Island({ island, room, top }: { island: IslandState | null; room?: IslandRoomState; top: number }) {
   const theme = useAppTheme();
   const reduced = useReducedMotion();
   const gone = !island;
+  const place = room?.place;
   useEffect(() => {
-    if (gone && room) room.set(reduced ? 0 : withTiming(0, ROOM_TIMING));
-  }, [gone, reduced, room]);
+    if (gone && place) place(0);
+  }, [gone, place]);
   if (!island) return null;
-  const measure = room
-    ? (event: LayoutChangeEvent) => {
-        const height = event.nativeEvent.layout.height + ROOM_GAP;
-        room.set(reduced ? height : withTiming(height, ROOM_TIMING));
-      }
-    : undefined;
+  const measure = place ? (event: LayoutChangeEvent) => place(event.nativeEvent.layout.height + ROOM_GAP) : undefined;
   const capsule = (
     <Animated.View
       entering={reduced ? FadeIn : ISLAND_IN}
@@ -249,12 +244,14 @@ export const PILL_HEIGHT = 44;
 /** The orb pill, docked at the bottom. */
 function OrbPill({ bottom, orb }: { bottom: number; orb: NonNullable<ReturnType<typeof orbState>> }) {
   const theme = useAppTheme();
+  // Reduced motion: the pill only fades; its size snaps as the words change (R7).
+  const reduced = useReducedMotion();
   useDockedHeight(PILL_HEIGHT + space.sm, true);
   const pill = (
     <Animated.View
       entering={PILL_IN}
       exiting={PILL_OUT}
-      layout={MORPH}
+      layout={reduced ? undefined : MORPH}
       style={[styles.pill, { backgroundColor: theme.color.dark, borderColor: theme.color.darkEdge, borderRadius: theme.radius.chip, boxShadow: `0 6px 18px ${theme.color.lift}` }]}
     >
       <Orb kind={orb.kind} />
@@ -278,14 +275,14 @@ function OrbPill({ bottom, orb }: { bottom: number; orb: NonNullable<ReturnType<
  * accessory already shows the connection, so no pill. `room` comes from `useIslandRoom`, and the
  * screen puts its `IslandRoom` above its first block.
  */
-export function StatusLayer({ bottom, orbHosted = false, room, top }: { bottom: number; orbHosted?: boolean; room?: SharedValue<number>; top: number }) {
+export function StatusLayer({ bottom, orbHosted = false, room, top }: { bottom: number; orbHosted?: boolean; room?: IslandRoomState; top: number }) {
   const { faked, island: raw, orb } = useFieldStatus();
   const transient = useTransientSynced(raw);
   const island = faked ? raw : transient;
   const pill = orbHosted ? null : orb;
   return (
     <>
-      <Island island={island} room={ISLAND_TAKES_ROOM ? room : undefined} top={top} />
+      <Island island={island} room={islandTakesRoom() ? room : undefined} top={top} />
       {pill ? <OrbPill bottom={bottom} orb={pill} /> : null}
     </>
   );
@@ -298,19 +295,51 @@ export function StatusLayer({ bottom, orbHosted = false, room, top }: { bottom: 
 export function useIslandTop(tabs: boolean) {
   const insets = useSafeAreaInsets();
   if (!tabs) return space.sm;
-  return ISLAND_TAKES_ROOM ? insets.top + space.md : insets.top + space.xs;
+  return islandTakesRoom() ? insets.top + space.md : insets.top + space.xs;
 }
 
-/** The height the island takes at the top of the content: 0 on iOS, and while it is away. */
-export function useIslandRoom() {
-  return useSharedValue(0);
+/** The room the island takes at the top of a screen's content, from `useIslandRoom`. */
+export interface IslandRoomState {
+  /** The spacer's height: 0 on iOS and while the island is away. Set in one frame, never animated. */
+  height: number;
+  /** The island reports the room it needs here (its height and the gap under it), 0 as it goes. */
+  place: (height: number) => void;
+  /** The content's slide for `Screen` and `ScreenList`; undefined on iOS, where nothing moves. */
+  shift: SharedValue<number> | undefined;
+}
+
+/**
+ * The island's room, kept by the screen. Its height lands in one layout pass (no height animation:
+ * that would lay out the whole screen every frame), and the content under it slides there as a
+ * FLIP (E1): on the same commit the slide jumps to minus the change, so the content shows where it
+ * was, then eases to 0 with the capsule's morph. A change mid-slide starts from where the content
+ * is. Reduced motion: the room changes at once, with no slide.
+ */
+export function useIslandRoom(): IslandRoomState {
+  const [height, setHeight] = useState(0);
+  const shift = useSharedValue(0);
+  const reduced = useReducedMotion();
+  const shown = useRef(0);
+  useLayoutEffect(() => {
+    const change = height - shown.current;
+    shown.current = height;
+    if (change === 0) return;
+    if (reduced) {
+      shift.set(0);
+      return;
+    }
+    shift.set(shift.get() - change);
+    shift.set(withTiming(0, ROOM_TIMING));
+  }, [height, reduced, shift]);
+  const place = useCallback((next: number) => setHeight(Math.round(next)), []);
+  return { height, place, shift: islandTakesRoom() ? shift : undefined };
 }
 
 /** The island's room, above a screen's first block. Nothing on iOS, where the island hangs over the content. */
-export function IslandRoom({ room }: { room: SharedValue<number> }) {
-  const style = useAnimatedStyle(() => ({ height: room.get() }));
-  if (!ISLAND_TAKES_ROOM) return null;
-  return <Animated.View importantForAccessibility="no-hide-descendants" style={style} />;
+export function IslandRoom({ room }: { room: IslandRoomState }) {
+  if (!islandTakesRoom()) return null;
+  // A plain height, set in one frame: never an animated style.
+  return <View importantForAccessibility="no-hide-descendants" style={{ height: room.height }} testID="island-room" />;
 }
 
 const styles = StyleSheet.create({

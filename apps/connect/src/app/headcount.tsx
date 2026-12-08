@@ -9,6 +9,7 @@ import { headcountStopPush } from '@/features/field-sync/pushes';
 import { type SyncItem, syncKey } from '@/features/field-sync/queue';
 import { IslandRoom, PILL_HEIGHT, StatusLayer, useIslandRoom } from '@/features/field-sync/status-layer';
 import { SyncLine } from '@/features/field-sync/sync-line';
+import { completionToast, frameOf, sealInView, type ViewHandle } from '@/features/headcount/completion';
 import { CountBlock, CountLabel } from '@/features/headcount/count-block';
 import {
   earlierStops,
@@ -138,6 +139,10 @@ function Count({
   const toast = useToast();
   const insets = useSafeAreaInsets();
   const islandRoom = useIslandRoom();
+  // The screen's own area and the count at its top: the last tap toasts only when the count, with
+  // its seal, is out of sight.
+  const viewportRef = useRef<ViewHandle>(null);
+  const heroRef = useRef<ViewHandle>(null);
   /** Queues the stop that just changed (always the current one) for the office. */
   const send = (next: HeadcountState | null) => {
     const stop = next?.stops.at(-1);
@@ -172,10 +177,13 @@ function Count({
     if (filter.show === 'missing') hold(entry.id);
     if (wasLast) {
       haptic('success');
-      // The last tap of a stop: a tick grid of everyone (board pick 18), near the finger.
-      toast("Everyone's here", 'done', {
-        detail: `${view.batch ? `${view.batch.label} · ` : ''}${summary.expected} of ${summary.expected} at ${summary.stopLabel}`,
-        graphic: { kind: 'ticks', on: summary.expected, total: summary.expected },
+      // The last tap of a stop: the seal pops, the count rolls to "All" and the phone buzzes. When
+      // the count is scrolled out of sight, a tick grid of everyone (board pick 18) says it near
+      // the finger instead (R11: one message for one event).
+      const detail = `${view.batch ? `${view.batch.label} · ` : ''}${summary.expected} of ${summary.expected} at ${summary.stopLabel}`;
+      void Promise.all([frameOf(heroRef.current), frameOf(viewportRef.current)]).then(([hero, viewport]) => {
+        if (!completionToast(sealInView(hero, viewport))) return;
+        toast("Everyone's here", 'done', { detail, graphic: { kind: 'ticks', on: summary.expected, total: summary.expected } });
       });
     } else haptic('tick');
   };
@@ -190,7 +198,7 @@ function Count({
   // Rows are drawn only near the screen (a virtualized list), so a 300-person group opens at once.
   const items = loaded && !view.empty ? rosterItems(view.people, tallies, true) : NOBODY;
   return (
-    <View style={styles.fill}>
+    <View collapsable={false} ref={viewportRef} style={styles.fill}>
       <ScreenList
         data={items}
         footer={
@@ -218,11 +226,14 @@ function Count({
             />
           )
         }
+        shift={islandRoom.shift}
         tabBar={false}
       >
         <View>
           <IslandRoom room={islandRoom} />
-          {answer ? <HeadcountHero answer={answer} stopLabel={summary.stopLabel} tallies={tallies} updatedAt={stop?.updatedAt} /> : <HeroSkeleton />}
+          <View collapsable={false} ref={heroRef}>
+            {answer ? <HeadcountHero answer={answer} stopLabel={summary.stopLabel} tallies={tallies} updatedAt={stop?.updatedAt} /> : <HeroSkeleton />}
+          </View>
         </View>
         {loaded ? (
           <SyncLine

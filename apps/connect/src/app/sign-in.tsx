@@ -9,7 +9,7 @@ import Animated, {
   Easing,
   FadeIn,
   FadeInUp,
-  Keyframe,
+  ReduceMotion,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -27,15 +27,13 @@ const artwork = require('@/assets/images/sign-in-udaipur.webp');
 const mark = require('@/assets/images/icon.png');
 
 /**
- * One entrance as the screen opens, never again: the photo settles from slightly close, then the
- * mark and the form rise 28pt into place. The form lands by about 420ms, so the first tap is never
- * kept waiting. Layout animations follow the phone's reduced-motion setting, which shows
- * everything in place without moving.
+ * One entrance as the screen opens, never again: the photo fades in (350 ms, decoration, no
+ * scale), while the mark and the form rise 28pt into place. The form lands by about 420ms, so the
+ * first tap is never kept waiting. The mark and form follow the phone's reduced-motion setting,
+ * which shows them in place without moving; the photo still fades, quicker.
  */
-const PHOTO_SETTLE = new Keyframe({
-  0: { opacity: 0, transform: [{ scale: 1.06 }] },
-  100: { easing: EASE_OUT, opacity: 1, transform: [{ scale: 1 }] },
-}).duration(motion.shipped.signInPhoto);
+const PHOTO_IN = FadeIn.duration(motion.imageReveal).easing(EASE_OUT);
+const PHOTO_IN_REDUCED = FadeIn.duration(motion.imagePreview).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
 const rise = (delay: number) => FadeInUp.duration(motion.shipped.signInRise).delay(delay).easing(EASE_OUT).withInitialValues({ transform: [{ translateY: 28 }] });
 const MARK_IN = rise(60);
 const SHEET_IN = rise(120);
@@ -104,7 +102,7 @@ export default function SignIn() {
       <Animated.View
         importantForAccessibility="no-hide-descendants"
         pointerEvents="none"
-        entering={PHOTO_SETTLE}
+        entering={reduced ? PHOTO_IN_REDUCED : PHOTO_IN}
         style={{ height: photoHeight, left: 0, position: 'absolute', right: 0, top: 0 }}
       >
         <Image contentFit="cover" source={artwork} style={StyleSheet.absoluteFill} />

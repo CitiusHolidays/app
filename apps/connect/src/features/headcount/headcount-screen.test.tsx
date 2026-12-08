@@ -38,6 +38,20 @@ jest.mock('@/features/field-sync/field-sync-context', () => ({ useFieldSync: () 
 jest.mock('@/features/gate/session', () => ({ useStaffSession: () => ({ gate: { kind: 'staff', offline: false }, online: true }) }));
 jest.mock('@/features/expenses/outbox-context', () => ({ useOutbox: () => ({ items: [] }) }));
 
+// The completion toast is checked by what the screen asks for, not drawn.
+const mockToast = jest.fn();
+jest.mock('@/lib/toast', () => ({ ...jest.requireActual('@/lib/toast'), useToast: () => mockToast }));
+
+// Every mocked host view shares one `measureInWindow`. The screen's own area fills the window
+// under the header; the count sits at `heroY` (scrolled away when negative).
+const nativeMethods = jest.requireActual('@react-native/jest-preset/jest/MockNativeMethods').default as { measureInWindow: jest.Mock };
+function placeCount(heroY: number) {
+  nativeMethods.measureInWindow.mockImplementation(function (this: { props: { style?: unknown } }, done: (x: number, y: number, width: number, height: number) => void) {
+    if (this.props.style) done(0, 100, 390, 700);
+    else done(0, heroY, 390, 200);
+  });
+}
+
 const lastPush = () => mockSync.enqueue.mock.calls.at(-1)?.[0] as FieldPush;
 
 async function renderHeadcount(theme?: AppTheme) {
@@ -145,6 +159,27 @@ describe('headcount screen', () => {
     await answerAlert(alert, 'Start stop');
     expect(await screen.findByLabelText('0 of 3 here')).toBeOnTheScreen();
     expect(screen.getByText(/Headcount · Lunch stop/)).toBeOnTheScreen();
+  });
+
+  it('lets the seal say everyone is here when the count is in view, with no toast saying it again', async () => {
+    placeCount(120);
+    mockToast.mockReset();
+    await renderHeadcount();
+    for (const name of ['Zed Example', 'Asha Example', 'Bina Example']) await fireEvent.press(await screen.findByRole('checkbox', { name }));
+    expect(await screen.findByLabelText('All 3 here')).toBeOnTheScreen();
+    await act(async () => undefined);
+    expect(nativeMethods.measureInWindow).toHaveBeenCalled();
+    expect(mockToast).not.toHaveBeenCalled();
+  });
+
+  it('toasts everyone here when the last tap comes with the count scrolled out of sight', async () => {
+    placeCount(-600);
+    mockToast.mockReset();
+    await renderHeadcount();
+    for (const name of ['Zed Example', 'Asha Example', 'Bina Example']) await fireEvent.press(await screen.findByRole('checkbox', { name }));
+    await act(async () => undefined);
+    expect(mockToast).toHaveBeenCalledTimes(1);
+    expect(mockToast).toHaveBeenCalledWith("Everyone's here", 'done', expect.objectContaining({ graphic: { kind: 'ticks', on: 3, total: 3 } }));
   });
 
   it('sends each change of the stop to the office, as a count of the whole group', async () => {

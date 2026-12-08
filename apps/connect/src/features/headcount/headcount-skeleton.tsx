@@ -1,4 +1,4 @@
-import { ListCard, space, Surface, useAppTheme } from '@citius/ui';
+import { ListCard, space, Surface, useAppTheme, useShowAfter } from '@citius/ui';
 import type { DimensionValue } from 'react-native';
 import { StyleSheet, View } from 'react-native';
 
@@ -15,7 +15,9 @@ const MAX_ROWS = 8;
 /** One static bar, one text line tall (no shimmer, like the kit's PlaceholderBar). */
 function Bar({ height, round, width }: { height: number; round?: boolean; width: DimensionValue }) {
   const theme = useAppTheme();
-  return <View style={{ backgroundColor: theme.color.tickOff, borderRadius: round ? height / 2 : 6, height, opacity: 0.6, width }} />;
+  // Holds its place but draws nothing for the first 300 ms, so a quick read never flashes it.
+  const shown = useShowAfter(true);
+  return <View style={{ backgroundColor: theme.color.tickOff, borderRadius: round ? height / 2 : 6, height, opacity: shown ? 0.6 : 0, width }} />;
 }
 
 /** The hero's label, count, tick bar and bus line. */

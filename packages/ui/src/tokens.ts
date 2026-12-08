@@ -115,16 +115,11 @@ export const motion = {
    * the audit item and brief that retunes it; delete the entry when that lands.
    */
   shipped: {
-    /** R1 (M2): Connect sign-in photo settle. */
-    signInPhoto: 1400,
     /** I16 (M5): Connect sign-in mark and sheet rise. */
     signInRise: 300,
     /** I21 (M5): Connect sign-in refusal shake, each leg and the settle back. */
     shakeLeg: 40,
     shakeSettle: 80,
-    /** I17 (M7): customer sign-in title and sheet entrances. */
-    signInTitle: 420,
-    signInSheet: 380,
     /** CH3 (M7): customer sign-in form, "check your email" and a failed link crossfading. */
     signInStateIn: 220,
     signInStateOut: 120,
@@ -139,8 +134,6 @@ export const motion = {
     sealIn: 320,
     sealFrom: 0.6,
     easeSeal: [0.34, 1.56, 0.64, 1] as const,
-    /** I7 (M2): MarkShape's crossfade (`colorChange` replaces it). */
-    markFade: 140,
   },
 } as const;
 

@@ -4,7 +4,7 @@ import { type ComponentRef, type ReactNode, type Ref } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Linking, Platform, RefreshControl, type ScrollViewProps, StyleSheet, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
-import Animated, { LayoutAnimationConfig, useReducedMotion } from 'react-native-reanimated';
+import Animated, { LayoutAnimationConfig, type SharedValue, useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { logEvent } from '@/lib/safe-log';
@@ -59,13 +59,31 @@ export function StatusBarBackdrop() {
   );
 }
 
+/**
+ * The scroll surface sliding into place after something above its content changed size in one
+ * frame (the island's room, E1): `shift` starts at minus the change and eases to 0, so the content
+ * moves on the compositor and lays out once. Clipped to the screen, so the surface never slides
+ * over a stack header; the ground shows in the strip it uncovers for a moment at the bottom.
+ */
+function Shifted({ children, shift }: { children: ReactNode; shift: SharedValue<number> }) {
+  const theme = useAppTheme();
+  const slide = useAnimatedStyle(() => ({ transform: [{ translateY: shift.get() }] }));
+  return (
+    <View style={[styles.clip, { backgroundColor: theme.color.ground }]}>
+      <Animated.View style={[styles.fill, slide]}>{children}</Animated.View>
+    </View>
+  );
+}
+
 /** A tab screen's scroll view with the status bar's backdrop over it; a stack screen's as it is. */
-function WithBackdrop({ children, tabBar }: { children: ReactNode; tabBar: boolean }) {
-  if (!tabBar) return children;
-  // The scroll view stays the first child, where the native tabs look for it (tap the tab to scroll to the top).
+function WithBackdrop({ children, shift, tabBar }: { children: ReactNode; shift?: SharedValue<number>; tabBar: boolean }) {
+  const scroll = shift ? <Shifted shift={shift}>{children}</Shifted> : children;
+  if (!tabBar) return scroll;
+  // The scroll view stays the first child (or under first children), where the native tabs look for
+  // it (tap the tab to scroll to the top).
   return (
     <View style={styles.fill}>
-      {children}
+      {scroll}
       <StatusBarBackdrop />
     </View>
   );
@@ -76,6 +94,8 @@ interface ScreenChrome {
   kicker?: string;
   onRefresh?: () => void;
   refreshing?: boolean;
+  /** The content's slide as the island's room changes (`useIslandRoom().shift`); Android only. */
+  shift?: SharedValue<number>;
   /** False for stack screens without the tab bar underneath. */
   tabBar?: boolean;
   title?: string;
@@ -132,6 +152,7 @@ export function Screen({
   kicker,
   onRefresh,
   refreshing,
+  shift,
   tabBar = true,
   title,
   ...rest
@@ -140,7 +161,7 @@ export function Screen({
   // Keyboard-aware: a focused field (headcount's next stop, an expense's description) scrolls clear
   // of the keyboard with room for the row under it, in step with the keyboard itself.
   return (
-    <WithBackdrop tabBar={tabBar}>
+    <WithBackdrop shift={shift} tabBar={tabBar}>
       <KeyboardAwareScrollView bottomOffset={KEYBOARD_CLEARANCE} {...scroll} {...rest}>
         <Spacer height={top} />
         {/* Whatever is on screen as it opens shows at once; blocks that arrive later (an <Arrive>
@@ -179,6 +200,7 @@ export function ScreenList<T>({
   onRefresh,
   refreshing,
   renderItem,
+  shift,
   tabBar = true,
   title,
 }: ScreenChrome & {
@@ -191,7 +213,7 @@ export function ScreenList<T>({
 }) {
   const { bottom, opening, scroll, top } = useScreenChrome({ header, kicker, onRefresh, refreshing, tabBar, title });
   return (
-    <WithBackdrop tabBar={tabBar}>
+    <WithBackdrop shift={shift} tabBar={tabBar}>
       <FlashList
         {...scroll}
         ListFooterComponent={
@@ -314,5 +336,6 @@ export function EveryoneSeal({ shown }: { shown: boolean }) {
 
 const styles = StyleSheet.create({
   backdrop: { left: 0, position: 'absolute', right: 0, top: 0 },
+  clip: { flex: 1, overflow: 'hidden' },
   fill: { flex: 1 },
 });
