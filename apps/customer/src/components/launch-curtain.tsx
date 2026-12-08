@@ -107,10 +107,11 @@ export function useLaunchPainted() {
 }
 
 /**
- * Whether the launch screen has left (the native splash once it reports its fade has finished, and
- * the curtain once its own fade does; always true outside a launch). A first screen mounted under it
- * holds its entrance until then, so the traveller sees the entrance rather than its first frames
- * under the fading blue (CH11: curtain out, then CH3).
+ * Whether the launch screen is leaving the first screen in view (always true outside a launch): the
+ * native splash once it reports its fade has finished, and the curtain as its own fade begins. A
+ * first screen mounted under it holds its entrance until then. The native splash's fade cannot be
+ * timed from here, so an entrance never starts under it; the curtain's can, and the entrance rises
+ * as the blue clears rather than after it, so the photo never sits over an empty sheet (#91 F5).
  */
 export function useLaunchShown() {
   return use(ShownContext);
@@ -124,8 +125,8 @@ export function useLaunchShown() {
  * Android 12+ allows) with the planes in exactly the same place, fades the website's doodle
  * texture in, and the planes take a breath. Once the first screen is ready the planes and the
  * blue fade together, all within CURTAIN_OUT_MS, once the native splash has finished leaving (it
- * may still be fading over the curtain), and the first screen's entrance starts once they have
- * gone. A first screen led by a photo (sign-in) is ready
+ * may still be fading over the curtain), and the first screen's entrance starts with that fade, in
+ * the same frame. A first screen led by a photo (sign-in) is ready
  * only once the photo is drawn, so the splash always leaves onto the photo, never onto its
  * placeholder colour.
  */
@@ -191,7 +192,7 @@ export function LaunchCurtain({ children }: { children: ReactNode }) {
   const leave = useMemo(() => () => setPhase('gone'), []);
   return (
     <LaunchContext value={launch}>
-      <ShownContext value={phase === 'gone' && splashGone}>{children}</ShownContext>
+      <ShownContext value={splashGone && (phase === 'gone' || (phase === 'curtain' && ready))}>{children}</ShownContext>
       {phase === 'gone' ? null : (
         <Curtain handOff={handOff} onGone={leave} phase={phase} ready={ready} splashGone={splashGone} />
       )}
@@ -340,8 +341,9 @@ function Curtain({
 
   // The first screen is ready under the curtain: the planes and the blue fade, at once, and the
   // curtain is gone when the fade says it has finished (at most CURTAIN_GONE_LIMIT_MS from here).
-  // While the native splash is still fading over the curtain, the curtain waits: its own fade
-  // would run unseen beneath, and the first screen's entrance would start under the native one.
+  // The first screen's entrance starts in the same commit (`ShownContext`). While the native splash
+  // is still fading over the curtain, the curtain waits: its own fade would run unseen beneath, and
+  // the first screen's entrance would start under the native one.
   useEffect(() => {
     if (!ready || !splashGone || phase !== 'curtain') return;
     exit.set(

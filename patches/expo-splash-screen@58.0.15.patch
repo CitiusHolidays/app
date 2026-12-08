@@ -1,8 +1,16 @@
 diff --git a/android/src/main/java/expo/modules/splashscreen/SplashScreenManager.kt b/android/src/main/java/expo/modules/splashscreen/SplashScreenManager.kt
-index bc44b70db9510294ff487d8f458346c36f319e9d..0c9370a599bd35381798c74db8b989a6b06d9c2b 100644
+index bc44b70db9510294ff487d8f458346c36f319e9d..ee1388947ed570c8609c99b926b97c57fa9a8201 100644
 --- a/android/src/main/java/expo/modules/splashscreen/SplashScreenManager.kt
 +++ b/android/src/main/java/expo/modules/splashscreen/SplashScreenManager.kt
-@@ -14,6 +14,10 @@ object SplashScreenManager {
+@@ -1,5 +1,7 @@
+ package expo.modules.splashscreen
+ 
++import android.animation.Animator
++import android.animation.AnimatorListenerAdapter
+ import android.app.Activity
+ import android.os.Build
+ import android.view.View
+@@ -14,6 +16,10 @@ object SplashScreenManager {
    private var keepSplashScreenOnScreen = true
    var preventAutoHideCalled: Boolean = false
    private var exitAnimationDuration = SplashScreenOptions().duration
@@ -13,28 +21,73 @@ index bc44b70db9510294ff487d8f458346c36f319e9d..0c9370a599bd35381798c74db8b989a6
  
    private val contentAppearedListener = ReactMarker.MarkerListener { name, _, _ ->
      if (name == ReactMarkerConstants.CONTENT_APPEARED) {
-@@ -24,6 +28,7 @@ object SplashScreenManager {
+@@ -24,6 +30,15 @@ object SplashScreenManager {
    }
  
    fun registerOnActivity(mainActivity: Activity) {
-+    synchronized(onExited) { exited = false }
++    // A new activity: any splash an earlier one showed has gone with it, so what waited for that
++    // splash is settled. Hides from here wait for this activity's own splash, but only while one can
++    // still be held up: once the app has hidden it, a recreated activity (warm start, config change)
++    // may never call the exit listener, and a hide would wait for good.
++    val waiting = synchronized(onExited) {
++      exited = !keepSplashScreenOnScreen
++      onExited.toList().also { onExited.clear() }
++    }
++    waiting.forEach { it() }
      val splashScreen = mainActivity.installSplashScreen()
      ReactMarker.addListener(contentAppearedListener)
  
-@@ -55,12 +60,24 @@ object SplashScreenManager {
+@@ -43,24 +58,54 @@ object SplashScreenManager {
+ 
+     splashScreen.setOnExitAnimationListener { splashScreenViewProvider ->
+       val splashScreenView = splashScreenViewProvider.view
+-      splashScreenView
+-        .animate()
+-        .setDuration(exitAnimationDuration)
+-        .alpha(0.0f)
+-        .setInterpolator(AccelerateInterpolator())
+-        .withEndAction {
++      var removed = false
++      // The splash leaves the screen: at the end of its exit animation, or when that animation is
++      // cancelled (its end action never runs then, and the splash would stay up, part faded).
++      val remove = {
++        if (!removed) {
++          removed = true
+           if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+             splashScreenViewProvider.remove()
+           } else {
              // Avoid calling applyThemesSystemBarAppearance
              (splashScreenView as SplashScreenView).remove()
            }
-+          val waiting = synchronized(onExited) {
-+            exited = true
-+            onExited.toList().also { onExited.clear() }
+-        }.start()
++          settle()
++        }
++      }
++      splashScreenView
++        .animate()
++        .setDuration(exitAnimationDuration)
++        .alpha(0.0f)
++        .setInterpolator(AccelerateInterpolator())
++        .setListener(object : AnimatorListenerAdapter() {
++          override fun onAnimationCancel(animation: Animator) {
++            remove()
 +          }
-+          waiting.forEach { it() }
-         }.start()
++        })
++        .withEndAction { remove() }
++        .start()
      }
    }
  
 -  fun hide() {
++  /** The splash has left the screen: runs everything waiting for it. */
++  private fun settle() {
++    val waiting = synchronized(onExited) {
++      exited = true
++      onExited.toList().also { onExited.clear() }
++    }
++    waiting.forEach { it() }
++  }
++
 +  /** `onHidden` runs once the splash has left the screen: after its exit animation, or at once if it has. */
 +  fun hide(onHidden: (() -> Unit)? = null) {
      keepSplashScreenOnScreen = false
@@ -90,16 +143,28 @@ index 125f45d9649a588fadbf493bea038349676a8a21..94a5ee8a8deec6f1fde866d03c3923a8
  export async function preventAutoHideAsync() {
      if (!SplashModule) {
 diff --git a/ios/SplashScreenManager.swift b/ios/SplashScreenManager.swift
-index 57842998ce66e890cc58032f5639dbc0febb29d7..ba7d8e65cf8ccfa0ce97fd09125899ec22bcd794 100644
+index 57842998ce66e890cc58032f5639dbc0febb29d7..f5942006210bff32c34565361315901691a070da 100644
 --- a/ios/SplashScreenManager.swift
 +++ b/ios/SplashScreenManager.swift
-@@ -32,13 +32,17 @@ class SplashScreenManager: NSObject, RCTReloadListener {
+@@ -8,6 +8,10 @@ class SplashScreenManager: NSObject, RCTReloadListener {
+   private var rootView: UIView?
+   private var options = SplashScreenOptions()
+   var preventAutoHideCalled = false
++  /// The splash's cross-dissolve is under way: it is hidden, but still on screen.
++  private var fading = false
++  /// Hides waiting for the splash to leave the screen (main thread only).
++  private var pendingHides: [() -> Void] = []
+ 
+   private override init() {}
+ 
+@@ -32,31 +36,57 @@ class SplashScreenManager: NSObject, RCTReloadListener {
      }
    }
  
 -  func hide() {
 +  /// `completion` runs once the splash has gone from the screen: after its fade, or at once when
-+  /// there is no splash to hide.
++  /// there is no splash to hide. A hide asked for while the fade is under way waits for that fade:
++  /// the splash is hidden as the fade starts, but still on screen until it ends.
 +  func hide(completion: (() -> Void)? = nil) {
      if RCTRunningInAppExtension() {
 +      completion?()
@@ -107,24 +172,50 @@ index 57842998ce66e890cc58032f5639dbc0febb29d7..ba7d8e65cf8ccfa0ce97fd09125899ec
      }
  
      DispatchQueue.main.async { [weak self] in
-       guard let self, let rootView, isLoadingViewVisible() else {
+-      guard let self, let rootView, isLoadingViewVisible() else {
++      guard let self else {
 +        completion?()
++        return
++      }
++      if let completion {
++        pendingHides.append(completion)
++      }
++      if fading {
++        return
++      }
++      guard let rootView, isLoadingViewVisible() else {
++        settleHides()
          return
        }
        let duration = options.duration / 1000
-@@ -48,11 +52,13 @@ class SplashScreenManager: NSObject, RCTReloadListener {
+       if options.fade {
++        fading = true
+         UIView.transition(with: rootView, duration: duration, options: .transitionCrossDissolve) {
+           self.loadingView?.isHidden = true
          } completion: { _ in
            self.loadingView?.removeFromSuperview()
            self.loadingView = nil
-+          completion?()
++          self.fading = false
++          self.settleHides()
          }
        } else {
          loadingView?.isHidden = true
          loadingView?.removeFromSuperview()
          loadingView = nil
-+        completion?()
++        settleHides()
        }
      }
+   }
+ 
++  /// Runs every hide waiting for the splash to go (main thread).
++  private func settleHides() {
++    let waiting = pendingHides
++    pendingHides.removeAll()
++    waiting.forEach { $0() }
++  }
++
+   func setOptions(options: SplashScreenOptions) {
+     self.options = options
    }
 diff --git a/ios/SplashScreenModule.swift b/ios/SplashScreenModule.swift
 index f7baf4d8faf0a127a327e22521d4f66142a50fe8..26ec30bb74cbb54db44da0f1418cfbe3bc4e2b1c 100644
