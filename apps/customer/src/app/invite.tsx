@@ -1,5 +1,5 @@
 import { customerApi, PARENTAL_CONSENT_TEXT_VERSION } from '@citius/backend/customer';
-import { Banner, Button, haptic, Icon, MessageScreen, motion, PressableScale, QuietState, space, Surface, SurfaceIn, Text, TopTint, useAppTheme, useProblemIn } from '@citius/ui';
+import { Banner, Button, haptic, Icon, MessageScreen, motion, PressableScale, QuietState, SkeletonReveal, space, Surface, SurfaceIn, Text, TopTint, useAppTheme, useProblemIn, useSkeletonSeen } from '@citius/ui';
 import { useMutation, useQuery } from 'convex/react';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -143,56 +143,45 @@ function AcceptingAs({ email, offline }: { email: string | null | undefined; off
   );
 }
 
-/** Signed in: what the invite is for, the guardian's consent ticks, and Accept. */
-function InviteForAccount({ token }: { token: string }) {
-  const theme = useAppTheme();
-  const insets = useSafeAreaInsets();
+type PageStyle = { padding: number; paddingBottom: number; paddingTop: number };
+
+/**
+ * The invite itself: the greeting, the pass, the guardian's consent ticks, and Accept. `seen` says
+ * whether its pass-shaped placeholder was on screen: if it was, the page crossfades in over it and
+ * the pass is simply where its placeholder stood; if the invite beat it, the pass settles in.
+ */
+function InviteDetails({
+  accepting,
+  consents,
+  invite,
+  onAccepted,
+  onConsentsChange,
+  pagePadding,
+  problem,
+  seen,
+  token,
+}: {
+  accepting: boolean;
+  consents: ReadonlySet<string>;
+  invite: ValidInvite;
+  onAccepted: (next: AcceptState) => void;
+  onConsentsChange: (update: (current: Set<string>) => Set<string>) => void;
+  pagePadding: PageStyle;
+  problem: MessageKey | null;
+  seen: boolean;
+  token: string;
+}) {
   const { t } = useI18n();
-  const referenceNow = useReferenceNow();
   const { live, offline, signOut } = useCustomerSession();
-  // Both answers depend on who is asking ("claimed by you", the account's email), so they wait for
-  // the traveller's token: asked anonymously, a claimed invite would read as used.
-  const preview = useQuery(customerApi.previewInvite.ref, live ? { referenceNow, token } : 'skip');
   const claim = useMutation(customerApi.claimInvite.ref);
   const profile = useQuery(customerApi.getMyProfile.ref, live ? {} : 'skip');
   const [, setPending] = useStoredValue<string | null>(PENDING_INVITE_KEY, null);
-  const [consents, setConsents] = useState<Set<string>>(() => new Set());
-  const [accept, setAccept] = useState<AcceptState>(READY);
   const { onScroll, scrollY } = useScrollY();
   const problemIn = useProblemIn();
-  // The page starts under the round Close button, loading or not. The ground behind it is the
-  // stack's own (app-shell).
-  const pagePadding = { padding: theme.frame, paddingBottom: insets.bottom + space.xxl, paddingTop: insets.top + BELOW_CLOSE };
-
-  useEffect(() => {
-    // The invite is in hand now; a later sign-in should not reopen it.
-    void setPending(null);
-  }, [setPending]);
-
-  const view = inviteView(preview, accept);
-  if (view.kind === 'added') {
-    return <AddedMoment destination={view.destination} tripId={view.tripId} />;
-  }
-  if (view.kind === 'loading') {
-    return (
-      <View style={[styles.fill, pagePadding]}>
-        <TopTint />
-        {offline ? <QuietState text={t('invite.offline')} /> : <InviteSkeleton label={t('common.loading')} />}
-        <CloseCorner />
-      </View>
-    );
-  }
-  if (view.kind === 'yours') {
-    return <Redirect href={{ params: { id: view.tripId }, pathname: '/trip/[id]' }} />;
-  }
-  if (view.kind === 'refused') {
-    const { body, title } = REFUSAL[view.reason];
-    return <Refusal body={body} title={title} />;
-  }
-  const { invite, problem } = view;
+  const pass = <TripPass trip={invite.trip} />;
 
   const acceptInvite = async () => {
-    setAccept({ invite, kind: 'accepting' });
+    onAccepted({ invite, kind: 'accepting' });
     const minorTravellerIds = invite.minors.map((minor) => minor.travellerId).filter((id) => consents.has(id));
     try {
       const result = await claim({
@@ -200,39 +189,32 @@ function InviteForAccount({ token }: { token: string }) {
         token,
       });
       // The success haptic fires with the badge's first frame (AddedMoment).
-      setAccept(added(invite, result.tripId));
+      onAccepted(added(invite, result.tripId));
     } catch (error) {
       logEvent('invite.claim-failed', error);
       haptic('error');
-      setAccept({ kind: 'ready', problem: inviteErrorMessage(error) });
+      onAccepted({ kind: 'ready', problem: inviteErrorMessage(error) });
     }
   };
 
   return (
-    <View style={styles.fill}>
-      <TopTint />
-      <Animated.ScrollView
-        contentContainerStyle={[styles.page, pagePadding]}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
-      >
+    <>
+      <Animated.ScrollView contentContainerStyle={[styles.page, pagePadding]} onScroll={onScroll} scrollEventThrottle={16}>
         <View accessible accessibilityRole="header" style={styles.header}>
           <Text tone="muted" variant="mono">
             {t('invite.kicker')}
           </Text>
           <Text variant="display">{t('invite.greeting', { name: invite.firstName })}</Text>
         </View>
-        {/* The pass leads the screen in (CH12: settling from 96% over 250 ms); the consent and
-            the buttons are there from the first frame. */}
-        <SurfaceIn>
-          <TripPass trip={invite.trip} />
-        </SurfaceIn>
+        {/* The pass leads the screen in (CH12: settling from 96% over 250 ms) unless it replaces its
+            placeholder; the consent and the buttons are there from the first frame. */}
+        {seen ? pass : <SurfaceIn>{pass}</SurfaceIn>}
         {invite.minors.length > 0 ? (
           <GuardianConsent
             consents={consents}
             minors={invite.minors}
             onToggle={(travellerId) =>
-              setConsents((current) => {
+              onConsentsChange((current) => {
                 const next = new Set(current);
                 if (next.has(travellerId)) next.delete(travellerId);
                 else next.add(travellerId);
@@ -251,7 +233,7 @@ function InviteForAccount({ token }: { token: string }) {
           </Animated.View>
         ) : null}
         <AcceptingAs email={profile === undefined ? undefined : (profile?.email ?? null)} offline={offline} />
-        <Button busy={view.accepting} disabled={!profile?.email} label={t('invite.accept')} onPress={() => void acceptInvite()} />
+        <Button busy={accepting} disabled={!profile?.email} label={t('invite.accept')} onPress={() => void acceptInvite()} />
         <Button
           label={t('invite.notYou')}
           onPress={() => {
@@ -263,6 +245,74 @@ function InviteForAccount({ token }: { token: string }) {
       </Animated.ScrollView>
       {/* No header bar: the page scrolls up under the clock, so the ground's veil comes in behind it. */}
       <StatusBarBackdrop scrollY={scrollY} stops={veilIn(statusVeilRange(BELOW_CLOSE))} />
+    </>
+  );
+}
+
+/** Signed in: what the invite is for, the guardian's consent ticks, and Accept. */
+function InviteForAccount({ token }: { token: string }) {
+  const theme = useAppTheme();
+  const insets = useSafeAreaInsets();
+  const { t } = useI18n();
+  const referenceNow = useReferenceNow();
+  const { live, offline } = useCustomerSession();
+  // Both answers depend on who is asking ("claimed by you", the account's email), so they wait for
+  // the traveller's token: asked anonymously, a claimed invite would read as used.
+  const preview = useQuery(customerApi.previewInvite.ref, live ? { referenceNow, token } : 'skip');
+  const [, setPending] = useStoredValue<string | null>(PENDING_INVITE_KEY, null);
+  // Held here, not in the invite's page, so ticks survive the page going back to loading.
+  const [consents, setConsents] = useState<Set<string>>(() => new Set());
+  const [accept, setAccept] = useState<AcceptState>(READY);
+  // The page starts under the round Close button, loading or not. The ground behind it is the
+  // stack's own (app-shell).
+  const pagePadding = { padding: theme.frame, paddingBottom: insets.bottom + space.xxl, paddingTop: insets.top + BELOW_CLOSE };
+
+  useEffect(() => {
+    // The invite is in hand now; a later sign-in should not reopen it.
+    void setPending(null);
+  }, [setPending]);
+
+  const view = inviteView(preview, accept);
+  const loading = view.kind === 'loading';
+  const seen = useSkeletonSeen(loading);
+  if (view.kind === 'added') {
+    return <AddedMoment destination={view.destination} tripId={view.tripId} />;
+  }
+  if (view.kind === 'yours') {
+    return <Redirect href={{ params: { id: view.tripId }, pathname: '/trip/[id]' }} />;
+  }
+  if (view.kind === 'refused') {
+    const { body, title } = REFUSAL[view.reason];
+    return <Refusal body={body} title={title} />;
+  }
+  return (
+    <View style={styles.fill}>
+      <TopTint />
+      {/* The invite crossfades in over its pass-shaped placeholder when it lands after the screen
+          opened (F1); an answer inside 300 ms is simply there. */}
+      <SkeletonReveal
+        loading={loading}
+        skeleton={
+          <View style={[styles.fill, pagePadding]}>
+            {offline ? <QuietState text={t('invite.offline')} /> : <InviteSkeleton label={t('common.loading')} />}
+          </View>
+        }
+        style={styles.fill}
+      >
+        {view.kind === 'invite' ? (
+          <InviteDetails
+            accepting={view.accepting}
+            consents={consents}
+            invite={view.invite}
+            onAccepted={setAccept}
+            onConsentsChange={setConsents}
+            pagePadding={pagePadding}
+            problem={view.problem}
+            seen={seen}
+            token={token}
+          />
+        ) : null}
+      </SkeletonReveal>
       <CloseCorner />
     </View>
   );
