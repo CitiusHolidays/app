@@ -1,6 +1,6 @@
 import { Button, EASE_OUT, Icon, motion, PressableScale, space, Text, useAppTheme } from '@citius/ui';
 import { Image } from 'expo-image';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ComponentRef, Ref } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { Keyframe } from 'react-native-reanimated';
 
@@ -14,23 +14,26 @@ const PHOTO_IN = new Keyframe({
 
 /**
  * The receipt on the new-expense form: a large camera button until there is a photo, then the
- * photo, with Retake and Library under it. `style` carries the shake when the receipt is missing.
+ * photo, with Retake and Library under it. `style` carries the shake when the receipt is missing;
+ * `ref` reaches the block, to scroll it into view first.
  */
 export function ReceiptField({
   onChoose,
   onTake,
   receipt,
+  ref,
   style,
 }: {
   onChoose: () => void;
   onTake: () => void;
   receipt: ReceiptFile | null;
+  ref?: Ref<ComponentRef<typeof View>>;
   style?: ComponentProps<typeof Animated.View>['style'];
 }) {
   const theme = useAppTheme();
   const tile = [styles.tile, { backgroundColor: theme.color.inset, borderColor: theme.color.controlBorder, borderRadius: theme.radius.inset }];
   return (
-    <Animated.View style={[styles.stack, style]}>
+    <Animated.View ref={ref} style={[styles.stack, style]}>
       <Text accessibilityElementsHidden importantForAccessibility="no" variant="label">
         Receipt
       </Text>

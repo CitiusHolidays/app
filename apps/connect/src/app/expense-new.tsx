@@ -15,7 +15,7 @@ import {
   useShake,
 } from '@citius/ui';
 import { router, usePreventRemove } from 'expo-router';
-import { useState } from 'react';
+import { type ComponentRef, useRef, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
 
@@ -33,6 +33,7 @@ import { useStaff } from '@/features/gate/session';
 import { useTrips } from '@/features/trips/trips-context';
 import { localId } from '@/lib/ids';
 import { useAnnounce } from '@/lib/use-announce';
+import { useBringIntoView } from '@/lib/use-bring-into-view';
 import { useToast } from '@/lib/toast';
 
 /** What is wrong with the form drops in 8 pt as it fades (F2); reduced motion: it only fades. */
@@ -41,6 +42,12 @@ const PROBLEM_IN_REDUCED = FadeIn.duration(motion.quick).easing(EASE_OUT).reduce
 
 type Field = 'receipt' | 'amount' | 'category';
 const MISSING_WORDS: Record<Field, string> = { amount: 'an amount', category: 'a category', receipt: 'a receipt photo' };
+
+/** "a, b and c": the missing items as a list, with no comma before the last. */
+function listed(items: string[]): string {
+  if (items.length < 2) return items.join('');
+  return `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
+}
 
 /** The fields still to fill, in the form's order. */
 function missingFields({ category, receipt, value }: { category: unknown; receipt: unknown; value: unknown }): Field[] {
@@ -55,8 +62,9 @@ function missingFields({ category, receipt, value }: { category: unknown; receip
  * Receipt photo, amount and currency, saved to the outbox at once; it sends when online.
  *
  * Saving takes a hold of the button (board pick 21) once the form is complete; before that a tap
- * says what is missing at once. A missing field shakes as the message drops in, with the `error`
- * haptic (F2, the shared shake). The receipt photo goes through the crop view before it is kept.
+ * says what is missing at once, with the `error` haptic. The first missing field shakes (F2, the
+ * shared shake): at once when it is in view, or once the form has scrolled it into view, so it is
+ * seen. The receipt photo goes through the crop view before it is kept.
  */
 export default function NewExpense() {
   const staff = useStaff();
@@ -82,6 +90,10 @@ export default function NewExpense() {
   const receiptShake = useShake();
   const amountShake = useShake();
   const categoryShake = useShake();
+  const { bringIntoView, scrollRef } = useBringIntoView();
+  const receiptRef = useRef<ComponentRef<typeof View>>(null);
+  const amountRef = useRef<ComponentRef<typeof View>>(null);
+  const categoryRef = useRef<ComponentRef<typeof View>>(null);
 
   // Anything typed or photographed is lost on close, so closing asks first (swipe down or back).
   const entered = Boolean(receipt || amount.trim() || category || particulars.trim() || expenseDate !== today);
@@ -103,7 +115,11 @@ export default function NewExpense() {
 
   const value = parseAmount(amount);
   const complete = Boolean(trip && receipt && value && category);
-  const shakes = { amount: amountShake.shake, category: categoryShake.shake, receipt: receiptShake.shake };
+  const fields = {
+    amount: { ref: amountRef, shake: amountShake.shake },
+    category: { ref: categoryRef, shake: categoryShake.shake },
+    receipt: { ref: receiptRef, shake: receiptShake.shake },
+  };
   const save = () => {
     if (!trip) {
       setProblem('Choose the trip this expense is for.');
@@ -112,9 +128,11 @@ export default function NewExpense() {
     }
     if (!receipt || !value || !category) {
       const missing = missingFields({ category, receipt, value });
-      setProblem(`Add ${missing.map((field) => MISSING_WORDS[field]).join(', ')}.`);
-      // The first field at fault shakes, with the error haptic, as the message drops in.
-      shakes[missing[0] ?? 'receipt']();
+      setProblem(`Add ${listed(missing.map((field) => MISSING_WORDS[field]))}.`);
+      // The tap buzzes at once; the first field at fault shakes once it is on screen.
+      haptic('error');
+      const first = fields[missing[0] ?? 'receipt'];
+      bringIntoView(first.ref.current, (wait) => first.shake({ delay: wait, haptic: false }));
       return;
     }
     setLeaving(true);
@@ -136,7 +154,7 @@ export default function NewExpense() {
   };
 
   return (
-    <Screen tabBar={false}>
+    <Screen ref={scrollRef} tabBar={false}>
       {trips.length > 0 ? (
         <ChipRow label="Trip" showLabel>
           {trips.map((candidate) => (
@@ -153,8 +171,8 @@ export default function NewExpense() {
           <QuietState text="No trips yet, so there is no trip to file an expense against." />
         </Surface>
       )}
-      <ReceiptField onChoose={() => void choosePhoto()} onTake={() => void takePhoto()} receipt={receipt} style={receiptShake.style} />
-      <Animated.View style={amountShake.style}>
+      <ReceiptField onChoose={() => void choosePhoto()} onTake={() => void takePhoto()} receipt={receipt} ref={receiptRef} style={receiptShake.style} />
+      <Animated.View ref={amountRef} style={amountShake.style}>
         <TextField inputMode="decimal" keyboardType="decimal-pad" label="Amount" onChangeText={setAmount} placeholder="0.00" value={amount} />
       </Animated.View>
       <ChipRow label="Currency" showLabel>
@@ -162,7 +180,7 @@ export default function NewExpense() {
           <Chip key={code} label={code} onPress={() => setCurrency(code)} selected={currency === code} />
         ))}
       </ChipRow>
-      <Animated.View style={categoryShake.style}>
+      <Animated.View ref={categoryRef} style={categoryShake.style}>
         <ChipRow label="Category" showLabel>
           {EXPENSE_CATEGORIES.map((head) => (
             <Chip key={head} label={head} onPress={() => setCategory(head)} selected={category === head} />

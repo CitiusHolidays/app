@@ -147,27 +147,32 @@ function useScreenChrome({ header, kicker, onRefresh, refreshing, tabBar = true,
   };
 }
 
+/** A `Screen`'s scroll view, for a screen that scrolls a block into view (`useBringIntoView`). */
+export type ScreenScroll = ComponentRef<typeof KeyboardAwareScrollView>;
+
 /**
  * A scrolling screen on the stone ground. A titled screen opens with an optional mono kicker
  * (date line, Job Card code) over a serif title; `header` replaces both for custom openings.
+ * `ref` reaches the scroll view.
  */
 export function Screen({
   children,
   header,
   kicker,
   onRefresh,
+  ref,
   refreshing,
   shift,
   tabBar = true,
   title,
   ...rest
-}: ScrollViewProps & ScreenChrome & { children: ReactNode }) {
+}: ScrollViewProps & ScreenChrome & { children: ReactNode; ref?: Ref<ScreenScroll> }) {
   const { bottom, opening, scroll, top } = useScreenChrome({ header, kicker, onRefresh, refreshing, tabBar, title });
   // Keyboard-aware: a focused field (headcount's next stop, an expense's description) scrolls clear
   // of the keyboard with room for the row under it, in step with the keyboard itself.
   return (
     <WithBackdrop shift={shift} tabBar={tabBar}>
-      <KeyboardAwareScrollView bottomOffset={KEYBOARD_CLEARANCE} {...scroll} {...rest}>
+      <KeyboardAwareScrollView bottomOffset={KEYBOARD_CLEARANCE} ref={ref} {...scroll} {...rest}>
         <Spacer height={top} />
         {/* Whatever is on screen as it opens shows at once; blocks that arrive later (an <Arrive>
             replacing a placeholder) fade in. */}
@@ -184,7 +189,7 @@ export function Screen({
 }
 
 /** The keyboard-aware scroll view, as the scroll component of a list. */
-function KeyboardListScroll(props: ScrollViewProps & { ref?: Ref<ComponentRef<typeof KeyboardAwareScrollView>> }) {
+function KeyboardListScroll(props: ScrollViewProps & { ref?: Ref<ScreenScroll> }) {
   return <KeyboardAwareScrollView bottomOffset={KEYBOARD_CLEARANCE} {...props} />;
 }
 

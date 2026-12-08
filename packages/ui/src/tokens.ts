@@ -45,6 +45,11 @@ export const motion = {
   surfaceIn: 260,
   /** A surface on screen changing shape or making room (the island's morph): ease-in-out. */
   morph: 280,
+  /**
+   * A scroll the app starts itself (a refused field brought into view): the platform's own
+   * animation runs about this long, so what waits on it (the field's shake) starts after.
+   */
+  scrollInto: 300,
   /** A photo replacing its blurhash, and the photo it stands in for while it decodes. */
   imageReveal: 350,
   imagePreview: 150,
