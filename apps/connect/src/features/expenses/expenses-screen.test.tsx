@@ -1,8 +1,9 @@
 import type { ExpenseRow } from '@citius/backend';
-import { fireEvent, screen } from '@testing-library/react-native';
-import { Alert, type AlertButton } from 'react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { AccessibilityInfo, Alert } from 'react-native';
 
 import Expenses from '@/app/(app)/expenses';
+import { ToastProvider } from '@/lib/toast';
 import { darkTheme, lightColoursDrawn, renderWithTheme } from '@/test/render';
 
 import { createOutboxItem, type OutboxItem } from './outbox';
@@ -51,10 +52,13 @@ function row(id: string, particulars: string): ExpenseRow {
   };
 }
 
-/** Presses the button with this text in the alert that is open. */
-function pressAlertButton(text: string) {
-  const buttons = (jest.mocked(Alert.alert).mock.calls.at(-1)?.[2] ?? []) as AlertButton[];
-  buttons.find((button) => button.text === text)?.onPress?.();
+/** The screen under the app's toast layer, as it runs in the app. */
+async function renderWithToasts() {
+  await renderWithTheme(
+    <ToastProvider>
+      <Expenses />
+    </ToastProvider>
+  );
 }
 
 describe('expenses screen', () => {
@@ -94,24 +98,47 @@ describe('expenses screen', () => {
     expect(screen.queryByLabelText('Sent')).not.toBeOnTheScreen();
   });
 
-  it('asks before deleting, and says a draft already on the server stays on the portal', async () => {
-    mockOutbox.items = [{ ...item('ob_a', 'jc_a', 'Hotel deposit'), expenseId: 'exp_a', problem: 'Refused.', stage: 'attached', status: 'needsAttention' }];
-    await renderWithTheme(<Expenses />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
-    expect(mockOutbox.discard).not.toHaveBeenCalled();
-    expect(Alert.alert).toHaveBeenCalledWith('Delete this expense?', expect.stringContaining('stays there'), expect.any(Array));
+  describe('deleting', () => {
+    beforeEach(() => {
+      jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'], now: 0 });
+      jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(false);
+    });
+    afterEach(() => jest.useRealTimers());
 
-    pressAlertButton('Cancel');
-    expect(mockOutbox.discard).not.toHaveBeenCalled();
-    pressAlertButton('Delete');
-    expect(mockOutbox.discard).toHaveBeenCalledWith('ob_a');
-  });
+    it('takes the row away at once and offers Undo, with no question asked', async () => {
+      mockOutbox.items = [{ ...item('ob_a', 'jc_a', 'Hotel deposit'), expenseId: 'exp_a', problem: 'Refused.', stage: 'attached', status: 'needsAttention' }];
+      await renderWithToasts();
+      await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Delete' })));
+      expect(Alert.alert).not.toHaveBeenCalled();
+      expect(screen.queryByText('Hotel deposit')).not.toBeOnTheScreen();
+      expect(screen.getByText('Expense deleted')).toBeOnTheScreen();
+      // A draft already on the server stays on the portal, and the toast says so.
+      expect(screen.getByText(/draft stays on the Citius portal/)).toBeOnTheScreen();
+      expect(mockOutbox.discard).not.toHaveBeenCalled();
+    });
 
-  it('says nothing reached the portal when the refused expense was never created there', async () => {
-    mockOutbox.items = [{ ...item('ob_a', 'jc_a', 'Tips'), problem: 'Refused.', stage: 'queued', status: 'needsAttention' }];
-    await renderWithTheme(<Expenses />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
-    expect(Alert.alert).toHaveBeenCalledWith('Delete this expense?', expect.stringContaining('Nothing was sent'), expect.any(Array));
+    it('brings the expense back when Undo is pressed within 5 s, and never deletes it', async () => {
+      mockOutbox.items = [{ ...item('ob_a', 'jc_a', 'Tips'), problem: 'Refused.', stage: 'queued', status: 'needsAttention' }];
+      await renderWithToasts();
+      await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Delete' })));
+      expect(screen.getByText(/Nothing was sent/)).toBeOnTheScreen();
+      await act(async () => jest.advanceTimersByTime(4900));
+      await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Undo' })));
+      expect(screen.getByText('Tips')).toBeOnTheScreen();
+      await act(async () => jest.advanceTimersByTime(10_000));
+      expect(mockOutbox.discard).not.toHaveBeenCalled();
+    });
+
+    it('deletes it for good once the 5 s pass without Undo', async () => {
+      mockOutbox.items = [{ ...item('ob_a', 'jc_a', 'Tips'), problem: 'Refused.', stage: 'queued', status: 'needsAttention' }];
+      await renderWithToasts();
+      await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Delete' })));
+      await act(async () => jest.advanceTimersByTime(4999));
+      expect(mockOutbox.discard).not.toHaveBeenCalled();
+      await act(async () => jest.advanceTimersByTime(1));
+      expect(mockOutbox.discard).toHaveBeenCalledTimes(1);
+      expect(mockOutbox.discard).toHaveBeenCalledWith('ob_a');
+    });
   });
 
   it('holds the space of the loaded list while the server answers', async () => {

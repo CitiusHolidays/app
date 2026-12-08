@@ -1,21 +1,11 @@
-import { EASE_OUT, haptic, Icon, motion, PressableScale, ProblemBanner, space, Text, TextField, useAppTheme } from '@citius/ui';
+import { EASE_OUT, haptic, Icon, motion, PressableScale, ProblemBanner, space, staggerDelay, Text, TextField, useAppTheme, useShake } from '@citius/ui';
 import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
-import Animated, {
-  Easing,
-  FadeIn,
-  FadeInUp,
-  ReduceMotion,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withSequence,
-  withTiming,
-} from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInUp, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { canSignIn, signInWithEmail } from '@/features/gate/sign-in';
@@ -27,17 +17,19 @@ const artwork = require('@/assets/images/sign-in-udaipur.webp');
 const mark = require('@/assets/images/icon.png');
 
 /**
- * One entrance as the screen opens, never again: the photo fades in (350 ms, decoration, no
- * scale), while the mark and the form rise 28pt into place. The form lands by about 420ms, so the
- * first tap is never kept waiting. The mark and form follow the phone's reduced-motion setting,
- * which shows them in place without moving; the photo still fades, quicker.
+ * One entrance as the screen opens, never again (CH4): the photo fades in (0–350 ms, decoration,
+ * no scale); the mark leads, rising 12 pt over 250 ms ease-out from 0; the form follows 40 ms
+ * behind it, so it is in place and usable by 290 ms. Reduced motion: the three fade (150 ms for
+ * the mark and the form), with no rise.
  */
 const PHOTO_IN = FadeIn.duration(motion.imageReveal).easing(EASE_OUT);
 const PHOTO_IN_REDUCED = FadeIn.duration(motion.imagePreview).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
-const rise = (delay: number) => FadeInUp.duration(motion.shipped.signInRise).delay(delay).easing(EASE_OUT).withInitialValues({ transform: [{ translateY: 28 }] });
-const MARK_IN = rise(60);
-const SHEET_IN = rise(120);
-const PROBLEM_IN = FadeIn.duration(motion.contentInsert);
+const rise = (delay: number) =>
+  FadeInUp.duration(motion.fast).delay(delay).easing(EASE_OUT).withInitialValues({ transform: [{ translateY: motion.distance.medium }] });
+const MARK_IN = rise(staggerDelay(0) ?? 0);
+const SHEET_IN = rise(staggerDelay(1) ?? 0);
+const ARRIVE_REDUCED = FadeIn.duration(motion.quick).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
+const PROBLEM_IN = FadeIn.duration(motion.contentInsert).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
 /**
  * Room kept under the focused field. Typing the email, the password field and the Sign in button
  * stay in view below it; typing the password, the button does.
@@ -66,16 +58,9 @@ export default function SignIn() {
     return () => clearTimeout(timer);
   }, [state.kind]);
   const reduced = useReducedMotion();
-  // A refused sign-in shakes the fields (8, 6, 4 px over 320 ms) on the same frame as the error
-  // buzz, the way a password field says no. Reduced motion: no shake; the message still fades in.
-  const shakeX = useSharedValue(0);
-  const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shakeX.get() }] }));
-  const refuse = () => {
-    haptic('error');
-    if (reduced) return;
-    const leg = (to: number) => withTiming(to, { duration: motion.shipped.shakeLeg, easing: Easing.linear });
-    shakeX.set(withSequence(leg(-8), leg(8), leg(-6), leg(6), leg(-4), leg(4), withTiming(0, { duration: motion.shipped.shakeSettle, easing: EASE_OUT })));
-  };
+  // A refused sign-in shakes the fields with the shared shake (8, -6, 4, 0 pt, 240 ms) on the same
+  // frame as the error buzz (I21). Reduced motion: no shake; the message still fades in.
+  const { shake: refuse, style: shakeStyle } = useShake();
 
   const submit = async () => {
     if (!canSignIn || busy) return;
@@ -122,7 +107,7 @@ export default function SignIn() {
         keyboardShouldPersistTaps="handled"
       >
         <View style={{ minHeight: photoHeight - 64, justifyContent: 'flex-end', paddingBottom: space.xl, paddingHorizontal: theme.frame + space.xs, paddingTop: insets.top + space.xl }}>
-          <Animated.View accessibilityRole="header" accessible entering={MARK_IN} style={{ gap: space.md }}>
+          <Animated.View accessibilityRole="header" accessible entering={reduced ? ARRIVE_REDUCED : MARK_IN} style={{ gap: space.md }}>
             <Image accessibilityIgnoresInvertColors source={mark} style={{ borderRadius: 14, height: 56, width: 56 }} />
             <View style={{ gap: space.xs }}>
               <Text style={{ color: theme.color.onGlass, fontSize: 40, lineHeight: 44 }} variant="display">
@@ -135,7 +120,7 @@ export default function SignIn() {
           </Animated.View>
         </View>
         <Animated.View
-          entering={SHEET_IN}
+          entering={reduced ? ARRIVE_REDUCED : SHEET_IN}
           style={{
             backgroundColor: theme.color.ground,
             borderTopLeftRadius: 32,

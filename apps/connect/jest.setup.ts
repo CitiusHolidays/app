@@ -36,6 +36,8 @@ jest.mock('react-native-reanimated', () => {
     LayoutAnimationConfig: Fragment,
     useAnimatedReaction: () => undefined,
     useAnimatedScrollHandler: () => undefined,
+    // Gesture Handler composes the UI-thread handlers of gestures that run together; none run here.
+    useComposedEventHandler: () => undefined,
     useAnimatedStyle: (factory: () => object) => factory(),
     useReducedMotion: () => false,
     // One value per component, kept across renders, as Reanimated does.

@@ -1,0 +1,293 @@
+import { Button, haptic, motion, PressableScale, space, Text, useAppTheme } from '@citius/ui';
+import { Image } from 'expo-image';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useState } from 'react';
+import { type LayoutChangeEvent, Modal, StyleSheet, View } from 'react-native';
+import { GestureDetector, GestureHandlerRootView, usePanGesture, usePinchGesture, useSimultaneousGestures } from 'react-native-gesture-handler';
+import Animated, { cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
+
+import { type CropShare, cropShare, dragCorner, fitRect, type Grab, grabAt, moveFrame, pinchFrame, type Rect, settleRect, touchesEdge } from './crop-frame';
+import type { PickedImage } from './receipt-files';
+
+const NO_RECT: Rect = { height: 0, width: 0, x: 0, y: 0 };
+/** The dimming over the photo outside the frame: the crop canvas is always dark, in either theme. */
+const OUTSIDE = 'rgba(0, 0, 0, 0.6)';
+/** Long enough to cover the stage past the frame on any phone; the stage clips it. */
+const OUTSIDE_SPREAD = 2000;
+const HANDLE = 26;
+const HANDLE_LINE = 3;
+
+/**
+ * The receipt photo, between the camera (or library) and the form: a frame over the photo to cut
+ * it to the receipt (board pick 25), so the office reads the receipt and not the table under it.
+ *
+ * It opens as a native full-screen modal, so the platform's own transition opens it (F15; a fade
+ * under reduced motion). Inside, the frame is the finger (G8):
+ * - a corner follows the finger 1:1, the opposite corner stays put; a touch inside the frame drags
+ *   it whole; two fingers pinch it around the point between them;
+ * - past the photo's edge it rubber-bands (0.55), and let go, it settles back inside with
+ *   `spring.settle`; a touch catches it mid-settle;
+ * - a `selection` haptic marks the moment an edge meets the photo's edge.
+ *
+ * Distances are measured from where the finger came down (`absoluteX - start`), not from the
+ * gesture's translation, so the corner stays under the finger from the first frame. Nothing here
+ * sits in a scroll, so no scroll competes for the touch.
+ *
+ * "Use photo" with the frame untouched keeps the whole photo. A screen reader gets the buttons:
+ * Use photo, Reset and Cancel.
+ */
+export function ReceiptCrop({
+  image,
+  onCancel,
+  onDone,
+}: {
+  /** The photo to crop; the crop view shows while there is one. */
+  image: PickedImage | null;
+  onCancel: () => void;
+  /** The share of the photo to keep, or null for all of it. */
+  onDone: (crop: CropShare | null) => Promise<void>;
+}) {
+  const reduced = useReducedMotion();
+  return (
+    <Modal
+      animationType={reduced ? 'fade' : 'slide'}
+      navigationBarTranslucent
+      onRequestClose={onCancel}
+      presentationStyle="fullScreen"
+      statusBarTranslucent
+      visible={image !== null}
+    >
+      {image ? <CropCanvas image={image} key={image.uri} onCancel={onCancel} onDone={onDone} /> : null}
+    </Modal>
+  );
+}
+
+function CropCanvas({ image, onCancel, onDone }: { image: PickedImage; onCancel: () => void; onDone: (crop: CropShare | null) => Promise<void> }) {
+  const theme = useAppTheme();
+  const insets = useSafeAreaInsets();
+  const [stage, setStage] = useState({ height: 0, width: 0 });
+  // What the picker says until the photo is decoded; then what was decoded (turned upright).
+  const [natural, setNatural] = useState({ height: image.height ?? 0, width: image.width ?? 0 });
+  const [saving, setSaving] = useState(false);
+  const bounds = fitRect(natural.width, natural.height, stage.width, stage.height);
+  const ready = bounds.width > 0 && bounds.height > 0;
+
+  // The frame, and the photo's place, on the UI thread.
+  const area = useSharedValue<Rect>(NO_RECT);
+  const x = useSharedValue(0);
+  const y = useSharedValue(0);
+  const width = useSharedValue(0);
+  const height = useSharedValue(0);
+  // What a gesture holds while the finger is down.
+  const grab = useSharedValue<Grab>('none');
+  const down = useSharedValue({ x: 0, y: 0 });
+  const start = useSharedValue<Rect>(NO_RECT);
+  const pinching = useSharedValue(false);
+  const pinchStart = useSharedValue<Rect>(NO_RECT);
+  const focal = useSharedValue({ x: 0, y: 0 });
+  /** Set when a pinch ends under a finger still down: that finger's drag starts again from here. */
+  const rebase = useSharedValue(false);
+  const atEdge = useSharedValue(false);
+
+  // A new photo place (the stage measured, the photo decoded): the frame covers the whole photo.
+  // The place and the frame change in one UI-thread frame, so the frame never sits on the old place.
+  const { height: boundsHeight, width: boundsWidth, x: boundsX, y: boundsY } = bounds;
+  useEffect(() => {
+    scheduleOnUI(() => {
+      'worklet';
+      const next = { height: boundsHeight, width: boundsWidth, x: boundsX, y: boundsY };
+      area.set(next);
+      x.set(next.x);
+      y.set(next.y);
+      width.set(next.width);
+      height.set(next.height);
+    });
+  }, [area, boundsHeight, boundsWidth, boundsX, boundsY, height, width, x, y]);
+
+  const frameNow = (): Rect => {
+    'worklet';
+    return { height: height.get(), width: width.get(), x: x.get(), y: y.get() };
+  };
+  const place = (next: Rect) => {
+    'worklet';
+    x.set(next.x);
+    y.set(next.y);
+    width.set(next.width);
+    height.set(next.height);
+    const touching = touchesEdge(next, area.get());
+    if (touching && !atEdge.get()) scheduleOnRN(haptic, 'selection');
+    atEdge.set(touching);
+  };
+  const hold = () => {
+    'worklet';
+    cancelAnimation(x);
+    cancelAnimation(y);
+    cancelAnimation(width);
+    cancelAnimation(height);
+  };
+  const settle = () => {
+    'worklet';
+    const to = settleRect(frameNow(), area.get());
+    x.set(withSpring(to.x, motion.spring.settle));
+    y.set(withSpring(to.y, motion.spring.settle));
+    width.set(withSpring(to.width, motion.spring.settle));
+    height.set(withSpring(to.height, motion.spring.settle));
+  };
+
+  const pan = usePanGesture({
+    enabled: ready && !saving,
+    minDistance: 1,
+    onBegin: (event) => {
+      'worklet';
+      hold();
+      const frame = frameNow();
+      grab.set(grabAt(event.x, event.y, frame));
+      down.set({ x: event.absoluteX, y: event.absoluteY });
+      start.set(frame);
+      atEdge.set(touchesEdge(frame, area.get()));
+    },
+    onFinalize: () => {
+      'worklet';
+      grab.set('none');
+      if (!pinching.get()) settle();
+    },
+    onUpdate: (event) => {
+      'worklet';
+      if (pinching.get()) return;
+      if (rebase.get()) {
+        rebase.set(false);
+        down.set({ x: event.absoluteX, y: event.absoluteY });
+        start.set(frameNow());
+      }
+      const taken = grab.get();
+      if (taken === 'none') return;
+      const dx = event.absoluteX - down.get().x;
+      const dy = event.absoluteY - down.get().y;
+      place(taken === 'frame' ? moveFrame(start.get(), dx, dy, area.get()) : dragCorner(start.get(), taken, dx, dy, area.get()));
+    },
+    testID: 'receipt-crop-pan',
+  });
+
+  const pinch = usePinchGesture({
+    enabled: ready && !saving,
+    onActivate: (event) => {
+      'worklet';
+      hold();
+      pinching.set(true);
+      pinchStart.set(frameNow());
+      focal.set({ x: event.focalX, y: event.focalY });
+    },
+    onFinalize: () => {
+      'worklet';
+      if (!pinching.get()) return;
+      pinching.set(false);
+      rebase.set(true);
+      settle();
+    },
+    onUpdate: (event) => {
+      'worklet';
+      const from = focal.get();
+      place(pinchFrame(pinchStart.get(), event.scale, from.x, from.y, event.focalX - from.x, event.focalY - from.y, area.get()));
+    },
+    testID: 'receipt-crop-pinch',
+  });
+  const gesture = useSimultaneousGestures(pan, pinch);
+
+  const frameStyle = useAnimatedStyle(() => ({
+    height: height.get(),
+    transform: [{ translateX: x.get() }, { translateY: y.get() }],
+    width: width.get(),
+  }));
+
+  const measure = (event: LayoutChangeEvent) => {
+    const { height: stageHeight, width: stageWidth } = event.nativeEvent.layout;
+    setStage({ height: stageHeight, width: stageWidth });
+  };
+  const reset = () => {
+    const whole = bounds;
+    scheduleOnUI(() => {
+      'worklet';
+      x.set(withSpring(whole.x, motion.spring.settle));
+      y.set(withSpring(whole.y, motion.spring.settle));
+      width.set(withSpring(whole.width, motion.spring.settle));
+      height.set(withSpring(whole.height, motion.spring.settle));
+    });
+  };
+  const keep = () => {
+    setSaving(true);
+    const share = cropShare({ height: height.get(), width: width.get(), x: x.get(), y: y.get() }, bounds);
+    const done = () => setSaving(false);
+    void onDone(share).then(done, done);
+  };
+
+  return (
+    <GestureHandlerRootView style={[styles.canvas, { backgroundColor: theme.color.photoGround, paddingBottom: insets.bottom + space.lg, paddingTop: insets.top }]}>
+      <StatusBar style="light" />
+      <View style={[styles.bar, { paddingHorizontal: theme.frame }]}>
+        <PressableScale accessibilityRole="button" disabled={saving} hitSlop={8} onPress={onCancel} style={styles.barButton}>
+          <Text tone="onDark" variant="bodyStrong">
+            Cancel
+          </Text>
+        </PressableScale>
+        <Text accessibilityRole="header" tone="onDark" variant="bodyStrong">
+          Crop receipt
+        </Text>
+        <PressableScale accessibilityRole="button" disabled={saving} hitSlop={8} onPress={reset} style={styles.barButton}>
+          <Text tone="onDark" variant="bodyStrong">
+            Reset
+          </Text>
+        </PressableScale>
+      </View>
+      <GestureDetector gesture={gesture}>
+        <View collapsable={false} onLayout={measure} style={[styles.stage, { marginHorizontal: theme.frame }]}>
+          <Image
+            accessibilityLabel="Receipt photo to crop"
+            contentFit="contain"
+            onLoad={({ source }) => {
+              if (source.width > 0 && source.height > 0) setNatural({ height: source.height, width: source.width });
+            }}
+            source={{ uri: image.uri }}
+            style={StyleSheet.absoluteFill}
+          />
+          {ready ? (
+            <Animated.View pointerEvents="none" style={[styles.frame, { borderColor: theme.color.onDark }, frameStyle]}>
+              <View style={[styles.handle, styles.topLeft, { borderColor: theme.color.onDark }]} />
+              <View style={[styles.handle, styles.topRight, { borderColor: theme.color.onDark }]} />
+              <View style={[styles.handle, styles.bottomLeft, { borderColor: theme.color.onDark }]} />
+              <View style={[styles.handle, styles.bottomRight, { borderColor: theme.color.onDark }]} />
+            </Animated.View>
+          ) : null}
+        </View>
+      </GestureDetector>
+      <View style={[styles.foot, { paddingHorizontal: theme.frame }]}>
+        <Text style={styles.centred} tone="onDarkMuted" variant="secondary">
+          Drag the corners to the edges of the receipt.
+        </Text>
+        <Button busy={saving} label="Use photo" onPress={keep} />
+      </View>
+    </GestureHandlerRootView>
+  );
+}
+
+const styles = StyleSheet.create({
+  bar: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', minHeight: 52 },
+  barButton: { justifyContent: 'center', minHeight: 44, minWidth: 64 },
+  bottomLeft: { borderBottomWidth: HANDLE_LINE, borderLeftWidth: HANDLE_LINE, bottom: -HANDLE_LINE, left: -HANDLE_LINE },
+  bottomRight: { borderBottomWidth: HANDLE_LINE, borderRightWidth: HANDLE_LINE, bottom: -HANDLE_LINE, right: -HANDLE_LINE },
+  canvas: { flex: 1 },
+  centred: { textAlign: 'center' },
+  foot: { gap: space.md, paddingTop: space.lg },
+  frame: {
+    borderWidth: StyleSheet.hairlineWidth * 2,
+    boxShadow: `0 0 0 ${OUTSIDE_SPREAD}px ${OUTSIDE}`,
+    left: 0,
+    position: 'absolute',
+    top: 0,
+  },
+  handle: { height: HANDLE, position: 'absolute', width: HANDLE },
+  stage: { flex: 1, marginTop: space.sm, overflow: 'hidden' },
+  topLeft: { borderLeftWidth: HANDLE_LINE, borderTopWidth: HANDLE_LINE, left: -HANDLE_LINE, top: -HANDLE_LINE },
+  topRight: { borderRightWidth: HANDLE_LINE, borderTopWidth: HANDLE_LINE, right: -HANDLE_LINE, top: -HANDLE_LINE },
+});

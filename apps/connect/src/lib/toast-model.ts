@@ -24,12 +24,18 @@ export interface ToastExtra {
   /** A second, quieter line. */
   detail?: string;
   graphic?: ToastGraphic;
+  /**
+   * Runs once when the toast leaves any way but through its action: its time ran out, it was
+   * swiped away, or a newer toast replaced it. An Undo toast commits what it offered to undo here.
+   */
+  onExpire?: () => void;
 }
 
 export interface Toast extends ToastExtra {
   id: number;
   text: string;
-  tone: 'done' | 'saved';
+  /** What happened: done (sent, finished), saved on the phone, or removed (deleted, stopped). */
+  tone: 'done' | 'saved' | 'removed';
 }
 
 /**

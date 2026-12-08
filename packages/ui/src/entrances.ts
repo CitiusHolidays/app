@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import {
   cubicBezier,
   Easing,
@@ -13,10 +13,12 @@ import {
   useReducedMotion,
   useSharedValue,
   withDelay,
+  withSequence,
   withTiming,
   ZoomIn,
 } from "react-native-reanimated";
 
+import { haptic } from "./haptics";
 import { motion, staggerDelay } from "./tokens";
 
 /**
@@ -128,4 +130,24 @@ export function usePop(delay = 0, duration: number = motion.emphasis, rotate?: n
       transform: rotate ? [{ scale }, { rotate: `${(1 - p) * rotate}deg` }] : [{ scale }],
     };
   });
+}
+
+/**
+ * The refusal shake (I21), shared by every form that says no to what was typed: a wrong password,
+ * a field left empty. `shake()` plays the `error` haptic and, on the same frame, sends the view
+ * through the `motion.shake` legs (8, -6, 4, 0 pt, 60 ms each, ease-in-out: 240 ms in all), the
+ * way a password field says no. Spread `style` on the view that holds the field(s) at fault.
+ * Reduced motion: no shake; the haptic stays, and the form's message says what is wrong.
+ */
+export function useShake() {
+  const reduced = useReducedMotion();
+  const x = useSharedValue(0);
+  const style = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }));
+  const shake = useCallback(() => {
+    haptic("error");
+    if (reduced) return;
+    const legs = motion.shake.legs.map((to) => withTiming(to, { duration: motion.shake.legMs, easing: EASE_IN_OUT }));
+    x.set(withSequence(...legs));
+  }, [reduced, x]);
+  return { shake, style };
 }

@@ -1,15 +1,31 @@
 import { EXPENSE_CATEGORIES, EXPENSE_CURRENCIES, type ExpenseCategory, type ExpenseCurrency } from '@citius/backend';
-import { Button, Chip, ChipRow, EASE_OUT, haptic, Icon, motion, PressableScale, ProblemBanner, QuietState, space, Surface, Text, TextField, useAppTheme } from '@citius/ui';
-import { Image } from 'expo-image';
+import {
+  Chip,
+  ChipRow,
+  EASE_OUT,
+  haptic,
+  HoldButton,
+  motion,
+  ProblemBanner,
+  QuietState,
+  space,
+  Surface,
+  Text,
+  TextField,
+  useShake,
+} from '@citius/ui';
 import { router, usePreventRemove } from 'expo-router';
 import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
-import Animated, { Keyframe } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
 
 import { Screen } from '@/components/kit';
+import { DateField } from '@/features/expenses/date-field';
 import { parseAmount } from '@/features/expenses/format';
 import { createOutboxItem } from '@/features/expenses/outbox';
 import { useOutbox } from '@/features/expenses/outbox-context';
+import { ReceiptCrop } from '@/features/expenses/receipt-crop';
+import { ReceiptField } from '@/features/expenses/receipt-field';
 import { useReceipt } from '@/features/expenses/use-receipt';
 import { localDay } from '@/features/headcount/headcount';
 import { useCanReachServer } from '@/features/gate/reach';
@@ -19,16 +35,30 @@ import { localId } from '@/lib/ids';
 import { useAnnounce } from '@/lib/use-announce';
 import { useToast } from '@/lib/toast';
 
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+/** What is wrong with the form drops in 8 pt as it fades (F2); reduced motion: it only fades. */
+const PROBLEM_IN = FadeInDown.duration(motion.contentInsert).easing(EASE_OUT).withInitialValues({ transform: [{ translateY: -motion.distance.base }] });
+const PROBLEM_IN_REDUCED = FadeIn.duration(motion.quick).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
 
-/** Receipt photo, amount and currency, saved to the outbox at once; it sends when online. */
+type Field = 'receipt' | 'amount' | 'category';
+const MISSING_WORDS: Record<Field, string> = { amount: 'an amount', category: 'a category', receipt: 'a receipt photo' };
 
-const PHOTO_IN = new Keyframe({
-  0: { opacity: 0, transform: [{ scale: 0.96 }] },
-  100: { easing: EASE_OUT, opacity: 1, transform: [{ scale: 1 }] },
-}).duration(motion.shipped.expenseIn);
+/** The fields still to fill, in the form's order. */
+function missingFields({ category, receipt, value }: { category: unknown; receipt: unknown; value: unknown }): Field[] {
+  const missing: Field[] = [];
+  if (!receipt) missing.push('receipt');
+  if (!value) missing.push('amount');
+  if (!category) missing.push('category');
+  return missing;
+}
+
+/**
+ * Receipt photo, amount and currency, saved to the outbox at once; it sends when online.
+ *
+ * Saving takes a hold of the button (board pick 21) once the form is complete; before that a tap
+ * says what is missing at once. A missing field shakes as the message drops in, with the `error`
+ * haptic (F2, the shared shake). The receipt photo goes through the crop view before it is kept.
+ */
 export default function NewExpense() {
-  const theme = useAppTheme();
   const staff = useStaff();
   const { selected, trips } = useTrips('selected', 'trips');
   const { enqueue } = useOutbox();
@@ -46,8 +76,12 @@ export default function NewExpense() {
   const [particulars, setParticulars] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   useAnnounce(problem);
-  const { choosePhoto, discard, receipt, takePhoto } = useReceipt({ id: itemId, onProblem: setProblem });
+  const { cancelCrop, choosePhoto, discard, keep, picked, receipt, takePhoto } = useReceipt({ id: itemId, onProblem: setProblem });
   const [leaving, setLeaving] = useState(false);
+  const reduced = useReducedMotion();
+  const receiptShake = useShake();
+  const amountShake = useShake();
+  const categoryShake = useShake();
 
   // Anything typed or photographed is lost on close, so closing asks first (swipe down or back).
   const entered = Boolean(receipt || amount.trim() || category || particulars.trim() || expenseDate !== today);
@@ -67,22 +101,20 @@ export default function NewExpense() {
     ]);
   });
 
+  const value = parseAmount(amount);
+  const complete = Boolean(trip && receipt && value && category);
+  const shakes = { amount: amountShake.shake, category: categoryShake.shake, receipt: receiptShake.shake };
   const save = () => {
-    const value = parseAmount(amount);
-    const missing = [
-      !receipt && 'a receipt photo',
-      !value && 'an amount',
-      !category && 'a category',
-      !DATE_PATTERN.test(expenseDate) && 'a date as YYYY-MM-DD',
-    ].filter(Boolean);
     if (!trip) {
       setProblem('Choose the trip this expense is for.');
       haptic('error');
       return;
     }
-    if (missing.length || !receipt || !value || !category) {
-      setProblem(`Add ${missing.join(', ')}.`);
-      haptic('error');
+    if (!receipt || !value || !category) {
+      const missing = missingFields({ category, receipt, value });
+      setProblem(`Add ${missing.map((field) => MISSING_WORDS[field]).join(', ')}.`);
+      // The first field at fault shakes, with the error haptic, as the message drops in.
+      shakes[missing[0] ?? 'receipt']();
       return;
     }
     setLeaving(true);
@@ -103,18 +135,6 @@ export default function NewExpense() {
     router.back();
   };
 
-  const tile = {
-    alignItems: 'center' as const,
-    backgroundColor: theme.color.inset,
-    borderColor: theme.color.controlBorder,
-    borderRadius: theme.radius.inset,
-    borderStyle: 'dashed' as const,
-    borderWidth: 1.5,
-    gap: space.sm,
-    justifyContent: 'center' as const,
-    padding: space.lg,
-  };
-
   return (
     <Screen tabBar={false}>
       {trips.length > 0 ? (
@@ -133,84 +153,49 @@ export default function NewExpense() {
           <QuietState text="No trips yet, so there is no trip to file an expense against." />
         </Surface>
       )}
-      <View style={{ gap: space.sm }}>
-        <Text accessibilityElementsHidden importantForAccessibility="no" variant="label">
-          Receipt
-        </Text>
-        {receipt ? (
-          // The photo settles in (scale 0.96 -> 1 and fade, 240 ms) where the camera button was.
-          <Animated.View
-            entering={PHOTO_IN}
-            style={[tile, { borderStyle: 'solid', borderColor: theme.color.rule, borderWidth: StyleSheet.hairlineWidth, padding: space.sm }]}
-          >
-            <Image
-              accessibilityLabel="Receipt photo"
-              contentFit="contain"
-              source={{ uri: receipt.uri }}
-              style={{ aspectRatio: 3 / 4, borderRadius: theme.radius.control, maxHeight: 320, width: '100%' }}
-            />
-          </Animated.View>
-        ) : (
-          <PressableScale
-            accessibilityHint="Opens the camera"
-            accessibilityLabel="Take receipt photo"
-            accessibilityRole="button"
-            onPress={() => void takePhoto()}
-            style={[tile, { minHeight: 168 }]}
-          >
-            <View
-              style={{
-                alignItems: 'center',
-                backgroundColor: theme.color.card,
-                borderColor: theme.color.border,
-                borderRadius: 24,
-                borderWidth: StyleSheet.hairlineWidth,
-                height: 48,
-                justifyContent: 'center',
-                width: 48,
-              }}
-            >
-              <Icon ios="camera" md="photo_camera" size={22} />
-            </View>
-            <Text variant="bodyStrong">Take receipt photo</Text>
-            <Text tone="muted" variant="secondary">
-              The whole receipt, flat and in focus
-            </Text>
-          </PressableScale>
-        )}
-        <View style={{ flexDirection: 'row', gap: space.sm }}>
-          {receipt ? (
-            <View style={{ flex: 1 }}>
-              <Button label="Retake" onPress={() => void takePhoto()} variant="secondary" />
-            </View>
-          ) : null}
-          <View style={{ flex: 1 }}>
-            <Button label={receipt ? 'Library' : 'Choose from library'} onPress={() => void choosePhoto()} variant="secondary" />
-          </View>
-        </View>
-      </View>
-      <TextField inputMode="decimal" keyboardType="decimal-pad" label="Amount" onChangeText={setAmount} placeholder="0.00" value={amount} />
+      <ReceiptField onChoose={() => void choosePhoto()} onTake={() => void takePhoto()} receipt={receipt} style={receiptShake.style} />
+      <Animated.View style={amountShake.style}>
+        <TextField inputMode="decimal" keyboardType="decimal-pad" label="Amount" onChangeText={setAmount} placeholder="0.00" value={amount} />
+      </Animated.View>
       <ChipRow label="Currency" showLabel>
         {EXPENSE_CURRENCIES.map((code) => (
           <Chip key={code} label={code} onPress={() => setCurrency(code)} selected={currency === code} />
         ))}
       </ChipRow>
-      <ChipRow label="Category" showLabel>
-        {EXPENSE_CATEGORIES.map((head) => (
-          <Chip key={head} label={head} onPress={() => setCategory(head)} selected={category === head} />
-        ))}
-      </ChipRow>
-      <TextField autoCorrect={false} label="Date" onChangeText={setExpenseDate} placeholder="YYYY-MM-DD" value={expenseDate} />
+      <Animated.View style={categoryShake.style}>
+        <ChipRow label="Category" showLabel>
+          {EXPENSE_CATEGORIES.map((head) => (
+            <Chip key={head} label={head} onPress={() => setCategory(head)} selected={category === head} />
+          ))}
+        </ChipRow>
+      </Animated.View>
+      <DateField label="Date" onChange={setExpenseDate} today={today} value={expenseDate} />
       <TextField label="What it was for" onChangeText={setParticulars} placeholder="For example: Airport taxi for Bus 2" value={particulars} />
       {problem ? (
-        <ProblemBanner text={problem} />
+        <Animated.View entering={reduced ? PROBLEM_IN_REDUCED : PROBLEM_IN}>
+          <ProblemBanner text={problem} />
+        </Animated.View>
       ) : null}
-      <View style={{ gap: space.md }}>
-        <Button busy={leaving} label="Save expense" onPress={save} />
-        <Text style={{ textAlign: 'center' }} tone="muted" variant="secondary">
+      <View style={styles.save}>
+        <HoldButton
+          accessibilityHint="Saves the expense on this phone and sends it for approval"
+          busy={leaving}
+          hold={complete}
+          holdLabel="Hold to save"
+          label="Save expense"
+          onCommit={save}
+          testID="save-expense"
+        />
+        <Text style={styles.centred} tone="muted" variant="secondary">
           Saved on this phone first. It is sent for approval as soon as you are online, and the photo is kept until it is.
         </Text>
       </View>
+      <ReceiptCrop image={picked} onCancel={cancelCrop} onDone={keep} />
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  centred: { textAlign: 'center' },
+  save: { gap: space.md },
+});

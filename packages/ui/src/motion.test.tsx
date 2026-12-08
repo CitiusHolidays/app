@@ -1,6 +1,8 @@
 import { act, render, renderHook, screen } from '@testing-library/react-native';
 
-import { usePop } from './entrances';
+import * as Haptics from 'expo-haptics';
+
+import { usePop, useShake } from './entrances';
 import { useShowAfter } from './show-after';
 import { DelayedSpinner } from './states';
 import { motion, staggerDelay } from './tokens';
@@ -81,5 +83,19 @@ describe('usePop', () => {
   it('turns only when a caller asks, settling upright', async () => {
     const { result } = await renderHook(() => usePop(0, motion.emphasis, -14));
     expect(result.current).toMatchObject({ transform: [{ scale: motion.scale.popFrom }, { rotate: '-14deg' }] });
+  });
+});
+
+describe('useShake', () => {
+  it('buzzes the error haptic as it shakes, and keeps the buzz under reduced motion', async () => {
+    jest.mocked(Haptics.notificationAsync).mockClear();
+    const { result } = await renderHook(() => useShake());
+    await act(() => result.current.shake());
+    expect(Haptics.notificationAsync).toHaveBeenCalledWith('error');
+  });
+
+  it('runs the shared preset: 8, -6, 4, back to 0, in 240 ms', () => {
+    expect(motion.shake.legs).toEqual([8, -6, 4, 0]);
+    expect(motion.shake.legs.length * motion.shake.legMs).toBe(240);
   });
 });

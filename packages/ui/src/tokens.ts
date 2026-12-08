@@ -115,16 +115,9 @@ export const motion = {
    * the audit item and brief that retunes it; delete the entry when that lands.
    */
   shipped: {
-    /** I16 (M5): Connect sign-in mark and sheet rise. */
-    signInRise: 300,
-    /** I21 (M5): Connect sign-in refusal shake, each leg and the settle back. */
-    shakeLeg: 40,
-    shakeSettle: 80,
     /** CH3 (M7): customer sign-in form, "check your email" and a failed link crossfading. */
     signInStateIn: 220,
     signInStateOut: 120,
-    /** M5: a new expense's photo and an expense row arriving. */
-    expenseIn: 240,
     /** I8 (M4): the everyone-here seal, zooming from 0.6 with a strong overshoot (`usePop` replaces it). */
     sealIn: 320,
     sealFrom: 0.6,

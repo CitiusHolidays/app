@@ -1,4 +1,4 @@
-import { EASE_OUT, Icon, motion, PressableScale, space, TAB_BAR_CLEARANCE, Text, useAppTheme } from '@citius/ui';
+import { EASE_OUT, Icon, type IconNames, motion, PressableScale, space, TAB_BAR_CLEARANCE, Text, useAppTheme } from '@citius/ui';
 import { createContext, type ReactNode, use, useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, type LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
@@ -79,19 +79,21 @@ function Steps({ stalled, step, steps }: { stalled?: boolean; step: number; step
   );
 }
 
+const TONE_ICONS: Record<Toast['tone'], IconNames> = {
+  done: { ios: 'checkmark', md: 'check' },
+  removed: { ios: 'trash', md: 'delete' },
+  saved: { ios: 'iphone.and.arrow.forward', md: 'save' },
+};
+
 function Lead({ toast }: { toast: Toast }) {
   const theme = useAppTheme();
   if (toast.graphic?.kind === 'ticks') return <TickGrid on={toast.graphic.on} total={toast.graphic.total} />;
   if (toast.graphic?.kind === 'steps') return <Steps stalled={toast.graphic.stalled} step={toast.graphic.step} steps={toast.graphic.steps} />;
   const done = toast.tone === 'done';
+  const icon = TONE_ICONS[toast.tone];
   return (
     <View style={[styles.badge, { backgroundColor: done ? theme.color.successSoft : theme.color.inset }]}>
-      <Icon
-        color={done ? theme.color.success : theme.color.muted}
-        ios={done ? 'checkmark' : 'iphone.and.arrow.forward'}
-        md={done ? 'check' : 'save'}
-        size={16}
-      />
+      <Icon color={done ? theme.color.success : theme.color.muted} ios={icon.ios} md={icon.md} size={16} />
     </View>
   );
 }
@@ -101,8 +103,8 @@ function Lead({ toast }: { toast: Toast }) {
  * a layout animation, so a finger can catch it at any point, even mid-entrance, and every exit
  * starts from where the eye last saw it:
  * - in: it rises 16 pt as it fades in, 250 ms ease-out (I14);
- * - out when its time is up: down 8 pt as it fades, 200 ms; when a newer toast replaces it or its
- *   action is pressed, the same in 150 ms, while the new one rises (EM2);
+ * - out when its time is up or its action (Undo) is pressed: down 8 pt as it fades, 200 ms (CH9);
+ *   when a newer toast replaces it, the same in 150 ms, while the new one rises (EM2);
  * - swiped: it tracks the finger 1:1 downward and rubber-bands upward. Let go past 40 pt, or flick
  *   down faster than 800 pt/s, and it leaves with `spring.sheet` carrying the finger's speed;
  *   otherwise it springs back (`spring.snapBack`) from that speed (G5).
@@ -152,7 +154,7 @@ function ToastCard({
   // Leaves for any reason but a swipe (the gesture plays that one), from wherever it is now.
   useEffect(() => {
     if (!leaving || leaving === 'swiped') return;
-    const duration = leaving === 'timeout' ? motion.toastOut : motion.exit;
+    const duration = leaving === 'replaced' ? motion.exit : motion.toastOut;
     scheduleOnUI(() => {
       'worklet';
       const done = () => {
@@ -305,13 +307,34 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ShownToast[]>([]);
   const nextId = useRef(0);
   const timer = useRef<ToastTimer | null>(null);
+  /** Each toast on screen that has not left yet, with what to run if it leaves unused. */
+  const expiries = useRef(new Map<number, (() => void) | undefined>());
 
-  const show = useCallback<ShowToast>((text, tone = 'done', extra = {}) => {
-    nextId.current += 1;
-    const id = nextId.current;
-    setToasts((list) => showToast(list, { ...extra, id, text, tone }));
+  /** Toast `id` is leaving for `exit`: unless its action was the way out, its `onExpire` runs, once. */
+  const settle = useCallback((id: number, exit: ToastExit) => {
+    if (!expiries.current.has(id)) return;
+    const expire = expiries.current.get(id);
+    expiries.current.delete(id);
+    if (exit !== 'acted') expire?.();
   }, []);
-  const leave = useCallback((id: number, exit: ToastExit) => setToasts((list) => leaveToast(list, id, exit)), []);
+  const show = useCallback<ShowToast>(
+    (text, tone = 'done', extra = {}) => {
+      nextId.current += 1;
+      const id = nextId.current;
+      // The one showing is replaced, so whatever it offered to undo is kept now.
+      for (const shown of [...expiries.current.keys()]) settle(shown, 'replaced');
+      expiries.current.set(id, extra.onExpire);
+      setToasts((list) => showToast(list, { ...extra, id, text, tone }));
+    },
+    [settle]
+  );
+  const leave = useCallback(
+    (id: number, exit: ToastExit) => {
+      settle(id, exit);
+      setToasts((list) => leaveToast(list, id, exit));
+    },
+    [settle]
+  );
   const gone = useCallback((id: number) => setToasts((list) => dropToast(list, id)), []);
   const pause = useCallback(() => timer.current?.pause(), []);
   const resume = useCallback(() => timer.current?.resume(), []);

@@ -1,11 +1,13 @@
-import { type ComponentRef, type ReactNode, type Ref, useEffect, useState } from "react";
-import { StyleSheet, TextInput, type TextInputProps, View } from "react-native";
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
+import { type ComponentRef, type ReactNode, type Ref, useEffect, useRef, useState } from "react";
+import { ActivityIndicator, type AccessibilityActionEvent, StyleSheet, TextInput, type TextInputProps, View } from "react-native";
+import { GestureDetector, GestureHandlerRootView, useLongPressGesture } from "react-native-gesture-handler";
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 
-import { CSS_EASE_OUT, EASE_IN_OUT } from "./entrances";
+import { CSS_EASE_OUT, EASE_OUT } from "./entrances";
 import { haptic } from "./haptics";
 import { Icon, type IconNames } from "./icon";
-import { face, PressableScale, type PressableScaleProps, Text, useAppTheme } from "./primitives";
+import { Button, face, PressableScale, type PressableScaleProps, Text, useAppTheme } from "./primitives";
 import { motion, space } from "./tokens";
 
 /** A read-only outlined pill: trip facts in a header chip row, roles on the dark profile card. */
@@ -84,12 +86,14 @@ export function ChipRow({ children, label, showLabel }: { children: ReactNode; l
 
 /**
  * A segmented control: a track with a lifted thumb under the chosen option. The thumb slides to a
- * new choice (220 ms ease-in-out, like iOS's own control) as one absolute view with no children,
- * so nothing else re-lays-out; the content below swaps at once. Reduced motion: it jumps.
+ * new choice on a critically damped spring (`spring.thumb`, 220 ms, no bounce) as one absolute
+ * view with no children, so nothing else re-lays-out; the content below swaps at once. Reduced
+ * motion: it jumps.
  *
- * The tap sets the thumb's shared value before it tells the screen, so the slide starts on the UI
- * thread at once and the section swap (a heavy render on Trip) follows behind it. A value the
- * screen sets itself moves the thumb too.
+ * The tap starts the spring in its own handler, before it tells the screen, so the slide starts on
+ * the UI thread on the tap frame and the section swap (a heavy render on Trip) follows behind it
+ * (I6, E3). A quick second tap retargets the running spring and keeps its speed, where a timing
+ * would restart from rest. A value the screen sets itself moves the thumb too.
  */
 export function Segmented<T extends string>({
   label,
@@ -108,12 +112,20 @@ export function Segmented<T extends string>({
   const index = Math.max(0, options.findIndex((option) => option.value === value));
   const segment = trackWidth > 0 ? (trackWidth - 8) / options.length : 0;
   const thumb = useSharedValue(index);
+  // Where the thumb is headed: a press sets it, so the value arriving from the screen after that
+  // press finds the spring already on its way and leaves it alone.
+  const target = useRef(index);
+  const slideTo = (next: number) => {
+    target.current = next;
+    thumb.set(reduced ? next : withSpring(next, motion.spring.thumb));
+  };
   useEffect(() => {
-    thumb.set(index);
-  }, [index, thumb]);
-  const slide = useAnimatedStyle(() => ({
-    transform: [{ translateX: withTiming(thumb.get() * segment, { duration: reduced ? 0 : 220, easing: EASE_IN_OUT }) }],
-  }));
+    if (target.current === index) return;
+    target.current = index;
+    thumb.set(reduced ? index : withSpring(index, motion.spring.thumb));
+  }, [index, reduced, thumb]);
+  // The thumb's value is in segments, so a track measured later needs no animation of its own.
+  const slide = useAnimatedStyle(() => ({ transform: [{ translateX: thumb.get() * segment }] }));
   return (
     <View
       accessibilityLabel={label}
@@ -153,7 +165,7 @@ export function Segmented<T extends string>({
             outerStyle={styles.segmentOuter}
             onPress={() => {
               if (selected) return;
-              thumb.set(optionIndex);
+              slideTo(optionIndex);
               haptic("selection");
               onChange(option.value);
             }}
@@ -315,10 +327,122 @@ export function ActionPill({
   );
 }
 
+
+/** How far a finger may wander while holding before the hold lets go (a scroll, not a hold). */
+const HOLD_SLOP = 12;
+/** The fill's tint over the button: the label's own colour, faint, so it reads in light and dark. */
+const HOLD_FILL_OPACITY = 0.22;
+
+export interface HoldButtonProps {
+  /** The action's name, for screen readers and for the plain button shown while `hold` is off. */
+  label: string;
+  /** What the button says while it needs a hold ("Hold to save"); defaults to `label`. */
+  holdLabel?: string;
+  accessibilityHint?: string;
+  busy?: boolean;
+  /**
+   * Whether the action needs a hold. Off, it is a plain button that acts on a tap: a form that is
+   * not complete yet answers at once with what is missing, rather than after a 1.5 s hold.
+   */
+  hold?: boolean;
+  /** Runs once, the moment the hold completes (or at once for a tap or a screen reader). */
+  onCommit: () => void;
+  testID?: string;
+}
+
+/**
+ * Hold to confirm (F8, E8, board pick 21), for an action worth a moment's commitment. The finger
+ * lands and a fill sweeps across the button, linear over `motion.hold` (1.5 s), while the button
+ * sits at the press scale (EM3); let go early and the fill drains over 200 ms ease-out. A full hold
+ * commits on its last frame, with the finger still down.
+ *
+ * Haptics: `light` as the finger lands (the hold has begun). The outcome's haptic (`success`) is
+ * the caller's, played in `onCommit`, so a commit that turns out to fail can say so instead.
+ *
+ * A screen reader gets a plain button: its activate action (a double tap) commits at once, since
+ * a hold cannot be performed or seen there. Reduced motion keeps the fill (it is progress, not
+ * travel) and drops the scale. The fill is a `scaleX` from the left edge, so it never re-lays-out.
+ */
+export function HoldButton({ accessibilityHint, busy, hold = true, holdLabel, label, onCommit, testID }: HoldButtonProps) {
+  const theme = useAppTheme();
+  const reduced = useReducedMotion();
+  const fill = useSharedValue(0);
+  const held = useSharedValue(0);
+  const committed = useSharedValue(false);
+  const gesture = useLongPressGesture({
+    enabled: hold && !busy,
+    maxDistance: HOLD_SLOP,
+    minDuration: motion.hold,
+    onActivate: () => {
+      "worklet";
+      committed.set(true);
+      scheduleOnRN(onCommit);
+    },
+    onBegin: () => {
+      "worklet";
+      committed.set(false);
+      held.set(withTiming(1, { duration: motion.pressIn, easing: EASE_OUT }));
+      fill.set(withTiming(1, { duration: motion.hold, easing: Easing.linear }));
+      scheduleOnRN(haptic, "light");
+    },
+    onFinalize: () => {
+      "worklet";
+      held.set(withTiming(0, { duration: motion.pressRelease, easing: EASE_OUT }));
+      // A completed hold stays full under the spinner; one let go early drains back.
+      if (!committed.get()) fill.set(withTiming(0, { duration: motion.holdDrain, easing: EASE_OUT }));
+    },
+    testID: testID ? `${testID}-hold` : undefined,
+  });
+  const press = useAnimatedStyle(() => ({
+    transform: [{ scale: reduced ? 1 : 1 - (1 - motion.pressScale) * held.get() }],
+  }));
+  const sweep = useAnimatedStyle(() => ({ transform: [{ scaleX: fill.get() }] }));
+  const onAccessibilityAction = (event: AccessibilityActionEvent) => {
+    if (event.nativeEvent.actionName === "activate" && !busy) onCommit();
+  };
+
+  if (!hold) return <Button busy={busy} label={label} onPress={onCommit} testID={testID} />;
+  return (
+    <GestureHandlerRootView>
+      <GestureDetector gesture={gesture}>
+        <Animated.View
+          accessible
+          accessibilityActions={ACTIVATE}
+          accessibilityHint={accessibilityHint}
+          accessibilityLabel={label}
+          accessibilityRole="button"
+          accessibilityState={{ busy: Boolean(busy), disabled: Boolean(busy) }}
+          onAccessibilityAction={onAccessibilityAction}
+          style={[styles.hold, { backgroundColor: theme.color.primary, borderRadius: theme.radius.chip, minHeight: Math.max(48, theme.minTarget) }, press]}
+          testID={testID}
+        >
+          <Animated.View pointerEvents="none" style={[styles.holdFill, { backgroundColor: theme.color.onPrimary }, sweep]} />
+          {busy ? <ActivityIndicator color={theme.color.onPrimary} /> : null}
+          <Text tone="onPrimary" variant="bodyStrong">
+            {holdLabel ?? label}
+          </Text>
+        </Animated.View>
+      </GestureDetector>
+    </GestureHandlerRootView>
+  );
+}
+
+const ACTIVATE = [{ name: "activate" }];
+
 const styles = StyleSheet.create({
   actionPill: { alignItems: "center", borderWidth: 1, flexDirection: "row", gap: 6, paddingHorizontal: space.md },
   chipRow: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   fieldStack: { gap: space.xs + 2 },
+  hold: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: space.sm,
+    justifyContent: "center",
+    overflow: "hidden",
+    paddingHorizontal: space.lg + 4,
+    paddingVertical: space.sm,
+  },
+  holdFill: { bottom: 0, left: 0, opacity: HOLD_FILL_OPACITY, position: "absolute", right: 0, top: 0, transformOrigin: "left" },
   segment: { alignItems: "center", flex: 1, justifyContent: "center", minHeight: 40 },
   segmentOuter: { flex: 1 },
   tag: { alignItems: "center", borderWidth: 1, flexDirection: "row", flexShrink: 0, minHeight: 30, paddingHorizontal: 12 },

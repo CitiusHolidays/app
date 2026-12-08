@@ -1,10 +1,11 @@
 import type { ExpenseRow } from '@citius/backend';
-import { Arrive, Button, CLOSE_UP, EASE_OUT, type IconNames, IconTile, ListCard, ListCardCell, motion, QuietState, Row, ROW_OUT, SectionTitle, SkeletonBlock, SkeletonLine, space, StatusPill, type StatusPillProps, Surface, Text, useAppTheme } from '@citius/ui';
+import { Arrive, Button, CLOSE_UP, EASE_OUT, FADE_IN, type IconNames, IconTile, ListCard, ListCardCell, motion, QuietState, Row, ROW_OUT, SectionTitle, SkeletonBlock, SkeletonLine, space, StatusPill, type StatusPillProps, Surface, Text, useAppTheme } from '@citius/ui';
 import { memo } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInUp, LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { formatDateRange } from '@/lib/dates';
+import { useUndoable } from '@/lib/undo';
 
 import { formatMoney } from './format';
 import type { OutboxItem } from './outbox';
@@ -21,7 +22,8 @@ const CATEGORY_ICONS: Record<string, IconNames> = {
 };
 const iconFor = (category: string): IconNames => CATEGORY_ICONS[category] ?? { ios: 'creditcard', md: 'receipt_long' };
 
-const ROW_IN = FadeInUp.duration(motion.shipped.expenseIn).easing(EASE_OUT).withInitialValues({ transform: [{ translateY: 8 }] });
+/** A new expense rising 8 pt into the list as it lands after saving. */
+const ROW_IN = FadeInUp.duration(motion.fast).easing(EASE_OUT).withInitialValues({ transform: [{ translateY: motion.distance.base }] });
 const PILL_IN = FadeIn.duration(motion.quick);
 
 /** An expense still on this phone: sending, or stopped on a refusal. Sent ones leave the list. */
@@ -45,17 +47,11 @@ function approvalPill(row: ExpenseRow): StatusPillProps {
 }
 
 /**
- * Asks before deleting. Once the create reached the server there is a draft there, and the app has
- * no way to delete it, so the question says it stays on the portal.
+ * What the delete toast says under "Expense deleted". Once the create reached the server there is a
+ * draft there, and the app has no way to delete it, so it says the draft stays on the portal.
  */
-function confirmDiscard(item: OutboxItem, onDiscard: () => void) {
-  const message = item.expenseId
-    ? 'The receipt photo is removed from this phone. A draft of this expense is already on the Citius portal and stays there; delete it on the portal if it is not needed.'
-    : 'The expense and its receipt photo are removed from this phone. Nothing was sent to the Citius portal.';
-  Alert.alert('Delete this expense?', message, [
-    { style: 'cancel', text: 'Cancel' },
-    { onPress: onDiscard, style: 'destructive', text: 'Delete' },
-  ]);
+function deletedDetail(item: OutboxItem) {
+  return item.expenseId ? 'Its draft stays on the Citius portal; delete it there if it is not needed.' : 'Removed from this phone. Nothing was sent.';
 }
 
 function Amount({ amount, currency }: { amount: number; currency: string }) {
@@ -108,7 +104,7 @@ function OutboxRow({ entry, last, onDiscard, onRetry }: { entry: PhoneExpense; l
               <Button label="Try again" onPress={onRetry} variant="secondary" />
             </View>
             <View style={{ flex: 1 }}>
-              <Button label="Delete" onPress={() => confirmDiscard(item, onDiscard)} variant="secondary" />
+              <Button label="Delete" onPress={onDiscard} variant="secondary" />
             </View>
           </View>
         </Surface>
@@ -121,6 +117,9 @@ function OutboxRow({ entry, last, onDiscard, onRetry }: { entry: PhoneExpense; l
 /**
  * Expenses on this phone that the office does not have yet, for every trip: one filed against
  * another trip, or one the server refused, never drops out of sight when Today's trip changes.
+ *
+ * Delete asks nothing: the row leaves at once and a toast offers Undo for 5 s; the expense and
+ * its photo are removed only when that toast goes without Undo (CH9).
  */
 export function OnThisPhone({
   entries,
@@ -131,19 +130,24 @@ export function OnThisPhone({
   onDiscard: (id: string) => void;
   onRetry: (id: string) => void;
 }) {
-  if (entries.length === 0) return null;
+  const { offer, pending, restored } = useUndoable<string>();
+  const shown = entries.filter((entry) => !pending.has(entry.item.id));
+  if (shown.length === 0) return null;
   return (
     <View style={{ gap: space.md }}>
       <SectionTitle>On this phone</SectionTitle>
       <ListCard>
-        {entries.map((entry, index) => (
-          // A new expense rises 8pt into the list when it lands after saving; one that is sent
-          // fades out and the rows below close the gap (the list was open as it changed).
-          <Animated.View entering={ROW_IN} exiting={ROW_OUT} key={entry.item.id} layout={CLOSE_UP}>
+        {shown.map((entry, index) => (
+          // CH9: a deleted or sent row fades out (120 ms) while the rows below close the gap
+          // (200 ms), together; a row brought back by Undo fades in (150 ms) as the gap opens. A
+          // new expense rises 8 pt into the list when it lands after saving.
+          <Animated.View entering={restored.has(entry.item.id) ? FADE_IN : ROW_IN} exiting={ROW_OUT} key={entry.item.id} layout={CLOSE_UP}>
             <OutboxRow
               entry={entry}
-              last={index === entries.length - 1}
-              onDiscard={() => onDiscard(entry.item.id)}
+              last={index === shown.length - 1}
+              onDiscard={() =>
+                offer(entry.item.id, { commit: () => onDiscard(entry.item.id), detail: deletedDetail(entry.item), text: 'Expense deleted' })
+              }
               onRetry={() => onRetry(entry.item.id)}
             />
           </Animated.View>

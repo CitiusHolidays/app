@@ -1,8 +1,9 @@
 import { Button, Icon, ListCard, Row, SectionTitle, space, Surface, TextField } from '@citius/ui';
 import { useState } from 'react';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
 
 import { APP_LOCALE, CLOCK_OPTIONS } from '@/lib/dates';
+import { useUndoable } from '@/lib/undo';
 
 import type { EarlierStop } from './headcount';
 
@@ -10,23 +11,24 @@ import type { EarlierStop } from './headcount';
 const STARTED_AT = new Intl.DateTimeFormat(APP_LOCALE, CLOCK_OPTIONS);
 
 /**
- * Names a fresh stop and starts counting again from nobody, after a confirm that says what
- * happens to the stop being left: it stays in today's record, listed under "Earlier today".
+ * Names a fresh stop and starts counting again from nobody. It asks nothing: a toast says what
+ * happens to the stop being left (it stays in today's record, listed under "Earlier today") and
+ * offers Undo for 5 s. The stop starts when that toast goes without Undo; Undo puts the typed
+ * name back (F7).
  */
 export function NextStop({ current, onStart }: { current: { answer: string; label: string }; onStart: (name: string) => void }) {
   const [stopName, setStopName] = useState('');
+  const { offer } = useUndoable<number>();
   const start = () => {
     const name = stopName.trim();
-    Alert.alert(name ? `Start ${name}?` : 'Start a new stop?', `${current.label} stays in today's record: ${current.answer}. The new stop starts with nobody marked.`, [
-      { style: 'cancel', text: 'Cancel' },
-      {
-        onPress: () => {
-          onStart(name);
-          setStopName('');
-        },
-        text: 'Start stop',
-      },
-    ]);
+    setStopName('');
+    offer(Date.now(), {
+      commit: () => onStart(name),
+      detail: `${current.label} stays in today's record: ${current.answer}.`,
+      text: name ? `Starting ${name}` : 'Starting a new stop',
+      tone: 'done',
+      undo: () => setStopName(name),
+    });
   };
   return (
     <Surface style={{ gap: space.md }}>
