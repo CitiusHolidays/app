@@ -129,13 +129,14 @@ describe('expenses screen', () => {
       expect(mockOutbox.discard).not.toHaveBeenCalled();
     });
 
-    it('deletes it for good once the 5 s pass without Undo', async () => {
+    it('deletes it for good once the 5 s pass without Undo and the toast has left', async () => {
       mockOutbox.items = [{ ...item('ob_a', 'jc_a', 'Tips'), problem: 'Refused.', stage: 'queued', status: 'needsAttention' }];
       await renderWithToasts();
       await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Delete' })));
-      await act(async () => jest.advanceTimersByTime(4999));
+      await act(async () => jest.advanceTimersByTime(5000));
+      // The toast's 200 ms exit plays first; the delete lands after it.
       expect(mockOutbox.discard).not.toHaveBeenCalled();
-      await act(async () => jest.advanceTimersByTime(1));
+      await act(async () => jest.advanceTimersByTime(200));
       expect(mockOutbox.discard).toHaveBeenCalledTimes(1);
       expect(mockOutbox.discard).toHaveBeenCalledWith('ob_a');
     });

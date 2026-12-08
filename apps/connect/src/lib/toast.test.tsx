@@ -1,7 +1,8 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { useRef } from 'react';
-import { AccessibilityInfo, Pressable, Text } from 'react-native';
+import { AccessibilityInfo, Pressable, type StyleProp, StyleSheet, Text, type ViewStyle } from 'react-native';
 import { createGestureController, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
+import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
 
 import { renderWithTheme } from '@/test/render';
 
@@ -28,6 +29,34 @@ function Asker({ action, onExpire }: { action?: ToastAction; onExpire?: () => vo
       </Pressable>
     </>
   );
+}
+
+/** The keyboard as the keyboard controller reports it on iOS: its height, negative, frame by frame. */
+function keyboardOpen(height: number) {
+  const value = { get: () => -height, set: jest.fn(), value: -height };
+  jest.mocked(useReanimatedKeyboardAnimation).mockReturnValue({ height: value, progress: { get: () => 1, set: jest.fn(), value: 1 } } as unknown as ReturnType<typeof useReanimatedKeyboardAnimation>);
+}
+
+/** What the test walks: a drawn element, its style, and the element holding it. */
+interface Drawn {
+  parent: Drawn | null;
+  props: { style?: StyleProp<ViewStyle> };
+}
+
+/**
+ * Points from the bottom of the screen to the foot of toast `id` as it is drawn now: the `bottom`
+ * of the layer that holds it, plus any lift on the way up to it.
+ */
+function toastFoot(id: number) {
+  let lift = 0;
+  for (let node: Drawn | null = screen.getByTestId(`toast-${id}`).parent; node; node = node.parent) {
+    const style = StyleSheet.flatten(node.props.style);
+    for (const step of (style?.transform ?? []) as Record<string, unknown>[]) {
+      if (typeof step.translateY === 'number') lift -= step.translateY;
+    }
+    if (typeof style?.bottom === 'number') return style.bottom + lift;
+  }
+  throw new Error('the toast has no layer');
 }
 
 const leaving = (id: number) => screen.getByTestId(`toast-${id}`, { includeHiddenElements: true }).props.pointerEvents === 'none';
@@ -129,16 +158,68 @@ describe('the toast', () => {
     expect(leaving(1)).toBe(true);
   });
 
+  describe('with the keyboard open', () => {
+    afterEach(() => keyboardOpen(0));
+
+    it('sits clear of the keyboard, so its Undo can be reached', async () => {
+      keyboardOpen(336);
+      const onPress = jest.fn();
+      await renderAsker({ label: 'Undo', onPress });
+      await act(async () => fireEvent.press(screen.getByText('Delete')));
+      expect(toastFoot(1)).toBeGreaterThanOrEqual(336);
+      await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Undo' })));
+      expect(onPress).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps its usual place when the keyboard is lower than it already sits', async () => {
+      keyboardOpen(0);
+      await renderAsker();
+      await act(async () => fireEvent.press(screen.getByText('Save')));
+      const resting = toastFoot(1);
+      keyboardOpen(40);
+      await act(async () => fireEvent.press(screen.getByText('Save')));
+      expect(toastFoot(2)).toBe(resting);
+    });
+  });
+
   describe('with Undo', () => {
-    it('runs what it offered to undo once its 5 s are up, and only then', async () => {
+    it('runs what it offered to undo once its 5 s are up and its exit has played, and only then', async () => {
       const onExpire = jest.fn();
       await renderAsker({ label: 'Undo', onPress: jest.fn() }, onExpire);
       await act(async () => fireEvent.press(screen.getByText('Delete')));
       await act(async () => jest.advanceTimersByTime(4999));
       expect(onExpire).not.toHaveBeenCalled();
       await act(async () => jest.advanceTimersByTime(1));
+      // Its time is up: it is on its way out, and the step waits for the 200 ms exit, so the work
+      // the step sets off does not land in the exit's first frames.
+      expect(leaving(1)).toBe(true);
+      expect(onExpire).not.toHaveBeenCalled();
+      await act(async () => jest.advanceTimersByTime(200));
       expect(onExpire).toHaveBeenCalledTimes(1);
       await act(async () => jest.advanceTimersByTime(10_000));
+      expect(onExpire).toHaveBeenCalledTimes(1);
+    });
+
+    it('can no longer be undone once its time is up', async () => {
+      const onPress = jest.fn();
+      const onExpire = jest.fn();
+      await renderAsker({ label: 'Undo', onPress }, onExpire);
+      await act(async () => fireEvent.press(screen.getByText('Delete')));
+      await act(async () => jest.advanceTimersByTime(5000));
+      await act(async () => fireEvent.press(screen.getByText('Undo', { includeHiddenElements: true })));
+      await act(async () => jest.advanceTimersByTime(200));
+      expect(onPress).not.toHaveBeenCalled();
+      expect(onExpire).toHaveBeenCalledTimes(1);
+    });
+
+    it('runs it at once when a newer toast arrives during the exit', async () => {
+      const onExpire = jest.fn();
+      await renderAsker({ label: 'Undo', onPress: jest.fn() }, onExpire);
+      await act(async () => fireEvent.press(screen.getByText('Delete')));
+      await act(async () => jest.advanceTimersByTime(5000));
+      await act(async () => fireEvent.press(screen.getByText('Save')));
+      expect(onExpire).toHaveBeenCalledTimes(1);
+      await act(async () => jest.advanceTimersByTime(1000));
       expect(onExpire).toHaveBeenCalledTimes(1);
     });
 
@@ -151,7 +232,7 @@ describe('the toast', () => {
       expect(onExpire).not.toHaveBeenCalled();
     });
 
-    it('runs it at once when a newer toast replaces it, or a swipe dismisses it', async () => {
+    it('runs it at once when a newer toast replaces it, and once a swipe has sent it off', async () => {
       const onExpire = jest.fn();
       await renderAsker({ label: 'Undo', onPress: jest.fn() }, onExpire);
       await act(async () => fireEvent.press(screen.getByText('Delete')));
@@ -166,6 +247,8 @@ describe('the toast', () => {
         finger.update({ translationY: 60 });
         finger.end({ translationY: 60, velocityY: 100 });
       });
+      expect(onExpire).toHaveBeenCalledTimes(1);
+      await act(async () => jest.advanceTimersByTime(300));
       expect(onExpire).toHaveBeenCalledTimes(2);
     });
 
