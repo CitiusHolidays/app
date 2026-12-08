@@ -2,7 +2,7 @@ import { customerDarkTheme, customerTheme } from '@citius/ui';
 import { act, render, screen } from '@testing-library/react-native';
 import { Appearance, AppState, type AppStateStatus, StyleSheet, TurboModuleRegistry } from 'react-native';
 
-import RootLayout from './_layout';
+import RootLayout from './app/_layout';
 
 /**
  * The phone switching between light and dark while the app runs: the whole app follows, in both
