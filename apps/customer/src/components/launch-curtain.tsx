@@ -58,9 +58,10 @@ const TEXTURE_IN_MS = 420;
  */
 export const CURTAIN_OUT_MS = 150;
 /**
- * The longest the first screen's entrance waits for the curtain's fade to report it has finished.
- * The fade runs on the UI thread, which the first screen's mount work can hold up well past
- * CURTAIN_OUT_MS; this only stops a fade that never reports from holding the entrance for good.
+ * The longest the first screen's entrance waits, from the moment the curtain's fade is asked for,
+ * for the fade to report it has finished. A cold start's mount work can hold the fade (and the
+ * request itself) up well past CURTAIN_OUT_MS; this only stops a fade that never reports from
+ * holding the entrance for good.
  */
 export const CURTAIN_GONE_LIMIT_MS = 1000;
 /** If the texture never reports loaded, the native splash still goes after this long. */
@@ -155,11 +156,8 @@ export function LaunchCurtain({ children }: { children: ReactNode }) {
       if (paint.current.timer) clearTimeout(paint.current.timer);
       paint.current.shown = true;
       setReady(true);
-      if (handedOff.current) {
-        // The curtain is up: its fade says when it has gone (`leave`), and the entrance starts then.
-        paint.current.cue = setTimeout(() => setGone(true), CURTAIN_GONE_LIMIT_MS);
-        return;
-      }
+      // The curtain is up: its fade says when it has gone (`leave`), and the entrance starts then.
+      if (handedOff.current) return;
       // Ready while the native splash is still up: no curtain, the splash fades onto the first
       // screen in CURTAIN_OUT_MS, and the entrance starts once it has.
       handOff('gone');
@@ -187,7 +185,6 @@ export function LaunchCurtain({ children }: { children: ReactNode }) {
   }, []);
   const leave = useMemo(
     () => () => {
-      if (paint.current.cue) clearTimeout(paint.current.cue);
       setPhase('gone');
       setGone(true);
     },
@@ -321,7 +318,8 @@ function Curtain({
     );
   }, [hover, phase, ready, reduced]);
 
-  // The first screen is ready under the curtain: the planes and the blue fade, at once.
+  // The first screen is ready under the curtain: the planes and the blue fade, at once, and the
+  // curtain is gone when the fade says it has finished (at most CURTAIN_GONE_LIMIT_MS from here).
   useEffect(() => {
     if (!ready || phase !== 'curtain') return;
     exit.set(
@@ -329,6 +327,8 @@ function Curtain({
         if (finished) scheduleOnRN(onGone);
       })
     );
+    const limit = setTimeout(onGone, CURTAIN_GONE_LIMIT_MS);
+    return () => clearTimeout(limit);
   }, [exit, onGone, phase, ready]);
 
   const groundStyle = useAnimatedStyle(() => ({ opacity: 1 - exit.get() }));
