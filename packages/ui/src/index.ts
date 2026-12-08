@@ -11,6 +11,7 @@ export * from "./primitives";
 export * from "./rows";
 export * from "./show-after";
 export * from "./skeleton";
+export * from "./stack-motion";
 export * from "./states";
 export * from "./ticker";
 export * from "./tokens";

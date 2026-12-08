@@ -40,7 +40,7 @@ jest.mock('expo-router', () => ({
   Stack: { Screen: () => null },
   useFocusEffect: jest.fn(),
   useLocalSearchParams: () => ({ id: mockTripId }),
-  useNavigation: () => ({ addListener: () => () => undefined }),
+  useNavigation: () => ({ addListener: () => () => undefined, removeListener: () => undefined }),
 }));
 jest.mock('expo-router/native-tabs', () => ({ NativeTabs: { BottomAccessory: { usePlacement: () => 'regular' } } }));
 jest.mock('react-native-gesture-handler', () => ({
