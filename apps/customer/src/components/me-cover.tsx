@@ -1,4 +1,5 @@
 import { Avatar, Icon, space, Text, useAppTheme } from '@citius/ui';
+import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, View } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -35,6 +36,12 @@ export function MeCover({
   return (
     <View style={{ backgroundColor: theme.color.photoBase, height }}>
       {photo ? <HeroPhoto fallback={HALLSTATT.source} height={height} photo={photo.trip?.cover ?? null} scrollY={scrollY} /> : null}
+      {/* Darkens the photo's top so the status bar's light icons and the title read on a bright sky. */}
+      <LinearGradient
+        colors={[theme.color.scrimTop, theme.color.scrimClear]}
+        pointerEvents="none"
+        style={[styles.topFade, { height: insets.top + TOP_FADE }]}
+      />
       <View style={[styles.body, { paddingBottom: theme.radius.hero + space.lg, paddingHorizontal: theme.frame, paddingTop: insets.top + space.md }]}>
         <Text accessibilityRole="header" tone="onDark" variant="display">
           {t('me.title')}
@@ -67,8 +74,12 @@ export function MeCover({
   );
 }
 
+/** How far below the status bar the top darkening reaches: past the page title. */
+const TOP_FADE = 120;
+
 const styles = StyleSheet.create({
   body: { flex: 1, justifyContent: 'space-between' },
   place: { alignItems: 'center', flexDirection: 'row', gap: space.xs },
   ring: { alignSelf: 'flex-start', borderRadius: 36, borderWidth: 2, padding: 2 },
+  topFade: { left: 0, position: 'absolute', right: 0, top: 0 },
 });
