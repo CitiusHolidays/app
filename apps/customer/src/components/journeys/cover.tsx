@@ -16,9 +16,10 @@ import type { JourneyRow } from '@/features/trips/model';
 import { useI18n } from '@/i18n/i18n';
 
 import { AnimatedFlashList } from './animated-list';
+import { FirstViewportRise } from './first-viewport';
 import { type CardOpen, useCardOpen } from './photo-card';
 import { JourneyRail } from './rail';
-import { journeyRails } from './rails';
+import { journeyRails, railOrdinals } from './rails';
 import { cardSizes } from './sizes';
 import { CoverSkeleton } from './skeletons';
 import { StatusBarBackdrop, useJourneysScroll } from './top-backdrop';
@@ -44,56 +45,58 @@ function LeadCover({ height, kicker, now, onOpen, onPressIn, title, trip }: { he
   const chips = partyChips(i18n, trip);
   return (
     <View>
-      <PressableScale
-        accessibilityLabel={[trip.destination, datesAndNights(i18n, trip), text, trip.groupName].join(', ')}
-        accessibilityRole="button"
-        onPress={open}
-        onPressIn={() => {
-          prime();
-          onPressIn(trip);
-        }}
-      >
-        <Animated.View style={hide}>
-          <View collapsable={false} ref={frame} style={[styles.cover, { backgroundColor: theme.color.photoBase, height }]}>
-            <DestinationCover onSharp={markLeadCoverSharp} photo={trip.cover} pixelWidth={pixelWidth} priority="high" scrim="top" />
-            <View style={[styles.coverBody, { paddingBottom: space.xxl, paddingHorizontal: theme.frame, paddingTop: insets.top + space.md }]}>
-              <View accessible accessibilityRole="header" style={{ gap: space.xs + 2 }}>
-                <Text numberOfLines={1} style={{ color: theme.color.onPhotoMuted }} variant="mono">
-                  {kicker}
-                </Text>
-                <Text tone="onDark" variant="display">
-                  {title}
-                </Text>
-              </View>
-              <View style={{ gap: space.sm }}>
-                <View style={styles.footTop}>
-                  <TimingPill live={live} text={text} />
-                  <RoundChevron />
+      <FirstViewportRise ordinal={0}>
+        <PressableScale
+          accessibilityLabel={[trip.destination, datesAndNights(i18n, trip), text, trip.groupName].join(', ')}
+          accessibilityRole="button"
+          onPress={open}
+          onPressIn={() => {
+            prime();
+            onPressIn(trip);
+          }}
+        >
+          <Animated.View style={hide}>
+            <View collapsable={false} ref={frame} style={[styles.cover, { backgroundColor: theme.color.photoBase, height }]}>
+              <DestinationCover onSharp={markLeadCoverSharp} photo={trip.cover} pixelWidth={pixelWidth} priority="high" scrim="top" />
+              <View style={[styles.coverBody, { paddingBottom: space.xxl, paddingHorizontal: theme.frame, paddingTop: insets.top + space.md }]}>
+                <View accessible accessibilityRole="header" style={{ gap: space.xs + 2 }}>
+                  <Text numberOfLines={1} style={{ color: theme.color.onPhotoMuted }} variant="mono">
+                    {kicker}
+                  </Text>
+                  <Text tone="onDark" variant="display">
+                    {title}
+                  </Text>
                 </View>
-                <Text numberOfLines={2} tone="onDark" variant="poster">
-                  {trip.destination}
-                </Text>
-                <Text numberOfLines={1} style={{ color: theme.color.onPhotoMuted }} variant="mono">
-                  {datesAndNights(i18n, trip)}
-                </Text>
-                <Text numberOfLines={1} style={{ color: theme.color.onPhotoMuted }} variant="secondary">
-                  {trip.groupName}
-                </Text>
-                <TripProgress timing={stage.timing} />
-                {chips.length ? (
-                  <View style={styles.chips}>
-                    {chips.map((chip) => (
-                      <GlassChip key={chip} label={chip} />
-                    ))}
+                <View style={{ gap: space.sm }}>
+                  <View style={styles.footTop}>
+                    <TimingPill live={live} text={text} />
+                    <RoundChevron />
                   </View>
-                ) : null}
+                  <Text numberOfLines={2} tone="onDark" variant="poster">
+                    {trip.destination}
+                  </Text>
+                  <Text numberOfLines={1} style={{ color: theme.color.onPhotoMuted }} variant="mono">
+                    {datesAndNights(i18n, trip)}
+                  </Text>
+                  <Text numberOfLines={1} style={{ color: theme.color.onPhotoMuted }} variant="secondary">
+                    {trip.groupName}
+                  </Text>
+                  <TripProgress timing={stage.timing} />
+                  {chips.length ? (
+                    <View style={styles.chips}>
+                      {chips.map((chip) => (
+                        <GlassChip key={chip} label={chip} />
+                      ))}
+                    </View>
+                  ) : null}
+                </View>
               </View>
             </View>
-          </View>
-        </Animated.View>
-      </PressableScale>
-      {/* The cover's foot tucks under a paper lip, as the trip's sheet does over its hero. */}
-      <View style={[{ backgroundColor: theme.color.ground, borderTopLeftRadius: theme.radius.hero, borderTopRightRadius: theme.radius.hero, height: theme.radius.hero, marginTop: -theme.radius.hero }]} />
+          </Animated.View>
+        </PressableScale>
+        {/* The cover's foot tucks under a paper lip, as the trip's sheet does over its hero. */}
+        <View style={[{ backgroundColor: theme.color.ground, borderTopLeftRadius: theme.radius.hero, borderTopRightRadius: theme.radius.hero, height: theme.radius.hero, marginTop: -theme.radius.hero }]} />
+      </FirstViewportRise>
     </View>
   );
 }
@@ -131,6 +134,8 @@ export function JourneysCover({ footer, kicker, loading, onOpen, onPressIn, refr
     return row && row.kind === 'lead' ? row.trip : null;
   }, [rows]);
   const rails = useMemo(() => journeyRails(rows), [rows]);
+  // Each rail's first card's place among Journeys' cards, after the lead cover (CH7).
+  const firstOrdinals = useMemo(() => railOrdinals(rails, Boolean(lead)), [lead, rails]);
   // The cover's edge, where the paper takes over under the status bar.
   const edge = sizes.cover - insets.top - theme.radius.hero;
   // Light status icons while the lead trip's photo is under them; the scheme's on paper (and over
@@ -174,7 +179,7 @@ export function JourneysCover({ footer, kicker, loading, onOpen, onPressIn, refr
             refreshing={refresh.refreshing}
           />
         }
-        renderItem={({ item }) => <JourneyRail now={today} onOpen={onOpen} onPressIn={onPressIn} rail={item} />}
+        renderItem={({ item }) => <JourneyRail firstOrdinal={firstOrdinals.get(item.key) ?? 0} now={today} onOpen={onOpen} onPressIn={onPressIn} rail={item} />}
         scrollEventThrottle={16}
         style={{ backgroundColor: theme.color.ground }}
       />

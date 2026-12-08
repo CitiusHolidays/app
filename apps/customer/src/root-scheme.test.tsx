@@ -61,6 +61,8 @@ jest.mock('@/lib/app-store', () => ({
 jest.mock('@/components/launch-curtain', () => ({
   LaunchCurtain: ({ children }: { children: unknown }) => children,
   useLaunchDone: () => () => undefined,
+  useLaunchPainted: () => () => undefined,
+  useLaunchShown: () => true,
 }));
 jest.mock('@citius/core/perf', () => ({ perfMark: jest.fn() }));
 

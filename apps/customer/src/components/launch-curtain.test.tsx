@@ -2,7 +2,7 @@ import { act, render, screen } from '@testing-library/react-native';
 import { PixelRatio, StyleSheet, Text } from 'react-native';
 import { useEffect } from 'react';
 
-import { CURTAIN_OUT_MS, LaunchCurtain, TEXTURE_LAYERS, useLaunchDone } from './launch-curtain';
+import { CURTAIN_OUT_MS, FIRST_PAINT_LIMIT_MS, LaunchCurtain, TEXTURE_LAYERS, useLaunchDone, useLaunchPainted, useLaunchShown } from './launch-curtain';
 
 /** Every timed animation started, by duration; a delay would show up as `withDelay`. */
 const mockTimings: number[] = [];
@@ -74,6 +74,18 @@ function ReadyWhen({ ready }: { ready: boolean }) {
     if (ready) done();
   }, [done, ready]);
   return <Text>First screen</Text>;
+}
+
+/** A first screen led by a photo (sign-in): ready at once, shown only once its photo is drawn. */
+function PhotoScreen({ drawn }: { drawn: boolean }) {
+  const done = useLaunchDone();
+  const painted = useLaunchPainted();
+  const shown = useLaunchShown();
+  useEffect(() => done('paint'), [done]);
+  useEffect(() => {
+    if (drawn) painted();
+  }, [drawn, painted]);
+  return <Text>{shown ? 'Entrance started' : 'Entrance held'}</Text>;
 }
 
 /** The first image is the texture; it reports onDisplay once decoded. */
@@ -188,5 +200,47 @@ describe('launch curtain', () => {
   it('fades the native splash out within the same budget', () => {
     expect(CURTAIN_OUT_MS).toBeLessThanOrEqual(150);
     expect(splashOptions).toEqual({ duration: CURTAIN_OUT_MS, fade: true });
+  });
+
+  it('waits for the first screen\'s photo, then leaves onto it and starts its entrance', async () => {
+    const view = await render(
+      <LaunchCurtain>
+        <PhotoScreen drawn={false} />
+      </LaunchCurtain>
+    );
+    expect(SplashScreen.hideAsync).not.toHaveBeenCalled();
+    expect(screen.getByText('Entrance held')).toBeOnTheScreen();
+    await view.rerender(
+      <LaunchCurtain>
+        <PhotoScreen drawn />
+      </LaunchCurtain>
+    );
+    expect(SplashScreen.hideAsync).toHaveBeenCalledTimes(1);
+    expect(screen.queryByLabelText('Citius')).not.toBeOnTheScreen();
+    expect(screen.getByText('Entrance started')).toBeOnTheScreen();
+  });
+
+  it('never waits longer than the limit for a photo that is not drawn', async () => {
+    await render(
+      <LaunchCurtain>
+        <PhotoScreen drawn={false} />
+      </LaunchCurtain>
+    );
+    await act(async () => jest.advanceTimersByTime(FIRST_PAINT_LIMIT_MS - 1));
+    expect(SplashScreen.hideAsync).not.toHaveBeenCalled();
+    await act(async () => jest.advanceTimersByTime(1));
+    expect(SplashScreen.hideAsync).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Entrance started')).toBeOnTheScreen();
+  });
+
+  it('lets the planes take one breath while it waits, not a loop', async () => {
+    await render(
+      <LaunchCurtain>
+        <ReadyWhen ready={false} />
+      </LaunchCurtain>
+    );
+    await act(async () => showTexture());
+    // The texture's fade, then one breath up and back.
+    expect(mockTimings.slice(-2).reduce((sum, ms) => sum + ms, 0)).toBeLessThanOrEqual(1500);
   });
 });

@@ -31,6 +31,9 @@ jest.mock('react-native-reanimated', () => {
       duration() {
         return this;
       }
+      delay() {
+        return this;
+      }
     },
     ReduceMotion: { Always: 'always', Never: 'never', System: 'system' },
     LayoutAnimationConfig: Fragment,

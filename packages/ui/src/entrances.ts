@@ -59,6 +59,44 @@ export const STEP_IN = FadeInRight.duration(motion.fast)
   .easing(EASE_OUT)
   .withInitialValues({ transform: [{ translateX: motion.distance.base }] });
 
+/**
+ * A surface arriving whole (an invite's pass, an empty state's rings): it fades in and settles from
+ * 96% over 250 ms, delayed by `staggerDelay(index)` (0, 40, 70, 95, 115) when several arrive
+ * together; past the fifth it is simply there. Reduced motion: a 150 ms fade, no scale and no
+ * stagger. Never on a recycled list row.
+ */
+export function useSurfaceIn(index: number) {
+  const reduced = useReducedMotion();
+  return useMemo(() => {
+    const at = staggerDelay(index);
+    if (at === null) return undefined;
+    if (reduced) return FadeIn.duration(motion.quick).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
+    return new Keyframe({
+      0: { opacity: 0, transform: [{ scale: motion.scale.surface }] },
+      100: { easing: EASE_OUT, opacity: 1, transform: [{ scale: 1 }] },
+    })
+      .duration(motion.fast)
+      .delay(at);
+  }, [index, reduced]);
+}
+
+/**
+ * Why something was refused (a wrong link, a mistyped address): the message rises 8 pt over
+ * 200 ms. Reduced motion: it fades, no travel. The field at fault shakes with `useShake`.
+ */
+export function useProblemIn() {
+  const reduced = useReducedMotion();
+  return useMemo(
+    () =>
+      reduced
+        ? FadeIn.duration(motion.quick).easing(EASE_OUT).reduceMotion(ReduceMotion.Never)
+        : FadeInDown.duration(motion.contentInsert)
+            .easing(EASE_OUT)
+            .withInitialValues({ transform: [{ translateY: motion.distance.base }] }),
+    [reduced],
+  );
+}
+
 /** A notice appearing (open) and leaving (close: faster and quieter than the open). */
 export const NOTICE_IN = FadeIn.duration(motion.contentInsert).easing(EASE_OUT);
 export const NOTICE_OUT = FadeOut.duration(motion.exit);
@@ -99,13 +137,14 @@ export function useRiseIn(index: number, delay = 0) {
  * slight overshoot. It does not turn: a turn on a circle shows nothing and on a tick reads as a
  * wobble (R6). `rotate` (degrees it starts turned by, settling upright) is there for a mark whose
  * shape makes the turn read; no caller needs it today. The delay runs on the UI thread, so a busy
- * JS thread as data lands never slips it. Reduced motion: it fades in.
+ * JS thread as data lands never slips it. Reduced motion: it fades in over 150 ms.
  */
 export function usePop(delay = 0, duration: number = motion.emphasis, rotate?: number) {
   const reduced = useReducedMotion();
   const progress = useSharedValue(0);
   useEffect(() => {
-    progress.set(withDelay(delay, withTiming(1, { duration, easing: reduced ? EASE_OUT : EASE_POP })));
+    const timing = reduced ? { duration: motion.quick, easing: EASE_OUT } : { duration, easing: EASE_POP };
+    progress.set(withDelay(delay, withTiming(1, timing)));
   }, [delay, duration, progress, reduced]);
   return useAnimatedStyle(() => {
     const p = progress.get();
