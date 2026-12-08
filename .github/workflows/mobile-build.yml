@@ -20,6 +20,12 @@ on:
       - "apps/*/app.config.*"
       - "apps/*/package.json"
       - "apps/*/plugins/**"
+      # Prebuild reads these through app.json: the shared config plugin, the fonts it embeds
+      # natively, and the app icons and splash image. A change to one alone still changes the build.
+      - "packages/ui/plugin/**"
+      - "packages/ui/fonts/**"
+      - "apps/*/assets/images/*icon*"
+      - "apps/*/assets/images/splash*"
       - "bun.lock"
       - ".github/workflows/mobile-build.yml"
       - ".github/actions/ios-simulator-build/**"

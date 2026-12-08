@@ -12,6 +12,12 @@ inputs:
     description: Xcode configuration
     required: false
     default: Debug
+  archs:
+    description: >
+      Simulator CPU architectures to compile. arm64 covers every Apple silicon Mac. Pass
+      "arm64 x86_64" for a build that also runs on an Intel Mac's Simulator (twice the compile).
+    required: false
+    default: arm64
   artifact-name:
     description: Name of the uploaded artifact
     required: true
@@ -75,6 +81,10 @@ runs:
     # embeds the simulator entitlements (application-identifier). Without them the Simulator
     # keychain refuses every SecureStore read, so the app cannot open its encrypted store or keep
     # a session. CODE_SIGNING_ALLOWED=NO skips that step.
+    #
+    # A generic Simulator destination has no active architecture, so Xcode compiles every source
+    # file for arm64 and x86_64. ARCHS limits it to the architectures asked for (arm64 by default),
+    # which halves the compile, the longest step of the job.
     - name: Build for the iOS Simulator
       shell: bash
       working-directory: ${{ inputs.working-directory }}/ios
@@ -87,7 +97,9 @@ runs:
           -sdk iphonesimulator \
           -destination "generic/platform=iOS Simulator" \
           -derivedDataPath build/DerivedData \
-          build | { command -v xcbeautify >/dev/null && xcbeautify --renderer github-actions || cat; }
+          ARCHS="${{ inputs.archs }}" \
+          ONLY_ACTIVE_ARCH=NO \
+          build |{ command -v xcbeautify >/dev/null && xcbeautify --renderer github-actions || cat; }
 
     # A tarball keeps the bundle's permissions and symlinks; a bare .app in a zip loses them.
     - name: Package the .app

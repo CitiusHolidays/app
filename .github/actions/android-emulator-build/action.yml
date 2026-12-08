@@ -12,6 +12,13 @@ inputs:
     description: Gradle build variant, Gradle-cased (Debug, Release)
     required: false
     default: Debug
+  architectures:
+    description: >
+      Comma-separated ABIs to compile native code for. arm64-v8a runs on Apple silicon emulators and
+      phones, x86_64 on Intel and Linux emulators. React Native's default adds the 32-bit
+      armeabi-v7a and x86, which no current emulator image needs, at twice the native compile.
+    required: false
+    default: arm64-v8a,x86_64
   artifact-name:
     description: Name of the uploaded artifact
     required: true
@@ -49,7 +56,9 @@ runs:
         VARIANT="${{ inputs.variant }}"
         VARIANT_LOWER="$(echo "$VARIANT" | tr '[:upper:]' '[:lower:]')"
         chmod +x gradlew
-        ./gradlew ":app:assemble${VARIANT}" --no-daemon
+        # The C++ build (CMake) of every native module runs once per ABI and is most of the build.
+        ./gradlew ":app:assemble${VARIANT}" --no-daemon \
+          -PreactNativeArchitectures="${{ inputs.architectures }}"
 
         OUTPUT_ROOT="app/build/outputs/apk/$VARIANT_LOWER"
         APK_PATH="$(find "$OUTPUT_ROOT" -type f -name '*.apk' ! -name '*androidTest*' | sort | head -n1 || true)"
