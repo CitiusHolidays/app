@@ -14,6 +14,7 @@
     "@types/node": "^26.6.6"
   },
   "peerDependencies": {
+    "expo": "*",
     "expo-font": "*",
     "expo-haptics": "*",
     "expo-symbols": "*",
@@ -24,6 +25,7 @@
     "react-native-safe-area-context": "*"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit -p ."
+    "typecheck": "tsc --noEmit -p .",
+    "dialog-colors": "bun plugin/generate-dialog-colors.ts"
   }
 }
