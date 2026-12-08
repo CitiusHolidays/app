@@ -5,30 +5,13 @@ import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 
 import { useCustomerSession } from '@/features/session/session';
+import { type ConsentChange, consentRow } from '@/features/trips/consent-row';
 import { useI18n } from '@/i18n/i18n';
 import type { MessageKey } from '@/i18n/locales/en';
 import { haptic } from '@/lib/haptic';
 import { logEvent } from '@/lib/safe-log';
 
 type Minor = TripDetail['minors'][number];
-
-/**
- * A consent change for one child: on its way to the server, or refused. Each child has its own, so
- * saving one child's consent never clears another's spinner or hides another's failure.
- */
-type ConsentChange = { kind: 'saving' } | { kind: 'failed' };
-
-/**
- * What one child's row shows. Convex holds a change made offline and sends it when the phone is
- * back online, so a change on its way while offline is `queued` (a calm note, nothing spinning),
- * and `sending` once the phone is online and the change is actually out; it ends when the server
- * answers.
- */
-export function consentRow(change: ConsentChange | undefined, offline: boolean): 'idle' | 'queued' | 'sending' | 'failed' {
-  if (!change) return 'idle';
-  if (change.kind === 'failed') return 'failed';
-  return offline ? 'queued' : 'sending';
-}
 
 const CONSENT_LABEL: Record<ConsentState, MessageKey> = {
   granted: 'trip.consentGiven',

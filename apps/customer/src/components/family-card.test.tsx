@@ -2,9 +2,10 @@ import type { TripDetail } from '@citius/backend/customer';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 
+import { consentRow } from '@/features/trips/consent-row';
 import { darkTheme, lightColoursDrawn, renderWithTheme, themed } from '@/test/render';
 
-import { consentRow, FamilyCard } from './family-card';
+import { FamilyCard } from './family-card';
 
 const mockSetConsent = jest.fn();
 jest.mock('convex/react', () => ({ useMutation: () => mockSetConsent }));
