@@ -5,7 +5,7 @@ import { logEvent } from '@/lib/safe-log';
 
 import type { CropShare } from './crop-frame';
 import type { ReceiptFile } from './outbox';
-import { deleteReceipt, keepReceipt, type PickedImage } from './receipt-files';
+import { deleteReceipt, keepReceipt, type PickedImage, receiptOnPhone } from './receipt-files';
 
 /** The photo a picker result carries, or null when it was cancelled. */
 function pickedAsset(result: ImagePicker.ImagePickerResult): PickedImage | null {
@@ -73,5 +73,15 @@ export function useReceipt({ id, onProblem }: { id: string; onProblem: (problem:
     if (receipt) deleteReceipt(receipt);
   };
 
-  return { cancelCrop, choosePhoto, discard, keep, picked, receipt, takePhoto };
+  /**
+   * Whether the kept photo is still on this phone, checked as the expense is saved. When it has
+   * gone, the form forgets it, so the receipt field asks for a photo again.
+   */
+  const confirmOnPhone = () => {
+    if (receipt && receiptOnPhone(receipt)) return true;
+    setReceipt(null);
+    return false;
+  };
+
+  return { cancelCrop, choosePhoto, confirmOnPhone, discard, keep, picked, receipt, takePhoto };
 }

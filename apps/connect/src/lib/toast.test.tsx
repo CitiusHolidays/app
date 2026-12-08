@@ -6,7 +6,7 @@ import { useKeyboardContext } from 'react-native-keyboard-controller';
 
 import { renderWithTheme } from '@/test/render';
 
-import { type ToastAction, ToastProvider, useToast } from './toast';
+import { type ToastAction, ToastProvider, useToast, useToastRoom } from './toast';
 
 /** A screen that shows a toast when asked: words only, or with an action. */
 function Asker({ action, onExpire }: { action?: ToastAction; onExpire?: () => void }) {
@@ -63,10 +63,16 @@ function toastFoot(id: number) {
 
 const leaving = (id: number) => screen.getByTestId(`toast-${id}`, { includeHiddenElements: true }).props.pointerEvents === 'none';
 
+/** What a scrolling screen keeps below its content for the toast. */
+function Room() {
+  return <Text>{`room:${useToastRoom()}`}</Text>;
+}
+
 async function renderAsker(action?: ToastAction, onExpire?: () => void) {
   await renderWithTheme(
     <ToastProvider>
       <Asker action={action} onExpire={onExpire} />
+      <Room />
     </ToastProvider>
   );
 }
@@ -158,6 +164,17 @@ describe('the toast', () => {
       finger.end({ translationY: 12, velocityY: 1200 });
     });
     expect(leaving(1)).toBe(true);
+  });
+
+  it('asks scrolling screens for room to scroll clear of it while it shows, and none after', async () => {
+    await renderAsker({ label: 'Undo', onPress: jest.fn() });
+    expect(screen.getByText('room:0')).toBeOnTheScreen();
+    await act(async () => fireEvent.press(screen.getByText('Delete')));
+    await act(async () => fireEvent(screen.getByTestId('toast-1'), 'layout', { nativeEvent: { layout: { height: 90 } } }));
+    // From the bottom of the screen up past the toast's top, with a 12 pt gap.
+    expect(screen.getByText(`room:${toastFoot(1) + 90 + 12}`)).toBeOnTheScreen();
+    await act(async () => jest.advanceTimersByTime(5000));
+    expect(screen.getByText('room:0')).toBeOnTheScreen();
   });
 
   describe('with the keyboard open', () => {

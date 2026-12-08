@@ -1,7 +1,7 @@
 import { staffApi } from '@citius/backend';
 import { useSerialRun } from '@citius/data';
 import { useConvex } from 'convex/react';
-import { createContext, type ReactNode, useCallback, useContext } from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef } from 'react';
 
 import { canReachServer } from '@/features/gate/reach';
 import { useStaffSession } from '@/features/gate/session';
@@ -10,8 +10,8 @@ import { useAppStore, useStoredValue } from '@/lib/app-store';
 import { logEvent } from '@/lib/safe-log';
 import { useBackgroundRun } from '@/lib/use-background-run';
 
-import { drainOutbox, type OutboxDeps, type OutboxItem, outboxKey, readOutbox, retryNow } from './outbox';
-import { deleteReceipt, uploadReceipt } from './receipt-files';
+import { drainOutbox, needsReceipt, type OutboxDeps, type OutboxItem, outboxKey, readOutbox, retryNow } from './outbox';
+import { deleteReceipt, settleReceipts, uploadReceipt } from './receipt-files';
 
 interface OutboxValue {
   discard: (id: string) => void;
@@ -45,10 +45,23 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
   /** The queue as it is now: the live store holds every change, including one made a moment ago. */
   const queued = useCallback(() => readOutbox(live.snapshot(outboxKey)?.value), [live]);
 
+  // Once the saved queue is read: the receipts it waits for are moved out of the cache (where the
+  // previous build kept them) before the OS can clear them, and photos nothing waits for go.
+  const settled = useRef<Promise<void> | null>(null);
+  useEffect(() => {
+    if (!loaded || settled.current) return;
+    const waiting = queued()
+      .filter(needsReceipt)
+      .map((item) => item.receipt);
+    settled.current = settleReceipts(waiting, Date.now()).catch((error: unknown) => logEvent('outbox.receipts-settle-failed', error));
+  }, [loaded, queued]);
+
   const send = useCallback(async () => {
     if (!canSend || !loaded || !staffId) {
       return;
     }
+    // Nothing is sent while a receipt is being moved.
+    await settled.current;
     // Sign-out or a change of user wipes the store; this run must not write items back after it.
     const current = live.fence();
     const save = async (item: OutboxItem) => {
@@ -83,7 +96,8 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
       isCurrent: current,
       items: queued(),
       onSettled: (result) => {
-        if (result.status === 'done') {
+        // The server holds the photo as the expense's proof: the phone's copy can go.
+        if (!needsReceipt(result)) {
           deleteReceipt(result.receipt);
         }
         if (result.status === 'pending') {

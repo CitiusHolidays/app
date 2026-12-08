@@ -39,8 +39,11 @@ export const EASE_POP = Easing.bezier(...motion.easePop);
 export const CSS_EASE_OUT = cubicBezier(...motion.easeOut);
 export const CSS_EASE_IN_OUT = cubicBezier(...motion.easeInOut);
 
-/** A mark or a small surface appearing in place: opacity only. */
-export const FADE_IN = FadeIn.duration(motion.quick).easing(EASE_OUT);
+/**
+ * A mark or a small surface appearing in place (a row brought back by Undo): opacity only, so it
+ * plays under reduced motion too.
+ */
+export const FADE_IN = FadeIn.duration(motion.quick).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
 
 /** Content arriving in place of a placeholder (a trip pack landing). */
 export const ARRIVE = FadeIn.duration(motion.fast).easing(EASE_OUT);
@@ -113,11 +116,16 @@ export const NOTICE_OUT = FadeOut.duration(motion.exit).easing(EASE_OUT).reduceM
  */
 export const SKELETON_OUT = FadeOut.duration(motion.exit).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
 
-/** A row leaving a list: it fades out quickly. */
-export const ROW_OUT = FadeOut.duration(motion.colorChange);
+/**
+ * A row leaving a list: it fades out quickly, most of the way in its first frames (ease-out), so
+ * the row rising into its place does not draw over it. Opacity only, so it plays under reduced
+ * motion too.
+ */
+export const ROW_OUT = FadeOut.duration(motion.colorChange).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
 /**
  * The rows below a leaving row closing the gap, at once: the space frees while the row fades, and
  * a close is never delayed. It animates layout on every sibling row, so keep it to short lists.
+ * Reduced motion: the gap jumps shut (travel), while the row still fades (`ROW_OUT`).
  */
 export const CLOSE_UP = LinearTransition.duration(motion.contentInsert).easing(EASE_OUT);
 

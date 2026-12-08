@@ -84,7 +84,7 @@ export default function NewExpense() {
   const [particulars, setParticulars] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   useAnnounce(problem);
-  const { cancelCrop, choosePhoto, discard, keep, picked, receipt, takePhoto } = useReceipt({ id: itemId, onProblem: setProblem });
+  const { cancelCrop, choosePhoto, confirmOnPhone, discard, keep, picked, receipt, takePhoto } = useReceipt({ id: itemId, onProblem: setProblem });
   const [leaving, setLeaving] = useState(false);
   const reduced = useReducedMotion();
   const receiptShake = useShake();
@@ -133,6 +133,13 @@ export default function NewExpense() {
       haptic('error');
       const first = fields[missing[0] ?? 'receipt'];
       bringIntoView(first.ref.current, (wait) => first.shake({ delay: wait, haptic: false }));
+      return;
+    }
+    if (!confirmOnPhone()) {
+      // Saved without it, the expense could never be sent: ask for the photo again instead.
+      setProblem('The receipt photo is no longer on this phone. Take or choose it again.');
+      haptic('error');
+      bringIntoView(receiptRef.current, (wait) => receiptShake.shake({ delay: wait, haptic: false }));
       return;
     }
     setLeaving(true);

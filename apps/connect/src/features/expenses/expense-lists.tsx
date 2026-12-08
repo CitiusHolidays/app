@@ -2,7 +2,7 @@ import type { ExpenseRow } from '@citius/backend';
 import { Arrive, Button, CLOSE_UP, EASE_OUT, FADE_IN, type IconNames, IconTile, ListCard, ListCardCell, motion, QuietState, Row, ROW_OUT, SectionTitle, SkeletonBlock, SkeletonLine, space, StatusPill, type StatusPillProps, Surface, Text, useAppTheme } from '@citius/ui';
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, FadeInUp, LayoutAnimationConfig } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInUp, LayoutAnimationConfig, useReducedMotion } from 'react-native-reanimated';
 
 import { formatDateRange } from '@/lib/dates';
 import { useUndoable } from '@/lib/undo';
@@ -130,9 +130,15 @@ export function OnThisPhone({
   onDiscard: (id: string) => void;
   onRetry: (id: string) => void;
 }) {
+  const theme = useAppTheme();
+  const reduced = useReducedMotion();
   const { offer, pending, restored } = useUndoable<string>();
   const shown = entries.filter((entry) => !pending.has(entry.item.id));
   if (shown.length === 0) return null;
+  // Each row is drawn on the card's own colour, so a row sliding over a leaving one covers it
+  // instead of mixing their words. Reduced motion has no slide: the gap jumps shut at once and the
+  // leaving row's fade has to show over the row now in its place, so the rows stay clear.
+  const rowGround = reduced ? undefined : { backgroundColor: theme.color.card };
   return (
     <View style={{ gap: space.md }}>
       <SectionTitle>On this phone</SectionTitle>
@@ -140,8 +146,9 @@ export function OnThisPhone({
         {shown.map((entry, index) => (
           // CH9: a deleted or sent row fades out (120 ms) while the rows below close the gap
           // (200 ms), together; a row brought back by Undo fades in (150 ms) as the gap opens. A
-          // new expense rises 8 pt into the list when it lands after saving.
-          <Animated.View entering={restored.has(entry.item.id) ? FADE_IN : ROW_IN} exiting={ROW_OUT} key={entry.item.id} layout={CLOSE_UP}>
+          // new expense rises 8 pt into the list when it lands after saving. Reduced motion: the
+          // row fades both ways and the gap jumps.
+          <Animated.View entering={restored.has(entry.item.id) ? FADE_IN : ROW_IN} exiting={ROW_OUT} key={entry.item.id} layout={CLOSE_UP} style={rowGround}>
             <OutboxRow
               entry={entry}
               last={index === shown.length - 1}
