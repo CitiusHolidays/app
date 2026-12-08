@@ -1,6 +1,6 @@
 import { ConvexError } from 'convex/values';
 
-import { createOutboxItem, drainOutbox, dueItems, type OutboxDeps, type OutboxItem, processItem, readOutbox, retryNow } from './outbox';
+import { createOutboxItem, drainOutbox, dueItems, needsReceipt, type OutboxDeps, type OutboxItem, processItem, readOutbox, retryNow } from './outbox';
 
 const NOW = 1_000_000;
 
@@ -223,6 +223,29 @@ describe('expense outbox', () => {
     expect(second.nextAttemptAt - first.nextAttemptAt).toBeGreaterThan(first.nextAttemptAt - NOW);
     expect(dueItems([first], NOW, 'staff_1')).toEqual([]);
     expect(dueItems([first], first.nextAttemptAt, 'staff_1')).toEqual([first]);
+  });
+
+  it('needs the receipt photo on the phone until the expense is submitted, also once the server holds it', async () => {
+    const stages: OutboxItem[] = [];
+    let submitRefused = true;
+    const { deps } = fakeDeps({
+      save: async (item) => void stages.push(item),
+      submitExpense: async () => {
+        if (submitRefused) throw new ConvexError('No reporting manager is set for you.');
+      },
+    });
+    const refused = await processItem(newItem(), deps);
+    expect(stages.map((item) => item.stage)).toEqual(['created', 'uploaded', 'attached']);
+    expect(stages.map(needsReceipt)).toEqual([true, true, true]);
+    // The submit was refused after the attach: the phone still keeps its copy.
+    expect(refused).toMatchObject({ stage: 'attached', status: 'needsAttention' });
+    expect(needsReceipt(refused)).toBe(true);
+    expect(needsReceipt(retryNow(refused, NOW))).toBe(true);
+
+    submitRefused = false;
+    const done = await processItem(retryNow(refused, NOW), deps);
+    expect(done).toMatchObject({ stage: 'submitted', status: 'done' });
+    expect(needsReceipt(done)).toBe(false);
   });
 
   it('only retries a refused item; a sent one stays sent', () => {

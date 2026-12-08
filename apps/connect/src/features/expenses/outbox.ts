@@ -6,7 +6,7 @@ import { backoff, isServerRefusal, knownRefusal } from '@/lib/refusal';
 /**
  * Queued expense submissions. Each item walks create → upload → attach → submit, and is saved
  * after every step so a crash or a dropped connection resumes where it stopped. The receipt file
- * stays on the device until the server holds it (`needsReceipt`); nothing here deletes it.
+ * stays on the device until the expense is submitted (`needsReceipt`); nothing here deletes it.
  */
 
 type OutboxStage = 'queued' | 'created' | 'uploaded' | 'attached' | 'submitted';
@@ -125,11 +125,13 @@ export function dueItems(items: OutboxItem[], now: number, staffId: string): Pen
 }
 
 /**
- * Whether the item still needs its receipt photo on this phone: until the server holds it as the
- * expense's proof. An uploaded file still counts, as the server deletes it if it refuses to attach it.
+ * Whether the item still needs its receipt photo on this phone: until the expense is submitted for
+ * approval. From `attached` on the server holds the photo on the draft and a retried submit uses
+ * it (nothing is uploaded again), but until the submit goes through the phone keeps its own copy:
+ * a refused expense may have to be filed again, and the photo is then still at hand.
  */
 export function needsReceipt(item: OutboxItem) {
-  return item.stage === 'queued' || item.stage === 'created' || item.stage === 'uploaded';
+  return item.stage !== 'submitted';
 }
 
 /** A refused item goes back in the queue, due at once. Anything else is left as it is. */

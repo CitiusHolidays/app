@@ -106,7 +106,7 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
       isCurrent: current,
       items: queued(),
       onSettled: (result) => {
-        // The server holds the photo as the expense's proof: the phone's copy can go.
+        // The expense is submitted: the phone's copy of its photo can go.
         if (!needsReceipt(result)) {
           deleteReceipt(result.receipt);
         }
