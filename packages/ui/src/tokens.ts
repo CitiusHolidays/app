@@ -103,6 +103,12 @@ export const motion = {
   easeOut: [0.23, 1, 0.32, 1] as const,
   /** Something already on screen moving to a new place, a loop breathing. */
   easeInOut: [0.77, 0, 0.175, 1] as const,
+  /**
+   * Content sliding a long way on screen to make room (the island's room, ~50 pt): a gentle in-out
+   * whose fastest frame is under twice its mean. `easeInOut` puts about four times the mean into
+   * its fastest frame, so a 50 pt slide over 280 ms moved 11 pt in one frame and read as a jump.
+   */
+  easeSlide: [0.42, 0, 0.58, 1] as const,
   /** Sheets and drawers, a card growing into its screen (the iOS sheet curve). */
   easeDrawer: [0.32, 0.72, 0, 1] as const,
   /** A small overshoot for rare entrances only (a success badge); never on a close. */

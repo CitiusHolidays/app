@@ -28,6 +28,8 @@ import { motion, staggerDelay } from "./tokens";
 export const EASE_OUT = Easing.bezier(...motion.easeOut);
 /** On-screen movement: a surface changing shape, a loop breathing. */
 export const EASE_IN_OUT = Easing.bezier(...motion.easeInOut);
+/** Content sliding a long way on screen to make room: no frame much faster than the rest. */
+export const EASE_SLIDE = Easing.bezier(...motion.easeSlide);
 /** The iOS sheet curve: a surface opening up (the Journeys card growing into its trip). */
 export const EASE_DRAWER = Easing.bezier(...motion.easeDrawer);
 /** A small overshoot, for entrances of rare moments only (a success badge). Never on a close. */

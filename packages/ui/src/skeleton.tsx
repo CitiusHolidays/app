@@ -258,7 +258,8 @@ const styles = StyleSheet.create({
   bar: { bottom: "18%", left: 0, position: "absolute", right: 0, top: "18%" },
   block: { borderRadius: 6 },
   button: { borderRadius: 999, justifyContent: "center", paddingVertical: 8 },
-  ghost: { color: "transparent" },
+  // Opacity, never a clear colour: Android draws `transparent` text in its default black.
+  ghost: { opacity: 0 },
   pill: { alignSelf: "flex-start", borderRadius: 999, paddingHorizontal: 12 },
   rowText: { flex: 1, gap: 2 },
   staticBar: { borderRadius: 6, opacity: 0.6 },

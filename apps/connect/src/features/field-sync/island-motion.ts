@@ -1,4 +1,4 @@
-import { EASE_IN_OUT, EASE_OUT, motion, space, staffTheme } from '@citius/ui';
+import { EASE_OUT, EASE_SLIDE, motion, space, staffTheme } from '@citius/ui';
 import { StyleSheet } from 'react-native';
 import { type EntryAnimationsValues, ReduceMotion, type SharedValue, withTiming } from 'react-native-reanimated';
 
@@ -17,8 +17,13 @@ const FADE_IN_TIMING = { duration: motion.contentInsert, easing: EASE_OUT };
 const SCALE_IN_TIMING = { duration: motion.surfaceIn, easing: EASE_OUT };
 /** Reduced motion keeps the island's fades (opacity explains the change); only the scale goes. */
 const REDUCED_TIMING = { duration: motion.quick, easing: EASE_OUT, reduceMotion: ReduceMotion.Never };
-/** The content making room slides with the capsule's morph: on screen, so ease-in-out. */
-const ROOM_TIMING = { duration: motion.morph, easing: EASE_IN_OUT };
+/**
+ * The content making room slides as long as the capsule's morph, on a gentler in-out: it travels
+ * the whole room (about 50 pt), where the capsule's edge moves only its change of size, and on the
+ * morph's steep curve that travel came in one large step mid-slide. The two curves stay within 5 pt
+ * of each other on the capsule's largest change (24 pt), inside the 12 pt gap under it.
+ */
+export const ROOM_TIMING = { duration: motion.morph, easing: EASE_SLIDE };
 
 /** The room the island takes at the top of a screen: its spacer's height and the content's slide. */
 export interface RoomValues {

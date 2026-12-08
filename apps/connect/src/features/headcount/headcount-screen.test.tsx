@@ -14,6 +14,7 @@ import { buildTripPack, type TripPack } from '@/features/trip-pack/trip-pack';
 import { AppStoreProvider } from '@/lib/app-store';
 import type { ToastExtra } from '@/lib/toast-model';
 import { darkTheme, lightColoursDrawn, renderWithTheme, withTheme } from '@/test/render';
+import { unseenBy } from '@/test/unseen';
 
 import { headcountKey, headcountMarkKey, localDay, startHeadcount, togglePresent } from './headcount';
 
@@ -122,7 +123,7 @@ const listStart = () => ({
 const timeSeen = () =>
   screen
     .queryAllByText(/Updated \d{2}:\d{2}$/, { includeHiddenElements: true })
-    .some((line) => StyleSheet.flatten(line.props.style).color !== 'transparent');
+    .some((line) => unseenBy(line) === null);
 
 /** All the characters a text draws, its nested spans' included. */
 function textOf(node: { readonly children: readonly unknown[] }): string {
