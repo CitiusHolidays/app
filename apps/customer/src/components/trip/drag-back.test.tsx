@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native';
+import { act, render, screen } from '@testing-library/react-native';
 import { GestureStateManager } from 'react-native-gesture-handler';
 import { Dimensions, Platform, StyleSheet, View } from 'react-native';
 
@@ -185,6 +185,22 @@ describe('the trip page that drags back into its card', () => {
     expect((await pageStyle()).opacity).toBe(1);
     flightMotion.popping.set(true);
     expect((await pageStyle()).opacity).toBe(0);
+  });
+
+  it('on iOS lets a page flying home go after 600 ms should the pop never start, so it can never stay up', async () => {
+    jest.useFakeTimers();
+    try {
+      await page();
+      drag([[LET_GO + 20, 0]]);
+      on('onDeactivate')({ velocityY: 0 });
+      expect((await pageStyle()).opacity).toBe(1);
+      await act(async () => jest.advanceTimersByTime(599));
+      expect((await pageStyle()).opacity).toBe(1);
+      await act(async () => jest.advanceTimersByTime(1));
+      expect((await pageStyle()).opacity).toBe(0);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('on Android lets a page flying home go in the frame it is let go, as Journeys is drawn under it', async () => {

@@ -115,7 +115,7 @@ function RunSkeleton({ bubbles }: { bubbles: { lines: number; width: DimensionVa
       </View>
       {bubbles.map((bubble, index) => (
         <View key={String(bubble.width)} style={[styles.line, index > 0 ? { marginTop: 3 - space.xs } : null]}>
-          <AvatarSlot>{index === bubbles.length - 1 ? <Circle size={AVATAR} /> : null}</AvatarSlot>
+          {inset ? <AvatarSlot>{index === bubbles.length - 1 ? <Circle size={AVATAR} /> : null}</AvatarSlot> : null}
           <BubbleSkeleton first={index === 0} lines={bubble.lines} width={bubble.width} />
         </View>
       ))}

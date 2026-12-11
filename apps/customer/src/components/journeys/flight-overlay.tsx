@@ -111,6 +111,14 @@ export function FlightOverlay() {
   const prime = useFlightPrime();
   const reduced = useReducedMotion();
 
+  const shownSubject = flight ?? prime;
+  const subjectKey = shownSubject ? copyKey(shownSubject.tripId, shownSubject.photo, shownSubject.cardPixelWidth) : null;
+  // A copy showing another photo (or none) has drawn nothing for this one: the next grow waits.
+  // Declared before the flight's effect, so a flight starting on a new photo never reads a stale key.
+  useEffect(() => {
+    if (copy.drawn !== subjectKey) copy.drawn = null;
+  }, [subjectKey]);
+
   const phase = flight?.phase;
   const tripId = flight?.tripId;
   useEffect(() => {
@@ -130,6 +138,9 @@ export function FlightOverlay() {
       // When the trip is pushed into the grow: sooner the less the photo has to fly (`pushAtMs`).
       const pushAt = pushAtMs(Platform.OS, flightDistance(current.card, hero));
       const grow = () => {
+        // The copy can be drawn (or its wait run out) after the flight was turned back or replaced.
+        const now = flightStore.get();
+        if (now?.tripId !== current.tripId || now.phase === 'back') return;
         shown.set(1);
         hiddenTrip.set(current.tripId);
         progress.set(withTiming(1, { duration: GROW_MS, easing: EASE_DRAWER }));
@@ -173,7 +184,13 @@ export function FlightOverlay() {
     }
   }, [phase, reduced, target, tripId, width]);
 
-  useEffect(() => clearGrowTimers, []);
+  useEffect(
+    () => () => {
+      clearGrowTimers();
+      copy.drawn = null;
+    },
+    []
+  );
 
   // Back on Journeys with a flight that never reported its way back (a link replaced the trip):
   // put the card back at once.
@@ -203,12 +220,9 @@ export function FlightOverlay() {
 
   // The photo in flight, else the pressed card's photo waiting unseen (same file, so it stays
   // mounted, already decoded, when the flight starts).
-  const subject = flight
-    ? { photo: flight.photo, pixelWidth: flight.cardPixelWidth, tripId: flight.tripId }
-    : prime
-      ? { photo: prime.photo, pixelWidth: prime.cardPixelWidth, tripId: prime.tripId }
-      : null;
-  if (!subject) return null;
+  if (!shownSubject || !subjectKey) return null;
+  const subject = { photo: shownSubject.photo, pixelWidth: shownSubject.cardPixelWidth, tripId: shownSubject.tripId };
+  const key = subjectKey;
   const radius = theme.radius.hero;
   return (
     <Animated.View
@@ -223,7 +237,7 @@ export function FlightOverlay() {
               <Animated.View style={[styles.layer, { backgroundColor: theme.color.photoBase, height: target, width }, photo]}>
                 <DestinationCover
                   fade={false}
-                  onShown={() => copyDrawn(copyKey(subject.tripId, subject.photo, subject.pixelWidth))}
+                  onShown={() => copyDrawn(key)}
                   photo={subject.photo}
                   pixelWidth={subject.pixelWidth}
                   priority="high"

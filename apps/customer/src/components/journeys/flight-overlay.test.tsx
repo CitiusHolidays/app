@@ -53,4 +53,31 @@ describe('the photo growing out of a card (C-M3)', () => {
     await act(async () => jest.advanceTimersByTime(COPY_WAIT_MS));
     expect(flightMotion.shown.get()).toBe(1);
   });
+
+  it('waits again for a photo it drew before once the copy has shown another, never growing its preview', async () => {
+    await renderWithTheme(<FlightOverlay />);
+    await act(async () => fly('trip-a'));
+    await act(async () => mockShown.current?.());
+    expect(flightMotion.shown.get()).toBe(1);
+    await act(async () => flightStore.set(null));
+    flightMotion.shown.set(0);
+    hiddenTrip.set('');
+    // Another trip with another photo: its copy is still decoding when that flight is turned back.
+    await act(async () => flightStore.set({ card, cardPixelWidth: 720, phase: 'out', photo: { path: 'bali/2.jpg' } as never, tripId: 'trip-b' }));
+    await act(async () => flightStore.set(null));
+    // The first trip again: the copy now shows its photo afresh, so the grow waits for it.
+    await act(async () => fly('trip-a'));
+    expect(flightMotion.shown.get()).toBe(0);
+    await act(async () => mockShown.current?.());
+    expect(flightMotion.shown.get()).toBe(1);
+  });
+
+  it('never grows a flight turned back before its copy was drawn', async () => {
+    fly('trip-c');
+    await renderWithTheme(<FlightOverlay />);
+    await act(async () => flightStore.set({ ...flightStore.get()!, phase: 'back' }));
+    await act(async () => jest.advanceTimersByTime(COPY_WAIT_MS));
+    expect(flightMotion.shown.get()).toBe(0);
+    expect(hiddenTrip.get()).toBe('');
+  });
 });

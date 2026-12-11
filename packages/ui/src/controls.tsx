@@ -191,6 +191,8 @@ export function Segmented<T extends string>({
             stacked ? { right: 4, top: 0 } : { bottom: 4, top: 4, width: segment },
             slide,
           ]}
+          // Remounted when the layout flips, so no height set while stacked outlives it.
+          key={stacked ? "stacked" : "row"}
           testID="segmented-thumb"
         />
       ) : null}
