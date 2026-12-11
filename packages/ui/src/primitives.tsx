@@ -21,7 +21,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } fro
 import { useColorSchemeLive } from "./color-scheme";
 import { EASE_OUT } from "./entrances";
 import { MotionPreference, useReducedMotion } from "./reduced-motion";
-import { textScale } from "./text-size";
+import { textScale, useLargeText } from "./text-size";
 import { type AppTheme, citius, type Face, type FontRole, motion, type SansRole, space, type ThemePair, type TypeScale } from "./tokens";
 
 /**
@@ -42,13 +42,19 @@ const isSans = (role: FontRole): role is SansRole => role === "regular" || role 
 
 const ThemeContext = createContext<AppTheme | null>(null);
 
+/** The phone's text size (font scale), read once by the theme so every text need not listen. */
+const FontScaleContext = createContext(1);
+
 export function ThemeProvider({ children, theme }: { children: ReactNode; theme: AppTheme }) {
   // The outermost theme also carries the live Reduce Motion setting to Reanimated (one per app).
   const outermost = useContext(ThemeContext) === null;
+  const { fontScale } = useWindowDimensions();
   return (
     <ThemeContext.Provider value={theme}>
-      {outermost ? <MotionPreference /> : null}
-      {children}
+      <FontScaleContext.Provider value={fontScale}>
+        {outermost ? <MotionPreference /> : null}
+        {children}
+      </FontScaleContext.Provider>
     </ThemeContext.Provider>
   );
 }
@@ -93,13 +99,22 @@ export function Text(props: TextProps) {
   return <RoleText {...props} />;
 }
 
+/**
+ * A text size change reaches text already on screen. On iOS, React Native 0.88 (Fabric) hands the
+ * new size to the screen's root but measures again only when the screen's own size changes, so a
+ * text already laid out keeps its old size until it is drawn afresh ("Expenses" stayed small while
+ * Inbox, opened after, was large). Keyed by the text size, each text is drawn afresh when it
+ * changes, and that new layout pass also re-measures every other text on the screen.
+ */
 function RoleText({ children, style, tabular, tone = "ink", variant = "body", ...rest }: TextProps) {
   const theme = useAppTheme();
+  const fontScale = useContext(FontScaleContext);
   const scale = theme.type[variant];
   const role = scale.fontFamily;
   const font = role ? (tabular && isSans(role) ? theme.figures[role] : theme.font[role]) : null;
   return (
     <RNText
+      key={fontScale}
       maxFontSizeMultiplier={scale.maxFontSizeMultiplier}
       style={[
         {
@@ -151,7 +166,7 @@ function edge(style: TextStyle, side: "margin" | "padding") {
  */
 function DisplayText(props: TextProps) {
   const theme = useAppTheme();
-  const { fontScale } = useWindowDimensions();
+  const fontScale = useContext(FontScaleContext);
   const scale = theme.type[props.variant ?? "body"];
   const own = StyleSheet.flatten(props.style) ?? {};
   const room = displayHeadroom(own.fontSize ?? scale.fontSize, own.lineHeight ?? scale.lineHeight, textScale(fontScale, props.maxFontSizeMultiplier ?? scale.maxFontSizeMultiplier));
@@ -295,6 +310,9 @@ const BUTTON_MAX_RADIUS = 24;
 /** Pill buttons in pairs: filled primary, white secondary with a hairline, red for destruction. */
 export function Button({ busy, disabled, icon, label, variant = "primary", ...rest }: ButtonProps) {
   const theme = useAppTheme();
+  // At large text the label takes most of the side padding, so a long word fits on its line
+  // ("Take headcount" at AX5 broke as "headcoun / t").
+  const large = useLargeText();
   const primary = variant !== "secondary";
   const fill = variant === "danger" ? theme.color.danger : theme.color.primary;
   return (
@@ -313,7 +331,7 @@ export function Button({ busy, disabled, icon, label, variant = "primary", ...re
         gap: space.sm,
         justifyContent: "center",
         minHeight: Math.max(48, theme.minTarget),
-        paddingHorizontal: space.lg + 4,
+        paddingHorizontal: large ? space.sm : space.lg + 4,
         paddingVertical: space.sm,
       }}
       {...rest}

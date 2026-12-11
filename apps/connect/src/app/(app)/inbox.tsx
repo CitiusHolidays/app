@@ -1,15 +1,17 @@
 import type { NotificationRow } from '@citius/backend';
 import { useNow } from '@citius/core/clock';
-import { ListCardCell, PlaceholderBar, PlaceholderRows, QuietState, Row, SectionTitle, SkeletonReveal, space, Surface, Text, useAppTheme } from '@citius/ui';
+import { ListCardCell, PlaceholderBar, PlaceholderRows, QuietState, SectionTitle, SkeletonReveal, space, Surface, Text, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
 import { memo } from 'react';
 import { View } from 'react-native';
 
+import { FieldRow } from '@/components/field-row';
 import { FreshnessStamp } from '@/components/freshness';
 import { SCREEN_GAP, ScreenList } from '@/components/kit';
 import { notificationHref } from '@/features/inbox/notification-href';
 import { fullTime, relativeTime } from '@/features/inbox/relative-time';
 import { useInbox } from '@/features/inbox/use-inbox';
+import { sentences } from '@/lib/spoken';
 
 /** Space between the inbox's sections (New, Earlier, the footer). */
 const SECTION_GAP = space.lg + 4;
@@ -42,8 +44,8 @@ const NotificationCell = memo(function NotificationCell({
   const unread = !row.readAt;
   return (
     <ListCardCell first={first} last={last}>
-      <Row
-        accessibilityLabel={`${unread ? 'Unread. ' : ''}${row.title}. ${row.body}. ${fullTime(row.createdAt)}`}
+      <FieldRow
+        accessibilityLabel={sentences(unread ? 'Unread' : null, row.title, row.body, fullTime(row.createdAt))}
         last={last}
         leading={<UnreadDot unread={unread} />}
         onPress={() => router.push(notificationHref(row.id))}

@@ -1,6 +1,6 @@
 import { space } from '@citius/ui';
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 
 import Today from '@/app/(app)/index';
 import { REAL, setFakes } from '@/features/specimens/fakes';
@@ -244,6 +244,21 @@ describe('today screen', () => {
       expect(screen.queryByText(/^09:00 team-building/)).toBeNull();
     });
 
+    it('shows the whole line at large text, where the card grows (AX5: "Report at the hub…")', async () => {
+      const window = Dimensions.get('window');
+      onTour('Day 2 (2026-12-07): 09:00 team-building at the resort, 15:30 Hawa Mahal visit, 20:00 awards night.');
+      try {
+        await act(async () => Dimensions.set({ screen: { ...window, fontScale: 1 }, window: { ...window, fontScale: 1 } }));
+        await renderWithTheme(<Today />);
+        const line = () => screen.getByText('Team-building at the resort, 15:30 Hawa Mahal visit, 20:00 awards night');
+        expect(line().props.numberOfLines).toBe(2);
+        await act(async () => Dimensions.set({ screen: { ...window, fontScale: 3.571 }, window: { ...window, fontScale: 3.571 } }));
+        expect(line().props.numberOfLines).toBeUndefined();
+      } finally {
+        await act(async () => Dimensions.set({ screen: window, window }));
+      }
+    });
+
     it('leads with the reporting note when today has no programme line', async () => {
       onTour('Arrive and rest.', 'Lobby at 09:15 daily');
       await renderWithTheme(<Today />);
@@ -267,6 +282,86 @@ describe('today screen', () => {
     } finally {
       setFakes(() => REAL);
     }
+  });
+
+  it("cuts neither the trip's name nor its place at large text, where the hero card grows instead", async () => {
+    const window = Dimensions.get('window');
+    const textSize = async (fontScale: number) => {
+      await act(async () => Dimensions.set({ screen: { ...window, fontScale }, window: { ...window, fontScale } }));
+    };
+    try {
+      await textSize(1);
+      await renderWithTheme(<Today />);
+      const title = () => screen.getByText(jobCard.clientName);
+      expect(title().props.numberOfLines).toBe(3);
+      expect(screen.getByText(jobCard.jobCode).props.numberOfLines).toBe(1);
+      await textSize(2.35);
+      expect(title().props.numberOfLines).toBeUndefined();
+      expect(screen.getByText(new RegExp(`^${jobCard.destination} · `)).props.numberOfLines).toBeUndefined();
+      // The facts on the photo wrap too ("JC-DEVAPP…" and "Updated 03…" at AX5).
+      expect(screen.getByText(jobCard.jobCode).props.numberOfLines).toBeUndefined();
+    } finally {
+      await textSize(window.fontScale);
+    }
+  });
+
+  it('sizes the "+n" disc from its figure, so a three-figure count is never broken over two lines', async () => {
+    const many = Array.from({ length: 300 }, (_, i) => ({ ...travellers[0]!, fullName: `Guest ${i} Example`, id: `t_many_${i}` }));
+    const bigPack = buildTripPack({ batches, commandCenter, complete: true, savedAt: Date.now(), tourManagers, travellers: many });
+    mockTrips = { ...readyTrips(), pack: bigPack, packStatus: { kind: 'ready', pack: bigPack } };
+    const window = Dimensions.get('window');
+    // The default text size, where each face is a fixed 48 wide (Android's 1.3 drew "+2 / 95").
+    await act(async () => Dimensions.set({ screen: { ...window, fontScale: 1 }, window: { ...window, fontScale: 1 } }));
+    try {
+      await renderWithTheme(<Today />);
+      const disc = screen.getByText('+295', { includeHiddenElements: true }).parent!.parent!;
+      expect(StyleSheet.flatten(disc.props.style)).not.toHaveProperty('width');
+    } finally {
+      await act(async () => Dimensions.set({ screen: window, window }));
+    }
+  });
+
+  describe('faces and the count as the text grows (#96 review)', () => {
+    const window = Dimensions.get('window');
+    const textSize = async (fontScale: number) => {
+      await act(async () => Dimensions.set({ screen: { ...window, fontScale }, window: { ...window, fontScale } }));
+    };
+    afterEach(async () => {
+      await textSize(window.fontScale);
+    });
+
+    it("keeps Up next's stacked faces round, and tucks them under by a third of their grown size", async () => {
+      await textSize(2);
+      await renderWithTheme(<Today />);
+      const faces = screen.getByLabelText('3 still to mark').children as unknown as { props: { style: unknown } }[];
+      const rings = faces.slice(0, 3).map((face) => StyleSheet.flatten(face.props.style as never) as { borderRadius: number; marginLeft: number });
+      // A 30 pt face grows to 42 at this size: a fixed radius of 17 drew a rounded square around it.
+      rings.forEach((ring) => expect(ring.borderRadius).toBeGreaterThanOrEqual((42 + 4) / 2));
+      expect(rings.map((ring) => ring.marginLeft)).toEqual([0, -14, -14]);
+    });
+
+    it("gives each Still to mark face its avatar's width below the large-text size (iOS xxL)", async () => {
+      await textSize(1.235);
+      await renderWithTheme(<Today />);
+      const faces = screen.getByLabelText(/^Not marked yet: /).children as unknown as { props: { style: unknown } }[];
+      // The avatar is 49 at this size; a fixed 48 column let it cross into its neighbour's.
+      expect(StyleSheet.flatten(faces[0]!.props.style as never)).toMatchObject({ width: 49 });
+    });
+
+    it('keeps the docked count on one line in its fixed bar, capped like the tab labels', async () => {
+      await textSize(1.2);
+      await renderWithTheme(<Today />);
+      const glyph = screen.getAllByText('/', { includeHiddenElements: true }).at(-1)!;
+      // glyph → rolling view → place → word → the ticker's own line.
+      const line = glyph.parent!.parent!.parent!.parent!;
+      expect(glyph.props.maxFontSizeMultiplier).toBe(1.4);
+      expect(StyleSheet.flatten(line.props.style)).toMatchObject({ flexShrink: 0, flexWrap: 'nowrap' });
+      await textSize(2);
+      // Past two lines' room the count ends the one-line capsule, still rolling and still capped.
+      const end = screen.getAllByText('/', { includeHiddenElements: true }).at(-1)!;
+      expect(end.props.maxFontSizeMultiplier).toBe(1.4);
+      expect(StyleSheet.flatten(end.parent!.parent!.parent!.parent!.props.style)).toMatchObject({ flexWrap: 'nowrap' });
+    });
   });
 
   it('draws from the dark tokens alone in the dark', async () => {

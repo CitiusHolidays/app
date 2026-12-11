@@ -5,6 +5,18 @@ import { Platform } from 'react-native';
 /** iOS 26 and later draw the accessory natively, in liquid glass. */
 export const NATIVE_ACCESSORY = Platform.OS === 'ios' && Number.parseInt(String(Platform.Version), 10) >= 26;
 export const ACCESSORY_HEIGHT = 56;
+/**
+ * The accessory's text stops growing at this multiple of its size, as the tab bar's own labels do:
+ * the capsule's height is fixed, and one line of the title at this size still fits it.
+ */
+export const ACCESSORY_TEXT_CAP = 1.4;
+/** Two lines (title, then count) fit the fixed height up to this text size; past it, one line. */
+const TWO_LINES_MAX_SCALE = 1.2;
+
+/** How many lines of words the accessory shows at this text size. */
+export function accessoryLines(fontScale: number): 1 | 2 {
+  return fontScale > TWO_LINES_MAX_SCALE ? 1 : 2;
+}
 /** The gap between the tab bar and the capsule, and between the capsule and the orb pill. */
 export const DOCK_GAP = 8;
 /** iOS's tab bar before 26: only a first guess, until the screen's own safe area is measured. */

@@ -1,10 +1,12 @@
 import type { ExpenseRow } from '@citius/backend';
-import { Arrive, Button, CLOSE_UP, EASE_OUT, FADE_IN, type IconNames, IconTile, ListCard, ListCardCell, motion, NOTICE_IN, NOTICE_OUT, NoticeRoom, QuietState, Row, ROW_OUT, SectionTitle, SkeletonBlock, SkeletonLine, space, StatusPill, type StatusPillProps, Surface, Text, useAppTheme, useReducedMotion } from '@citius/ui';
+import { ActionPill, Arrive, Button, CLOSE_UP, EASE_OUT, FADE_IN, type IconNames, IconTile, ListCard, ListCardCell, motion, NOTICE_IN, NOTICE_OUT, NoticeRoom, QuietState, ROW_OUT, SectionTitle, SkeletonBlock, SkeletonLine, space, StatusPill, type StatusPillProps, Surface, Text, useAppTheme, useReducedMotion } from '@citius/ui';
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInUp, LayoutAnimationConfig } from 'react-native-reanimated';
 
+import { FieldRow } from '@/components/field-row';
 import { formatDateRange } from '@/lib/dates';
+import { useToast } from '@/lib/toast';
 import { useUndoable } from '@/lib/undo';
 
 import { formatMoney } from './format';
@@ -33,10 +35,11 @@ export interface PhoneExpense {
   otherTrip: string | null;
 }
 
-function outboxStatus(item: OutboxItem): StatusPillProps {
+/** `sending`: this expense is the one being sent at this moment. */
+function outboxStatus(item: OutboxItem, sending: boolean): StatusPillProps {
   if (item.status === 'done') return { kind: 'good', label: 'Sent' };
   if (item.status === 'needsAttention') return { kind: 'attention', label: 'Needs attention' };
-  return { kind: 'neutral', label: item.stage === 'queued' ? 'Saved on phone' : 'Sending' };
+  return { kind: 'neutral', label: item.stage === 'queued' && !sending ? 'Saved on phone' : 'Sending' };
 }
 
 function approvalPill(row: ExpenseRow): StatusPillProps {
@@ -76,19 +79,39 @@ function SwapPill({ kind, label }: StatusPillProps) {
   );
 }
 
-function OutboxRow({ entry, last, onDiscard, onRetry }: { entry: PhoneExpense; last: boolean; onDiscard: () => void; onRetry: () => void }) {
+function OutboxRow({
+  entry,
+  last,
+  onDelete,
+  onRetry,
+  sending,
+}: {
+  entry: PhoneExpense;
+  last: boolean;
+  onDelete: () => void;
+  onRetry: () => void;
+  sending: boolean;
+}) {
   const theme = useAppTheme();
   const { item, otherTrip } = entry;
-  const status = outboxStatus(item);
+  const status = outboxStatus(item, sending);
   const { amount, category, currency, expenseDate, particulars } = item.draft;
   const title = particulars || category;
   const date = formatDateRange(expenseDate, expenseDate);
   const subtitle = [otherTrip, particulars ? category : null, date].filter(Boolean).join(' · ');
   const attention = item.status === 'needsAttention';
+  // Waiting to send (no signal, or between tries), it can still be deleted; not while it is sending,
+  // nor once submitted for approval (the app was closed before it could mark it sent).
+  const deletable = item.status === 'pending' && item.stage !== 'submitted' && !sending;
   return (
     <View>
-      <Row
+      <FieldRow
         accessibilityLabel={[formatMoney(amount, currency), title, subtitle, status.label].filter(Boolean).join(', ')}
+        actions={
+          deletable ? (
+            <ActionPill accessibilityLabel={`Delete, ${title}, ${formatMoney(amount, currency)}`} icon={{ ios: 'trash', md: 'delete' }} label="Delete" onPress={onDelete} />
+          ) : undefined
+        }
         detail={<SwapPill kind={status.kind} label={status.label} />}
         last={last || attention}
         leading={<IconTile icon={iconFor(category)} />}
@@ -99,12 +122,12 @@ function OutboxRow({ entry, last, onDiscard, onRetry }: { entry: PhoneExpense; l
       {attention ? (
         <Surface style={{ gap: space.md, marginBottom: last ? space.md : 0 }} variant="inset">
           <Text variant="secondary">{item.problem}</Text>
-          <View style={{ flexDirection: 'row', gap: space.sm }}>
-            <View style={{ flex: 1 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+            <View style={styles.choice}>
               <Button label="Try again" onPress={onRetry} variant="secondary" />
             </View>
-            <View style={{ flex: 1 }}>
-              <Button label="Delete" onPress={onDiscard} variant="secondary" />
+            <View style={styles.choice}>
+              <Button label="Delete" onPress={onDelete} variant="secondary" />
             </View>
           </View>
         </Surface>
@@ -119,7 +142,9 @@ function OutboxRow({ entry, last, onDiscard, onRetry }: { entry: PhoneExpense; l
  * another trip, or one the server refused, never drops out of sight when Today's trip changes.
  *
  * Delete asks nothing: the row leaves at once and a toast offers Undo for 5 s; the expense and
- * its photo are removed only when that toast goes without Undo (CH9).
+ * its photo are removed only when that toast goes without Undo (CH9). One still waiting to send can
+ * be deleted too, and is held back from sending while its toast shows (`holdBack`); Undo lets it
+ * go again. The one being sent at that moment cannot: it may already be on the server.
  *
  * The section comes and goes as one block in its own room (`NoticeRoom`): when the first expense
  * lands (the queue is read just after launch) it fades in while the blocks under it slide down,
@@ -129,15 +154,22 @@ function OutboxRow({ entry, last, onDiscard, onRetry }: { entry: PhoneExpense; l
 export function OnThisPhone({
   entries,
   gap,
+  holdBack,
+  letGo,
   onDiscard,
   onRetry,
+  sending,
 }: {
   entries: PhoneExpense[];
   gap: number;
+  holdBack: (id: string) => boolean;
+  letGo: (id: string) => void;
   onDiscard: (id: string) => void;
   onRetry: (id: string) => void;
+  sending: string | null;
 }) {
   const theme = useAppTheme();
+  const toast = useToast();
   const reduced = useReducedMotion();
   const { offer, pending, restored } = useUndoable<string>();
   const shown = entries.filter((entry) => !pending.has(entry.item.id));
@@ -147,6 +179,13 @@ export function OnThisPhone({
   const rowGround = reduced ? undefined : { backgroundColor: theme.color.card };
   // A new expense rises 8 pt into the list when it lands after saving; reduced motion fades it.
   const rowIn = reduced ? FADE_IN : ROW_IN;
+  const remove = (item: OutboxItem) => {
+    if (!holdBack(item.id)) {
+      toast('Sending now', 'removed', { detail: 'It may already be on the server, so it cannot be deleted from here. Check it once it shows as sent.' });
+      return;
+    }
+    offer(item.id, { commit: () => onDiscard(item.id), detail: deletedDetail(item), text: 'Expense deleted', undo: () => letGo(item.id) });
+  };
   return (
     <NoticeRoom gap={gap} shown={shown.length > 0}>
       {shown.length > 0 ? (
@@ -163,10 +202,9 @@ export function OnThisPhone({
                   <OutboxRow
                     entry={entry}
                     last={index === shown.length - 1}
-                    onDiscard={() =>
-                      offer(entry.item.id, { commit: () => onDiscard(entry.item.id), detail: deletedDetail(entry.item), text: 'Expense deleted' })
-                    }
+                    onDelete={() => remove(entry.item)}
                     onRetry={() => onRetry(entry.item.id)}
+                    sending={sending === entry.item.id}
                   />
                 </Animated.View>
               ))}
@@ -194,7 +232,7 @@ function SubmittedRow({ last, row }: { last: boolean; row: ExpenseRow }) {
   const day = row.expenseDate || row.createdAt.slice(0, 10);
   const date = formatDateRange(day, day);
   return (
-    <Row
+    <FieldRow
       accessibilityLabel={[formatMoney(row.amount, row.currency), title, row.particulars ? row.category : null, date, pill.label].filter(Boolean).join(', ')}
       detail={<StatusPill kind={pill.kind} label={pill.label} />}
       last={last}
@@ -288,6 +326,8 @@ export function PartialServerList() {
 }
 
 const styles = StyleSheet.create({
+  // Try again and Delete share the line while both fit, else each takes it whole.
+  choice: { flexBasis: 'auto', flexGrow: 1 },
   // The kit Row's frame: same padding, gap and 60pt minimum.
   skeletonRow: { alignItems: 'center', flexDirection: 'row', gap: space.md, minHeight: 60, paddingVertical: space.md },
   skeletonText: { flex: 1, gap: 2 },

@@ -9,18 +9,21 @@ import { haptic } from "./haptics";
 import { Icon, type IconNames } from "./icon";
 import { Button, face, PressableScale, type PressableScaleProps, Text, useAppTheme } from "./primitives";
 import { useReducedMotion } from "./reduced-motion";
+import { useLargeText } from "./text-size";
 import { motion, space } from "./tokens";
 
 /**
  * A read-only outlined pill: trip facts in a header chip row, roles on the dark profile card. A
  * long value ("You: Asha Testguest" at a large text size) wraps inside the pill rather than losing
- * its end, so the pill never runs wider than its row.
+ * its end, so the pill never runs wider than its row. At large text its corners come in, so a
+ * second line is never cut by the pill's curve ("Tour / Manager" lost the corner of its T).
  */
 export function Tag({ label, tone = "light" }: { label: string; tone?: "light" | "dark" }) {
   const theme = useAppTheme();
   const dark = tone === "dark";
+  const large = useLargeText();
   return (
-    <View style={[styles.tag, { borderColor: dark ? theme.color.onDarkMuted : theme.color.border, borderRadius: theme.radius.chip }]}>
+    <View style={[styles.tag, { borderColor: dark ? theme.color.onDarkMuted : theme.color.border, borderRadius: large ? theme.radius.inset : theme.radius.chip }]}>
       <Text tone={dark ? "onDarkMuted" : "ink"} variant="label">
         {label}
       </Text>

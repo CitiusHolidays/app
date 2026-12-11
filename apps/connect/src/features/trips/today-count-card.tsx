@@ -1,4 +1,4 @@
-import { Avatar, Button, Icon, space, Surface, Text, useAppTheme } from '@citius/ui';
+import { Avatar, Button, Icon, space, Surface, Text, useAppTheme, useAvatarSize } from '@citius/ui';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
@@ -6,6 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { MarkShape } from '@/components/shapes';
 import { CountBlock, CountLabel } from '@/features/headcount/count-block';
 import { PARTIAL_ROSTER_NOTICE } from '@/features/headcount/headcount';
+import { useLargeText } from '@/lib/large-text';
 
 import type { TodayCount } from './use-today-count';
 
@@ -16,6 +17,11 @@ import type { TodayCount } from './use-today-count';
  */
 
 const MISSING_SHOWN = 5;
+/** A face's avatar at the default text size, and the column it sits in (the name under it is cut to fit). */
+const FACE = 40;
+const FACE_WIDTH = 48;
+/** At large text sizes each face takes its name's width, so fewer fit: the rest are in "+n". */
+const MISSING_SHOWN_LARGE = 3;
 
 /** Everyone is marked (pick 24): a pale green wash, a check chip, one quiet sentence. */
 function AllClear({ stopLabel }: { stopLabel: string }) {
@@ -38,22 +44,30 @@ function AllClear({ stopLabel }: { stopLabel: string }) {
   );
 }
 
-/** Who is still to mark: the first faces, then "+n". */
+/**
+ * Who is still to mark: the first faces, then "+n". At large text sizes there are fewer faces, each
+ * as wide as its first name, and they wrap onto a second line rather than squeeze the names.
+ */
 function StillToMark({ count }: { count: TodayCount }) {
   const theme = useAppTheme();
-  const shown = count.missing.slice(0, MISSING_SHOWN);
+  const large = useLargeText();
+  // Each face is at least as wide as its avatar, which grows with the text (40 up to 56), so
+  // neighbours never overlap below the large-text size either (iOS xxL draws the avatar at 49).
+  const faceWidth = Math.max(FACE_WIDTH, useAvatarSize(FACE));
+  const shown = count.missing.slice(0, large ? MISSING_SHOWN_LARGE : MISSING_SHOWN);
   const more = count.missing.length - shown.length;
   return (
     <Surface style={{ gap: space.md }} variant="inset">
       <Text tabular tone="muted" variant="label">
         Still to mark · {count.missing.length}
       </Text>
-      <View accessibilityLabel={`Not marked yet: ${count.missing.map((entry) => entry.name).join(', ')}`} accessible style={styles.faces}>
+      <View accessibilityLabel={`Not marked yet: ${count.missing.map((entry) => entry.name).join(', ')}`} accessible style={large ? styles.facesLarge : styles.faces}>
         {shown.map((entry) => (
-          <View key={entry.id} style={styles.face}>
+          <View key={entry.id} style={large ? [styles.faceLarge, { minWidth: faceWidth }] : [styles.face, { width: faceWidth }]}>
             <View>
-              <Avatar name={entry.name} size={40} />
-              <View style={[styles.faceShape, { backgroundColor: theme.color.inset, borderRadius: 10 }]}>
+              <Avatar name={entry.name} size={FACE} />
+              {/* The inset fill knocks the dashed ring out of the avatar's edge, so the two read apart. */}
+              <View style={[styles.faceShape, { backgroundColor: theme.color.inset }]}>
                 <MarkShape here={false} size={16} />
               </View>
             </View>
@@ -63,7 +77,9 @@ function StillToMark({ count }: { count: TodayCount }) {
           </View>
         ))}
         {more > 0 ? (
-          <View style={styles.face}>
+          // As wide as its disc at any size, never the faces' fixed 48, which would break "+295" in two.
+          <View style={styles.faceLarge}>
+            {/* As wide as its figure: "+295" at any text size, never clipped by a fixed disc. */}
             <View style={[styles.more, { borderColor: theme.color.border }]}>
               <Text tabular variant="label">
                 +{more}
@@ -76,6 +92,11 @@ function StillToMark({ count }: { count: TodayCount }) {
   );
 }
 
+/**
+ * The two actions side by side while both labels fit on one line; when they do not (large text, a
+ * narrow phone), Announce wraps under Take headcount and each takes the whole width, so no word
+ * ever breaks.
+ */
 function Actions({ started }: { started: boolean }) {
   return (
     <View style={styles.actions}>
@@ -112,15 +133,18 @@ export function TickBarCard({ complete, count }: { complete: boolean; count: Tod
 }
 
 const styles = StyleSheet.create({
-  actions: { flexDirection: 'row', gap: space.sm },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   allClear: { alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, gap: space.sm, overflow: 'hidden', paddingHorizontal: space.lg, paddingVertical: space.lg + 4 },
   centered: { textAlign: 'center' },
   checkChip: { alignItems: 'center', borderRadius: 18, height: 36, justifyContent: 'center', width: 36 },
-  face: { alignItems: 'center', gap: 6, width: 48 },
-  faceShape: { bottom: -3, padding: 1, position: 'absolute', right: -3 },
+  face: { alignItems: 'center', gap: 6 },
+  faceLarge: { alignItems: 'center', gap: 6, minWidth: 48 },
+  faceShape: { borderRadius: 10, bottom: -4, padding: 2, position: 'absolute', right: -4 },
   faces: { flexDirection: 'row', justifyContent: 'space-between' },
-  more: { alignItems: 'center', borderRadius: 20, borderWidth: 1, height: 40, justifyContent: 'center', width: 40 },
-  primaryAction: { flex: 1.3 },
-  secondaryAction: { flex: 1 },
+  facesLarge: { columnGap: space.md, flexDirection: 'row', flexWrap: 'wrap', rowGap: space.sm },
+  more: { alignItems: 'center', borderRadius: 999, borderWidth: 1, justifyContent: 'center', minHeight: 40, minWidth: 40, paddingHorizontal: space.sm },
+  // Each starts at its label's width and grows into the room left, the primary a little more.
+  primaryAction: { flexBasis: 'auto', flexGrow: 1.3 },
+  secondaryAction: { flexBasis: 'auto', flexGrow: 1 },
   sheet: { borderBottomLeftRadius: 12, borderBottomRightRadius: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderLeftWidth: StyleSheet.hairlineWidth, borderRightWidth: StyleSheet.hairlineWidth, height: 5 },
 });

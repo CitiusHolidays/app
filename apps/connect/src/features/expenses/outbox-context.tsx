@@ -1,7 +1,7 @@
 import { staffApi } from '@citius/backend';
 import { useSerialRun } from '@citius/data';
 import { useConvex } from 'convex/react';
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef } from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 import { canReachServer } from '@/features/gate/reach';
 import { useStaffSession } from '@/features/gate/session';
@@ -16,8 +16,17 @@ import { deleteReceipt, settleReceipts, uploadReceipt } from './receipt-files';
 interface OutboxValue {
   discard: (id: string) => void;
   enqueue: (item: OutboxItem) => void;
+  /**
+   * Keeps an expense from being sent while its delete waits behind Undo. False when it is being
+   * sent at this moment: it may already be on the server, so it cannot be deleted from here now.
+   */
+  holdBack: (id: string) => boolean;
   items: OutboxItem[];
+  /** Undo of a delete: the expense held back by `holdBack` may be sent again. */
+  letGo: (id: string) => void;
   retry: (id: string) => void;
+  /** The expense being sent at this moment, if any. */
+  sending: string | null;
 }
 
 const OutboxContext = createContext<OutboxValue | null>(null);
@@ -44,6 +53,12 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
   );
   /** The queue as it is now: the live store holds every change, including one made a moment ago. */
   const queued = useCallback(() => readOutbox(live.snapshot(outboxKey)?.value), [live]);
+  // Expenses whose delete waits behind its Undo toast: no run sends them meanwhile.
+  const heldBack = useRef(new Set<string>());
+  // The expense a run is sending now: the ref is what `holdBack` checks, in the same tick as a tap;
+  // the state is what the list shows ("Sending", no Delete).
+  const inFlight = useRef<string | null>(null);
+  const [sending, setSending] = useState<string | null>(null);
 
   // Once the saved queue is read: the receipts it waits for are moved out of the folders earlier
   // builds used, and photos nothing waits for go. Only from the real store: a store that fell back
@@ -102,6 +117,15 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
       uploadReceipt,
     };
     await drainOutbox({
+      // Read at the moment of sending, not when the run began: an expense deleted, or held back for
+      // a delete, since then is skipped.
+      claim: (id) => {
+        if (heldBack.current.has(id)) return false;
+        if (!queued().some((candidate) => candidate.id === id && candidate.status === 'pending')) return false;
+        inFlight.current = id;
+        setSending(id);
+        return true;
+      },
       deps,
       isCurrent: current,
       items: queued(),
@@ -114,6 +138,10 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
           logEvent('outbox.retry-scheduled');
         }
       },
+      release: () => {
+        inFlight.current = null;
+        setSending(null);
+      },
       staffId,
     });
   }, [canSend, convex, live, loaded, queued, setItems, settle, staffId]);
@@ -124,19 +152,32 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
 
   const value: OutboxValue = {
     discard: (id) => {
+      // Never the one being sent: its photo may be uploading. Callers hold it back first (`holdBack`).
+      if (inFlight.current === id) return;
       const item = queued().find((candidate) => candidate.id === id);
       if (item) deleteReceipt(item.receipt);
       setItems((previous) => previous.filter((candidate) => candidate.id !== id));
+      heldBack.current.delete(id);
     },
     enqueue: (item) => {
       setItems((previous) => [...previous.filter((old) => !(old.status === 'done' && Date.now() - old.updatedAt > KEEP_DONE_MS)), item]);
       void Promise.resolve().then(run);
     },
+    holdBack: (id) => {
+      if (inFlight.current === id) return false;
+      heldBack.current.add(id);
+      return true;
+    },
     items,
+    letGo: (id) => {
+      heldBack.current.delete(id);
+      void Promise.resolve().then(run);
+    },
     retry: (id) => {
       setItems((previous) => previous.map((item) => (item.id === id ? retryNow(item, Date.now()) : item)));
       void Promise.resolve().then(run);
     },
+    sending,
   };
   return <OutboxContext.Provider value={value}>{children}</OutboxContext.Provider>;
 }

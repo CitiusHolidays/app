@@ -3,6 +3,7 @@ import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { MarkShape, Meter } from '@/components/shapes';
+import { useLargeText } from '@/lib/large-text';
 import type { RosterEntry } from '@/features/trip-pack/trip-pack';
 
 import { type BusTally, captionCount, type Meter as MeterValue } from './roster-groups';
@@ -40,6 +41,8 @@ export const BusCaption = memo(function BusCaption({
   window?: string | null;
 }) {
   const count = captionCount(tally, meter);
+  // At large text the count goes under the bus's name, which keeps the whole width and may wrap.
+  const large = useLargeText();
   return (
     <View
       accessibilityLabel={[tally.label, count, window, note].filter(Boolean).join(', ')}
@@ -47,8 +50,8 @@ export const BusCaption = memo(function BusCaption({
       accessible
       style={first ? styles.captionFirst : styles.caption}
     >
-      <View style={styles.captionTop}>
-        <Text numberOfLines={1} style={styles.shrink} tone="muted" variant="label">
+      <View style={large ? styles.captionStack : styles.captionTop}>
+        <Text numberOfLines={large ? undefined : 1} style={styles.shrink} tone="muted" variant="label">
           {tally.label}
         </Text>
         <View style={styles.captionCount}>
@@ -94,20 +97,38 @@ export function MarkRow({
   status: string;
 }) {
   const theme = useAppTheme();
+  const large = useLargeText();
+  const edge = { borderBottomColor: theme.color.rule, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth };
+  const words = (
+    <View style={large ? styles.textStacked : styles.text}>
+      <Text numberOfLines={large ? undefined : 2} variant="rowTitle">
+        {name}
+      </Text>
+      <Text numberOfLines={large ? undefined : 1} tone={here ? 'success' : 'muted'} variant="secondary">
+        {status}
+      </Text>
+    </View>
+  );
+  const mark = <MarkShape animate={animate} here={here} size={30} />;
   return (
     <PressableScale accessibilityLabel={name} accessibilityRole="checkbox" accessibilityState={{ checked: here }} onPress={onPress}>
-      <View style={[styles.row, { borderBottomColor: theme.color.rule, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth }]}>
-        <Avatar name={name} />
-        <View style={styles.text}>
-          <Text numberOfLines={2} variant="rowTitle">
-            {name}
-          </Text>
-          <Text numberOfLines={1} tone={here ? 'success' : 'muted'} variant="secondary">
-            {status}
-          </Text>
+      {large ? (
+        // Large text: the face and the mark share the top line, and the name has the whole width under
+        // them, so a long name wraps between words ("Aanya / Testguest") instead of being cut.
+        <View style={[styles.stacked, edge]}>
+          <View style={styles.stackedTop}>
+            <Avatar name={name} />
+            {mark}
+          </View>
+          {words}
         </View>
-        <MarkShape animate={animate} here={here} size={30} />
-      </View>
+      ) : (
+        <View style={[styles.row, edge]}>
+          <Avatar name={name} />
+          {words}
+          {mark}
+        </View>
+      )}
     </PressableScale>
   );
 }
@@ -145,9 +166,13 @@ export const TravellerCell = memo(function TravellerCell({
 const styles = StyleSheet.create({
   caption: { gap: 2, paddingBottom: space.sm, paddingHorizontal: space.xs, paddingTop: space.xl - 4 },
   captionFirst: { gap: 2, paddingBottom: space.sm, paddingHorizontal: space.xs },
+  captionStack: { alignItems: 'flex-start', gap: 2 },
   captionTop: { alignItems: 'center', flexDirection: 'row', gap: space.md, justifyContent: 'space-between' },
   captionCount: { alignItems: 'center', flexDirection: 'row', gap: space.sm },
   row: { alignItems: 'center', flexDirection: 'row', gap: space.md, minHeight: 64, paddingVertical: space.md },
   shrink: { flexShrink: 1 },
+  stacked: { gap: space.sm, minHeight: 64, paddingVertical: space.md },
+  stackedTop: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
   text: { flex: 1, gap: 2 },
+  textStacked: { gap: 2 },
 });

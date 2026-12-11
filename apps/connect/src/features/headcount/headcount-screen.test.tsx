@@ -350,6 +350,18 @@ describe('headcount screen', () => {
     expect(StyleSheet.flatten(screen.getByTestId('headcount-empty').props.style).minHeight).toBe(0);
   });
 
+  it('holds only the last row\'s room when the last few are marked in quick succession (#95 F2)', async () => {
+    await renderHeadcount();
+    await fireEvent.press(await screen.findByRole('tab', { name: 'Not marked' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Bus 1' }));
+    // Zed and Asha marked within the linger: both rows are still drawn at the second tap. Zed's row
+    // leaves first, so the words take the room of Bus 1's caption and Asha's row alone.
+    await fireEvent.press(await screen.findByRole('checkbox', { name: 'Zed Example' }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Asha Example' }));
+    expect(await screen.findByLabelText('Everyone in Bus 1 is marked.')).toBeOnTheScreen();
+    expect(StyleSheet.flatten(screen.getByTestId('headcount-empty').props.style).minHeight).toBe(200);
+  });
+
   it('says so when nobody on the trip is travelling, instead of counting 0 of 0', async () => {
     mockTrips.pack = { ...fullPack, roster: fullPack.roster.map((entry) => ({ ...entry, travelling: false })) };
     await renderHeadcount();

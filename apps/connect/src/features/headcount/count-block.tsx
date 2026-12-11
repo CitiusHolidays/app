@@ -4,15 +4,17 @@ import { type LayoutChangeEvent, type StyleProp, StyleSheet, View, type ViewStyl
 
 import { EveryoneSeal } from '@/components/kit';
 import { TickBar } from '@/components/tick-bar';
+import { useLargeText } from '@/lib/large-text';
 
 import { answerRoom, type BusTally, metaLine, metaRoom } from './roster-groups';
 
-/** The card's label row: what is counted where, and the group glyph. */
+/** The card's label row: what is counted where, and the group glyph. At large text the label wraps. */
 export function CountLabel({ text }: { text: string }) {
   const theme = useAppTheme();
+  const large = useLargeText();
   return (
     <View style={styles.label}>
-      <Text numberOfLines={1} style={styles.shrink} tone="muted" variant="label">
+      <Text numberOfLines={large ? undefined : 1} style={styles.shrink} tone="muted" variant="label">
         {text}
       </Text>
       <Icon color={theme.color.muted} ios="person.3" md="groups" size={18} />

@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Platform, View } from 'react-native';
 
+import { FieldRow } from '@/components/field-row';
 import { Screen } from '@/components/kit';
 import { useOutbox } from '@/features/expenses/outbox-context';
 import { useFieldSync } from '@/features/field-sync/field-sync-context';
@@ -12,10 +13,13 @@ import { useStaff, useStaffSession } from '@/features/gate/session';
 import { signOutWarning, syncStatus, unsentWork } from '@/features/gate/unsent';
 import { TRIP_PACK_TTL_DAYS } from '@/features/trip-pack/trip-pack';
 import { useAppStore } from '@/lib/app-store';
+import { useLargeText } from '@/lib/large-text';
 
 /** The tour manager's own card, the phone's saved data, and sign out. */
 export default function Me() {
   const theme = useAppTheme();
+  // At large text the name wraps in full instead of being cut at two lines.
+  const large = useLargeText();
   const staff = useStaff();
   const { signOut } = useStaffSession('signOut');
   const { persistent } = useAppStore();
@@ -53,7 +57,7 @@ export default function Me() {
       >
         <Avatar name={staff.name} size={64} tone="dark" />
         <View style={{ gap: space.md }}>
-          <Text numberOfLines={2} tone="onDark" variant="section">
+          <Text numberOfLines={large ? undefined : 2} tone="onDark" variant="section">
             {staff.name}
           </Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
@@ -73,10 +77,11 @@ export default function Me() {
       <View style={{ gap: space.md }}>
         <SectionTitle>On this phone</SectionTitle>
         <ListCard>
-          <Row
+          <FieldRow
+            // A soft hyphen in "announcements": at the largest text sizes it is wider than the card.
             subtitle={
               persistent
-                ? `Trip packs, headcounts, announcements and unsent expenses are stored encrypted, on this phone only: they are left out of phone backups. Trip packs are deleted ${TRIP_PACK_TTL_DAYS} days after the trip ends.`
+                ? `Trip packs, headcounts, announce\u00ADments and unsent expenses are stored encrypted, on this phone only: they are left out of phone backups. Trip packs are deleted ${TRIP_PACK_TTL_DAYS} days after the trip ends.`
                 : 'This build cannot encrypt saved data, so nothing is kept after the app closes and offline use is off.'
             }
             subtitleLines={0}
@@ -94,9 +99,9 @@ export default function Me() {
       <View style={{ gap: space.md }}>
         <SectionTitle>App</SectionTitle>
         <ListCard>
-          <Row subtitle={sync.text} subtitleLines={0} title="Sync to the office" trailing={<StatusPill kind={sync.kind} label={sync.label} />} />
+          <FieldRow subtitle={sync.text} subtitleLines={0} title="Sync to the office" trailing={<StatusPill kind={sync.kind} label={sync.label} />} />
           <Row chevron onPress={() => router.push('/licences')} subtitle="The typefaces in this app" title="Licences" />
-          <Row
+          <FieldRow
             accessibilityLabel={`App version, ${version}`}
             last
             title="App version"

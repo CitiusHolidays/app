@@ -13,22 +13,28 @@ import { type WaitingPlace, waitingLabel, waitingWork } from '@/features/field-s
 import { useCanReachServer } from '@/features/gate/reach';
 import { freshnessLabel } from '@/features/trip-pack/trip-pack';
 import { dateKicker, formatDateRange } from '@/lib/dates';
+import { useLargeText } from '@/lib/large-text';
 
 import { TripHeroSkeleton } from './skeletons';
 import { phaseLabel } from './trips';
 import { tripsPending } from './trips-list';
 import { useTrips } from './trips-context';
 
-/** A fact on the photo: white on a dark glass pill, so it reads on any picture. */
+/**
+ * A fact on the photo: white on a dark glass pill, so it reads on any picture. At large text a fact
+ * wider than the card wraps between words ("JC-DEVAPP-" / "002", "Updated" / "03:07") instead of
+ * being cut, and the pill's corners come in so the curve never cuts a letter of its second line.
+ */
 function HeroTag({ icon, label, tone = 'plain', trailing }: { icon?: ReactNode; label: string; tone?: 'plain' | 'live' | 'waiting'; trailing?: ReactNode }) {
   const theme = useAppTheme();
+  const large = useLargeText();
   return (
     <View
       style={{
         alignItems: 'center',
         backgroundColor: theme.color.glass,
         borderColor: theme.color.glassEdge,
-        borderRadius: 999,
+        borderRadius: large ? theme.radius.inset : 999,
         borderStyle: tone === 'waiting' ? 'dashed' : 'solid',
         borderWidth: 1,
         flexDirection: 'row',
@@ -38,7 +44,7 @@ function HeroTag({ icon, label, tone = 'plain', trailing }: { icon?: ReactNode; 
       }}
     >
       {tone === 'live' ? <View style={{ backgroundColor: theme.color.onDarkSuccess, borderRadius: 4, height: 7, width: 7 }} /> : icon}
-      <Text numberOfLines={1} style={{ color: theme.color.onGlass }} tabular variant="label">
+      <Text numberOfLines={large ? undefined : 1} style={{ color: theme.color.onGlass, flexShrink: 1 }} tabular variant="label">
         {label}
       </Text>
       {trailing}
@@ -133,6 +139,8 @@ function HeroCard() {
   // The date and the trip day change at midnight, and only then does the clock re-render this.
   const today = useToday();
   const { pack, packProblem, selected, tripsProblem, tripsSavedAt } = useTrips('pack', 'packProblem', 'selected', 'tripsProblem', 'tripsSavedAt');
+  // At large text the trip's name and place wrap in full instead of being cut; the card grows.
+  const large = useLargeText();
   if (!selected) {
     return (
       <View accessible accessibilityRole="header" style={{ gap: space.xs + 2 }}>
@@ -157,10 +165,10 @@ function HeroCard() {
               {kicker}
             </Text>
             <View style={{ gap: space.xs, paddingBottom: space.sm + 2 }}>
-              <Text numberOfLines={3} style={{ color: theme.color.onGlass }} variant="display">
+              <Text numberOfLines={large ? undefined : 3} style={{ color: theme.color.onGlass }} variant="display">
                 {title}
               </Text>
-              <Text numberOfLines={1} style={{ color: theme.color.onGlassMuted }} variant="secondary">
+              <Text numberOfLines={large ? undefined : 1} style={{ color: theme.color.onGlassMuted }} variant="secondary">
                 {where}
               </Text>
             </View>

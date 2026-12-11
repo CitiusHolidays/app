@@ -1,6 +1,6 @@
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
-import { Alert, type AlertButton, ScrollView } from 'react-native';
+import { AccessibilityInfo, Alert, type AlertButton, ScrollView } from 'react-native';
 import { createGestureController, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 
 import { motion } from '@citius/ui';
@@ -62,14 +62,29 @@ jest.mock('expo-image-picker', () => ({
   getPendingResultAsync: async () => null,
   launchImageLibraryAsync: async () => ({ assets: [{ height: 4000, uri: 'file:///picked.jpg', width: 3000 }], canceled: false }),
 }));
-jest.mock('expo-router', () => ({
+jest.mock('expo-router', () => {
+  const { Pressable, Text, View } = jest.requireActual('react-native');
+  // The header toolbar draws its buttons in place, inside a view named for its placement.
+  function Toolbar({ children, placement }: { children: React.ReactNode; placement: string }) {
+    return <View testID={`toolbar-${placement}`}>{children}</View>;
+  }
+  Toolbar.Button = function ToolbarButton({ children, onPress }: { children: string; onPress: () => void }) {
+    return (
+      <Pressable accessibilityRole="button" onPress={onPress}>
+        <Text>{children}</Text>
+      </Pressable>
+    );
+  };
+  return {
+  Stack: { Toolbar },
   router: { back: () => mockBack() },
   usePreventRemove: (prevent: boolean, onBlocked: (event: { repeat: () => void }) => void) => {
     mockGuard.prevent = prevent;
     mockGuard.onBlocked = onBlocked;
     return mockAllowLeave;
   },
-}));
+  };
+});
 
 /** Picks a photo and keeps it through the crop view, frame untouched. */
 async function addReceipt() {
@@ -86,7 +101,7 @@ async function fillForm() {
 
 /** Saves as a screen reader does: the hold button's activate action commits at once. */
 async function save() {
-  await act(async () => fireEvent(screen.getByRole('button', { name: 'Save expense' }), 'accessibilityAction', { nativeEvent: { actionName: 'activate' } }));
+  await act(async () => fireEvent(screen.getByRole('button', { name: 'Hold to save expense' }), 'accessibilityAction', { nativeEvent: { actionName: 'activate' } }));
 }
 
 // Every mocked host view shares the native measuring methods. The scroll view fills the window
@@ -231,6 +246,59 @@ describe('new expense screen', () => {
     expect(Haptics.notificationAsync).toHaveBeenCalledTimes(1);
   });
 
+  it('names the hold button with the words on it, for voice control (WCAG 2.5.3)', async () => {
+    await renderWithTheme(<NewExpense />);
+    expect(screen.getByRole('button', { name: 'Save expense' })).toBeOnTheScreen();
+    await fillForm();
+    expect(screen.getByText('Hold to save')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Hold to save expense' })).toBeOnTheScreen();
+  });
+
+  it('marks each missing field where it is after a refused save, until it is filled', async () => {
+    await renderWithTheme(<NewExpense />);
+    expect(screen.queryByLabelText('Add an amount.')).not.toBeOnTheScreen();
+    expect(screen.getByLabelText('Amount')).not.toHaveProp('accessibilityHint', expect.stringContaining('Invalid entry.'));
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Save expense' }));
+    expect(screen.getByLabelText('Add a receipt photo.')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Add an amount.')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Choose a category.')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Amount')).toHaveProp('accessibilityHint', 'Invalid entry.');
+
+    // Filling a field takes its mark away, and the summary by Save lists only what is left.
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '120');
+    expect(screen.queryByLabelText('Add an amount.')).not.toBeOnTheScreen();
+    expect(screen.getByLabelText('Amount')).not.toHaveProp('accessibilityHint', 'Invalid entry.');
+    expect(screen.getByText('Add a receipt photo and a category.')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Transport' }));
+    expect(screen.queryByLabelText('Choose a category.')).not.toBeOnTheScreen();
+    // Only the receipt is left: marked under its field, and named by Save.
+    expect(screen.getByLabelText('Add a receipt photo.')).toBeOnTheScreen();
+    expect(screen.getAllByText('Add a receipt photo.')).toHaveLength(2);
+  });
+
+  it('moves a screen reader to the first missing field once it has scrolled into view', async () => {
+    // The preset's AccessibilityInfo is already a mock: start this test's count from nothing.
+    const focus = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation(() => undefined);
+    focus.mockClear();
+    placeField({ contentY: 60, fieldY: -400 });
+    await renderWithTheme(<NewExpense />);
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '120');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save expense' }));
+    // Not while the form is still scrolling to it.
+    expect(focus).not.toHaveBeenCalled();
+    await act(() => new Promise((done) => setTimeout(done, motion.scrollInto + 20)));
+    expect(focus).toHaveBeenCalledTimes(1);
+    expect(focus).toHaveBeenCalledWith(expect.objectContaining({ props: expect.objectContaining({ accessibilityLabel: 'Add a receipt photo.' }) }), 'focus');
+  });
+
+  it('has Cancel in the header on iOS, which closes through the discard question', async () => {
+    await renderWithTheme(<NewExpense />);
+    const header = screen.getByTestId('toolbar-left');
+    await fireEvent.press(within(header).getByRole('button', { name: 'Cancel' }));
+    expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the part of the photo the crop frame covers, or all of it when the frame is untouched', async () => {
     await renderWithTheme(<NewExpense />);
     await addReceipt();
@@ -240,7 +308,8 @@ describe('new expense screen', () => {
   it('keeps the receipt there was when the crop is cancelled', async () => {
     await renderWithTheme(<NewExpense />);
     await fireEvent.press(screen.getByRole('button', { name: 'Choose from library' }));
-    await fireEvent.press(await screen.findByRole('button', { name: 'Cancel' }));
+    // The crop view's Cancel, drawn after the header's.
+    await fireEvent.press((await screen.findAllByRole('button', { name: 'Cancel' })).at(-1)!);
     expect(mockKeepReceipt).not.toHaveBeenCalled();
     expect(screen.queryByLabelText('Receipt photo')).not.toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Take receipt photo' })).toBeOnTheScreen();

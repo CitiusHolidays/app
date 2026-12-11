@@ -311,6 +311,26 @@ describe('expense outbox', () => {
       expect(saved.filter((item) => item.status === 'done').map((item) => item.id)).toEqual(['ob_1', 'ob_2']);
     });
 
+    it('skips an item it may not claim (deleted or held back for a delete since the run began), and releases each one it sent', async () => {
+      const { calls, deps } = fakeDeps();
+      const events: string[] = [];
+      await drainOutbox({
+        claim: (id) => {
+          events.push(`claim:${id}`);
+          return id !== 'ob_1';
+        },
+        deps,
+        isCurrent: () => true,
+        items: [newItem('ob_1'), newItem('ob_2')],
+        onSettled: (item) => events.push(`settled:${item.id}`),
+        release: (id) => events.push(`release:${id}`),
+        staffId: 'staff_1',
+      });
+      // Nothing of ob_1 reached the server: no create, so no draft and nothing for approval.
+      expect(calls.some((call) => call.endsWith(':ob_1'))).toBe(false);
+      expect(events).toEqual(['claim:ob_1', 'claim:ob_2', 'settled:ob_2', 'release:ob_2']);
+    });
+
     it('stops at once when the store is wiped, and saves nothing from the wiped run', async () => {
       let current = true;
       const { calls, deps, saved } = fakeDeps({

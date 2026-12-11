@@ -1,9 +1,10 @@
 import { useClock, useToday } from '@citius/core/clock';
-import { Avatar, Icon, PressableScale, space, Surface, Text, useAppTheme } from '@citius/ui';
+import { Avatar, Icon, PressableScale, space, Surface, Text, useAppTheme, useAvatarSize } from '@citius/ui';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import type { TripPack } from '@/features/trip-pack/trip-pack';
+import { useLargeText } from '@/lib/large-text';
 
 import { countdownLabel, type DayPlan, dayPlan, minutesUntil, upcomingTime, withoutLeadingTime } from './day-plan';
 import { phaseLabel } from './trips';
@@ -50,8 +51,13 @@ function headlineOf(plan: DayPlan, fallback: string, time: string | null) {
 }
 
 /** Up to three faces of who is still to mark, overlapping, or the all-here chip. */
+/** The stacked faces' size at the default text size; each tucks a third of itself under the one before. */
+const STACK_FACE = 30;
+
 function FaceStack({ count }: { count: TodayCount }) {
   const theme = useAppTheme();
+  // The faces grow with the text (Avatar), so the overlap grows with them: -10 at the default size.
+  const overlap = Math.round(useAvatarSize(STACK_FACE) / 3);
   if (count.missing.length === 0) {
     return (
       <View style={[styles.hereChip, { backgroundColor: theme.color.successSoft, borderRadius: theme.radius.chip }]}>
@@ -66,8 +72,8 @@ function FaceStack({ count }: { count: TodayCount }) {
   return (
     <View accessibilityLabel={`${count.missing.length} still to mark`} accessible style={styles.stack}>
       {shown.map((entry, index) => (
-        <View key={entry.id} style={[styles.stackFace, { borderColor: theme.color.card, marginLeft: index === 0 ? 0 : -10 }]}>
-          <Avatar name={entry.name} size={30} />
+        <View key={entry.id} style={[styles.stackFace, { borderColor: theme.color.card, marginLeft: index === 0 ? 0 : -overlap }]}>
+          <Avatar name={entry.name} size={STACK_FACE} />
         </View>
       ))}
       <Text tabular tone="muted" variant="label">
@@ -79,6 +85,8 @@ function FaceStack({ count }: { count: TodayCount }) {
 
 function UpNextCard({ count, pack, phase, plan }: { count: TodayCount | null; pack: TripPack; phase: string; plan: DayPlan }) {
   const theme = useAppTheme();
+  // At large text the headline and its note show every word: the card grows instead.
+  const large = useLargeText();
   const { countdown, time } = useNextTime(plan.times);
   const hero = heroOf(plan, time, phase);
   const headline = headlineOf(plan, pack.destination || 'Programme', time);
@@ -102,11 +110,11 @@ function UpNextCard({ count, pack, phase, plan }: { count: TodayCount | null; pa
         ) : null}
       </View>
       <View style={styles.words}>
-        <Text numberOfLines={2} variant="rowTitle">
+        <Text numberOfLines={large ? undefined : 2} variant="rowTitle">
           {headline}
         </Text>
         {meta ? (
-          <Text numberOfLines={2} tone="muted" variant="secondary">
+          <Text numberOfLines={large ? undefined : 2} tone="muted" variant="secondary">
             {meta}
           </Text>
         ) : null}
@@ -140,13 +148,16 @@ export function TodayNext() {
 }
 
 const styles = StyleSheet.create({
-  foot: { alignItems: 'center', flexDirection: 'row', gap: space.md, justifyContent: 'space-between' },
+  // Faces and the Schedule button share a line while they fit; at large text sizes the button wraps
+  // under the faces instead of running off the card.
+  foot: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: space.md, justifyContent: 'space-between' },
   head: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
   hereChip: { alignItems: 'center', flexDirection: 'row', gap: 6, minHeight: 30, paddingHorizontal: space.md },
   heroLine: { alignItems: 'baseline', flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   pill: { alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, flexDirection: 'row', gap: 6, minHeight: 44, paddingHorizontal: space.lg },
-  stack: { alignItems: 'center', flexDirection: 'row', gap: space.sm },
-  stackFace: { borderRadius: 17, borderWidth: 2 },
+  stack: { alignItems: 'center', flexDirection: 'row', flexShrink: 1, flexWrap: 'wrap', gap: space.sm },
+  // Round at any size: the face inside grows with the text (up to 1.4×), and a fixed radius would square it off.
+  stackFace: { borderRadius: 999, borderWidth: 2 },
   upNext: { gap: space.md, padding: space.xl },
   words: { gap: 2 },
 });

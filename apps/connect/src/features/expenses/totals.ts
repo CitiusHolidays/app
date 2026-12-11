@@ -24,8 +24,9 @@ export interface CategoryShare {
 
 /**
  * The expenses that make up the trip's spend, each counted once. Server rows win; a queued item
- * the server already holds (it has the item's expense id, or it is done while the server list is
- * loaded) is not counted again. Without a server list, everything on this phone counts.
+ * the server already holds (it has the item's expense id, or it is done) is not counted again.
+ * Without a server list (offline), the card says "Saved on this phone", so only what still waits on
+ * this phone counts: an expense already sent is the server's, not the phone's.
  */
 export function spendEntries(outbox: OutboxItem[], server: ExpenseRow[] | null): SpendEntry[] {
   const entries: SpendEntry[] = (server ?? []).map((row) => ({
@@ -35,7 +36,7 @@ export function spendEntries(outbox: OutboxItem[], server: ExpenseRow[] | null):
   }));
   const serverIds = new Set((server ?? []).map((row) => row.id));
   for (const item of outbox) {
-    if (server && (item.status === 'done' || (item.expenseId && serverIds.has(item.expenseId)))) continue;
+    if (item.status === 'done' || (server && item.expenseId && serverIds.has(item.expenseId))) continue;
     entries.push({ amount: item.draft.amount, category: item.draft.category, currency: item.draft.currency });
   }
   return entries.filter((entry) => Number.isFinite(entry.amount) && entry.amount > 0);
