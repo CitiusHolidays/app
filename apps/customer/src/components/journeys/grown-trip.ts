@@ -34,10 +34,21 @@ export const COPY_WAIT_MS = 150;
  */
 export const LANDED_AT = 0.99;
 
-/** Whether the photo in flight is home at the hero (UI thread). */
-export function hasLanded(progress: number): boolean {
+/**
+ * Or, sooner, once no edge of the photo is more than this many points from the hero: a move that
+ * small under a page fading in reads as landed. A short flight gets there well before 1% (the
+ * Journeys cover's ~150 pt flight is within 4 pt about 50 ms before it is within 1%); a long one
+ * still lands at `LANDED_AT`.
+ */
+export const LANDED_WITHIN_PT = 4;
+
+/**
+ * Whether the photo in flight is home at the hero (UI thread). `progress` is how far along its
+ * path the photo is (the eased grow), `distance` how far its farthest edge travels in all.
+ */
+export function hasLanded(progress: number, distance = Infinity): boolean {
   'worklet';
-  return progress >= LANDED_AT;
+  return progress >= LANDED_AT || (1 - progress) * distance <= LANDED_WITHIN_PT;
 }
 
 /**
@@ -102,6 +113,7 @@ export const IOS_PUSH_LATENCY_MS = 90;
 
 /** The farthest any edge of the photo travels between its card and the hero (points). */
 export function flightDistance(card: { height: number; width: number; x: number; y: number }, hero: { height: number; width: number; x: number; y: number }) {
+  'worklet';
   return Math.max(
     Math.abs(card.x - hero.x),
     Math.abs(card.y - hero.y),
