@@ -3,6 +3,7 @@ import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { MarkShape, Meter } from '@/components/shapes';
+import { useLargeText } from '@/lib/large-text';
 import type { RosterEntry } from '@/features/trip-pack/trip-pack';
 
 import { type BusTally, captionCount, type Meter as MeterValue } from './roster-groups';
@@ -40,6 +41,8 @@ export const BusCaption = memo(function BusCaption({
   window?: string | null;
 }) {
   const count = captionCount(tally, meter);
+  // At large text the count goes under the bus's name, which keeps the whole width and may wrap.
+  const large = useLargeText();
   return (
     <View
       accessibilityLabel={[tally.label, count, window, note].filter(Boolean).join(', ')}
@@ -47,8 +50,8 @@ export const BusCaption = memo(function BusCaption({
       accessible
       style={first ? styles.captionFirst : styles.caption}
     >
-      <View style={styles.captionTop}>
-        <Text numberOfLines={1} style={styles.shrink} tone="muted" variant="label">
+      <View style={large ? styles.captionStack : styles.captionTop}>
+        <Text numberOfLines={large ? undefined : 1} style={styles.shrink} tone="muted" variant="label">
           {tally.label}
         </Text>
         <View style={styles.captionCount}>
@@ -145,6 +148,7 @@ export const TravellerCell = memo(function TravellerCell({
 const styles = StyleSheet.create({
   caption: { gap: 2, paddingBottom: space.sm, paddingHorizontal: space.xs, paddingTop: space.xl - 4 },
   captionFirst: { gap: 2, paddingBottom: space.sm, paddingHorizontal: space.xs },
+  captionStack: { alignItems: 'flex-start', gap: 2 },
   captionTop: { alignItems: 'center', flexDirection: 'row', gap: space.md, justifyContent: 'space-between' },
   captionCount: { alignItems: 'center', flexDirection: 'row', gap: space.sm },
   row: { alignItems: 'center', flexDirection: 'row', gap: space.md, minHeight: 64, paddingVertical: space.md },

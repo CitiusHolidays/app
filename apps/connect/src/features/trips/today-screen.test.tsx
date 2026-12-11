@@ -1,6 +1,6 @@
 import { space } from '@citius/ui';
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 
 import Today from '@/app/(app)/index';
 import { REAL, setFakes } from '@/features/specimens/fakes';
@@ -266,6 +266,24 @@ describe('today screen', () => {
       expect(screen.getByText('Everyone is marked here at Start of day.')).toBeOnTheScreen();
     } finally {
       setFakes(() => REAL);
+    }
+  });
+
+  it("cuts neither the trip's name nor its place at large text, where the hero card grows instead", async () => {
+    const window = Dimensions.get('window');
+    const textSize = async (fontScale: number) => {
+      await act(async () => Dimensions.set({ screen: { ...window, fontScale }, window: { ...window, fontScale } }));
+    };
+    try {
+      await textSize(1);
+      await renderWithTheme(<Today />);
+      const title = () => screen.getByText(jobCard.clientName);
+      expect(title().props.numberOfLines).toBe(3);
+      await textSize(2.35);
+      expect(title().props.numberOfLines).toBeUndefined();
+      expect(screen.getByText(new RegExp(`^${jobCard.destination} · `)).props.numberOfLines).toBeUndefined();
+    } finally {
+      await textSize(window.fontScale);
     }
   });
 

@@ -13,6 +13,7 @@ import { type WaitingPlace, waitingLabel, waitingWork } from '@/features/field-s
 import { useCanReachServer } from '@/features/gate/reach';
 import { freshnessLabel } from '@/features/trip-pack/trip-pack';
 import { dateKicker, formatDateRange } from '@/lib/dates';
+import { useLargeText } from '@/lib/large-text';
 
 import { TripHeroSkeleton } from './skeletons';
 import { phaseLabel } from './trips';
@@ -133,6 +134,8 @@ function HeroCard() {
   // The date and the trip day change at midnight, and only then does the clock re-render this.
   const today = useToday();
   const { pack, packProblem, selected, tripsProblem, tripsSavedAt } = useTrips('pack', 'packProblem', 'selected', 'tripsProblem', 'tripsSavedAt');
+  // At large text the trip's name and place wrap in full instead of being cut; the card grows.
+  const large = useLargeText();
   if (!selected) {
     return (
       <View accessible accessibilityRole="header" style={{ gap: space.xs + 2 }}>
@@ -157,10 +160,10 @@ function HeroCard() {
               {kicker}
             </Text>
             <View style={{ gap: space.xs, paddingBottom: space.sm + 2 }}>
-              <Text numberOfLines={3} style={{ color: theme.color.onGlass }} variant="display">
+              <Text numberOfLines={large ? undefined : 3} style={{ color: theme.color.onGlass }} variant="display">
                 {title}
               </Text>
-              <Text numberOfLines={1} style={{ color: theme.color.onGlassMuted }} variant="secondary">
+              <Text numberOfLines={large ? undefined : 1} style={{ color: theme.color.onGlassMuted }} variant="secondary">
                 {where}
               </Text>
             </View>
