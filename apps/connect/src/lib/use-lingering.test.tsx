@@ -12,6 +12,18 @@ function Probe() {
   );
 }
 
+/** Two rows held a moment apart; `onLastLeave` records which rows were still held when it ran. */
+function TwoRows({ seen }: { seen: string[][] }) {
+  const { hold, held } = useLingering({ onLastLeave: () => seen.push([...held]) });
+  return (
+    <>
+      <Pressable accessibilityRole="button" accessibilityLabel="a" onPress={() => hold('a')} />
+      <Pressable accessibilityRole="button" accessibilityLabel="b" onPress={() => hold('b')} />
+      <Text>{[...held].join(',') || 'none'}</Text>
+    </>
+  );
+}
+
 describe('useLingering', () => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
@@ -41,5 +53,26 @@ describe('useLingering', () => {
       jest.advanceTimersByTime(LINGER_MS - 100);
     });
     expect(screen.getByText('held')).toBeOnTheScreen();
+  });
+
+  it('runs onLastLeave once, just before the last held row leaves and while it is still drawn', async () => {
+    const seen: string[][] = [];
+    await render(<TwoRows seen={seen} />);
+    await act(async () => fireEvent.press(screen.getByLabelText('a')));
+    await act(async () => {
+      jest.advanceTimersByTime(200);
+    });
+    await act(async () => fireEvent.press(screen.getByLabelText('b')));
+    // The first row leaves on its own: another is still held, so nothing runs.
+    await act(async () => {
+      jest.advanceTimersByTime(LINGER_MS - 200);
+    });
+    expect(screen.getByText('b')).toBeOnTheScreen();
+    expect(seen).toEqual([]);
+    await act(async () => {
+      jest.advanceTimersByTime(200);
+    });
+    expect(seen).toEqual([['b']]);
+    expect(screen.getByText('none')).toBeOnTheScreen();
   });
 });

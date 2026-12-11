@@ -3,7 +3,6 @@ import { perfMark } from '@citius/core/perf';
 import { Observe, ObserveRoot } from 'expo-observe';
 import {
   DelayedSpinner,
-  face,
   stackMotion,
   staffThemes,
   Text,
@@ -33,6 +32,7 @@ import { clients } from '@/lib/clients';
 import { FIRST_PAINT_LIMIT_MS, revealApp } from '@/lib/launch';
 import { useOnline } from '@/lib/network';
 import { publicConfig } from '@/lib/env';
+import { headerOptions } from '@/lib/header-options';
 import { composeOptions, passportOptions } from '@/lib/sheet-options';
 import { SPECIMEN } from '@/lib/specimen';
 import { ToastProvider } from '@/lib/toast';
@@ -137,10 +137,7 @@ function Shell() {
         screenOptions={{
           contentStyle: { backgroundColor: theme.color.ground },
           headerBackButtonDisplayMode: 'minimal',
-          headerShadowVisible: false,
-          headerStyle: { backgroundColor: theme.color.ground },
-          headerTintColor: theme.color.ink,
-          headerTitleStyle: { ...face(theme, 'semibold'), fontSize: 17 },
+          ...headerOptions(theme),
           ...stackMotion(reduced),
         }}
       >

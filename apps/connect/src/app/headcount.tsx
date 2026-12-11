@@ -168,17 +168,27 @@ function Count({
     if (next && stop) sync.enqueue(headcountStopPush(next, stop));
   };
   const [filter, setFilter] = useState<HeadcountFilter>(EVERYONE);
-  // The height the rows had at the last mark of "Not marked", which the words that take their place
-  // hold (`headcountItems`); 0 otherwise.
+  // The height the rows had as the last of them left "Not marked", which the words that take their
+  // place hold (`headcountItems`); 0 otherwise.
   const [rowsRoom, setRowsRoom] = useState(0);
+  // Set by the last mark of "Not marked": the rows are measured as the last lingering row leaves,
+  // not at the tap, since rows marked a moment before it may still be drawn then and leave first.
+  const awaitingEmpty = useRef(false);
   const changeFilter = (change: Partial<HeadcountFilter>) => {
+    awaitingEmpty.current = false;
     setRowsRoom(0);
     setFilter((previous) => ({ ...previous, ...change }));
   };
   // In "Not marked", a row someone just marked stays put for a moment showing "Here", then leaves.
   // It leaves at once, without a fade or the rows below sliding up: this list is tapped hundreds
   // of times a day, so it does not animate.
-  const { hold, held } = useLingering();
+  const { hold, held } = useLingering({
+    onLastLeave: () => {
+      if (!awaitingEmpty.current) return;
+      awaitingEmpty.current = false;
+      setRowsRoom(rowsHeight(listRef.current));
+    },
+  });
   const stop = current.stops.at(-1);
   const realPresent = new Set(stop?.present ?? []);
   const present = useShownPresent(pack, realPresent);
@@ -204,6 +214,7 @@ function Count({
     stopUndo.offer(NEW_STOP, {
       commit: () => {
         // A new stop starts with its own rows: the room held for the last stop's rows goes.
+        awaitingEmpty.current = false;
         setRowsRoom(0);
         send(newStop(name));
       },
@@ -227,8 +238,10 @@ function Count({
     send(next);
     if (filter.show === 'missing') hold(entry.id);
     // The last mark in "Not marked" empties the list once its row has lingered. Wherever the screen
-    // is scrolled to, it stays there: the words that take the rows' place keep their height.
-    setRowsRoom(wasLast && filter.show === 'missing' ? rowsHeight(listRef.current) : 0);
+    // is scrolled to, it stays there: the words that take the rows' place keep the height the rows
+    // have as the last of them leaves (`onLastLeave`).
+    awaitingEmpty.current = wasLast && filter.show === 'missing';
+    setRowsRoom(0);
     if (after && wasLast) {
       // The last tap of a stop: the seal pops, the count rolls to "All" and the sheen crosses the
       // bar, over by 600 ms. When the count is scrolled out of sight, a tick grid of everyone (board

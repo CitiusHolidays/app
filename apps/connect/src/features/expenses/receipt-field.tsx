@@ -15,15 +15,18 @@ const PHOTO_IN = new Keyframe({
 /**
  * The receipt on the new-expense form: a large camera button until there is a photo, then the
  * photo, with Retake and Library under it. `style` carries the shake when the receipt is missing;
- * `ref` reaches the block, to scroll it into view first.
+ * `ref` reaches the block, to scroll it into view first. `invalid` (a save refused for want of a
+ * photo) draws the camera button's edge in the danger colour.
  */
 export function ReceiptField({
+  invalid = false,
   onChoose,
   onTake,
   receipt,
   ref,
   style,
 }: {
+  invalid?: boolean;
   onChoose: () => void;
   onTake: () => void;
   receipt: ReceiptFile | null;
@@ -31,7 +34,7 @@ export function ReceiptField({
   style?: ComponentProps<typeof Animated.View>['style'];
 }) {
   const theme = useAppTheme();
-  const tile = [styles.tile, { backgroundColor: theme.color.inset, borderColor: theme.color.controlBorder, borderRadius: theme.radius.inset }];
+  const tile = [styles.tile, { backgroundColor: theme.color.inset, borderColor: invalid ? theme.color.danger : theme.color.controlBorder, borderRadius: theme.radius.inset }];
   return (
     <Animated.View ref={ref} style={[styles.stack, style]}>
       <Text accessibilityElementsHidden importantForAccessibility="no" variant="label">

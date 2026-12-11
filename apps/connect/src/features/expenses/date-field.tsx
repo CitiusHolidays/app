@@ -3,7 +3,7 @@ import DateTimePicker, { DateTimePickerAndroid, type DateTimePickerEvent } from 
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { localDay } from '@/features/headcount/headcount';
-import { parseDay } from '@/lib/dates';
+import { APP_LOCALE, parseDay } from '@/lib/dates';
 
 import { dayLabel, nearDay } from './day-label';
 
@@ -38,6 +38,8 @@ export function DateField({ label, onChange, today, value }: { label: string; on
             accentColor={theme.color.accent}
             accessibilityLabel={`${label}, ${shown}`}
             display="compact"
+            // The pill says the day the way the rest of the app does ("8 Dec 2026"), not the phone's way.
+            locale={APP_LOCALE}
             maximumDate={latest}
             mode="date"
             onChange={choose}

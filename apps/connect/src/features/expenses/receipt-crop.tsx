@@ -42,6 +42,12 @@ const HANDLE_RIM = 1.5;
  *
  * "Use photo" with the frame untouched keeps the whole photo. A screen reader gets the buttons:
  * Use photo, Reset and Cancel.
+ *
+ * The status bar is light over the navy, in either theme. Neither platform takes a bar style set
+ * inside the modal as it opens: iOS keeps the style it finds when it presents the modal until the
+ * app changes it afterwards, and Android copies the app's bar into the modal only as it shows. So
+ * iOS switches to the light bar once the modal is up (`onShow`), and Android switches a frame
+ * before the modal shows.
  */
 export function ReceiptCrop({
   image,
@@ -55,19 +61,35 @@ export function ReceiptCrop({
   onDone: (crop: CropShare | null) => Promise<void>;
 }) {
   const reduced = useReducedMotion();
+  const uri = image?.uri ?? null;
+  // The photo whose crop view has the light bar in place: iOS once presented, Android once set.
+  const [lightFor, setLightFor] = useState<string | null>(null);
+  const lightBar = uri !== null && (BAR_BEFORE_SHOW || lightFor === uri);
+  useEffect(() => {
+    if (!BAR_BEFORE_SHOW || uri === null) return undefined;
+    const frame = requestAnimationFrame(() => setLightFor(uri));
+    return () => cancelAnimationFrame(frame);
+  }, [uri]);
   return (
-    <Modal
-      animationType={reduced ? 'fade' : 'slide'}
-      navigationBarTranslucent
-      onRequestClose={onCancel}
-      presentationStyle="fullScreen"
-      statusBarTranslucent
-      visible={image !== null}
-    >
-      {image ? <CropCanvas image={image} key={image.uri} onCancel={onCancel} onDone={onDone} /> : null}
-    </Modal>
+    <>
+      {lightBar ? <StatusBar style="light" /> : null}
+      <Modal
+        animationType={reduced ? 'fade' : 'slide'}
+        navigationBarTranslucent
+        onRequestClose={onCancel}
+        onShow={() => setLightFor(uri)}
+        presentationStyle="fullScreen"
+        statusBarTranslucent
+        visible={uri !== null && (!BAR_BEFORE_SHOW || lightFor === uri)}
+      >
+        {image ? <CropCanvas image={image} key={image.uri} onCancel={onCancel} onDone={onDone} /> : null}
+      </Modal>
+    </>
   );
 }
+
+/** Android copies the app's status bar into a modal as it shows, so the bar is set first there. */
+const BAR_BEFORE_SHOW = Platform.OS === 'android';
 
 function CropCanvas({ image, onCancel, onDone }: { image: PickedImage; onCancel: () => void; onDone: (crop: CropShare | null) => Promise<void> }) {
   const theme = useAppTheme();
@@ -232,7 +254,6 @@ function CropCanvas({ image, onCancel, onDone }: { image: PickedImage; onCancel:
 
   return (
     <GestureHandlerRootView style={[styles.canvas, { backgroundColor: theme.color.photoGround, paddingBottom: insets.bottom + space.lg, paddingTop: insets.top }]}>
-      <StatusBar style="light" />
       <View style={[styles.bar, { paddingHorizontal: theme.frame }]}>
         <PressableScale accessibilityRole="button" disabled={saving} hitSlop={8} onPress={onCancel} style={styles.barButton}>
           <Text tone="onDark" variant="bodyStrong">

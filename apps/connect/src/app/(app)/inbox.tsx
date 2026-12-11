@@ -11,6 +11,7 @@ import { SCREEN_GAP, ScreenList } from '@/components/kit';
 import { notificationHref } from '@/features/inbox/notification-href';
 import { fullTime, relativeTime } from '@/features/inbox/relative-time';
 import { useInbox } from '@/features/inbox/use-inbox';
+import { sentences } from '@/lib/spoken';
 
 /** Space between the inbox's sections (New, Earlier, the footer). */
 const SECTION_GAP = space.lg + 4;
@@ -44,7 +45,7 @@ const NotificationCell = memo(function NotificationCell({
   return (
     <ListCardCell first={first} last={last}>
       <FieldRow
-        accessibilityLabel={`${unread ? 'Unread. ' : ''}${row.title}. ${row.body}. ${fullTime(row.createdAt)}`}
+        accessibilityLabel={sentences(unread ? 'Unread' : null, row.title, row.body, fullTime(row.createdAt))}
         last={last}
         leading={<UnreadDot unread={unread} />}
         onPress={() => router.push(notificationHref(row.id))}
