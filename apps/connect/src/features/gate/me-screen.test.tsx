@@ -1,5 +1,5 @@
-import { fireEvent, screen } from '@testing-library/react-native';
-import { Alert } from 'react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { Alert, Dimensions } from 'react-native';
 
 import Me from '@/app/(app)/me';
 import { darkTheme, lightColoursDrawn, renderWithTheme } from '@/test/render';
@@ -61,6 +61,22 @@ describe('me screen', () => {
   it('draws from the dark tokens alone in the dark', async () => {
     await renderWithTheme(<Me />, darkTheme);
     expect(lightColoursDrawn()).toEqual([]);
+  });
+
+  it("wraps the tour manager's name in full at large text, instead of cutting it at two lines", async () => {
+    const window = Dimensions.get('window');
+    const textSize = async (fontScale: number) => {
+      await act(async () => Dimensions.set({ screen: { ...window, fontScale }, window: { ...window, fontScale } }));
+    };
+    try {
+      await textSize(1);
+      await renderWithTheme(<Me />);
+      expect(screen.getByText('Test Tour Manager').props.numberOfLines).toBe(2);
+      await textSize(3.1);
+      expect(screen.getByText('Test Tour Manager').props.numberOfLines).toBeUndefined();
+    } finally {
+      await textSize(window.fontScale);
+    }
   });
 
   it('opens the font licences', async () => {

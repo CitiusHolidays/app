@@ -13,10 +13,13 @@ import { useStaff, useStaffSession } from '@/features/gate/session';
 import { signOutWarning, syncStatus, unsentWork } from '@/features/gate/unsent';
 import { TRIP_PACK_TTL_DAYS } from '@/features/trip-pack/trip-pack';
 import { useAppStore } from '@/lib/app-store';
+import { useLargeText } from '@/lib/large-text';
 
 /** The tour manager's own card, the phone's saved data, and sign out. */
 export default function Me() {
   const theme = useAppTheme();
+  // At large text the name wraps in full instead of being cut at two lines.
+  const large = useLargeText();
   const staff = useStaff();
   const { signOut } = useStaffSession('signOut');
   const { persistent } = useAppStore();
@@ -54,7 +57,7 @@ export default function Me() {
       >
         <Avatar name={staff.name} size={64} tone="dark" />
         <View style={{ gap: space.md }}>
-          <Text numberOfLines={2} tone="onDark" variant="section">
+          <Text numberOfLines={large ? undefined : 2} tone="onDark" variant="section">
             {staff.name}
           </Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
