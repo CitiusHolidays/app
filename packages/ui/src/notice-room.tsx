@@ -92,8 +92,10 @@ export function NoticeRoom({
       resizeRoom(height, open, next, reduced);
     });
   };
+  // The room is layout only: TalkBack and agent-device would otherwise list it as a group named
+  // by its test id. "no" drops just this view; the notice inside stays reachable.
   return (
-    <Animated.View style={[styles.room, style]} testID="notice-room">
+    <Animated.View importantForAccessibility="no" style={[styles.room, style]} testID="notice-room">
       <Animated.View onLayout={measure} style={content}>
         {children}
       </Animated.View>

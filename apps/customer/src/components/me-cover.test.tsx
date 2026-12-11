@@ -63,6 +63,12 @@ describe('Me', () => {
     expect(screen.getByRole('header', { name: 'Me' })).toBeOnTheScreen();
   });
 
+  it('wraps the name and the address whole rather than cutting them ("Signed in as…" at AX5)', async () => {
+    await renderWithTheme(<Me />);
+    expect(screen.getByText('Signed in as asha@example.com').props.numberOfLines).toBeUndefined();
+    expect(screen.getByText('Asha Rao').props.numberOfLines).toBeUndefined();
+  });
+
   it("falls back to Citius's own photo with no trip", async () => {
     mockTrips = 'empty';
     await renderWithTheme(<Me />);

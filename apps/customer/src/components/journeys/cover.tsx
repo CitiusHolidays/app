@@ -92,7 +92,7 @@ function LeadCover({
               <DestinationCover onSharp={markLeadCoverSharp} photo={trip.cover} pixelWidth={pixelWidth} priority="high" scrim="top" />
               <Animated.View style={[styles.coverBody, { paddingBottom: space.xxl, paddingHorizontal: theme.frame, paddingTop: insets.top + space.md }, words]}>
                 <View accessible accessibilityRole="header" style={{ gap: space.xs + 2 }}>
-                  <Text numberOfLines={1} style={{ color: theme.color.onPhotoMuted }} variant="mono">
+                  <Text style={{ color: theme.color.onPhotoMuted }} variant="mono">
                     {kicker}
                   </Text>
                   <Text tone="onDark" variant="display">
@@ -107,17 +107,19 @@ function LeadCover({
                   <Text numberOfLines={2} tone="onDark" variant="poster">
                     {trip.destination}
                   </Text>
-                  <Text numberOfLines={1} style={{ color: theme.color.onPhotoMuted }} variant="mono">
+                  {/* The cover grows with its words, so the dates and the client's name wrap rather
+                      than lose their ends at a large text size (N7). */}
+                  <Text style={{ color: theme.color.onPhotoMuted }} variant="mono">
                     {datesAndNights(i18n, trip)}
                   </Text>
-                  <Text numberOfLines={1} style={{ color: theme.color.onPhotoMuted }} variant="secondary">
+                  <Text style={{ color: theme.color.onPhotoMuted }} variant="secondary">
                     {trip.groupName}
                   </Text>
                   <TripProgress timing={stage.timing} />
                   {chips.length ? (
                     <View style={styles.chips}>
                       {chips.map((chip) => (
-                        <GlassChip key={chip} label={chip} />
+                        <GlassChip key={chip} label={chip} wrap />
                       ))}
                     </View>
                   ) : null}

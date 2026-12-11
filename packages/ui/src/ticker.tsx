@@ -72,6 +72,31 @@ export function tickerStep(from: string, to: string) {
   return { arriving, leaving, next };
 }
 
+/** One word of a ticker: its glyphs with their places (counted from the right), its trailing space included. */
+export interface TickerWord {
+  glyphs: { glyph: TickerGlyph; place: number }[];
+  /** The place of its last glyph: a key that holds while the words to its left change. */
+  place: number;
+}
+
+/**
+ * The glyphs grouped into words, each word keeping the space after it, so a ticker too wide for its
+ * line wraps between words ("Day 3 / of 6") and never inside one ("Da/y").
+ */
+export function tickerWords(glyphs: TickerGlyph[]): TickerWord[] {
+  const words: TickerWord[] = [];
+  let current: TickerWord["glyphs"] = [];
+  glyphs.forEach((glyph, index) => {
+    const place = glyphs.length - 1 - index;
+    current.push({ glyph, place });
+    if (glyph.char === " " || place === 0) {
+      words.push({ glyphs: current, place });
+      current = [];
+    }
+  });
+  return words;
+}
+
 interface Roll {
   enter: CSSAnimationKeyframes;
   enterMs: number;
@@ -110,6 +135,9 @@ function roll(direction: TickerDirection, travel: number, reduced: boolean, pres
  * - `preset="frequent"` (counts tapped tens of times a day): 120 ms in, 100 ms out, 4 pt of travel.
  * - Reduced motion: no travel; the digits cross-fade over 120 ms.
  *
+ * A value too wide for its line (a large text size) wraps between words, never inside one; a bar of
+ * fixed height caps the glyphs instead (`maxFontSizeMultiplier`).
+ *
  * Read as one piece of text by screen readers; with `accessible={false}` it stays silent and the
  * block around it, which already says the whole answer, does the reading.
  *
@@ -120,6 +148,7 @@ function roll(direction: TickerDirection, travel: number, reduced: boolean, pres
  */
 export function Ticker({
   accessible = true,
+  maxFontSizeMultiplier,
   onLayout,
   preset = "default",
   style,
@@ -128,6 +157,8 @@ export function Ticker({
   variant = "label",
 }: {
   accessible?: boolean;
+  /** A cap on how far the glyphs grow with the phone's text (a fixed-height bar's line); else the role's own. */
+  maxFontSizeMultiplier?: number;
   onLayout?: (event: LayoutChangeEvent) => void;
   preset?: TickerPreset;
   style?: StyleProp<TextStyle>;
@@ -146,7 +177,7 @@ export function Ticker({
   const motionFor = useMemo(() => roll(shown.direction, travel, reduced, preset), [preset, reduced, shown.direction, travel]);
   const { arriving, leaving, next } = useMemo(() => tickerStep(shown.previous, shown.value), [shown.previous, shown.value]);
   const glyph = (char: string) => (
-    <Text importantForAccessibility="no" style={style} tabular tone={tone} variant={variant}>
+    <Text importantForAccessibility="no" maxFontSizeMultiplier={maxFontSizeMultiplier ?? theme.type[variant].maxFontSizeMultiplier} style={style} tabular tone={tone} variant={variant}>
       {char === " " ? " " : char}
     </Text>
   );
@@ -158,53 +189,57 @@ export function Ticker({
       onLayout={onLayout}
       style={styles.row}
     >
-      {next.map((current, index) => {
-        const place = next.length - 1 - index;
-        const old = leaving.get(place);
-        return (
-          // The ticker reads as its whole value; its single glyphs ("3", "6", a space) are hidden
-          // from screen readers, which on Android otherwise list each one under the value.
-          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" key={`place:${place}`}>
-            <Animated.View
-              key={current.key}
-              style={
-                arriving.has(current.key)
-                  ? {
-                      animationDuration: motionFor.enterMs,
-                      animationFillMode: "both",
-                      animationName: motionFor.enter,
-                      animationTimingFunction: CSS_EASE_OUT,
-                    }
-                  : undefined
-              }
-            >
-              {glyph(current.char)}
-            </Animated.View>
-            {old === undefined ? null : (
-              <Animated.View
-                key={`leaving:${shown.change}`}
-                pointerEvents="none"
-                style={[
-                  styles.leaving,
-                  {
-                    animationDuration: motionFor.exitMs,
-                    animationFillMode: "forwards",
-                    animationName: motionFor.exit,
-                    animationTimingFunction: CSS_EASE_OUT,
-                  },
-                ]}
-              >
-                {glyph(old)}
-              </Animated.View>
-            )}
-          </View>
-        );
-      })}
+      {tickerWords(next).map((word) => (
+        // A word's glyphs stay on one line; a value too wide for its line wraps between words, never
+        // inside one. Each word clips its own rolling glyphs to its line.
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" key={`word:${word.place}`} style={styles.word}>
+          {word.glyphs.map(({ glyph: current, place }) => {
+            const old = leaving.get(place);
+            return (
+              <View key={`place:${place}`}>
+                <Animated.View
+                  key={current.key}
+                  style={
+                    arriving.has(current.key)
+                      ? {
+                          animationDuration: motionFor.enterMs,
+                          animationFillMode: "both",
+                          animationName: motionFor.enter,
+                          animationTimingFunction: CSS_EASE_OUT,
+                        }
+                      : undefined
+                  }
+                >
+                  {glyph(current.char)}
+                </Animated.View>
+                {old === undefined ? null : (
+                  <Animated.View
+                    key={`leaving:${shown.change}`}
+                    pointerEvents="none"
+                    style={[
+                      styles.leaving,
+                      {
+                        animationDuration: motionFor.exitMs,
+                        animationFillMode: "forwards",
+                        animationName: motionFor.exit,
+                        animationTimingFunction: CSS_EASE_OUT,
+                      },
+                    ]}
+                  >
+                    {glyph(old)}
+                  </Animated.View>
+                )}
+              </View>
+            );
+          })}
+        </View>
+      ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   leaving: { left: 0, position: "absolute", top: 0 },
-  row: { flexDirection: "row", flexShrink: 1, flexWrap: "nowrap", overflow: "hidden" },
+  row: { flexDirection: "row", flexShrink: 1, flexWrap: "wrap" },
+  word: { flexDirection: "row", flexWrap: "nowrap", overflow: "hidden" },
 });

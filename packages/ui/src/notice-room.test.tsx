@@ -92,4 +92,14 @@ describe("NoticeRoom", () => {
     expect(style).toMatchObject({ marginTop: -0 });
     expect(style).not.toHaveProperty("height");
   });
+
+  it("stays out of the accessibility tree itself while its notice can still be read", async () => {
+    await render(
+      <NoticeRoom gap={28} shown>
+        <Text>Offline</Text>
+      </NoticeRoom>,
+    );
+    expect(screen.getByTestId("notice-room").props.importantForAccessibility).toBe("no");
+    expect(screen.getByText("Offline")).toBeOnTheScreen();
+  });
 });

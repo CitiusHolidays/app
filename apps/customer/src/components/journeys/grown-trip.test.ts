@@ -1,6 +1,6 @@
 import { motion } from '@citius/ui';
 
-import { closeEventFor, dragBackExit, GROW_MS, grownTripOptions, hasLanded, LANDED_AT, pushAtMs, REVEAL_MS, revealsOnLanding } from './grown-trip';
+import { closeEventFor, dragBackExit, flightDistance, growCurve, GROW_MS, grownTripOptions, hasLanded, IOS_FADE_MS, IOS_PUSH_LATENCY_MS, IOS_PUSH_WITHIN_PT, LANDED_AT, pushAtMs, REVEAL_MS, revealsOnLanding } from './grown-trip';
 
 /** The sheet curve the grow runs on, solved for its progress at a fraction of the time. */
 function sheetCurve(time: number) {
@@ -48,6 +48,32 @@ describe('the trip grown from its card', () => {
     expect(pushAtMs('ios')).toBeLessThan(GROW_MS);
   });
 
+  it('on iOS, pushes the trip as soon as the photo is nearly home, so the cover opens without a hold (C-S1)', () => {
+    // The sheet curve, cubic-bezier(0.32, 0.72, 0, 1), at points read off cubic-bezier.com.
+    expect(growCurve(0.1)).toBeCloseTo(0.27, 2);
+    expect(growCurve(0.3)).toBeCloseTo(0.847, 2);
+    expect(growCurve(1)).toBeCloseTo(1, 3);
+    const hero = { height: 700, width: 402, x: 0, y: 0 };
+    // The Journeys cover, measured 136-140 pt from the hero: its trip was held about 250 ms on the
+    // bare photo. Now it is pushed as soon as the photo, by the time the trip has rendered, is
+    // within 8 pt of the hero.
+    const cover = { height: 560, width: 402, x: 0, y: 0 };
+    expect(flightDistance(cover, hero)).toBe(140);
+    const coverPush = pushAtMs('ios', flightDistance(cover, hero));
+    expect(coverPush).toBeLessThan(IOS_FADE_MS - 40);
+    expect((1 - growCurve((coverPush + IOS_PUSH_LATENCY_MS) / GROW_MS)) * 140).toBeLessThanOrEqual(IOS_PUSH_WITHIN_PT);
+    // ...and not before: a frame sooner, the photo would still be visibly on its way.
+    expect((1 - growCurve((coverPush - 8 + IOS_PUSH_LATENCY_MS) / GROW_MS)) * 140).toBeGreaterThan(IOS_PUSH_WITHIN_PT);
+    // A photo already in place: at once.
+    expect(pushAtMs('ios', 0)).toBe(0);
+    // A rail card flies farther and is pushed later, never later than it always was.
+    const rail = { height: 180, width: 140, x: 20, y: 640 };
+    const railPush = pushAtMs('ios', flightDistance(rail, hero));
+    expect(railPush).toBeGreaterThan(coverPush);
+    expect(railPush).toBeLessThanOrEqual(IOS_FADE_MS);
+    expect(pushAtMs('ios', 100_000)).toBe(IOS_FADE_MS);
+  });
+
   it('waits, unseen, for the photo to land only where Journeys stays drawn under it (Android)', () => {
     expect(revealsOnLanding('android')).toBe(true);
     expect(revealsOnLanding('ios')).toBe(false);
@@ -84,3 +110,4 @@ describe('the trip grown from its card', () => {
     expect(dragBackExit('android', true, false)).toBe('fade');
   });
 });
+

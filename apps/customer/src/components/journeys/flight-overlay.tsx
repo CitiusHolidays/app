@@ -9,12 +9,9 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { CoverScrim, DestinationCover } from '@/components/destination-cover';
 import { heroHeight } from '@/components/trip/hero-size';
 
-import { COPY_WAIT_MS, GROW_MS, pushAtMs } from './grown-trip';
+import { COPY_WAIT_MS, flightDistance, GROW_MS, pushAtMs } from './grown-trip';
 import { type Flight, flightMotion, flightStore, hiddenTrip, type Rect, useFlight, useFlightPrime } from './flight';
 import { cornerClips, coverRect, fillRect, lerpRect } from './flight-geometry';
-
-/** When the trip is pushed into the grow (see `pushAtMs`). */
-const PUSH_AT_MS = pushAtMs(Platform.OS);
 
 /** Which photo the copy in flight is: the trip, its photo, and the file's pixel width. */
 function copyKey(tripId: string, photo: DestinationPhoto | null, pixelWidth: number) {
@@ -129,18 +126,22 @@ export function FlightOverlay() {
       // The card hides and the copy takes its place only once the copy's sharp photo is drawn, so
       // the photo never flies as its BlurHash or preview out of a sharp card. Android pushes the
       // trip at once all the same, so it is laid out by the time the photo lands.
+      const hero = { height: target, width, x: 0, y: 0 };
+      // When the trip is pushed into the grow: sooner the less the photo has to fly (`pushAtMs`).
+      const pushAt = pushAtMs(Platform.OS, flightDistance(current.card, hero));
       const grow = () => {
         shown.set(1);
         hiddenTrip.set(current.tripId);
         progress.set(withTiming(1, { duration: GROW_MS, easing: EASE_DRAWER }));
-        if (PUSH_AT_MS > 0) later(PUSH_AT_MS, () => arrive(current.tripId));
+        if (pushAt > 0) later(pushAt, () => arrive(current.tripId));
+        else if (Platform.OS !== 'android') arrive(current.tripId);
       };
       if (!current.photo || copy.drawn === copyKey(current.tripId, current.photo, current.cardPixelWidth)) grow();
       else {
         copy.waiting = grow;
         later(COPY_WAIT_MS, () => copyDrawn(copy.drawn ?? ''));
       }
-      if (PUSH_AT_MS === 0) arrive(current.tripId);
+      if (Platform.OS === 'android') arrive(current.tripId);
       return;
     }
     if (phase === 'back' && current.release && reduced) {

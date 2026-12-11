@@ -11,7 +11,7 @@ import { firstCaller } from '@/features/trips/first-caller';
 import { useI18n } from '@/i18n/i18n';
 import { openUrl } from '@/lib/open-url';
 
-import { CELL_PAD, cellWidth, TRAY_GAP, TRAY_PAD, trayColumns } from './tray-columns';
+import { CELL_PAD, cellWidth, TRAY_BORDER, TRAY_GAP, TRAY_PAD, trayColumns } from './tray-columns';
 
 const call = (phone: string) => openUrl(`tel:${phone.replace(/[^\d+]/g, '')}`);
 
@@ -22,7 +22,7 @@ function TrayButton({ icon, label, onPress, width }: { icon: IconNames; label: s
       accessibilityLabel={label}
       accessibilityRole="button"
       onPress={onPress}
-      outerStyle={width === null ? styles.trayCell : { width }}
+      outerStyle={width === null ? styles.trayCell : [styles.trayCellSized, { width }]}
       style={[styles.trayButton, { backgroundColor: theme.color.darkRaised, borderRadius: 16, minHeight: 64 }]}
     >
       <Icon color={theme.color.onDark} ios={icon.ios} md={icon.md} scaleWithText size={20} />
@@ -96,7 +96,7 @@ export function ActionTray({
   ].filter((action) => action !== null);
   // Until both are measured (the tray's first frame, unseen) the buttons share the row equally.
   const columns = trayWidth !== null && labelWidth !== null ? trayColumns(actions.length, trayWidth, labelWidth) : null;
-  const width = columns !== null && trayWidth !== null ? Math.floor(cellWidth(trayWidth, columns)) : null;
+  const width = columns !== null && trayWidth !== null ? cellWidth(trayWidth, columns) : null;
   const shown = useAnimatedStyle(() => {
     const p = interpolate(scrollY.get(), [revealAt - 80, revealAt], [0, 1], Extrapolation.CLAMP);
     return { opacity: p, transform: [{ translateY: reduced ? 0 : (1 - p) * 24 }] };
@@ -121,9 +121,10 @@ export function ActionTray({
 
 const styles = StyleSheet.create({
   measure: { alignItems: 'flex-start', left: 0, opacity: 0, position: 'absolute', top: 0 },
-  tray: { borderWidth: StyleSheet.hairlineWidth, flexDirection: 'row', flexWrap: 'wrap', gap: TRAY_GAP, padding: TRAY_PAD },
+  tray: { borderWidth: TRAY_BORDER, flexDirection: 'row', flexWrap: 'wrap', gap: TRAY_GAP, padding: TRAY_PAD },
   trayButton: { alignItems: 'center', gap: 4, justifyContent: 'center', paddingHorizontal: CELL_PAD, paddingVertical: space.sm },
   trayCell: { flex: 1 },
+  trayCellSized: { flexGrow: 1 },
   trayLabel: { textAlign: 'center' },
   trayWrap: { left: 0, position: 'absolute', right: 0 },
 });

@@ -56,11 +56,13 @@ export function MeCover({
             <Avatar name={name} size={64} tone="dark" />
           </View>
           <View accessible style={{ gap: space.xs }}>
-            <Text numberOfLines={2} tone="onDark" variant="title">
+            {/* The cover grows with its words, so the name and the address wrap whole at a large text
+                size rather than losing their ends ("Signed in as…"). */}
+            <Text tone="onDark" variant="title">
               {name}
             </Text>
             {email ? (
-              <Text numberOfLines={1} style={{ color: theme.color.onPhotoMuted }} variant="secondary">
+              <Text style={{ color: theme.color.onPhotoMuted }} variant="secondary">
                 {t('me.signedInAs', { email })}
               </Text>
             ) : null}
@@ -85,6 +87,6 @@ const TOP_FADE = 120;
 const styles = StyleSheet.create({
   body: { flex: 1, justifyContent: 'space-between' },
   place: { alignItems: 'center', flexDirection: 'row', gap: space.xs },
-  ring: { alignSelf: 'flex-start', borderRadius: 36, borderWidth: 2, padding: 2 },
+  ring: { alignSelf: 'flex-start', borderRadius: 999, borderWidth: 2, padding: 2 },
   topFade: { left: 0, position: 'absolute', right: 0, top: 0 },
 });

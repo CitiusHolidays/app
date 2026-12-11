@@ -264,9 +264,10 @@ export interface TypeRole {
   letterSpacing?: number;
   lineHeight: number;
   /**
-   * Only the serif display roles are capped, as the platform's own large styles grow less than its
-   * small ones (iOS's 28 pt Title 1 reaches 58 pt at AX5, about 2x): past their cap a single word
-   * is wider than the screen and breaks mid-word. Everything else scales with Dynamic Type.
+   * Only display figures and headings are capped, as the platform's own large styles grow less
+   * than its small ones (iOS's 28 pt Title 1 reaches 58 pt at AX5, about 2x): past their cap a
+   * single word is wider than the screen and breaks mid-word ("Announc/ements"). Body, row and
+   * label text scales with Dynamic Type all the way.
    */
   maxFontSizeMultiplier?: number;
   uppercase?: boolean;
@@ -568,7 +569,7 @@ export const staffTheme: AppTheme = {
     poster: { fontFamily: "display", fontSize: 44, fontWeight: "600", letterSpacing: -0.6, lineHeight: 48, maxFontSizeMultiplier: 1.4 },
     rowTitle: { fontFamily: "semibold", fontSize: 17, fontWeight: "600", lineHeight: 22 },
     secondary: { fontFamily: "regular", fontSize: 15, fontWeight: "400", lineHeight: 20 },
-    section: { fontFamily: "semibold", fontSize: 20, fontWeight: "600", lineHeight: 24 },
+    section: { fontFamily: "semibold", fontSize: 20, fontWeight: "600", lineHeight: 24, maxFontSizeMultiplier: 2 },
     title: { fontFamily: "display", fontSize: 28, fontWeight: "600", letterSpacing: -0.4, lineHeight: 34, maxFontSizeMultiplier: 2 },
   },
 };
@@ -638,7 +639,7 @@ export const customerTheme: AppTheme = {
     poster: { fontFamily: "display", fontSize: 46, fontWeight: "600", letterSpacing: -0.6, lineHeight: 50, maxFontSizeMultiplier: 1.4 },
     rowTitle: { fontFamily: "semibold", fontSize: 17, fontWeight: "600", lineHeight: 24 },
     secondary: { fontFamily: "regular", fontSize: 15, fontWeight: "400", lineHeight: 21 },
-    section: { fontFamily: "semibold", fontSize: 20, fontWeight: "600", lineHeight: 26 },
+    section: { fontFamily: "semibold", fontSize: 20, fontWeight: "600", lineHeight: 26, maxFontSizeMultiplier: 2 },
     title: { fontFamily: "display", fontSize: 28, fontWeight: "600", letterSpacing: -0.4, lineHeight: 34, maxFontSizeMultiplier: 2 },
   },
 };

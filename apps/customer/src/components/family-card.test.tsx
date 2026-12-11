@@ -1,6 +1,6 @@
 import type { TripDetail } from '@citius/backend/customer';
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { Alert, StyleSheet } from 'react-native';
+import { Alert, Dimensions, StyleSheet } from 'react-native';
 
 import { consentRow } from '@/features/trips/consent-row';
 import { darkTheme, lightColoursDrawn, renderWithTheme, themed } from '@/test/render';
@@ -44,12 +44,20 @@ describe('family card', () => {
     jest.spyOn(Alert, 'alert').mockImplementation((_title, _body, actions) => actions?.[1]?.onPress?.());
   });
 
-  it('lets a long name wrap whole beside its state, never one letter per line (C-M6)', async () => {
-    await renderWithTheme(<FamilyCard detail={detail} tripId="trip-1" />);
-    const name = screen.getByText('Ravi Testguest');
-    const row = StyleSheet.flatten(name.parent?.props.style) as { flexDirection?: string; flexWrap?: string };
-    expect(row).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
-    expect(StyleSheet.flatten(name.props.style)).toMatchObject({ flexShrink: 1 });
+  it('puts the state under the name at a large text size, so the name keeps the full line, never one letter per line (C-M6)', async () => {
+    const parentStyle = () => StyleSheet.flatten(screen.getByText('Ravi Testguest').parent?.props.style) as { flexDirection?: string };
+    const window = Dimensions.get('window');
+    const textSize = (fontScale: number) => act(async () => Dimensions.set({ screen: { ...window, fontScale }, window: { ...window, fontScale } }));
+    try {
+      await textSize(1);
+      await renderWithTheme(<FamilyCard detail={detail} tripId="trip-1" />);
+      expect(parentStyle().flexDirection).toBe('row');
+      // iOS AX2 is about 1.9; Android's largest font scale is 2.0.
+      await textSize(1.9);
+      expect(parentStyle().flexDirection).toBeUndefined();
+    } finally {
+      await act(async () => Dimensions.set({ screen: window, window }));
+    }
   });
 
   it('keeps each child spinning until the consent for that child is saved', async () => {

@@ -51,6 +51,7 @@ export function ContactRow({ contact, last }: { contact: TripDetail['contacts'][
 export function DocumentsCard({ documents }: { documents: TripDetail['documents'] }) {
   const theme = useAppTheme();
   const { t, tWord } = useI18n();
+  const large = useLargeText();
   const { done, total } = documentProgress(documents);
   return (
     <Surface style={{ gap: space.md }}>
@@ -81,15 +82,15 @@ export function DocumentsCard({ documents }: { documents: TripDetail['documents'
               paddingTop: index === 0 ? 0 : space.md,
             }}
           >
-            <View style={styles.wrapRow}>
-              <Text style={styles.grow} variant="bodyStrong">
+            <View style={large ? styles.stack : styles.wrapRow}>
+              <Text style={large ? null : styles.grow} variant="bodyStrong">
                 {person.fullName}
               </Text>
               {person.isMinor ? <StatusPill kind="neutral" label={t('trip.minor')} /> : null}
             </View>
             {rows.map((row) => (
-              <View key={row.kind} style={[styles.wrapRow, styles.docRow]}>
-                <Text style={styles.grow} tone="muted" variant="secondary">
+              <View key={row.kind} style={[large ? styles.stack : styles.wrapRow, styles.docRow]}>
+                <Text style={large ? null : styles.grow} tone="muted" variant="secondary">
                   {row.label}
                 </Text>
                 <StatusPill
@@ -142,7 +143,10 @@ const styles = StyleSheet.create({
   fullLine: { flexBasis: '100%' },
   docRow: { minHeight: 32 },
   grow: { flexGrow: 1, flexShrink: 1 },
-  // A label or name and its pill side by side while both fit; the pill wraps under it when they
-  // no longer do (a long name, large text), so a word never breaks mid-word.
+  // At a large text size a name or document and its pill stack, so the words keep the full line
+  // and never break mid-word ("Tick/et"): a wrapping row alone does not do it, as Yoga shrinks
+  // the words before it wraps the pill.
+  stack: { alignItems: 'flex-start', gap: space.xs },
+  // A label or name and its pill side by side at the default size.
   wrapRow: { alignItems: 'center', columnGap: space.md, flexDirection: 'row', flexWrap: 'wrap', rowGap: space.xs },
 });

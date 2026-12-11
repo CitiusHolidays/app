@@ -1,4 +1,5 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 
 import Updates from '@/app/(tabs)/updates';
 import TripUpdates from '@/app/trip/[id]/updates';
@@ -86,6 +87,23 @@ describe('a message in the thread', () => {
   it('reads a message with no full stop of its own as a sentence too (N2)', async () => {
     await renderWithTheme(<UpdateMessage message={{ announcement: { ...announcement, body: 'Coach at 08:30' }, first: true, last: true }} />);
     expect(screen.getByLabelText(`Coach at 08:30. From Rahul Mehta · ${when}`)).toBeOnTheScreen();
+  });
+
+  it('at a large text size, puts the avatar beside the name and gives the words the full width ("Wednes/day")', async () => {
+    const window = Dimensions.get('window');
+    await act(async () => Dimensions.set({ screen: { ...window, fontScale: 3.1 }, window: { ...window, fontScale: 3.1 } }));
+    try {
+      await renderWithTheme(<UpdateMessage message={{ announcement, first: true, last: true }} />);
+      const name = screen.getByText('Rahul Mehta');
+      expect(name.props.numberOfLines).toBeUndefined();
+      expect(screen.getByText('RM', { includeHiddenElements: true })).toBeOnTheScreen();
+      let bubble = screen.getByText('Coach at 08:30.').parent;
+      while (bubble && StyleSheet.flatten(bubble.props.style)?.borderWidth === undefined) bubble = bubble.parent;
+      expect(StyleSheet.flatten(bubble?.props.style).maxWidth).toBe('100%');
+      expect(StyleSheet.flatten(screen.getByText(when).props.style)?.paddingLeft).toBeUndefined();
+    } finally {
+      await act(async () => Dimensions.set({ screen: window, window }));
+    }
   });
 
   it('its placeholder reads as one loading element', async () => {

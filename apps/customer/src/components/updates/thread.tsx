@@ -10,6 +10,8 @@ import {
   space,
   Text,
   useAppTheme,
+  useAvatarSize,
+  useLargeText,
 } from '@citius/ui';
 import type { ReactNode } from 'react';
 import { type DimensionValue, StyleSheet, View } from 'react-native';
@@ -25,8 +27,17 @@ import { useI18n } from '@/i18n/i18n';
  */
 
 const AVATAR = 32;
-/** Where a bubble's words start, so the sender's name and the time line up with them. */
-const TEXT_INSET = AVATAR + space.sm + space.md;
+
+/**
+ * Where a bubble's words start, so the sender's name and the time line up with them: past the
+ * avatar's column. At a large text size the avatar moves up beside the sender's name and the
+ * bubbles take the full width, so a long word ("Wednesday") keeps a line of its own rather than
+ * breaking in a column squeezed by the avatar.
+ */
+function useTextInset() {
+  const avatar = useAvatarSize(AVATAR);
+  return useLargeText() ? null : { paddingLeft: avatar + space.sm + space.md };
+}
 
 /** The bubble's shape: round, with its corners on the avatar's side tucked where a run joins. */
 function useBubbleStyle(first: boolean, width?: DimensionValue) {
@@ -53,7 +64,7 @@ function sentence(text: string) {
 
 /** The avatar's column: the sender's initials beside the last bubble of a run, room for them otherwise. */
 function AvatarSlot({ children }: { children?: ReactNode }) {
-  return <View style={styles.avatar}>{children}</View>;
+  return <View style={[styles.avatar, { width: useAvatarSize(AVATAR) }]}>{children}</View>;
 }
 
 /** One message from a tour manager or the office, as a bubble in its sender's run. */
@@ -64,21 +75,29 @@ export function UpdateMessage({ message }: { message: ThreadMessage }) {
   const when = useClock('minute', (now) => moment(announcement.sharedAt, now));
   const from = t('updates.from', { name: announcement.authorName });
   const bubble = useBubbleStyle(first);
+  const inset = useTextInset();
   return (
     <View accessibilityLabel={`${sentence(announcement.body)} ${from} · ${when}`} accessible style={{ gap: space.xs, paddingTop: first ? space.lg : 3 }}>
-      {first ? (
-        <Text numberOfLines={1} style={styles.aside} tone="muted" variant="label">
+      {first && !inset ? (
+        <View style={styles.sender}>
+          <Avatar name={announcement.authorName} size={AVATAR} />
+          <Text style={styles.senderName} tone="muted" variant="label">
+            {announcement.authorName}
+          </Text>
+        </View>
+      ) : first ? (
+        <Text numberOfLines={1} style={inset} tone="muted" variant="label">
           {announcement.authorName}
         </Text>
       ) : null}
       <View style={styles.line}>
-        <AvatarSlot>{last ? <Avatar name={announcement.authorName} size={AVATAR} /> : null}</AvatarSlot>
-        <View style={bubble}>
+        {inset ? <AvatarSlot>{last ? <Avatar name={announcement.authorName} size={AVATAR} /> : null}</AvatarSlot> : null}
+        <View style={[bubble, inset ? null : styles.wideBubble]}>
           <Text selectable>{announcement.body}</Text>
         </View>
       </View>
       {last ? (
-        <Text style={styles.aside} tone="muted" variant="label">
+        <Text style={inset} tone="muted" variant="label">
           {when}
         </Text>
       ) : null}
@@ -88,9 +107,10 @@ export function UpdateMessage({ message }: { message: ThreadMessage }) {
 
 /** One run's placeholder: the name, bubbles of the real shape with their lines breathing, the time. */
 function RunSkeleton({ bubbles }: { bubbles: { lines: number; width: DimensionValue }[] }) {
+  const inset = useTextInset();
   return (
     <View style={{ gap: space.xs, paddingTop: space.lg }}>
-      <View style={styles.aside}>
+      <View style={inset}>
         <Line variant="label" width={90} />
       </View>
       {bubbles.map((bubble, index) => (
@@ -99,7 +119,7 @@ function RunSkeleton({ bubbles }: { bubbles: { lines: number; width: DimensionVa
           <BubbleSkeleton first={index === 0} lines={bubble.lines} width={bubble.width} />
         </View>
       ))}
-      <View style={styles.aside}>
+      <View style={inset}>
         <Line variant="label" width={64} />
       </View>
     </View>
@@ -156,8 +176,7 @@ export function UpdatesEmpty({ text }: { text: string }) {
 }
 
 const styles = StyleSheet.create({
-  aside: { paddingLeft: TEXT_INSET },
-  avatar: { alignItems: 'center', justifyContent: 'flex-end', width: AVATAR },
+  avatar: { alignItems: 'center', justifyContent: 'flex-end' },
   bubble: {
     borderBottomLeftRadius: JOIN_RADIUS,
     borderBottomRightRadius: BUBBLE_RADIUS,
@@ -169,4 +188,7 @@ const styles = StyleSheet.create({
     paddingVertical: space.sm + 2,
   },
   line: { alignItems: 'flex-end', flexDirection: 'row', gap: space.sm },
+  sender: { alignItems: 'center', flexDirection: 'row', gap: space.sm },
+  senderName: { flexShrink: 1 },
+  wideBubble: { maxWidth: '100%' },
 });

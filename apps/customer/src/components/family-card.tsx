@@ -1,5 +1,5 @@
 import { customerApi, type ConsentState, PARENTAL_CONSENT_TEXT_VERSION, type TripDetail } from '@citius/backend/customer';
-import { Banner, Button, haptic, Icon, space, StatusPill, Surface, Text, useAppTheme } from '@citius/ui';
+import { Banner, Button, haptic, Icon, space, StatusPill, Surface, Text, useAppTheme, useLargeText } from '@citius/ui';
 import { useMutation } from 'convex/react';
 import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
@@ -23,6 +23,7 @@ export function FamilyCard({ detail, tripId }: { detail: TripDetail; tripId: str
   const theme = useAppTheme();
   const { t } = useI18n();
   const { offline } = useCustomerSession();
+  const large = useLargeText();
   const setConsent = useMutation(customerApi.setParentalConsent.ref);
   const [changes, setChanges] = useState<Readonly<Partial<Record<string, ConsentChange>>>>({});
   const settle = (travellerId: string, change: ConsentChange | null) =>
@@ -68,7 +69,7 @@ export function FamilyCard({ detail, tripId }: { detail: TripDetail; tripId: str
         const row = consentRow(changes[minor.travellerId], offline);
         return (
           <View key={minor.travellerId} style={{ gap: space.sm }}>
-            <View style={styles.nameRow}>
+            <View style={large ? styles.nameStack : styles.nameRow}>
               <Text style={styles.name} variant="bodyStrong">
                 {minor.fullName}
               </Text>
@@ -105,10 +106,12 @@ export function FamilyCard({ detail, tripId }: { detail: TripDetail; tripId: str
 }
 
 const styles = StyleSheet.create({
-  // The name takes the line's width; when it and the pill no longer fit side by side (a long name,
-  // large text) the pill wraps under it, so the name is never squeezed into a letter per line.
-  name: { flexGrow: 1, flexShrink: 1 },
-  nameRow: { alignItems: 'center', columnGap: space.sm, flexDirection: 'row', flexWrap: 'wrap', rowGap: space.xs },
+  // The name takes the line's width beside its pill; at a large text size the pill goes under it,
+  // so the name keeps the full line and is never squeezed into a letter per line ("g/u/e/s/t").
+  // (A wrapping row does not do it: Yoga shrinks the name before it wraps the pill.)
+  name: { flexShrink: 1 },
+  nameRow: { alignItems: 'center', flexDirection: 'row', gap: space.sm, justifyContent: 'space-between' },
+  nameStack: { alignItems: 'flex-start', gap: space.xs },
   queued: { alignItems: 'center', flexDirection: 'row', gap: space.sm },
   queuedText: { flex: 1 },
 });

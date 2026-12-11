@@ -362,8 +362,12 @@ export function StatusPill({ kind, label }: StatusPillProps) {
         flexDirection: "row",
         flexShrink: 0,
         gap: 6,
+        // Never wider than its line: where a pill has a line to itself (stacked under a name at a
+        // large text size) a long state wraps inside it rather than losing its end.
+        maxWidth: "100%",
         minHeight: kind === "live" ? 30 : 26,
         paddingHorizontal: kind === "live" ? 12 : 10,
+        paddingVertical: 2,
       }}
     >
       {look.mark === "dot" ? (
@@ -377,7 +381,7 @@ export function StatusPill({ kind, label }: StatusPillProps) {
           {look.mark}
         </Text>
       )}
-      <Text numberOfLines={1} variant="label" tone={look.fg}>
+      <Text style={{ flexShrink: 1 }} variant="label" tone={look.fg}>
         {label}
       </Text>
     </View>

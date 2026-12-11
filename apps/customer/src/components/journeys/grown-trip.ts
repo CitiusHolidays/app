@@ -1,3 +1,4 @@
+import { motion } from '@citius/ui';
 import type { NativeStackNavigationOptions } from 'expo-router';
 import type { PlatformOSType } from 'react-native';
 
@@ -84,13 +85,60 @@ export function dragBackExit(os: PlatformOSType, reduced: boolean, flying: boole
 }
 
 /**
- * When, into the grow, the trip is pushed. Android: at once, so the trip renders and mounts while
- * the photo grows and is ready when it lands. iOS: 220 ms in, as the native fade-in then ends as
- * the photo settles; earlier, the push would finish and take Journeys (and the photo in flight)
- * off screen before the photo had landed.
+ * iOS: how near (points) the photo in flight must be to the hero once the trip is pushed and has
+ * rendered. From there the photo's last move is too small to see, so the time UIKit then takes to
+ * mount the page and start its fade (150 ms or more on the simulator, the main thread busy, no
+ * frames drawn) passes over a still photo instead of stopping it mid-flight.
  */
-export function pushAtMs(os: PlatformOSType): number {
-  return os === 'android' ? 0 : IOS_FADE_MS;
+export const IOS_PUSH_WITHIN_PT = 8;
+
+/** iOS: how long the trip takes to render and lay out once pushed, before UIKit mounts it (about 35 ms). */
+export const IOS_PUSH_LATENCY_MS = 35;
+
+/** The farthest any edge of the photo travels between its card and the hero (points). */
+export function flightDistance(card: { height: number; width: number; x: number; y: number }, hero: { height: number; width: number; x: number; y: number }) {
+  return Math.max(
+    Math.abs(card.x - hero.x),
+    Math.abs(card.y - hero.y),
+    Math.abs(card.x + card.width - (hero.x + hero.width)),
+    Math.abs(card.y + card.height - (hero.y + hero.height))
+  );
+}
+
+/**
+ * When, into the grow, the trip is pushed. Android: at once, so the trip renders and mounts while
+ * the photo grows and is ready when it lands.
+ *
+ * iOS: as soon as the photo will be within `IOS_PUSH_WITHIN_PT` of the hero by the time the trip
+ * has rendered (`IOS_PUSH_LATENCY_MS`). A fixed 220 ms held the Journeys cover, which is nearly the
+ * hero's size, on its bare photo long after it had landed (C-S1); a rail card flies farther and is
+ * pushed later, never later than the 220 ms it always was. Pushed earlier still, UIKit's mount
+ * stops the photo mid-flight for a frame or ten, and the push can finish and take Journeys (and
+ * the photo in flight) off screen before the photo has landed.
+ */
+export function pushAtMs(os: PlatformOSType, distance = Infinity): number {
+  if (os === 'android') return 0;
+  for (let ms = 0; ms < IOS_FADE_MS; ms += 4) {
+    if ((1 - growCurve(Math.min(1, (ms + IOS_PUSH_LATENCY_MS) / GROW_MS))) * distance <= IOS_PUSH_WITHIN_PT) return ms;
+  }
+  return IOS_FADE_MS;
+}
+
+/**
+ * The grow's curve (`motion.easeDrawer`, the iOS sheet curve the photo flies on), on the JS thread:
+ * how far along the photo is at `t` of the grow's time.
+ */
+export function growCurve(t: number): number {
+  const [x1, y1, x2, y2] = motion.easeDrawer;
+  const at = (a: number, b: number, m: number) => 3 * (1 - m) ** 2 * m * a + 3 * (1 - m) * m * m * b + m ** 3;
+  let lo = 0;
+  let hi = 1;
+  for (let step = 0; step < 30; step += 1) {
+    const mid = (lo + hi) / 2;
+    if (at(x1, x2, mid) < t) lo = mid;
+    else hi = mid;
+  }
+  return at(y1, y2, (lo + hi) / 2);
 }
 
 /**

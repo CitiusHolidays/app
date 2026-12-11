@@ -5,8 +5,10 @@ import { act, render, screen } from '@testing-library/react-native';
 import { Dimensions, Platform, type StyleProp, StyleSheet, Text as RNText, View, type ViewStyle } from 'react-native';
 
 import { Icon, iconSize } from './icon';
-import { Button, displayHeadroom, Text, ThemeProvider } from './primitives';
-import { Avatar, Row } from './rows';
+import { Button, displayHeadroom, StatusPill, Text, ThemeProvider } from './primitives';
+import { Segmented, Tag } from './controls';
+import { SectionTitle } from './layout';
+import { Avatar, avatarSize, INITIALS_MAX_SCALE, Row } from './rows';
 import { isLargeText, textScale } from './text-size';
 import { customerTheme, staffTheme } from './tokens';
 
@@ -81,15 +83,128 @@ describe('large text', () => {
     expect(screen.getByText('Rahul Mehta')).toBeOnTheScreen();
   });
 
-  it('caps initials where two wide capitals still fit their circle, so RM never reads as RN (C-M6)', async () => {
+  it('wraps a row title and subtitle whole at large text, rather than cutting them at the default line count', async () => {
+    const title = 'Citius Holidays, Bengaluru';
+    const draw = () =>
+      render(
+        <ThemeProvider theme={customerTheme}>
+          <Row subtitle="+91 99008 14292" subtitleLines={1} title={title} />
+        </ThemeProvider>,
+      );
+    await textSize(1);
+    await draw();
+    expect(screen.getByText(title).props.numberOfLines).toBe(2);
+    expect(screen.getByText('+91 99008 14292').props.numberOfLines).toBe(1);
+    await textSize(3.1);
+    await draw();
+    expect(screen.getByText(title).props.numberOfLines).toBeUndefined();
+    expect(screen.getByText('+91 99008 14292').props.numberOfLines).toBeUndefined();
+  });
+
+  it('caps the initials and grows their circle by the same factor, so two capitals never clip (C-M6)', async () => {
+    const circle = () => StyleSheet.flatten(screen.getByText('RM', { includeHiddenElements: true }).parent?.props.style) as { height: number; width: number };
+    const draw = () =>
+      render(
+        <ThemeProvider theme={customerTheme}>
+          <Avatar name="Rahul Mehta" />
+        </ThemeProvider>,
+      );
+    await textSize(1);
+    await draw();
+    const initials = screen.getByText('RM', { includeHiddenElements: true });
+    expect(initials.props.maxFontSizeMultiplier).toBe(INITIALS_MAX_SCALE);
+    expect(initials.props.numberOfLines).toBe(1);
+    expect(circle()).toMatchObject({ height: 40, width: 40 });
+    // AX5: the initials stop at 1.4x, and the circle grows 1.4x with them ("RM" read as "RN").
+    await textSize(3.1);
+    await draw();
+    expect(circle()).toMatchObject({ height: 56, width: 56 });
+    expect(avatarSize(40, 1.2)).toBe(48);
+    expect(avatarSize(40, 0.85)).toBe(40);
+  });
+});
+
+describe('section headings at large text', () => {
+  it('caps a section heading at twice its size, where "Announcements" still fits the screen', async () => {
+    await textSize(3.1);
     await render(
-      <ThemeProvider theme={customerTheme}>
-        <Avatar name="Rahul Mehta" />
+      <ThemeProvider theme={staffTheme}>
+        <SectionTitle>Announcements</SectionTitle>
       </ThemeProvider>,
     );
-    const initials = screen.getByText('RM', { includeHiddenElements: true });
-    expect(initials.props.maxFontSizeMultiplier).toBe(1.4);
-    expect(initials.props.numberOfLines).toBe(1);
+    expect(screen.getByText('Announcements').props.maxFontSizeMultiplier).toBe(2);
+  });
+});
+
+describe('tags at large text', () => {
+  it('wraps a long tag inside its row rather than cutting the name ("You: Asha Te…")', async () => {
+    await textSize(3.1);
+    await render(
+      <ThemeProvider theme={customerTheme}>
+        <Tag label="You: Asha Testguest" />
+      </ThemeProvider>,
+    );
+    const label = screen.getByText('You: Asha Testguest');
+    expect(label.props.numberOfLines).toBeUndefined();
+    let node = label.parent;
+    while (node && StyleSheet.flatten(node.props.style as StyleProp<ViewStyle>)?.borderWidth !== 1) node = node.parent;
+    const pill = StyleSheet.flatten(node?.props.style as StyleProp<ViewStyle>);
+    expect(pill?.maxWidth).toBe('100%');
+    expect(pill?.flexShrink).not.toBe(0);
+  });
+});
+
+describe('status pills at large text', () => {
+  it('wraps a long state inside the pill, never "! Consent wit…" (C-M6)', async () => {
+    await textSize(3.1);
+    await render(
+      <ThemeProvider theme={customerTheme}>
+        <StatusPill kind="attention" label="Consent withdrawn" />
+      </ThemeProvider>,
+    );
+    const label = screen.getByText('Consent withdrawn');
+    expect(label.props.numberOfLines).toBeUndefined();
+    expect(StyleSheet.flatten(label.parent?.props.style)?.maxWidth ?? StyleSheet.flatten(label.parent?.parent?.props.style)?.maxWidth).toBe('100%');
+  });
+});
+
+describe('segmented control at large text', () => {
+  const OPTIONS = [
+    { label: 'Schedule', value: 'schedule' },
+    { label: 'Contacts', value: 'contacts' },
+    { label: 'Documents', value: 'documents' },
+  ];
+  const layout = (width: number, height = 40, y = 0) => ({ nativeEvent: { layout: { height, width, x: 0, y } } });
+
+  async function drawWith(labelWidth: number) {
+    await render(
+      <ThemeProvider theme={staffTheme}>
+        <Segmented label="Section" onChange={() => undefined} options={OPTIONS} value="contacts" />
+      </ThemeProvider>,
+    );
+    const track = screen.getByLabelText('Section');
+    await act(async () => track.props.onLayout(layout(350, 48)));
+    // The unseen measure: the widest label at this text size.
+    const measure = screen.getAllByText('Documents', { includeHiddenElements: true })[0]!.parent!;
+    await act(async () => measure.props.onLayout(layout(labelWidth)));
+    for (const [index, tab] of screen.getAllByRole('tab').entries()) {
+      let line = tab.parent;
+      while (line && !line.props.onLayout) line = line.parent;
+      await act(async () => line!.props.onLayout(layout(342, 44, 4 + index * 44)));
+    }
+    return track;
+  }
+
+  it('keeps its options side by side while the widest label fits a segment', async () => {
+    const track = await drawWith(80);
+    expect(StyleSheet.flatten(track.props.style).flexDirection).toBe('row');
+  });
+
+  it('stacks its options, one to a line, once a label would break mid-word ("Schedu/le")', async () => {
+    // A segment is (350 - 8) / 3 = 114 wide; at Android 2.0 "Documents" needs 150.
+    const track = await drawWith(150);
+    expect(StyleSheet.flatten(track.props.style).flexDirection).toBe('column');
+    expect(screen.getAllByRole('tab')).toHaveLength(3);
   });
 });
 
