@@ -124,8 +124,9 @@ function SchemeChrome() {
   // Only once the launch screen has left: on iOS the call waits for the main thread, which is busy
   // drawing the first screen, and Expo runs every module's async calls one at a time, so during the
   // launch it would hold the store's and the session's reads behind it. Until then the launch
-  // screen covers the window, which already has the last launch's ground (expo-system-ui restores
-  // it at start-up).
+  // screen covers the window: on iOS it already has the last launch's ground (expo-system-ui
+  // restores it at start-up); on Android it has the theme's own background, which expo-system-ui
+  // saves but does not restore.
   const shown = useLaunchShown();
   useEffect(() => {
     if (!shown) return;

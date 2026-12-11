@@ -199,7 +199,8 @@ function RootLayout() {
   // gone: on iOS the call waits for the main thread, which is busy drawing the first screen, and
   // Expo runs every module's async calls one at a time, so during the launch it held the saved
   // session's read (and every other one) for about 400 ms. Until then the splash covers the
-  // window, which already has the last launch's ground (expo-system-ui restores it at start-up).
+  // window: on iOS it already has the last launch's ground (expo-system-ui restores it at
+  // start-up); on Android it has the theme's own background (saved there, but not restored).
   const launchGone = useLaunchGone();
   useEffect(() => {
     if (!launchGone) return;
