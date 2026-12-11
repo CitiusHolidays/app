@@ -1,6 +1,6 @@
 import { motion } from '@citius/ui';
 
-import { closeEventFor, dragBackExit, flightDistance, growCurve, GROW_MS, grownTripOptions, hasLanded, IOS_FADE_MS, IOS_PUSH_LATENCY_MS, IOS_PUSH_WITHIN_PT, LANDED_AT, pushAtMs, REVEAL_MS, revealsOnLanding } from './grown-trip';
+import { closeEventFor, dragBackExit, flightDistance, growCurve, GROW_MS, grownTripOptions, hasLanded, IOS_FADE_MS, IOS_PUSH_LATENCY_MS, IOS_PUSH_WITHIN_PT, LANDED_AT, LANDED_WITHIN_PT, pushAtMs, REVEAL_MS, revealsOnLanding } from './grown-trip';
 
 /** The sheet curve the grow runs on, solved for its progress at a fraction of the time. */
 function sheetCurve(time: number) {
@@ -89,6 +89,22 @@ describe('the trip grown from its card', () => {
     // fade ends within a frame or two of the grow.
     expect(start).toBeLessThan(GROW_MS);
     expect(Math.abs(start + REVEAL_MS - GROW_MS)).toBeLessThanOrEqual(34);
+  });
+
+  it('counts a short flight as landed once the photo is within a few points of the hero, sooner than 1%', () => {
+    // The Journeys cover flies about 150 pt: within 4 pt some 50 ms before it is within 1% (1.5 pt).
+    const cover = 150;
+    const near = 1 - LANDED_WITHIN_PT / cover;
+    expect(hasLanded(near - 0.001, cover)).toBe(false);
+    expect(hasLanded(near, cover)).toBe(true);
+    expect(reachedAt(LANDED_AT) - reachedAt(near)).toBeGreaterThanOrEqual(45);
+    // Its page is then fully up before the grow ends, over a photo at most a few points from home.
+    expect(reachedAt(near) + REVEAL_MS).toBeLessThan(GROW_MS);
+    // A long flight (a rail card) is still within 4 pt only after 1%: it lands at LANDED_AT.
+    expect(hasLanded(LANDED_AT - 0.001, 600)).toBe(false);
+    expect(hasLanded(LANDED_AT, 600)).toBe(true);
+    // No distance known: 1%, as before.
+    expect(hasLanded(near)).toBe(false);
   });
 
   it('hands the photo back on close before Journeys is focused again on Android (as the trip unmounts)', () => {

@@ -1,10 +1,10 @@
 import type { TripSummary } from '@citius/backend/customer';
 import { space, Text, useAppTheme } from '@citius/ui';
-import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, View } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { verticalGradient } from '@/components/gradient';
 import { GlassChip, TimingPill, TripProgress } from '@/components/photo-chrome';
 import { RoundBackButton } from '@/components/round-button';
 import { tripTimingText } from '@/features/trips/card-text';
@@ -42,7 +42,7 @@ function TitleScrim() {
       pointerEvents="none"
       style={[styles.titleScrim, { backgroundColor: theme.color.scrimTitle, left: -theme.frame, right: -theme.frame, top: -(insets.top + HERO_TOP_GAP) }]}
     >
-      <LinearGradient colors={[theme.color.scrimTitle, theme.color.scrimClear]} style={styles.titleFade} />
+      <View style={[styles.titleFade, verticalGradient([theme.color.scrimTitle, theme.color.scrimClear])]} />
     </View>
   );
 }

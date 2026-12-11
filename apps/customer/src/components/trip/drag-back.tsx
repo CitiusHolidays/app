@@ -19,7 +19,7 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { flightMotion, hideFlight, type Rect, showFlightAt } from '../journeys/flight';
-import { dragBackExit, GROW_MS, hasLanded, LANDING_WAIT_MS, REVEAL_MS } from '../journeys/grown-trip';
+import { dragBackExit, flightDistance, GROW_MS, hasLanded, LANDING_WAIT_MS, REVEAL_MS } from '../journeys/grown-trip';
 import { crossLine, follow, heroRectAt, pageTransform, pastLine, slopFor, unfollow } from './drag-back-motion';
 
 /** How far down the pull goes before the page takes it from the scroll (`slopFor`). */
@@ -132,7 +132,10 @@ export function DragBack({
   const revealed = useSharedValue(waitsForLanding ? 0 : 1);
   const reveal = useSharedValue(WAITING);
   useAnimatedReaction(
-    () => ({ landed: hasLanded(flightMotion.progress.get()), painted: laidOut.get() && flightMotion.heroDrawn.get() }),
+    () => ({
+      landed: hasLanded(flightMotion.progress.get(), flightDistance(flightMotion.from.get(), flightMotion.to.get())),
+      painted: laidOut.get() && flightMotion.heroDrawn.get(),
+    }),
     ({ landed, painted }) => {
       if (!waitsForLanding || !landed || reveal.get() === STARTED) return;
       if (painted) {

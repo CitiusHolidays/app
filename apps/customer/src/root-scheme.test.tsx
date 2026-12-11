@@ -43,6 +43,9 @@ jest.mock('expo-splash-screen', () => ({
   setOptions: jest.fn(),
 }));
 jest.mock('expo-system-ui', () => ({ setBackgroundColorAsync: jest.fn(async () => undefined) }));
+const SystemUI = jest.requireMock<{ setBackgroundColorAsync: jest.Mock }>('expo-system-ui');
+/** Whether the launch screen has left (`useLaunchShown`). */
+let mockShown = true;
 jest.mock('expo-status-bar', () => ({
   StatusBar: ({ style }: { style: string }) => {
     mockStatusBar.push(style);
@@ -62,7 +65,7 @@ jest.mock('@/components/launch-curtain', () => ({
   LaunchCurtain: ({ children }: { children: unknown }) => children,
   useLaunchDone: () => () => undefined,
   useLaunchPainted: () => () => undefined,
-  useLaunchShown: () => true,
+  useLaunchShown: () => mockShown,
 }));
 jest.mock('@citius/core/perf', () => ({ perfMark: jest.fn() }));
 
@@ -71,6 +74,8 @@ const appStateListeners = new Set<(state: AppStateStatus) => void>();
 
 beforeEach(() => {
   mockPhone = 'light';
+  mockShown = true;
+  SystemUI.setBackgroundColorAsync.mockClear();
   jest.spyOn(TurboModuleRegistry, 'get').mockImplementation(((name: string) =>
     name === 'Appearance' ? { getColorScheme: () => mockPhone } : null) as typeof TurboModuleRegistry.get);
   jest.spyOn(Appearance, 'addChangeListener').mockImplementation((listener) => {
@@ -138,4 +143,18 @@ it('asks the phone again on any configuration change, with the app open', async 
   mockPhone = 'light';
   await act(async () => mockLocales.changed());
   expectScheme('light');
+});
+
+it('gives the window the scheme’s ground only once the launch screen has left, then follows the phone', async () => {
+  mockShown = false;
+  const { rerender } = await render(<RootLayout />);
+  await act(async () => undefined);
+  // On iOS the call waits for the main thread, and holds every other native call while it does.
+  expect(SystemUI.setBackgroundColorAsync).not.toHaveBeenCalled();
+  mockShown = true;
+  await rerender(<RootLayout />);
+  expect(SystemUI.setBackgroundColorAsync).toHaveBeenLastCalledWith(customerTheme.color.ground);
+  mockPhone = 'dark';
+  await act(async () => appearanceListeners.forEach((listener) => listener({ colorScheme: 'dark' })));
+  expect(SystemUI.setBackgroundColorAsync).toHaveBeenLastCalledWith(customerDarkTheme.color.ground);
 });

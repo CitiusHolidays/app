@@ -29,7 +29,7 @@ import { StillConnecting } from '@/features/gate/still-connecting';
 import { TripsProvider } from '@/features/trips/trips-context';
 import { AppStoreProvider } from '@/lib/app-store';
 import { clients } from '@/lib/clients';
-import { FIRST_PAINT_LIMIT_MS, revealApp } from '@/lib/launch';
+import { FIRST_PAINT_LIMIT_MS, revealApp, useLaunchGone } from '@/lib/launch';
 import { useOnline } from '@/lib/network';
 import { publicConfig } from '@/lib/env';
 import { headerOptions } from '@/lib/header-options';
@@ -195,10 +195,17 @@ function RootLayout() {
   const fontsReady = useAppFonts();
   const theme = useSchemeTheme(staffThemes);
   // The window behind every screen takes the scheme's ground, so a transition, a sheet or the
-  // keyboard never flashes white in the dark (or night in the light).
+  // keyboard never flashes white in the dark (or night in the light). Only once the splash has
+  // gone: on iOS the call waits for the main thread, which is busy drawing the first screen, and
+  // Expo runs every module's async calls one at a time, so during the launch it held the saved
+  // session's read (and every other one) for about 400 ms. Until then the splash covers the
+  // window: on iOS it already has the last launch's ground (expo-system-ui restores it at
+  // start-up); on Android it has the theme's own background (saved there, but not restored).
+  const launchGone = useLaunchGone();
   useEffect(() => {
+    if (!launchGone) return;
     SystemUI.setBackgroundColorAsync(theme.color.ground).catch(() => undefined);
-  }, [theme.color.ground]);
+  }, [launchGone, theme.color.ground]);
   if (!fontsReady) {
     return null;
   }
