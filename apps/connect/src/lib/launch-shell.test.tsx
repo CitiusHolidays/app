@@ -4,13 +4,14 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import RootLayout, { ErrorBoundary } from '@/app/_layout';
 
-import { FIRST_PAINT_LIMIT_MS, resetLaunchForTests } from './launch';
+import { FIRST_PAINT_LIMIT_MS, resetLaunchForTests, SPLASH_OUT_MS } from './launch';
 
 jest.mock('expo-splash-screen', () => ({ hideAsync: jest.fn(async () => undefined), preventAutoHideAsync: jest.fn(async () => undefined), setOptions: jest.fn() }));
 const SplashScreen = jest.requireMock<{ hideAsync: jest.Mock }>('expo-splash-screen');
 
 jest.mock('expo-observe', () => ({ Observe: { configure: () => undefined }, ObserveRoot: { wrap: (root: unknown) => root } }));
-jest.mock('expo-system-ui', () => ({ setBackgroundColorAsync: async () => undefined }));
+jest.mock('expo-system-ui', () => ({ setBackgroundColorAsync: jest.fn(async () => undefined) }));
+const SystemUI = jest.requireMock<{ setBackgroundColorAsync: jest.Mock }>('expo-system-ui');
 
 // The app's first screen. Under Jest no screen draws its photo, so a signed-out launch only ever
 // reveals through the time limit; `mockScreenThrows` makes the first screen fail as it renders.
@@ -58,6 +59,7 @@ describe('Connect cold start', () => {
     jest.useFakeTimers();
     resetLaunchForTests();
     SplashScreen.hideAsync.mockClear();
+    SystemUI.setBackgroundColorAsync.mockClear();
     mockScreenThrows = false;
   });
   afterEach(() => {
@@ -98,6 +100,24 @@ describe('Connect cold start', () => {
     // Nothing that was going to take the splash away is still there: the error screen does.
     await act(async () => jest.advanceTimersByTime(FIRST_PAINT_LIMIT_MS * 4));
     expect(SplashScreen.hideAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('sets the window’s ground only once the splash has gone, so the launch never waits on it', async () => {
+    mockGate = { kind: 'loading' };
+    const { rerender } = await launch();
+    await act(async () => jest.advanceTimersByTime(FIRST_PAINT_LIMIT_MS * 4));
+    expect(SystemUI.setBackgroundColorAsync).not.toHaveBeenCalled();
+    mockGate = { kind: 'staff' };
+    await rerender(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <RootLayout />
+      </SafeAreaProvider>
+    );
+    // The splash is fading out: still not yet.
+    expect(SystemUI.setBackgroundColorAsync).not.toHaveBeenCalled();
+    await act(async () => jest.advanceTimersByTime(SPLASH_OUT_MS));
+    expect(SystemUI.setBackgroundColorAsync).toHaveBeenCalledTimes(1);
+    expect(SystemUI.setBackgroundColorAsync).toHaveBeenCalledWith(expect.stringMatching(/^#/));
   });
 
   it('brings an error above the app’s own boundary out from under the splash too', async () => {

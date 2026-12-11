@@ -21,7 +21,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AppShell, Waiting } from '@/components/app-shell';
 import { AppErrorBoundary } from '@/components/error-boundary';
-import { LaunchCurtain, useLaunchDone } from '@/components/launch-curtain';
+import { LaunchCurtain, useLaunchDone, useLaunchShown } from '@/components/launch-curtain';
 import { CustomerSessionProvider, useCustomerSession } from '@/features/session/session';
 import { I18nProvider, useI18n } from '@/i18n/i18n';
 import { AppStoreProvider } from '@/lib/app-store';
@@ -121,9 +121,16 @@ function SchemeChrome() {
   useEffect(() => {
     refreshColorScheme();
   }, [locales]);
+  // Only once the launch screen has left: on iOS the call waits for the main thread, which is busy
+  // drawing the first screen, and Expo runs every module's async calls one at a time, so during the
+  // launch it would hold the store's and the session's reads behind it. Until then the launch
+  // screen covers the window, which already has the last launch's ground (expo-system-ui restores
+  // it at start-up).
+  const shown = useLaunchShown();
   useEffect(() => {
+    if (!shown) return;
     SystemUI.setBackgroundColorAsync(theme.color.ground).catch(() => undefined);
-  }, [theme.color.ground]);
+  }, [shown, theme.color.ground]);
   return <StatusBar style={theme.scheme === 'dark' ? 'light' : 'dark'} />;
 }
 
