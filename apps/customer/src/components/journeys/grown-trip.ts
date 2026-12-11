@@ -92,8 +92,13 @@ export function dragBackExit(os: PlatformOSType, reduced: boolean, flying: boole
  */
 export const IOS_PUSH_WITHIN_PT = 8;
 
-/** iOS: how long the trip takes to render and lay out once pushed, before UIKit mounts it (about 35 ms). */
-export const IOS_PUSH_LATENCY_MS = 35;
+/**
+ * iOS: how long the trip takes, once pushed, to render, mount and have UIKit start its fade:
+ * 95 ms measured from the push to the route's `transitionStart` (iPhone 17 simulator, release
+ * build). It was taken to be 35 ms, so the trip was pushed about 60 ms after the photo was already
+ * within `IOS_PUSH_WITHIN_PT`, and its fade started that much later.
+ */
+export const IOS_PUSH_LATENCY_MS = 90;
 
 /** The farthest any edge of the photo travels between its card and the hero (points). */
 export function flightDistance(card: { height: number; width: number; x: number; y: number }, hero: { height: number; width: number; x: number; y: number }) {

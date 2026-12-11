@@ -5,6 +5,7 @@ import { useAppTheme, useReducedMotion } from '@citius/ui';
 import { useEffect, useRef, useState } from 'react';
 import { PixelRatio, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 
+import { verticalGradient } from '@/components/gradient';
 import { coverTransitions, type CoverTransitions, coverUri, originalCoverUri, PREVIEW_WIDTH, photoWidth, slowLinkFailure, slowLinkRetryMs } from '@/features/trips/cover';
 import { useOnline } from '@/lib/network';
 
@@ -68,8 +69,8 @@ function BaseLayer({
 export function CoverScrim({ kind }: { kind: 'bottom' | 'top' }) {
   const theme = useAppTheme();
   const { scrimClear: clear, scrimFoot: foot, scrimSoft: soft, scrimTop: top } = theme.color;
-  const colours = { bottom: [soft, clear, foot], top: [top, clear, foot] }[kind] as [string, string, string];
-  return <LinearGradient colors={colours} locations={kind === 'top' ? [0, 0.42, 1] : [0, 0.38, 1]} pointerEvents="none" style={StyleSheet.absoluteFill} />;
+  const colours = { bottom: [soft, clear, foot], top: [top, clear, foot] }[kind];
+  return <View pointerEvents="none" style={[StyleSheet.absoluteFill, verticalGradient(colours, kind === 'top' ? [0, 0.42, 1] : [0, 0.38, 1])]} />;
 }
 
 /**

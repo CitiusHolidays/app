@@ -1,5 +1,4 @@
 import { useAppTheme, useReducedTransparency } from '@citius/ui';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useId } from 'react';
 import { StyleSheet } from 'react-native';
@@ -7,6 +6,7 @@ import Animated, { Extrapolation, interpolate, type SharedValue, useAnimatedScro
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { verticalGradient } from '@/components/gradient';
 import { VEIL_FADE, type VeilStops } from '@/components/status-veil';
 
 import { releasePhotoUnderStatusBar, setPhotoUnderStatusBar } from './status-bar';
@@ -85,16 +85,13 @@ export function StatusBarBackdrop({ colour, scrollY, stops }: { colour?: string;
     <Animated.View
       importantForAccessibility="no-hide-descendants"
       pointerEvents="none"
-      style={[styles.backdrop, { height }, solid ? { backgroundColor: ground } : null, shown]}
-    >
-      {solid ? null : (
-        <LinearGradient
-          colors={[ground, ground, clearOf(ground)]}
-          locations={[0, insets.top / height, 1]}
-          style={StyleSheet.absoluteFill}
-        />
-      )}
-    </Animated.View>
+      style={[
+        styles.backdrop,
+        { height },
+        solid ? { backgroundColor: ground } : verticalGradient([ground, ground, clearOf(ground)], [0, insets.top / height, 1]),
+        shown,
+      ]}
+    />
   );
 }
 
