@@ -24,6 +24,20 @@ export function originalCoverUri(path: string) {
   return `${WEBSITE_URL}${path}`;
 }
 
+/**
+ * Whether a load failed on its way to the phone (it timed out or the connection dropped) rather
+ * than being refused: on a slow link (EDGE) the photo is fine and the connection is the problem.
+ * Android (Glide/OkHttp) and iOS (SDWebImage/NSURLSession) word these differently.
+ */
+export function slowLinkFailure(error: string | undefined) {
+  return Boolean(error) && /time[d ]?\s?out|timeout|connection (was )?(reset|lost|abort)|network connection was lost|unexpected end of stream|NSURLErrorDomain.*-100[15]/i.test(error ?? '');
+}
+
+/** How long to wait before asking again for a photo whose load timed out: 2, 4, 8, 16, then every 30 s. */
+export function slowLinkRetryMs(retries: number) {
+  return Math.min(30_000, 2_000 * 2 ** retries);
+}
+
 /** Nights between two calendar days, or null. */
 export function tripNights(start: string | null, end: string | null) {
   const day = (value: string | null) => {

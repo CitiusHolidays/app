@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated from "react-native-reanimated";
 
 import { Icon, type IconNames } from "./icon";
 import { initials } from "./initials";
 import { PressableScale, Surface, Text, useAppTheme } from "./primitives";
+import { textScale, useLargeText } from "./text-size";
 import { space } from "./tokens";
 
 /** A ListCard's padding above its first row and below its last. */
@@ -82,52 +83,72 @@ export function Row({
   leading?: ReactNode;
   onPress?: () => void;
   subtitle?: string;
-  /** Lines before the subtitle truncates; 0 shows it all (settings explanations). */
+  /** Lines before the subtitle truncates at the default size; 0 shows it all (settings explanations). Large text always shows it all. */
   subtitleLines?: number;
   title: string;
   trailing?: ReactNode;
 }) {
-  const theme = useAppTheme();
   const rowStyle = useRowStyle(last);
-  const text = (
+  const large = useLargeText();
+  // Without onPress the words are one accessibility element; with it the whole row is the button.
+  const words = (
+    <View accessible={onPress ? undefined : true} accessibilityLabel={onPress ? undefined : (accessibilityLabel ?? [title, subtitle].filter(Boolean).join(", "))} style={styles.rowText}>
+      <RowWords detail={detail} large={large} subtitle={subtitle} subtitleLines={subtitleLines} title={title} />
+    </View>
+  );
+  const mark = chevron ? <RowChevron /> : null;
+  // Large text: the leading mark above, the words across the whole row, the trailing element
+  // under them; only the chevron stays beside the words. A word then has the row's full width.
+  const body = large ? (
+    <View style={[rowStyle, styles.largeRow]}>
+      {leading}
+      <View style={styles.largeWords}>
+        {words}
+        {mark}
+      </View>
+      {trailing}
+    </View>
+  ) : (
+    <View style={rowStyle}>
+      {leading}
+      {words}
+      {trailing}
+      {mark}
+    </View>
+  );
+  if (!onPress) return body;
+  return (
+    <PressableScale accessibilityLabel={accessibilityLabel ?? title} accessibilityRole="button" onPress={onPress}>
+      {body}
+    </PressableScale>
+  );
+}
+
+/**
+ * A row's title, subtitle and detail. Line limits are set for the default size; at a large text
+ * size the row stacks and its words wrap whole instead ("Citius Holidays,…" at AX5).
+ */
+function RowWords({ detail, large, subtitle, subtitleLines, title }: { detail?: ReactNode; large: boolean; subtitle?: string; subtitleLines: number; title: string }) {
+  const subtitleLimit = large || !subtitleLines ? undefined : subtitleLines;
+  return (
     <>
-      <Text numberOfLines={2} variant="rowTitle">
+      <Text numberOfLines={large ? undefined : 2} variant="rowTitle">
         {title}
       </Text>
       {subtitle ? (
-        <Text numberOfLines={subtitleLines || undefined} variant="secondary" tone="muted">
+        <Text numberOfLines={subtitleLimit} variant="secondary" tone="muted">
           {subtitle}
         </Text>
       ) : null}
       {detail ? <View style={styles.rowDetail}>{detail}</View> : null}
     </>
   );
-  const end = (
-    <>
-      {trailing}
-      {chevron ? <Icon color={theme.color.muted} ios="chevron.right" md="chevron_right" size={14} /> : null}
-    </>
-  );
-  if (!onPress) {
-    return (
-      <View style={rowStyle}>
-        {leading}
-        <View accessible accessibilityLabel={accessibilityLabel ?? [title, subtitle].filter(Boolean).join(", ")} style={styles.rowText}>
-          {text}
-        </View>
-        {end}
-      </View>
-    );
-  }
-  return (
-    <PressableScale accessibilityLabel={accessibilityLabel ?? title} accessibilityRole="button" onPress={onPress}>
-      <View style={rowStyle}>
-        {leading}
-        <View style={styles.rowText}>{text}</View>
-        {end}
-      </View>
-    </PressableScale>
-  );
+}
+
+/** The trailing chevron of a row that opens something; it scales with the text beside it. */
+function RowChevron() {
+  const theme = useAppTheme();
+  return <Icon color={theme.color.muted} ios="chevron.right" md="chevron_right" scaleWithText size={14} />;
 }
 
 /** A 36pt square tile with an ink glyph on the inset fill: the leading mark of a row. */
@@ -141,27 +162,56 @@ export function IconTile({ icon }: { icon: IconNames }) {
 }
 
 /**
+ * The initials grow with the phone's text up to `INITIALS_MAX_SCALE` and stop there: they are a
+ * picture of the name, which is always written beside them in full. The circle grows by the same
+ * factor, so two wide capitals ("MW") keep their room inside it at every text size and are never
+ * cut ("RM" read as "RN").
+ */
+export const INITIALS_MAX_SCALE = 1.4;
+
+/**
+ * An avatar's drawn diameter at this font scale: its own size, grown with the text up to
+ * `INITIALS_MAX_SCALE` (never smaller). A slot laid out around an avatar sizes itself from this.
+ */
+export function avatarSize(size: number, fontScale: number) {
+  return Math.round(size * Math.max(1, textScale(fontScale, INITIALS_MAX_SCALE)));
+}
+
+/** `avatarSize` at the phone's current text size. */
+export function useAvatarSize(size: number) {
+  return avatarSize(size, useWindowDimensions().fontScale);
+}
+
+/**
  * A person: an initials circle, on paper or on the dark layer (`tone="dark"`), with a check badge
- * once they are marked.
+ * once they are marked. `size` is the diameter at the default text size; at a larger one the circle
+ * grows with its initials (`avatarSize`).
  */
 export function Avatar({ checked, name, size = 40, tone = "light" }: { checked?: boolean; name: string; size?: number; tone?: "light" | "dark" }) {
   const theme = useAppTheme();
   const dark = tone === "dark";
+  const diameter = useAvatarSize(size);
   return (
-    <View importantForAccessibility="no-hide-descendants" style={{ height: size, width: size }}>
+    <View importantForAccessibility="no-hide-descendants" style={{ height: diameter, width: diameter }}>
       <View
         style={{
           alignItems: "center",
           backgroundColor: dark ? theme.color.darkRaised : theme.color.inset,
           borderColor: dark ? theme.color.darkEdge : theme.color.border,
-          borderRadius: size / 2,
+          borderRadius: diameter / 2,
           borderWidth: 1,
-          height: size,
+          height: diameter,
           justifyContent: "center",
-          width: size,
+          width: diameter,
         }}
       >
-        <Text style={{ fontSize: Math.round(size * 0.36), lineHeight: Math.round(size * 0.44) }} tone={dark ? "onDark" : "ink"} variant="label">
+        <Text
+          maxFontSizeMultiplier={INITIALS_MAX_SCALE}
+          numberOfLines={1}
+          style={{ fontSize: Math.round(size * 0.36), lineHeight: Math.round(size * 0.44) }}
+          tone={dark ? "onDark" : "ink"}
+          variant="label"
+        >
           {initials(name)}
         </Text>
       </View>
@@ -201,6 +251,8 @@ const styles = StyleSheet.create({
     width: 36,
   },
   listCard: { paddingHorizontal: space.lg, paddingVertical: LIST_CARD_INSET },
+  largeRow: { alignItems: "flex-start", flexDirection: "column", gap: space.sm },
+  largeWords: { alignItems: "center", alignSelf: "stretch", flexDirection: "row", gap: space.sm },
   row: { alignItems: "center", flexDirection: "row", gap: space.md, paddingVertical: space.md },
   rowDetail: { flexDirection: "row", flexWrap: "wrap", gap: space.sm, paddingTop: space.xs },
   rowText: { flex: 1, gap: 2 },

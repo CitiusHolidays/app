@@ -86,8 +86,10 @@ function PaperPass({ kind }: { kind: PassKind }) {
       <Text tone="muted" variant="secondary">
         {t(kind === 'waiting' ? 'pass.waitingMeta' : 'pass.entryMeta')}
       </Text>
-      <View style={[styles.action, { backgroundColor: theme.color.primary, borderRadius: theme.radius.chip, minHeight: theme.minTarget }]}>
-        <Text tone="onPrimary" variant="bodyStrong">
+      {/* A pill on one line; a rounded rectangle when large text wraps the words (a full-round
+          blob would cut them). */}
+      <View style={[styles.action, { backgroundColor: theme.color.primary, borderRadius: Math.min(theme.radius.chip, theme.minTarget / 2), minHeight: theme.minTarget }]}>
+        <Text style={styles.actionLabel} tone="onPrimary" variant="bodyStrong">
           {t(kind === 'waiting' ? 'pass.waitingAction' : 'journeys.haveLink')}
         </Text>
       </View>
@@ -110,7 +112,8 @@ export function InvitePass({ kind, onPress }: { kind: PassKind; onPress: () => v
 }
 
 const styles = StyleSheet.create({
-  action: { alignItems: 'center', justifyContent: 'center', marginTop: space.xs, paddingHorizontal: space.xl },
+  action: { alignItems: 'center', justifyContent: 'center', marginTop: space.xs, paddingHorizontal: space.xl, paddingVertical: space.sm },
+  actionLabel: { textAlign: 'center' },
   body: { gap: space.lg, padding: space.xl },
   chip: { borderWidth: 1, paddingHorizontal: 10, paddingVertical: 5 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },

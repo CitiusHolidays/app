@@ -1,4 +1,4 @@
-import { tickerChanges, tickerDirection, tickerGlyphs, tickerStep } from './ticker';
+import { tickerChanges, tickerDirection, tickerGlyphs, tickerStep, tickerWords } from './ticker';
 
 describe('ticker glyphs', () => {
   it('keys each glyph from the right, so a value keeps its place as it changes', () => {
@@ -54,5 +54,20 @@ describe('ticker step', () => {
     const step = tickerStep('7', '7');
     expect(step.arriving.size).toBe(0);
     expect(step.leaving.size).toBe(0);
+  });
+});
+
+describe('ticker words', () => {
+  const words = (value: string) => tickerWords(tickerGlyphs(value)).map((word) => word.glyphs.map(({ glyph }) => glyph.char).join(''));
+
+  it('groups glyphs into words, each keeping the space after it', () => {
+    expect(words('Day 3 of 6')).toEqual(['Day ', '3 ', 'of ', '6']);
+    expect(words('12')).toEqual(['12']);
+  });
+
+  it('keys a word by its last place, so words to the right keep their keys as the left grows', () => {
+    const before = tickerWords(tickerGlyphs('Day 9 of 10')).map((word) => word.place);
+    const after = tickerWords(tickerGlyphs('Day 10 of 10'));
+    expect(after.slice(-2).map((word) => word.place)).toEqual(before.slice(-2));
   });
 });

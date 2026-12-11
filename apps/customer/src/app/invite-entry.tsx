@@ -9,20 +9,21 @@ import { parseInviteToken } from '@/features/trips/model';
 import { useI18n } from '@/i18n/i18n';
 
 /**
- * For an invite link that opened in a browser: paste it here instead. Text that is not an invite
- * link shakes the field with the error haptic, and the reason rises in under it (F3).
+ * For an invite link that opened in a browser: paste it here instead. The button always answers:
+ * text that is not an invite link (or no text yet) shakes the field with the error haptic, and the
+ * reason, with what to do about it, rises in under it (F3).
  */
 export default function InviteEntry() {
   const { t } = useI18n();
   const [text, setText] = useState('');
-  const [invalid, setInvalid] = useState(false);
+  const [problem, setProblem] = useState<'empty' | 'invalid' | null>(null);
   const { shake, style: shakeStyle } = useShake();
   const problemIn = useProblemIn();
   const submit = () => {
     const token = parseInviteToken(text);
     if (!token) {
       shake();
-      setInvalid(true);
+      setProblem(text.trim() ? 'invalid' : 'empty');
       return;
     }
     router.replace({ params: { token }, pathname: '/invite' });
@@ -35,25 +36,26 @@ export default function InviteEntry() {
           <TextField
             autoCapitalize="none"
             autoCorrect={false}
+            invalid={problem !== null}
             label={t('invite.enterLabel')}
             multiline
             onChangeText={(value) => {
               setText(value);
-              setInvalid(false);
+              setProblem(null);
             }}
             value={text}
           />
         </Animated.View>
-        {invalid ? (
-          <Animated.View entering={problemIn}>
+        {problem ? (
+          <Animated.View entering={problemIn} key={problem}>
             <Banner tone="danger">
               <Text accessibilityLiveRegion="polite" variant="secondary">
-                {t('invite.enterInvalid')}
+                {t(problem === 'empty' ? 'invite.enterEmpty' : 'invite.enterInvalid')}
               </Text>
             </Banner>
           </Animated.View>
         ) : null}
-        <Button disabled={!text.trim()} label={t('invite.open')} onPress={submit} />
+        <Button label={t('invite.open')} onPress={submit} />
       </View>
     </Screen>
   );

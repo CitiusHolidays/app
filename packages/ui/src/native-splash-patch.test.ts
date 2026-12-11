@@ -33,3 +33,10 @@ test('the installed expo-splash-screen waits for the native fade before hideAsyn
   const source = readFileSync(join(ROOT, 'node_modules/expo-splash-screen/build/SplashScreen.native.js'), 'utf8');
   expect(source).toMatch(/export async function hideAsync\(\) \{[^}]*\}[^}]*await SplashModule\.hideAsync\(\)/);
 });
+
+test('the installed expo-symbols keeps the phone font size off its Android glyphs', () => {
+  // patches/expo-symbols@<version>.patch: icons are sized from the text beside them (`Icon`
+  // scaleWithText), so a glyph the font size scaled again would be cut off by its box.
+  const source = readFileSync(join(ROOT, 'node_modules/expo-symbols/build/SymbolView.js'), 'utf8');
+  expect(source).toMatch(/"aria-hidden": true,[^}]*allowFontScaling: false/);
+});

@@ -9,6 +9,8 @@ import {
   StyleSheet,
   Text as RNText,
   type TextProps as RNTextProps,
+  type TextStyle,
+  useWindowDimensions,
   View,
   type ViewProps,
   type ViewStyle,
@@ -19,6 +21,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } fro
 import { useColorSchemeLive } from "./color-scheme";
 import { EASE_OUT } from "./entrances";
 import { MotionPreference, useReducedMotion } from "./reduced-motion";
+import { textScale } from "./text-size";
 import { type AppTheme, citius, type Face, type FontRole, motion, type SansRole, space, type ThemePair, type TypeScale } from "./tokens";
 
 /**
@@ -83,7 +86,14 @@ export interface TextProps extends RNTextProps {
  *   last word ("You're all set" drew as "You're all"); a box as wide as its parent leaves nothing
  *   to mismeasure. A style passed in can still set `alignSelf`.
  */
-export function Text({ children, style, tabular, tone = "ink", variant = "body", ...rest }: TextProps) {
+export function Text(props: TextProps) {
+  const theme = useAppTheme();
+  // iOS draws the display face from its descent up, so its first line needs headroom (see below).
+  if (Platform.OS === "ios" && theme.type[props.variant ?? "body"].fontFamily === "display") return <DisplayText {...props} />;
+  return <RoleText {...props} />;
+}
+
+function RoleText({ children, style, tabular, tone = "ink", variant = "body", ...rest }: TextProps) {
   const theme = useAppTheme();
   const scale = theme.type[variant];
   const role = scale.fontFamily;
@@ -109,6 +119,44 @@ export function Text({ children, style, tabular, tone = "ink", variant = "body",
       {children}
     </RNText>
   );
+}
+
+/**
+ * Halant, the display face: its tallest marks (an accented capital) rise 0.97 em above the
+ * baseline, and its descent is 0.486 em (the font's own metrics).
+ */
+const DISPLAY_TOP_EM = 0.97;
+const DISPLAY_DESCENT_EM = 0.486;
+
+/**
+ * How much room a display line needs above its line box on iOS. A line height shorter than the
+ * font's own (Halant's is 1.575 em) is set from the descent up, so the top of a tall letter stands
+ * above the line box and the text view cuts it off ("Bali" lost the tops of its B and l at 46 on
+ * 50). Scaled with the text, up to the role's cap.
+ */
+export function displayHeadroom(fontSize: number, lineHeight: number, scale: number) {
+  return Math.max(0, Math.ceil(((DISPLAY_TOP_EM + DISPLAY_DESCENT_EM) * fontSize - lineHeight) * scale));
+}
+
+/** A margin or padding from a flattened style, when it is a plain number. */
+function edge(style: TextStyle, side: "margin" | "padding") {
+  const value = style[`${side}Top`] ?? style[`${side}Vertical`] ?? style[side];
+  return typeof value === "number" ? value : 0;
+}
+
+/**
+ * Display type on iOS: the text box reaches up by the headroom (padding) and is pulled back up by
+ * as much (a negative margin), so the tall letters draw inside the box while every line stays
+ * exactly where it was laid out.
+ */
+function DisplayText(props: TextProps) {
+  const theme = useAppTheme();
+  const { fontScale } = useWindowDimensions();
+  const scale = theme.type[props.variant ?? "body"];
+  const own = StyleSheet.flatten(props.style) ?? {};
+  const room = displayHeadroom(own.fontSize ?? scale.fontSize, own.lineHeight ?? scale.lineHeight, textScale(fontScale, props.maxFontSizeMultiplier ?? scale.maxFontSizeMultiplier));
+  if (!room) return <RoleText {...props} />;
+  return <RoleText {...props} style={[props.style, { marginTop: edge(own, "margin") - room, paddingTop: edge(own, "padding") + room }]} />;
 }
 
 export interface SurfaceProps extends ViewProps {
@@ -238,6 +286,12 @@ export interface ButtonProps extends Omit<PressableScaleProps, "children"> {
   variant?: "primary" | "secondary" | "danger";
 }
 
+/**
+ * The most a button's corners round: half its one-line height, so a one-line button is a pill and
+ * a label that wraps at a large text size makes a rounded rectangle, not a blob that cuts its words.
+ */
+const BUTTON_MAX_RADIUS = 24;
+
 /** Pill buttons in pairs: filled primary, white secondary with a hairline, red for destruction. */
 export function Button({ busy, disabled, icon, label, variant = "primary", ...rest }: ButtonProps) {
   const theme = useAppTheme();
@@ -253,7 +307,7 @@ export function Button({ busy, disabled, icon, label, variant = "primary", ...re
         alignItems: "center",
         backgroundColor: primary ? fill : theme.color.surface,
         borderColor: primary ? fill : theme.color.border,
-        borderRadius: theme.radius.chip,
+        borderRadius: Math.min(theme.radius.chip, BUTTON_MAX_RADIUS),
         borderWidth: 1,
         flexDirection: "row",
         gap: space.sm,
@@ -265,7 +319,7 @@ export function Button({ busy, disabled, icon, label, variant = "primary", ...re
       {...rest}
     >
       {busy ? <ActivityIndicator color={primary ? theme.color.onPrimary : theme.color.ink} /> : icon}
-      <Text variant="bodyStrong" tone={primary ? "onPrimary" : "ink"}>
+      <Text style={styles.buttonLabel} variant="bodyStrong" tone={primary ? "onPrimary" : "ink"}>
         {label}
       </Text>
     </PressableScale>
@@ -308,8 +362,12 @@ export function StatusPill({ kind, label }: StatusPillProps) {
         flexDirection: "row",
         flexShrink: 0,
         gap: 6,
+        // Never wider than its line: where a pill has a line to itself (stacked under a name at a
+        // large text size) a long state wraps inside it rather than losing its end.
+        maxWidth: "100%",
         minHeight: kind === "live" ? 30 : 26,
         paddingHorizontal: kind === "live" ? 12 : 10,
+        paddingVertical: 2,
       }}
     >
       {look.mark === "dot" ? (
@@ -323,7 +381,7 @@ export function StatusPill({ kind, label }: StatusPillProps) {
           {look.mark}
         </Text>
       )}
-      <Text numberOfLines={1} variant="label" tone={look.fg}>
+      <Text style={{ flexShrink: 1 }} variant="label" tone={look.fg}>
         {label}
       </Text>
     </View>
@@ -358,6 +416,8 @@ export function Banner({ children, tone = "neutral" }: { children: ReactNode; to
 }
 
 const styles = StyleSheet.create({
+  // A label that wraps (large text) stays inside the button and centred under itself.
+  buttonLabel: { flexShrink: 1, textAlign: "center" },
   fullWidth: { alignSelf: "stretch" },
   // The root and the touch area stand where the Pressable stood: the root takes outerStyle and the
   // touch area fills it. Only then: React Native lays out with Yoga's legacy errata

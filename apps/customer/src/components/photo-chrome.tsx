@@ -24,12 +24,16 @@ export function TimingPill({ live, text }: { live: boolean; text: string }) {
   );
 }
 
-/** A read-only fact on a photo: outlined, on a light frost. */
-export function GlassChip({ label }: { label: string }) {
+/**
+ * A read-only fact on a photo: outlined, on a light frost. One line on a card of fixed height (its
+ * accessible label carries the whole value); `wrap` where the photo grows with its words, so a long
+ * name at a large text size keeps its end.
+ */
+export function GlassChip({ label, wrap = false }: { label: string; wrap?: boolean }) {
   const theme = useAppTheme();
   return (
     <View style={[styles.chip, { backgroundColor: theme.color.glass, borderColor: theme.color.glassEdge, borderRadius: theme.radius.chip }]}>
-      <Text numberOfLines={1} tone="onDark" variant="label">
+      <Text numberOfLines={wrap ? undefined : 1} tone="onDark" variant="label">
         {label}
       </Text>
     </View>
@@ -61,7 +65,7 @@ export function TripProgress({ timing }: { timing: TripTiming }) {
 }
 
 const styles = StyleSheet.create({
-  chip: { borderWidth: 1, justifyContent: 'center', minHeight: 30, paddingHorizontal: 12 },
+  chip: { borderWidth: 1, justifyContent: 'center', maxWidth: '100%', minHeight: 30, paddingHorizontal: 12, paddingVertical: 4 },
   dot: { borderRadius: 4, height: 8, width: 8 },
   fill: { borderRadius: 3, height: 5 },
   pill: { alignItems: 'center', alignSelf: 'flex-start', flexDirection: 'row', gap: 6, paddingHorizontal: 12, paddingVertical: 6 },

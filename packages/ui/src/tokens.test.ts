@@ -109,9 +109,19 @@ describe.each(THEMES)('$name type roles', (theme) => {
     for (const [, role] of roles) expect(role.fontWeight).toBe(theme.font[role.fontFamily!].weight);
   });
 
-  it('caps Dynamic Type only for the display figures', () => {
+  it('caps Dynamic Type only for the display figures, serif titles and section headings', () => {
     const capped = roles.filter(([, role]) => role.maxFontSizeMultiplier !== undefined).map(([name]) => name);
-    expect(capped.sort()).toEqual(['answer', 'display', 'poster']);
+    expect(capped.sort()).toEqual(['answer', 'display', 'poster', 'section', 'title']);
+  });
+
+  it('keeps a section heading within twice its size, so one long word fits the screen at AX5', () => {
+    // "Announcements" broke as "Announc/ements" at AX5 (3.1x). iOS's own 20 pt Title 3 grows less
+    // than body text; at 2x the heading still reads as the largest text in its section.
+    expect(theme.type.section.maxFontSizeMultiplier).toBe(2);
+  });
+
+  it('keeps a serif title within twice its size, as iOS grows its own 28 pt title', () => {
+    expect(theme.type.title.maxFontSizeMultiplier).toBeLessThanOrEqual(2);
   });
 
   it('tightens Halant by 1-2% from 28pt up', () => {

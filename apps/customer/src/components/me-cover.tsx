@@ -20,12 +20,16 @@ export function MeCover({
   email,
   height,
   name,
+  onHeight,
   photo,
   scrollY,
 }: {
   email: string | null;
+  /** Its height at rest; it grows past it when large text needs the room. */
   height: number;
   name: string;
+  /** Its laid-out height, once it is drawn (taller than `height` at a large text size). */
+  onHeight?: (height: number) => void;
   photo: MeCoverPhoto | null;
   scrollY: SharedValue<number>;
 }) {
@@ -34,7 +38,8 @@ export function MeCover({
   const { t } = useI18n();
   const place = photo ? (photo.place ?? t(HALLSTATT.place)) : null;
   return (
-    <View style={{ backgroundColor: theme.color.photoBase, height }}>
+    // At least `height`, and taller when large text needs it, so the name never sits under the page.
+    <View onLayout={(event) => onHeight?.(event.nativeEvent.layout.height)} style={{ backgroundColor: theme.color.photoBase, minHeight: height }}>
       {photo ? <HeroPhoto fallback={HALLSTATT.source} height={height} photo={photo.trip?.cover ?? null} scrollY={scrollY} /> : null}
       {/* Darkens the photo's top so the status bar's light icons and the title read on a bright sky. */}
       <LinearGradient
@@ -51,11 +56,13 @@ export function MeCover({
             <Avatar name={name} size={64} tone="dark" />
           </View>
           <View accessible style={{ gap: space.xs }}>
-            <Text numberOfLines={2} tone="onDark" variant="title">
+            {/* The cover grows with its words, so the name and the address wrap whole at a large text
+                size rather than losing their ends ("Signed in as…"). */}
+            <Text tone="onDark" variant="title">
               {name}
             </Text>
             {email ? (
-              <Text numberOfLines={1} style={{ color: theme.color.onPhotoMuted }} variant="secondary">
+              <Text style={{ color: theme.color.onPhotoMuted }} variant="secondary">
                 {t('me.signedInAs', { email })}
               </Text>
             ) : null}
@@ -80,6 +87,6 @@ const TOP_FADE = 120;
 const styles = StyleSheet.create({
   body: { flex: 1, justifyContent: 'space-between' },
   place: { alignItems: 'center', flexDirection: 'row', gap: space.xs },
-  ring: { alignSelf: 'flex-start', borderRadius: 36, borderWidth: 2, padding: 2 },
+  ring: { alignSelf: 'flex-start', borderRadius: 999, borderWidth: 2, padding: 2 },
   topFade: { left: 0, position: 'absolute', right: 0, top: 0 },
 });

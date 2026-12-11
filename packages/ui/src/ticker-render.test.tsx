@@ -20,7 +20,7 @@ interface Rolling {
 
 /** The animation on the view holding `char`'s glyph (the glyph's parent). */
 function rollOf(char: string, index = 0): Rolling {
-  const glyph = screen.getAllByText(char)[index]!;
+  const glyph = screen.getAllByText(char, { includeHiddenElements: true })[index]!;
   return StyleSheet.flatten(glyph.parent?.props.style ?? {}) as Rolling;
 }
 
@@ -62,7 +62,27 @@ describe('Ticker', () => {
   it('is one label for screen readers, or silent inside a block that says it', async () => {
     const { rerender } = await render(<Ticker value="9 of 14" />);
     expect(screen.getByLabelText('9 of 14')).toBeOnTheScreen();
+    // Its single glyphs are not read on their own (TalkBack listed "9", "1", "4" and a blank).
+    expect(screen.queryAllByText(/./)).toHaveLength(0);
     await rerender(<Ticker accessible={false} value="9 of 14" />);
     expect(screen.queryByLabelText('9 of 14')).toBeNull();
+  });
+
+  it("wraps between words, never inside one, and keeps a word's glyphs on one line", async () => {
+    await render(<Ticker value="Day 3 of 6" />);
+    // Each word is a row that does not wrap, inside a row that does: "Day 3 / of 6" at a large
+    // size, never "Da / y".
+    const word = (char: string) => screen.getAllByText(char, { includeHiddenElements: true })[0]!.parent!.parent!.parent!;
+    expect(StyleSheet.flatten(word('D').props.style)).toMatchObject({ flexDirection: 'row', flexWrap: 'nowrap' });
+    expect(word('D')).toBe(word('y'));
+    expect(word('D')).not.toBe(word('o'));
+    expect(StyleSheet.flatten(word('D').parent!.props.style)).toMatchObject({ flexWrap: 'wrap' });
+  });
+
+  it("caps its glyphs where a fixed bar asks, else at its role's own cap", async () => {
+    const { rerender } = await render(<Ticker value="12" variant="answer" />);
+    expect(screen.getAllByText('1', { includeHiddenElements: true })[0]!.props.maxFontSizeMultiplier).toBe(staffTheme.type.answer.maxFontSizeMultiplier);
+    await rerender(<Ticker maxFontSizeMultiplier={1.3} value="12" variant="meta" />);
+    expect(screen.getAllByText('1', { includeHiddenElements: true })[0]!.props.maxFontSizeMultiplier).toBe(1.3);
   });
 });

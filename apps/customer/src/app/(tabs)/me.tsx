@@ -2,6 +2,7 @@ import { customerApi } from '@citius/backend/customer';
 import { useToday } from '@citius/core/clock';
 import { Icon, ListCard, Row, SectionTitle, space, TAB_BAR_CLEARANCE, Text, useAppTheme } from '@citius/ui';
 import Constants from 'expo-constants';
+import { useState } from 'react';
 import { router } from 'expo-router';
 import { useQuery } from 'convex/react';
 import { Alert, useWindowDimensions, View } from 'react-native';
@@ -39,7 +40,10 @@ export default function Me() {
   // An email-link account has no name of its own, so Citius's record of the traveller comes first.
   const name = travellerName || profile?.name?.trim() || t('me.traveller');
   const photo = meCoverPhoto(featuredTrip(trips.data ?? [], today), trips.status === 'loading');
-  const cover = meCoverHeight(screenHeight);
+  const restHeight = meCoverHeight(screenHeight);
+  // The cover grows past its rest height at a large text size; the status bar follows its real edge.
+  const [laidOut, setLaidOut] = useState<number | null>(null);
+  const cover = laidOut ?? restHeight;
   // Where the paper lip reaches the status bar: light icons over the photo above it (Journeys' cover does the same).
   const edge = cover - insets.top - theme.radius.hero;
   const { onScroll, scrollY } = useJourneysScroll(edge);
@@ -51,7 +55,7 @@ export default function Me() {
   return (
     <View style={{ backgroundColor: theme.color.ground, flex: 1 }}>
       <Animated.ScrollView contentInsetAdjustmentBehavior="never" onScroll={onScroll} scrollEventThrottle={16} style={{ backgroundColor: theme.color.ground }}>
-        <MeCover email={profile?.email ?? null} height={cover} name={name} photo={photo} scrollY={scrollY} />
+        <MeCover email={profile?.email ?? null} height={restHeight} name={name} onHeight={setLaidOut} photo={photo} scrollY={scrollY} />
         <View
           style={{
             backgroundColor: theme.color.ground,

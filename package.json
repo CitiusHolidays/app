@@ -18,6 +18,7 @@
     "react-doctor": "0.9.23"
   },
   "patchedDependencies": {
-    "expo-splash-screen@58.0.15": "patches/expo-splash-screen@58.0.15.patch"
+    "expo-splash-screen@58.0.15": "patches/expo-splash-screen@58.0.15.patch",
+    "expo-symbols@58.0.5": "patches/expo-symbols@58.0.5.patch"
   }
 }

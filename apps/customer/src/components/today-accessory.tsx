@@ -1,6 +1,6 @@
 import { Icon, PressableScale, space, SwapText, useAppTheme } from '@citius/ui';
 import { NativeTabs } from 'expo-router/native-tabs';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 export interface AccessoryTrip {
   destination: string;
@@ -21,20 +21,23 @@ export interface AccessoryTrip {
 export function TodayAccessory({ destination, label, line, live, onPress }: AccessoryTrip) {
   const theme = useAppTheme();
   const placement = NativeTabs.BottomAccessory.usePlacement();
-  const inline = placement === 'inline';
+  const { fontScale } = useWindowDimensions();
+  // The accessory is the system bar's height, which does not grow: past `TWO_LINE_MAX_SCALE` its
+  // two lines no longer fit, so it reads in one, as it does inline.
+  const inline = placement === 'inline' || fontScale > TWO_LINE_MAX_SCALE;
   return (
     <PressableScale accessibilityLabel={label} accessibilityRole="button" onPress={onPress} style={[styles.row, { minHeight: theme.minTarget, paddingHorizontal: inline ? space.md : space.lg }]}>
       <View style={[styles.dot, { backgroundColor: live ? theme.color.live : theme.color.primary }]} />
       {inline ? (
-        <SwapText numberOfLines={1} style={styles.text} variant="label">
+        <SwapText maxFontSizeMultiplier={ACCESSORY_MAX_SCALE} numberOfLines={1} style={styles.text} variant="label">
           {`${destination} · ${line}`}
         </SwapText>
       ) : (
         <View style={styles.text}>
-          <SwapText numberOfLines={1} variant="bodyStrong">
+          <SwapText maxFontSizeMultiplier={ACCESSORY_MAX_SCALE} numberOfLines={1} variant="bodyStrong">
             {destination}
           </SwapText>
-          <SwapText numberOfLines={1} tone="muted" variant="label">
+          <SwapText maxFontSizeMultiplier={ACCESSORY_MAX_SCALE} numberOfLines={1} tone="muted" variant="label">
             {line}
           </SwapText>
         </View>
@@ -43,6 +46,14 @@ export function TodayAccessory({ destination, label, line, live, onPress }: Acce
     </PressableScale>
   );
 }
+
+/**
+ * The accessory sits in the system's bar, at the bar's height: like the tab bar's own labels, its
+ * words grow with the phone's text only as far as that height holds them, two lines up to 1.2x
+ * and one line beyond that, up to 2x. The whole trip is on the trip page, at full size.
+ */
+const TWO_LINE_MAX_SCALE = 1.2;
+const ACCESSORY_MAX_SCALE = 2;
 
 const styles = StyleSheet.create({
   dot: { borderRadius: 4, height: 8, width: 8 },

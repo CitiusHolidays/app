@@ -155,7 +155,8 @@ const styles = StyleSheet.create({
     width: 56,
   },
   messageWords: { alignItems: "center", gap: space.lg },
-  sectionTitle: { alignItems: "baseline", flexDirection: "row", justifyContent: "space-between" },
+  // At a large text size the action wraps under the title rather than running off the edge.
+  sectionTitle: { alignItems: "baseline", columnGap: space.md, flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" },
   sentence: { maxWidth: 340, textAlign: "center" },
   tint: { height: 360, left: 0, position: "absolute", right: 0, top: 0 },
   titleBlock: { gap: space.xs + 2 },

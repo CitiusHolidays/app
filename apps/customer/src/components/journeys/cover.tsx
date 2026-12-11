@@ -1,9 +1,9 @@
 import type { TripSummary } from '@citius/backend/customer';
 import { perfMark } from '@citius/core/perf';
-import { PageTitle, PressableScale, space, Spacer, TAB_BAR_CLEARANCE, Text, useAppTheme } from '@citius/ui';
-import { type ReactNode, useMemo } from 'react';
+import { EASE_OUT, motion, PageTitle, PressableScale, space, Spacer, TAB_BAR_CLEARANCE, Text, useAppTheme } from '@citius/ui';
+import { type ReactNode, useMemo, useState } from 'react';
 import { Platform, RefreshControl, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DestinationCover } from '@/components/destination-cover';
@@ -17,6 +17,7 @@ import { useI18n } from '@/i18n/i18n';
 
 import { AnimatedFlashList } from './animated-list';
 import { FirstViewportRise } from './first-viewport';
+import { hiddenTrip } from './flight';
 import { type CardOpen, useCardOpen } from './photo-card';
 import { JourneyRail } from './rail';
 import { journeyRails, railOrdinals } from './rails';
@@ -34,13 +35,38 @@ function markLeadCoverSharp() {
  * name, dates, group and the traveller's own facts on the darkened foot. The whole cover opens
  * the trip, and grows into it.
  */
-function LeadCover({ height, kicker, now, onOpen, onPressIn, title, trip }: { height: number; kicker: string; now: number; onOpen: (open: CardOpen) => void; onPressIn: (trip: TripSummary) => void; title: string; trip: TripSummary }) {
+function LeadCover({
+  height,
+  kicker,
+  now,
+  onHeight,
+  onOpen,
+  onPressIn,
+  title,
+  trip,
+}: {
+  /** Its height at rest; it grows past it when large text needs the room. */
+  height: number;
+  kicker: string;
+  now: number;
+  onHeight: (height: number) => void;
+  onOpen: (open: CardOpen) => void;
+  onPressIn: (trip: TripSummary) => void;
+  title: string;
+  trip: TripSummary;
+}) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const i18n = useI18n();
   const { width } = useWindowDimensions();
   // The cover is the whole top of Journeys: it is drawn again under the photo flying home into it.
   const { frame, hide, open, pixelWidth, prime } = useCardOpen(trip, width, onOpen, true);
+  // Under the photo flying home the cover shows only its photo: its words come back as the photo
+  // lands, so they never show behind the photo in flight (C-S2).
+  const words = useAnimatedStyle(() => {
+    const away = hiddenTrip.get() === trip.tripId;
+    return { opacity: away ? 0 : withTiming(1, { duration: motion.quick, easing: EASE_OUT }) };
+  });
   const { live, stage, text } = tripTimingText(i18n, trip, now);
   const chips = partyChips(i18n, trip);
   return (
@@ -56,11 +82,17 @@ function LeadCover({ height, kicker, now, onOpen, onPressIn, title, trip }: { he
           }}
         >
           <Animated.View style={hide}>
-            <View collapsable={false} ref={frame} style={[styles.cover, { backgroundColor: theme.color.photoBase, height }]}>
+            {/* At least `height`, and taller when large text needs it, so the chips never sit under the paper. */}
+            <View
+              collapsable={false}
+              onLayout={(event) => onHeight(event.nativeEvent.layout.height)}
+              ref={frame}
+              style={[styles.cover, { backgroundColor: theme.color.photoBase, minHeight: height }]}
+            >
               <DestinationCover onSharp={markLeadCoverSharp} photo={trip.cover} pixelWidth={pixelWidth} priority="high" scrim="top" />
-              <View style={[styles.coverBody, { paddingBottom: space.xxl, paddingHorizontal: theme.frame, paddingTop: insets.top + space.md }]}>
+              <Animated.View style={[styles.coverBody, { paddingBottom: space.xxl, paddingHorizontal: theme.frame, paddingTop: insets.top + space.md }, words]}>
                 <View accessible accessibilityRole="header" style={{ gap: space.xs + 2 }}>
-                  <Text numberOfLines={1} style={{ color: theme.color.onPhotoMuted }} variant="mono">
+                  <Text style={{ color: theme.color.onPhotoMuted }} variant="mono">
                     {kicker}
                   </Text>
                   <Text tone="onDark" variant="display">
@@ -75,22 +107,24 @@ function LeadCover({ height, kicker, now, onOpen, onPressIn, title, trip }: { he
                   <Text numberOfLines={2} tone="onDark" variant="poster">
                     {trip.destination}
                   </Text>
-                  <Text numberOfLines={1} style={{ color: theme.color.onPhotoMuted }} variant="mono">
+                  {/* The cover grows with its words, so the dates and the client's name wrap rather
+                      than lose their ends at a large text size (N7). */}
+                  <Text style={{ color: theme.color.onPhotoMuted }} variant="mono">
                     {datesAndNights(i18n, trip)}
                   </Text>
-                  <Text numberOfLines={1} style={{ color: theme.color.onPhotoMuted }} variant="secondary">
+                  <Text style={{ color: theme.color.onPhotoMuted }} variant="secondary">
                     {trip.groupName}
                   </Text>
                   <TripProgress timing={stage.timing} />
                   {chips.length ? (
                     <View style={styles.chips}>
                       {chips.map((chip) => (
-                        <GlassChip key={chip} label={chip} />
+                        <GlassChip key={chip} label={chip} wrap />
                       ))}
                     </View>
                   ) : null}
                 </View>
-              </View>
+              </Animated.View>
             </View>
           </Animated.View>
         </PressableScale>
@@ -139,8 +173,10 @@ export function JourneysCover({ footer, kicker, loading, onOpen, onPressIn, refr
   const rails = useMemo(() => journeyRails(rows), [rows]);
   // Each rail's first card's place among Journeys' cards, after the lead cover (CH7).
   const firstOrdinals = useMemo(() => railOrdinals(rails, Boolean(lead)), [lead, rails]);
-  // The cover's edge, where the paper takes over under the status bar.
-  const edge = sizes.cover - insets.top - theme.radius.hero;
+  // The cover's edge, where the paper takes over under the status bar (from its laid-out height:
+  // it grows past `sizes.cover` at a large text size).
+  const [coverHeight, setCoverHeight] = useState<number | null>(null);
+  const edge = (coverHeight ?? sizes.cover) - insets.top - theme.radius.hero;
   // Light status icons while the lead trip's photo is under them; the scheme's on paper (and over
   // the loading cover, which is paper-toned in light mode).
   const { onScroll, scrollY } = useJourneysScroll(lead ? edge : null);
@@ -158,7 +194,7 @@ export function JourneysCover({ footer, kicker, loading, onOpen, onPressIn, refr
         ListHeaderComponent={
           <>
             {lead ? (
-              <LeadCover height={sizes.cover} kicker={kicker} now={today} onOpen={onOpen} onPressIn={onPressIn} title={title} trip={lead} />
+              <LeadCover height={sizes.cover} kicker={kicker} now={today} onHeight={setCoverHeight} onOpen={onOpen} onPressIn={onPressIn} title={title} trip={lead} />
             ) : loading ? (
               <CoverSkeleton height={sizes.cover} kicker={kicker} label={t('common.loading')} title={title} />
             ) : (

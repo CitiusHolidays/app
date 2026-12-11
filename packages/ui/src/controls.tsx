@@ -1,7 +1,7 @@
 import { type ComponentRef, type ReactNode, type Ref, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, type AccessibilityActionEvent, StyleSheet, TextInput, type TextInputProps, View } from "react-native";
 import { GestureDetector, GestureHandlerRootView, useLongPressGesture } from "react-native-gesture-handler";
-import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
+import Animated, { Easing, Extrapolation, interpolate, ReduceMotion, useAnimatedStyle, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
 import { CSS_EASE_OUT, EASE_OUT } from "./entrances";
@@ -11,13 +11,17 @@ import { Button, face, PressableScale, type PressableScaleProps, Text, useAppThe
 import { useReducedMotion } from "./reduced-motion";
 import { motion, space } from "./tokens";
 
-/** A read-only outlined pill: trip facts in a header chip row, roles on the dark profile card. */
+/**
+ * A read-only outlined pill: trip facts in a header chip row, roles on the dark profile card. A
+ * long value ("You: Asha Testguest" at a large text size) wraps inside the pill rather than losing
+ * its end, so the pill never runs wider than its row.
+ */
 export function Tag({ label, tone = "light" }: { label: string; tone?: "light" | "dark" }) {
   const theme = useAppTheme();
   const dark = tone === "dark";
   return (
     <View style={[styles.tag, { borderColor: dark ? theme.color.onDarkMuted : theme.color.border, borderRadius: theme.radius.chip }]}>
-      <Text numberOfLines={1} tone={dark ? "onDarkMuted" : "ink"} variant="label">
+      <Text tone={dark ? "onDarkMuted" : "ink"} variant="label">
         {label}
       </Text>
     </View>
@@ -85,6 +89,9 @@ export function ChipRow({ children, label, showLabel }: { children: ReactNode; l
   );
 }
 
+/** A segment's own side padding: a label needs this much less than the segment's width to fit. */
+const SEGMENT_PAD = space.sm;
+
 /**
  * A segmented control: a track with a lifted thumb under the chosen option. The thumb slides to a
  * new choice on a critically damped spring (`spring.thumb`, 220 ms, no bounce) as one absolute
@@ -95,6 +102,11 @@ export function ChipRow({ children, label, showLabel }: { children: ReactNode; l
  * the UI thread on the tap frame and the section swap (a heavy render on Trip) follows behind it
  * (I6, E3). A quick second tap retargets the running spring and keeps its speed, where a timing
  * would restart from rest. A value the screen sets itself moves the thumb too.
+ *
+ * The labels are measured unseen at the phone's text size. While the widest fits its segment the
+ * options sit side by side; once it does not (a large text size, a narrow phone, a long language)
+ * they stack, one full-width option to a line, and the thumb slides down instead of across. A
+ * label never breaks mid-word ("Schedu/le") or is cut.
  */
 export function Segmented<T extends string>({
   label,
@@ -110,8 +122,11 @@ export function Segmented<T extends string>({
   const theme = useAppTheme();
   const reduced = useReducedMotion();
   const [trackWidth, setTrackWidth] = useState(0);
+  const [labelWidth, setLabelWidth] = useState<number | null>(null);
+  const [rows, setRows] = useState<Record<number, { height: number; y: number }>>({});
   const index = Math.max(0, options.findIndex((option) => option.value === value));
   const segment = trackWidth > 0 ? (trackWidth - 8) / options.length : 0;
+  const stacked = segment > 0 && labelWidth !== null && labelWidth > segment - SEGMENT_PAD * 2;
   const thumb = useSharedValue(index);
   // Where the thumb is headed: a press sets it, so the value arriving from the screen after that
   // press finds the spring already on its way and leaves it alone.
@@ -125,16 +140,42 @@ export function Segmented<T extends string>({
     target.current = index;
     thumb.set(reduced ? index : withSpring(index, motion.spring.thumb));
   }, [index, reduced, thumb]);
+  // Stacked, the thumb follows the options' measured lines (a wrapped label makes its line taller).
+  const lines = options.map((_, optionIndex) => rows[optionIndex]);
+  const measured = lines.every((line) => line !== undefined);
+  const points = options.map((_, optionIndex) => optionIndex);
+  const ys = measured ? lines.map((line) => line!.y) : [];
+  const heights = measured ? lines.map((line) => line!.height) : [];
   // The thumb's value is in segments, so a track measured later needs no animation of its own.
-  const slide = useAnimatedStyle(() => ({ transform: [{ translateX: thumb.get() * segment }] }));
+  const slide = useAnimatedStyle(() => {
+    if (!stacked) return { height: undefined, transform: [{ translateX: thumb.get() * segment }, { translateY: 0 }] };
+    if (ys.length < 2) return { height: heights[0] ?? 0, transform: [{ translateX: 0 }, { translateY: ys[0] ?? 0 }] };
+    return {
+      height: interpolate(thumb.get(), points, heights, Extrapolation.CLAMP),
+      transform: [{ translateX: 0 }, { translateY: interpolate(thumb.get(), points, ys, Extrapolation.CLAMP) }],
+    };
+  });
   return (
     <View
       accessibilityLabel={label}
       accessibilityRole="tablist"
       onLayout={(event) => setTrackWidth(event.nativeEvent.layout.width)}
-      style={[styles.track, { backgroundColor: theme.color.track, borderRadius: theme.radius.chip }]}
+      style={[styles.track, stacked ? styles.trackStacked : null, { backgroundColor: theme.color.track, borderRadius: theme.radius.chip }]}
     >
-      {segment > 0 ? (
+      <View
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        onLayout={(event) => setLabelWidth(Math.ceil(event.nativeEvent.layout.width))}
+        pointerEvents="none"
+        style={styles.segmentMeasure}
+      >
+        {options.map((option) => (
+          <Text key={option.value} numberOfLines={1} variant="label">
+            {option.label}
+          </Text>
+        ))}
+      </View>
+      {segment > 0 && (!stacked || measured) ? (
         <Animated.View
           pointerEvents="none"
           style={[
@@ -144,38 +185,46 @@ export function Segmented<T extends string>({
               // The selected tab lifts off the track, on iOS and Android alike: 1pt down, a 6px blur.
               // React Native draws the blur at half its radius on iOS, so it shows there as 3pt.
               boxShadow: `0 1px 6px ${theme.color.lift}`,
-              bottom: 4,
               left: 4,
               position: "absolute",
-              top: 4,
-              width: segment,
             },
+            stacked ? { right: 4, top: 0 } : { bottom: 4, top: 4, width: segment },
             slide,
           ]}
+          // Remounted when the layout flips, so no height set while stacked outlives it.
+          key={stacked ? "stacked" : "row"}
           testID="segmented-thumb"
         />
       ) : null}
       {options.map((option, optionIndex) => {
         const selected = option.value === value;
         return (
-          <PressableScale
-            accessibilityLabel={option.label}
-            accessibilityRole="tab"
-            accessibilityState={{ selected }}
+          <View
             key={option.value}
-            outerStyle={styles.segmentOuter}
-            onPress={() => {
-              if (selected) return;
-              slideTo(optionIndex);
-              haptic("selection");
-              onChange(option.value);
+            onLayout={(event) => {
+              const { height, y } = event.nativeEvent.layout;
+              setRows((current) => (current[optionIndex]?.height === height && current[optionIndex]?.y === y ? current : { ...current, [optionIndex]: { height, y } }));
             }}
-            style={[styles.segment, { borderRadius: theme.radius.chip }]}
+            style={stacked ? null : styles.segmentOuter}
           >
-            <Text tone={selected ? "ink" : "muted"} variant="label">
-              {option.label}
-            </Text>
-          </PressableScale>
+            <PressableScale
+              accessibilityLabel={option.label}
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
+              outerStyle={stacked ? null : styles.segmentOuter}
+              onPress={() => {
+                if (selected) return;
+                slideTo(optionIndex);
+                haptic("selection");
+                onChange(option.value);
+              }}
+              style={[styles.segment, { borderRadius: theme.radius.chip }]}
+            >
+              <Text style={styles.segmentLabel} tone={selected ? "ink" : "muted"} variant="label">
+                {option.label}
+              </Text>
+            </PressableScale>
+          </View>
         );
       })}
     </View>
@@ -463,8 +512,11 @@ const styles = StyleSheet.create({
     paddingVertical: space.sm,
   },
   holdFill: { bottom: 0, left: 0, opacity: HOLD_FILL_OPACITY, position: "absolute", right: 0, top: 0, transformOrigin: "left" },
-  segment: { alignItems: "center", flex: 1, justifyContent: "center", minHeight: 40 },
+  segment: { alignItems: "center", flex: 1, justifyContent: "center", minHeight: 40, paddingHorizontal: SEGMENT_PAD, paddingVertical: space.xs },
+  segmentLabel: { textAlign: "center" },
+  segmentMeasure: { alignItems: "flex-start", left: 0, opacity: 0, position: "absolute", top: 0 },
   segmentOuter: { flex: 1 },
-  tag: { alignItems: "center", borderWidth: 1, flexDirection: "row", flexShrink: 0, minHeight: 30, paddingHorizontal: 12 },
+  tag: { alignItems: "center", borderWidth: 1, flexDirection: "row", maxWidth: "100%", minHeight: 30, paddingHorizontal: 12, paddingVertical: 4 },
   track: { flexDirection: "row", padding: 4 },
+  trackStacked: { flexDirection: "column" },
 });
