@@ -186,6 +186,13 @@ describe('trip screen', () => {
     expect(screen.getByText('2 shared · Latest: Lobby at 7.')).toBeOnTheScreen();
   });
 
+  it('breaks "Announcements" at its syllable when it is wider than the phone (AX5: "Announcement/s")', async () => {
+    await renderWithTheme(<TripPackScreen />);
+    // Drawn with a soft hyphen, spoken as the plain word.
+    expect(screen.getByText('Announce\u00ADments')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Announcements' })).toBeOnTheScreen();
+  });
+
   it('marks the signed-in tour manager as You instead of offering a call', async () => {
     mockParams.view = 'contacts';
     await renderWithTheme(<TripPackScreen />);

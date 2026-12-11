@@ -97,20 +97,38 @@ export function MarkRow({
   status: string;
 }) {
   const theme = useAppTheme();
+  const large = useLargeText();
+  const edge = { borderBottomColor: theme.color.rule, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth };
+  const words = (
+    <View style={large ? styles.textStacked : styles.text}>
+      <Text numberOfLines={large ? undefined : 2} variant="rowTitle">
+        {name}
+      </Text>
+      <Text numberOfLines={large ? undefined : 1} tone={here ? 'success' : 'muted'} variant="secondary">
+        {status}
+      </Text>
+    </View>
+  );
+  const mark = <MarkShape animate={animate} here={here} size={30} />;
   return (
     <PressableScale accessibilityLabel={name} accessibilityRole="checkbox" accessibilityState={{ checked: here }} onPress={onPress}>
-      <View style={[styles.row, { borderBottomColor: theme.color.rule, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth }]}>
-        <Avatar name={name} />
-        <View style={styles.text}>
-          <Text numberOfLines={2} variant="rowTitle">
-            {name}
-          </Text>
-          <Text numberOfLines={1} tone={here ? 'success' : 'muted'} variant="secondary">
-            {status}
-          </Text>
+      {large ? (
+        // Large text: the face and the mark share the top line, and the name has the whole width under
+        // them, so a long name wraps between words ("Aanya / Testguest") instead of being cut.
+        <View style={[styles.stacked, edge]}>
+          <View style={styles.stackedTop}>
+            <Avatar name={name} />
+            {mark}
+          </View>
+          {words}
         </View>
-        <MarkShape animate={animate} here={here} size={30} />
-      </View>
+      ) : (
+        <View style={[styles.row, edge]}>
+          <Avatar name={name} />
+          {words}
+          {mark}
+        </View>
+      )}
     </PressableScale>
   );
 }
@@ -153,5 +171,8 @@ const styles = StyleSheet.create({
   captionCount: { alignItems: 'center', flexDirection: 'row', gap: space.sm },
   row: { alignItems: 'center', flexDirection: 'row', gap: space.md, minHeight: 64, paddingVertical: space.md },
   shrink: { flexShrink: 1 },
+  stacked: { gap: space.sm, minHeight: 64, paddingVertical: space.md },
+  stackedTop: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
   text: { flex: 1, gap: 2 },
+  textStacked: { gap: 2 },
 });

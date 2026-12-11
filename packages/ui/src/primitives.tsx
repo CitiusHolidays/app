@@ -21,7 +21,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } fro
 import { useColorSchemeLive } from "./color-scheme";
 import { EASE_OUT } from "./entrances";
 import { MotionPreference, useReducedMotion } from "./reduced-motion";
-import { textScale } from "./text-size";
+import { textScale, useLargeText } from "./text-size";
 import { type AppTheme, citius, type Face, type FontRole, motion, type SansRole, space, type ThemePair, type TypeScale } from "./tokens";
 
 /**
@@ -310,6 +310,9 @@ const BUTTON_MAX_RADIUS = 24;
 /** Pill buttons in pairs: filled primary, white secondary with a hairline, red for destruction. */
 export function Button({ busy, disabled, icon, label, variant = "primary", ...rest }: ButtonProps) {
   const theme = useAppTheme();
+  // At large text the label takes most of the side padding, so a long word fits on its line
+  // ("Take headcount" at AX5 broke as "headcoun / t").
+  const large = useLargeText();
   const primary = variant !== "secondary";
   const fill = variant === "danger" ? theme.color.danger : theme.color.primary;
   return (
@@ -328,7 +331,7 @@ export function Button({ busy, disabled, icon, label, variant = "primary", ...re
         gap: space.sm,
         justifyContent: "center",
         minHeight: Math.max(48, theme.minTarget),
-        paddingHorizontal: space.lg + 4,
+        paddingHorizontal: large ? space.sm : space.lg + 4,
         paddingVertical: space.sm,
       }}
       {...rest}

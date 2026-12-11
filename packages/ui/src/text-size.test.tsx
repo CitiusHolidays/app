@@ -152,6 +152,23 @@ describe('tags at large text', () => {
     expect(pill?.maxWidth).toBe('100%');
     expect(pill?.flexShrink).not.toBe(0);
   });
+
+  it('brings its corners in at large text, so the curve never cuts a wrapped line ("Tour / Manager")', async () => {
+    const pill = () => {
+      let node = screen.getByText('Tour Manager').parent;
+      while (node && StyleSheet.flatten(node.props.style as StyleProp<ViewStyle>)?.borderWidth !== 1) node = node.parent;
+      return StyleSheet.flatten(node?.props.style as StyleProp<ViewStyle>);
+    };
+    await textSize(1);
+    await render(
+      <ThemeProvider theme={staffTheme}>
+        <Tag label="Tour Manager" tone="dark" />
+      </ThemeProvider>,
+    );
+    expect(pill()?.borderRadius).toBe(staffTheme.radius.chip);
+    await textSize(3.571);
+    expect(pill()?.borderRadius).toBe(staffTheme.radius.inset);
+  });
 });
 
 describe('status pills at large text', () => {
@@ -265,5 +282,24 @@ describe('buttons at large text (C-M7)', () => {
       .filter((radius): radius is number => typeof radius === 'number');
     expect(radii.length).toBeGreaterThan(0);
     expect(Math.max(...radii)).toBeLessThanOrEqual(24);
+  });
+
+  it('gives a long word the side padding at large text, so "Take headcount" never breaks as "headcoun / t"', async () => {
+    type Styled = { props: { style?: StyleProp<ViewStyle> } };
+    const padding = () => {
+      const button = screen.getByRole('button', { name: 'Take headcount' });
+      return [button as Styled, ...(button.children as unknown as Styled[])]
+        .map((node) => StyleSheet.flatten(node.props.style)?.paddingHorizontal)
+        .find((value) => typeof value === 'number');
+    };
+    await textSize(1);
+    await render(
+      <ThemeProvider theme={staffTheme}>
+        <Button label="Take headcount" onPress={jest.fn()} />
+      </ThemeProvider>,
+    );
+    expect(padding()).toBe(20);
+    await textSize(3.571);
+    expect(padding()).toBe(8);
   });
 });

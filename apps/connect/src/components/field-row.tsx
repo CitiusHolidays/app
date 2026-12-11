@@ -28,21 +28,24 @@ interface FieldRowProps {
   leading?: ReactNode;
   onPress?: () => void;
   subtitle?: string;
-  /** Lines before the subtitle truncates; 0 shows it all. */
+  /** Lines before the subtitle truncates; 0 shows it all, and so does large text. */
   subtitleLines?: number;
   title: string;
   trailing?: ReactNode;
 }
 
-/** Title and subtitle, at the kit Row's type. */
-function Words({ subtitle, subtitleLines = 2, title }: Pick<FieldRowProps, 'subtitle' | 'subtitleLines' | 'title'>) {
+/**
+ * Title and subtitle, at the kit Row's type. At large text neither is cut short: the row grows to
+ * show every word ("Expense rejected by manager", not "Expense rejected…").
+ */
+function Words({ large, subtitle, subtitleLines = 2, title }: Pick<FieldRowProps, 'subtitle' | 'subtitleLines' | 'title'> & { large: boolean }) {
   return (
     <>
-      <Text numberOfLines={2} variant="rowTitle">
+      <Text numberOfLines={large ? undefined : 2} variant="rowTitle">
         {title}
       </Text>
       {subtitle ? (
-        <Text numberOfLines={subtitleLines || undefined} tone="muted" variant="secondary">
+        <Text numberOfLines={large ? undefined : subtitleLines || undefined} tone="muted" variant="secondary">
           {subtitle}
         </Text>
       ) : null}
@@ -100,7 +103,7 @@ function TextColumn({ actions, detail, label, words }: { actions?: ReactNode; de
 export function FieldRow({ accessibilityLabel, actions, chevron, detail, last, leading, onPress, subtitle, subtitleLines, title, trailing }: FieldRowProps) {
   const rowStyle = useRowStyle(last);
   const large = useLargeText();
-  const words = <Words subtitle={subtitle} subtitleLines={subtitleLines} title={title} />;
+  const words = <Words large={large} subtitle={subtitle} subtitleLines={subtitleLines} title={title} />;
   if (onPress) {
     return (
       <PressableScale accessibilityLabel={accessibilityLabel ?? title} accessibilityRole="button" onPress={onPress}>

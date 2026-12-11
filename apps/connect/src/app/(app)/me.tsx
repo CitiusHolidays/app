@@ -78,9 +78,10 @@ export default function Me() {
         <SectionTitle>On this phone</SectionTitle>
         <ListCard>
           <FieldRow
+            // A soft hyphen in "announcements": at the largest text sizes it is wider than the card.
             subtitle={
               persistent
-                ? `Trip packs, headcounts, announcements and unsent expenses are stored encrypted, on this phone only: they are left out of phone backups. Trip packs are deleted ${TRIP_PACK_TTL_DAYS} days after the trip ends.`
+                ? `Trip packs, headcounts, announce\u00ADments and unsent expenses are stored encrypted, on this phone only: they are left out of phone backups. Trip packs are deleted ${TRIP_PACK_TTL_DAYS} days after the trip ends.`
                 : 'This build cannot encrypt saved data, so nothing is kept after the app closes and offline use is off.'
             }
             subtitleLines={0}

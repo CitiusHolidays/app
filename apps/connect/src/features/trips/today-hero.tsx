@@ -20,16 +20,21 @@ import { phaseLabel } from './trips';
 import { tripsPending } from './trips-list';
 import { useTrips } from './trips-context';
 
-/** A fact on the photo: white on a dark glass pill, so it reads on any picture. */
+/**
+ * A fact on the photo: white on a dark glass pill, so it reads on any picture. At large text a fact
+ * wider than the card wraps between words ("JC-DEVAPP-" / "002", "Updated" / "03:07") instead of
+ * being cut, and the pill's corners come in so the curve never cuts a letter of its second line.
+ */
 function HeroTag({ icon, label, tone = 'plain', trailing }: { icon?: ReactNode; label: string; tone?: 'plain' | 'live' | 'waiting'; trailing?: ReactNode }) {
   const theme = useAppTheme();
+  const large = useLargeText();
   return (
     <View
       style={{
         alignItems: 'center',
         backgroundColor: theme.color.glass,
         borderColor: theme.color.glassEdge,
-        borderRadius: 999,
+        borderRadius: large ? theme.radius.inset : 999,
         borderStyle: tone === 'waiting' ? 'dashed' : 'solid',
         borderWidth: 1,
         flexDirection: 'row',
@@ -39,7 +44,7 @@ function HeroTag({ icon, label, tone = 'plain', trailing }: { icon?: ReactNode; 
       }}
     >
       {tone === 'live' ? <View style={{ backgroundColor: theme.color.onDarkSuccess, borderRadius: 4, height: 7, width: 7 }} /> : icon}
-      <Text numberOfLines={1} style={{ color: theme.color.onGlass }} tabular variant="label">
+      <Text numberOfLines={large ? undefined : 1} style={{ color: theme.color.onGlass, flexShrink: 1 }} tabular variant="label">
         {label}
       </Text>
       {trailing}

@@ -280,13 +280,16 @@ function AnnouncementsEntry({ jobCardId }: { jobCardId: string }) {
   return (
     <ListCard>
       <Row
+        accessibilityLabel="Announcements"
         chevron
         last
         leading={<Icon ios="megaphone" md="campaign" size={20} />}
         onPress={() => router.push('/announce')}
         subtitle={latest ? `${log.length} shared · Latest: ${latest.body}` : 'None shared yet. Write one for the group.'}
         subtitleLines={1}
-        title="Announcements"
+        // A soft hyphen: at the largest text sizes the word is wider than the phone, and it breaks as
+        // "Announce-" / "ments" instead of wherever the line ran out ("Announcement/s").
+        title={'Announce\u00ADments'}
       />
     </ListCard>
   );

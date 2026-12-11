@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import type { TripPack } from '@/features/trip-pack/trip-pack';
+import { useLargeText } from '@/lib/large-text';
 
 import { countdownLabel, type DayPlan, dayPlan, minutesUntil, upcomingTime, withoutLeadingTime } from './day-plan';
 import { phaseLabel } from './trips';
@@ -84,6 +85,8 @@ function FaceStack({ count }: { count: TodayCount }) {
 
 function UpNextCard({ count, pack, phase, plan }: { count: TodayCount | null; pack: TripPack; phase: string; plan: DayPlan }) {
   const theme = useAppTheme();
+  // At large text the headline and its note show every word: the card grows instead.
+  const large = useLargeText();
   const { countdown, time } = useNextTime(plan.times);
   const hero = heroOf(plan, time, phase);
   const headline = headlineOf(plan, pack.destination || 'Programme', time);
@@ -107,11 +110,11 @@ function UpNextCard({ count, pack, phase, plan }: { count: TodayCount | null; pa
         ) : null}
       </View>
       <View style={styles.words}>
-        <Text numberOfLines={2} variant="rowTitle">
+        <Text numberOfLines={large ? undefined : 2} variant="rowTitle">
           {headline}
         </Text>
         {meta ? (
-          <Text numberOfLines={2} tone="muted" variant="secondary">
+          <Text numberOfLines={large ? undefined : 2} tone="muted" variant="secondary">
             {meta}
           </Text>
         ) : null}

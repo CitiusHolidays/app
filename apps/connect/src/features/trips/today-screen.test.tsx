@@ -244,6 +244,21 @@ describe('today screen', () => {
       expect(screen.queryByText(/^09:00 team-building/)).toBeNull();
     });
 
+    it('shows the whole line at large text, where the card grows (AX5: "Report at the hub…")', async () => {
+      const window = Dimensions.get('window');
+      onTour('Day 2 (2026-12-07): 09:00 team-building at the resort, 15:30 Hawa Mahal visit, 20:00 awards night.');
+      try {
+        await act(async () => Dimensions.set({ screen: { ...window, fontScale: 1 }, window: { ...window, fontScale: 1 } }));
+        await renderWithTheme(<Today />);
+        const line = () => screen.getByText('Team-building at the resort, 15:30 Hawa Mahal visit, 20:00 awards night');
+        expect(line().props.numberOfLines).toBe(2);
+        await act(async () => Dimensions.set({ screen: { ...window, fontScale: 3.571 }, window: { ...window, fontScale: 3.571 } }));
+        expect(line().props.numberOfLines).toBeUndefined();
+      } finally {
+        await act(async () => Dimensions.set({ screen: window, window }));
+      }
+    });
+
     it('leads with the reporting note when today has no programme line', async () => {
       onTour('Arrive and rest.', 'Lobby at 09:15 daily');
       await renderWithTheme(<Today />);
@@ -279,9 +294,12 @@ describe('today screen', () => {
       await renderWithTheme(<Today />);
       const title = () => screen.getByText(jobCard.clientName);
       expect(title().props.numberOfLines).toBe(3);
+      expect(screen.getByText(jobCard.jobCode).props.numberOfLines).toBe(1);
       await textSize(2.35);
       expect(title().props.numberOfLines).toBeUndefined();
       expect(screen.getByText(new RegExp(`^${jobCard.destination} · `)).props.numberOfLines).toBeUndefined();
+      // The facts on the photo wrap too ("JC-DEVAPP…" and "Updated 03…" at AX5).
+      expect(screen.getByText(jobCard.jobCode).props.numberOfLines).toBeUndefined();
     } finally {
       await textSize(window.fontScale);
     }
