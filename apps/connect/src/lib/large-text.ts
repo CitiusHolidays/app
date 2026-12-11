@@ -9,7 +9,8 @@ export const LARGE_TEXT_SCALE = 1.3;
 
 /** Whether the phone's text size is large enough that side-by-side layouts should stack. */
 export function isLargeText(fontScale: number) {
-  return fontScale >= LARGE_TEXT_SCALE;
+  // Android reports its "Large" 1.3 as a float a hair under it (1.2999999523), so allow for that.
+  return fontScale >= LARGE_TEXT_SCALE - 0.001;
 }
 
 /** The phone's text size, read live: it changes while the app runs (Dynamic Type, Android's font size). */

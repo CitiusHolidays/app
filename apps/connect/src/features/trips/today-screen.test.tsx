@@ -287,6 +287,22 @@ describe('today screen', () => {
     }
   });
 
+  it('sizes the "+n" disc from its figure, so a three-figure count is never broken over two lines', async () => {
+    const many = Array.from({ length: 300 }, (_, i) => ({ ...travellers[0]!, fullName: `Guest ${i} Example`, id: `t_many_${i}` }));
+    const bigPack = buildTripPack({ batches, commandCenter, complete: true, savedAt: Date.now(), tourManagers, travellers: many });
+    mockTrips = { ...readyTrips(), pack: bigPack, packStatus: { kind: 'ready', pack: bigPack } };
+    const window = Dimensions.get('window');
+    // The default text size, where each face is a fixed 48 wide (Android's 1.3 drew "+2 / 95").
+    await act(async () => Dimensions.set({ screen: { ...window, fontScale: 1 }, window: { ...window, fontScale: 1 } }));
+    try {
+      await renderWithTheme(<Today />);
+      const disc = screen.getByText('+295', { includeHiddenElements: true }).parent!.parent!;
+      expect(StyleSheet.flatten(disc.props.style)).not.toHaveProperty('width');
+    } finally {
+      await act(async () => Dimensions.set({ screen: window, window }));
+    }
+  });
+
   it('draws from the dark tokens alone in the dark', async () => {
     await renderWithTheme(<Today />, darkTheme);
     expect(screen.getByText('Up next')).toBeOnTheScreen();

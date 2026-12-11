@@ -71,7 +71,8 @@ function StillToMark({ count }: { count: TodayCount }) {
           </View>
         ))}
         {more > 0 ? (
-          <View style={large ? styles.faceLarge : styles.face}>
+          // As wide as its disc at any size, never the faces' fixed 48, which would break "+295" in two.
+          <View style={styles.faceLarge}>
             {/* As wide as its figure: "+295" at any text size, never clipped by a fixed disc. */}
             <View style={[styles.more, { borderColor: theme.color.border }]}>
               <Text tabular variant="label">
