@@ -46,9 +46,9 @@ export const LANDED_WITHIN_PT = 4;
  * Whether the photo in flight is home at the hero (UI thread). `progress` is how far along its
  * path the photo is (the eased grow), `distance` how far its farthest edge travels in all.
  */
-export function hasLanded(progress: number, distance = Infinity): boolean {
+export function hasLanded(progress: number, distance?: number): boolean {
   'worklet';
-  return progress >= LANDED_AT || (1 - progress) * distance <= LANDED_WITHIN_PT;
+  return progress >= LANDED_AT || (distance !== undefined && (1 - progress) * distance <= LANDED_WITHIN_PT);
 }
 
 /**
