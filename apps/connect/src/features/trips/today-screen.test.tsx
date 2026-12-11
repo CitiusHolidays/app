@@ -303,6 +303,49 @@ describe('today screen', () => {
     }
   });
 
+  describe('faces and the count as the text grows (#96 review)', () => {
+    const window = Dimensions.get('window');
+    const textSize = async (fontScale: number) => {
+      await act(async () => Dimensions.set({ screen: { ...window, fontScale }, window: { ...window, fontScale } }));
+    };
+    afterEach(async () => {
+      await textSize(window.fontScale);
+    });
+
+    it("keeps Up next's stacked faces round, and tucks them under by a third of their grown size", async () => {
+      await textSize(2);
+      await renderWithTheme(<Today />);
+      const faces = screen.getByLabelText('3 still to mark').children as unknown as { props: { style: unknown } }[];
+      const rings = faces.slice(0, 3).map((face) => StyleSheet.flatten(face.props.style as never) as { borderRadius: number; marginLeft: number });
+      // A 30 pt face grows to 42 at this size: a fixed radius of 17 drew a rounded square around it.
+      rings.forEach((ring) => expect(ring.borderRadius).toBeGreaterThanOrEqual((42 + 4) / 2));
+      expect(rings.map((ring) => ring.marginLeft)).toEqual([0, -14, -14]);
+    });
+
+    it("gives each Still to mark face its avatar's width below the large-text size (iOS xxL)", async () => {
+      await textSize(1.235);
+      await renderWithTheme(<Today />);
+      const faces = screen.getByLabelText(/^Not marked yet: /).children as unknown as { props: { style: unknown } }[];
+      // The avatar is 49 at this size; a fixed 48 column let it cross into its neighbour's.
+      expect(StyleSheet.flatten(faces[0]!.props.style as never)).toMatchObject({ width: 49 });
+    });
+
+    it('keeps the docked count on one line in its fixed bar, capped like the tab labels', async () => {
+      await textSize(1.2);
+      await renderWithTheme(<Today />);
+      const glyph = screen.getAllByText('/', { includeHiddenElements: true }).at(-1)!;
+      // glyph → rolling view → place → word → the ticker's own line.
+      const line = glyph.parent!.parent!.parent!.parent!;
+      expect(glyph.props.maxFontSizeMultiplier).toBe(1.4);
+      expect(StyleSheet.flatten(line.props.style)).toMatchObject({ flexShrink: 0, flexWrap: 'nowrap' });
+      await textSize(2);
+      // Past two lines' room the count ends the one-line capsule, still rolling and still capped.
+      const end = screen.getAllByText('/', { includeHiddenElements: true }).at(-1)!;
+      expect(end.props.maxFontSizeMultiplier).toBe(1.4);
+      expect(StyleSheet.flatten(end.parent!.parent!.parent!.parent!.props.style)).toMatchObject({ flexWrap: 'nowrap' });
+    });
+  });
+
   it('draws from the dark tokens alone in the dark', async () => {
     await renderWithTheme(<Today />, darkTheme);
     expect(screen.getByText('Up next')).toBeOnTheScreen();

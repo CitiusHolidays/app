@@ -135,8 +135,9 @@ function roll(direction: TickerDirection, travel: number, reduced: boolean, pres
  * - `preset="frequent"` (counts tapped tens of times a day): 120 ms in, 100 ms out, 4 pt of travel.
  * - Reduced motion: no travel; the digits cross-fade over 120 ms.
  *
- * A value too wide for its line (a large text size) wraps between words, never inside one; a bar of
- * fixed height caps the glyphs instead (`maxFontSizeMultiplier`).
+ * A value too wide for its line (a large text size) wraps between words, never inside one. A bar of
+ * fixed height has room for one line only: it caps the glyphs (`maxFontSizeMultiplier`) and keeps
+ * the value whole on that line (`wrap={false}`), so text beside it gives way instead.
  *
  * Read as one piece of text by screen readers; with `accessible={false}` it stays silent and the
  * block around it, which already says the whole answer, does the reading.
@@ -155,6 +156,7 @@ export function Ticker({
   tone,
   value,
   variant = "label",
+  wrap = true,
 }: {
   accessible?: boolean;
   /** A cap on how far the glyphs grow with the phone's text (a fixed-height bar's line); else the role's own. */
@@ -165,6 +167,8 @@ export function Ticker({
   tone?: TextProps["tone"];
   value: string;
   variant?: TextProps["variant"];
+  /** Off for a fixed-height bar: the value keeps to one line at its full width, never wrapping. */
+  wrap?: boolean;
 }) {
   const theme = useAppTheme();
   const reduced = useReducedMotion();
@@ -187,7 +191,7 @@ export function Ticker({
       accessible={accessible}
       importantForAccessibility={accessible ? undefined : "no-hide-descendants"}
       onLayout={onLayout}
-      style={styles.row}
+      style={wrap ? styles.row : styles.line}
     >
       {tickerWords(next).map((word) => (
         // A word's glyphs stay on one line; a value too wide for its line wraps between words, never
@@ -240,6 +244,7 @@ export function Ticker({
 
 const styles = StyleSheet.create({
   leaving: { left: 0, position: "absolute", top: 0 },
+  line: { flexDirection: "row", flexShrink: 0, flexWrap: "nowrap" },
   row: { flexDirection: "row", flexShrink: 1, flexWrap: "wrap" },
   word: { flexDirection: "row", flexWrap: "nowrap", overflow: "hidden" },
 });

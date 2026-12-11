@@ -85,4 +85,10 @@ describe('Ticker', () => {
     await rerender(<Ticker maxFontSizeMultiplier={1.3} value="12" variant="meta" />);
     expect(screen.getAllByText('1', { includeHiddenElements: true })[0]!.props.maxFontSizeMultiplier).toBe(1.3);
   });
+
+  it('keeps to one line at its full width in a fixed bar, so a note beside it gives way instead', async () => {
+    await render(<Ticker value="12/40 here" wrap={false} />);
+    const line = screen.getAllByText('1', { includeHiddenElements: true })[0]!.parent!.parent!.parent!.parent!;
+    expect(StyleSheet.flatten(line.props.style)).toMatchObject({ flexShrink: 0, flexWrap: 'nowrap' });
+  });
 });

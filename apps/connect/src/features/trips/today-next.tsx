@@ -1,5 +1,5 @@
 import { useClock, useToday } from '@citius/core/clock';
-import { Avatar, Icon, PressableScale, space, Surface, Text, useAppTheme } from '@citius/ui';
+import { Avatar, Icon, PressableScale, space, Surface, Text, useAppTheme, useAvatarSize } from '@citius/ui';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
@@ -50,8 +50,13 @@ function headlineOf(plan: DayPlan, fallback: string, time: string | null) {
 }
 
 /** Up to three faces of who is still to mark, overlapping, or the all-here chip. */
+/** The stacked faces' size at the default text size; each tucks a third of itself under the one before. */
+const STACK_FACE = 30;
+
 function FaceStack({ count }: { count: TodayCount }) {
   const theme = useAppTheme();
+  // The faces grow with the text (Avatar), so the overlap grows with them: -10 at the default size.
+  const overlap = Math.round(useAvatarSize(STACK_FACE) / 3);
   if (count.missing.length === 0) {
     return (
       <View style={[styles.hereChip, { backgroundColor: theme.color.successSoft, borderRadius: theme.radius.chip }]}>
@@ -66,8 +71,8 @@ function FaceStack({ count }: { count: TodayCount }) {
   return (
     <View accessibilityLabel={`${count.missing.length} still to mark`} accessible style={styles.stack}>
       {shown.map((entry, index) => (
-        <View key={entry.id} style={[styles.stackFace, { borderColor: theme.color.card, marginLeft: index === 0 ? 0 : -10 }]}>
-          <Avatar name={entry.name} size={30} />
+        <View key={entry.id} style={[styles.stackFace, { borderColor: theme.color.card, marginLeft: index === 0 ? 0 : -overlap }]}>
+          <Avatar name={entry.name} size={STACK_FACE} />
         </View>
       ))}
       <Text tabular tone="muted" variant="label">
@@ -148,7 +153,8 @@ const styles = StyleSheet.create({
   heroLine: { alignItems: 'baseline', flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   pill: { alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, flexDirection: 'row', gap: 6, minHeight: 44, paddingHorizontal: space.lg },
   stack: { alignItems: 'center', flexDirection: 'row', flexShrink: 1, flexWrap: 'wrap', gap: space.sm },
-  stackFace: { borderRadius: 17, borderWidth: 2 },
+  // Round at any size: the face inside grows with the text (up to 1.4×), and a fixed radius would square it off.
+  stackFace: { borderRadius: 999, borderWidth: 2 },
   upNext: { gap: space.md, padding: space.xl },
   words: { gap: 2 },
 });

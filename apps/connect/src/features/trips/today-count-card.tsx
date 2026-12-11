@@ -1,4 +1,4 @@
-import { Avatar, Button, Icon, space, Surface, Text, useAppTheme } from '@citius/ui';
+import { Avatar, Button, Icon, space, Surface, Text, useAppTheme, useAvatarSize } from '@citius/ui';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
@@ -17,6 +17,9 @@ import type { TodayCount } from './use-today-count';
  */
 
 const MISSING_SHOWN = 5;
+/** A face's avatar at the default text size, and the column it sits in (the name under it is cut to fit). */
+const FACE = 40;
+const FACE_WIDTH = 48;
 /** At large text sizes each face takes its name's width, so fewer fit: the rest are in "+n". */
 const MISSING_SHOWN_LARGE = 3;
 
@@ -48,6 +51,9 @@ function AllClear({ stopLabel }: { stopLabel: string }) {
 function StillToMark({ count }: { count: TodayCount }) {
   const theme = useAppTheme();
   const large = useLargeText();
+  // Each face is at least as wide as its avatar, which grows with the text (40 up to 56), so
+  // neighbours never overlap below the large-text size either (iOS xxL draws the avatar at 49).
+  const faceWidth = Math.max(FACE_WIDTH, useAvatarSize(FACE));
   const shown = count.missing.slice(0, large ? MISSING_SHOWN_LARGE : MISSING_SHOWN);
   const more = count.missing.length - shown.length;
   return (
@@ -57,9 +63,9 @@ function StillToMark({ count }: { count: TodayCount }) {
       </Text>
       <View accessibilityLabel={`Not marked yet: ${count.missing.map((entry) => entry.name).join(', ')}`} accessible style={large ? styles.facesLarge : styles.faces}>
         {shown.map((entry) => (
-          <View key={entry.id} style={large ? styles.faceLarge : styles.face}>
+          <View key={entry.id} style={large ? [styles.faceLarge, { minWidth: faceWidth }] : [styles.face, { width: faceWidth }]}>
             <View>
-              <Avatar name={entry.name} size={40} />
+              <Avatar name={entry.name} size={FACE} />
               {/* The inset fill knocks the dashed ring out of the avatar's edge, so the two read apart. */}
               <View style={[styles.faceShape, { backgroundColor: theme.color.inset }]}>
                 <MarkShape here={false} size={16} />
@@ -131,7 +137,7 @@ const styles = StyleSheet.create({
   allClear: { alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, gap: space.sm, overflow: 'hidden', paddingHorizontal: space.lg, paddingVertical: space.lg + 4 },
   centered: { textAlign: 'center' },
   checkChip: { alignItems: 'center', borderRadius: 18, height: 36, justifyContent: 'center', width: 36 },
-  face: { alignItems: 'center', gap: 6, width: 48 },
+  face: { alignItems: 'center', gap: 6 },
   faceLarge: { alignItems: 'center', gap: 6, minWidth: 48 },
   faceShape: { borderRadius: 10, bottom: -4, padding: 2, position: 'absolute', right: -4 },
   faces: { flexDirection: 'row', justifyContent: 'space-between' },

@@ -59,12 +59,21 @@ export function useAccessoryWords(): AccessoryWords | null {
 }
 
 /**
- * The line under the title (F4): the count rolls in place as travellers are marked (`Ticker`,
- * `frequent`: tapped all day), and the stop or the connection beside it swaps in with a 4 pt rise.
- * Reduced motion: both cross-fade in place. Silent to screen readers; the capsule reads the line.
+ * The count, rolling in place as travellers are marked (`Ticker`, `frequent`: tapped all day). The
+ * capsule's height is fixed, so the figure stops growing at the accessory's text cap and keeps to
+ * one line at its full width: the stop or the connection beside it is cut short first.
+ */
+function Figure({ words }: { words: AccessoryWords }) {
+  return <Ticker accessible={false} maxFontSizeMultiplier={ACCESSORY_TEXT_CAP} preset="frequent" tone="muted" value={words.figure} variant="meta" wrap={false} />;
+}
+
+/**
+ * The line under the title (F4): the count rolls (`Figure`), and the stop or the connection beside
+ * it swaps in with a 4 pt rise. Reduced motion: both cross-fade in place. Silent to screen readers;
+ * the capsule reads the line.
  */
 function Subtitle({ words }: { words: AccessoryWords }) {
-  const figure = <Ticker accessible={false} preset="frequent" tone="muted" value={words.figure} variant="meta" />;
+  const figure = <Figure words={words} />;
   const note = words.note ? (
     <SwapText numberOfLines={1} style={styles.note} tabular tone="muted" variant="meta">
       {words.note.text}
@@ -84,12 +93,8 @@ function Subtitle({ words }: { words: AccessoryWords }) {
   );
 }
 
-/**
- * The figure (or the connection) at the end of the one-line capsule. Up to the accessory's text cap
- * it rolls (`Ticker`); past it the text would outgrow the capsule's fixed height, so it is capped
- * there and swaps in place instead (`Ticker` has no cap of its own).
- */
-function EndWords({ fontScale, words }: { fontScale: number; words: AccessoryWords }) {
+/** The figure (or the connection) at the end of the one-line capsule, capped like its title. */
+function EndWords({ words }: { words: AccessoryWords }) {
   if (words.note?.before) {
     return (
       <SwapText maxFontSizeMultiplier={ACCESSORY_TEXT_CAP} numberOfLines={1} style={styles.end} tabular tone="muted" variant="meta">
@@ -97,14 +102,7 @@ function EndWords({ fontScale, words }: { fontScale: number; words: AccessoryWor
       </SwapText>
     );
   }
-  if (fontScale > ACCESSORY_TEXT_CAP) {
-    return (
-      <SwapText maxFontSizeMultiplier={ACCESSORY_TEXT_CAP} numberOfLines={1} style={styles.end} tabular tone="muted" variant="meta">
-        {words.figure}
-      </SwapText>
-    );
-  }
-  return <Ticker accessible={false} preset="frequent" tone="muted" value={words.figure} variant="meta" />;
+  return <Figure words={words} />;
 }
 
 /**
@@ -140,7 +138,7 @@ export function AccessoryContent({ compact, words }: { compact: boolean; words: 
         </SwapText>
         {oneLine ? null : <Subtitle words={words} />}
       </View>
-      {oneLine ? <EndWords fontScale={fontScale} words={words} /> : <Meter meter={words.meter} />}
+      {oneLine ? <EndWords words={words} /> : <Meter meter={words.meter} />}
     </PressableScale>
   );
 }
