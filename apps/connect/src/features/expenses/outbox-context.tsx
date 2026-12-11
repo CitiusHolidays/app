@@ -152,10 +152,12 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
 
   const value: OutboxValue = {
     discard: (id) => {
-      heldBack.current.delete(id);
+      // Never the one being sent: its photo may be uploading. Callers hold it back first (`holdBack`).
+      if (inFlight.current === id) return;
       const item = queued().find((candidate) => candidate.id === id);
       if (item) deleteReceipt(item.receipt);
       setItems((previous) => previous.filter((candidate) => candidate.id !== id));
+      heldBack.current.delete(id);
     },
     enqueue: (item) => {
       setItems((previous) => [...previous.filter((old) => !(old.status === 'done' && Date.now() - old.updatedAt > KEEP_DONE_MS)), item]);

@@ -64,6 +64,8 @@ export function ReceiptCrop({
   const uri = image?.uri ?? null;
   // The photo whose crop view has the light bar in place: iOS once presented, Android once set.
   const [lightFor, setLightFor] = useState<string | null>(null);
+  // Closed: forget it, so the same photo picked again waits for its own show, not the last one's.
+  if (uri === null && lightFor !== null) setLightFor(null);
   const lightBar = uri !== null && (BAR_BEFORE_SHOW || lightFor === uri);
   useEffect(() => {
     if (!BAR_BEFORE_SHOW || uri === null) return undefined;

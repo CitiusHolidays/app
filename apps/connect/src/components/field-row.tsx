@@ -100,6 +100,9 @@ function TextColumn({ actions, detail, label, words }: { actions?: ReactNode; de
   );
 }
 
+/** The words as heard: soft hyphens (line-break hints for large text) are not read out. */
+const spoken = (words: string) => words.replaceAll('\u00AD', '');
+
 export function FieldRow({ accessibilityLabel, actions, chevron, detail, last, leading, onPress, subtitle, subtitleLines, title, trailing }: FieldRowProps) {
   const rowStyle = useRowStyle(last);
   const large = useLargeText();
@@ -123,7 +126,7 @@ export function FieldRow({ accessibilityLabel, actions, chevron, detail, last, l
     <View style={rowStyle}>
       {leading}
       <View style={styles.column}>
-        <TextColumn actions={actions} detail={detail} label={accessibilityLabel ?? [title, subtitle].filter(Boolean).join(', ')} words={words} />
+        <TextColumn actions={actions} detail={detail} label={accessibilityLabel ?? spoken([title, subtitle].filter(Boolean).join(', '))} words={words} />
         <Under large={large} trailing={trailing} />
       </View>
       <End chevron={chevron} large={large} trailing={trailing} />

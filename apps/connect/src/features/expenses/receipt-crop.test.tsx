@@ -1,7 +1,7 @@
 import { act, screen } from '@testing-library/react-native';
 
 import { ReceiptCrop } from '@/features/expenses/receipt-crop';
-import { renderWithTheme } from '@/test/render';
+import { renderWithTheme, withTheme } from '@/test/render';
 
 /** The modal as a view that says whether it is up, and hands its `onShow` to the test. */
 const mockModal: { onShow?: () => void } = {};
@@ -31,6 +31,18 @@ describe('receipt crop status bar (iOS)', () => {
     await renderWithTheme(<ReceiptCrop image={photo} {...noop} />);
     expect(screen.getByTestId('modal-up')).toBeOnTheScreen();
     // Presenting: a light bar set now is the one iOS captures, and it keeps the dark style it found.
+    expect(screen.queryByTestId('status-bar-light')).not.toBeOnTheScreen();
+    await act(async () => mockModal.onShow?.());
+    expect(screen.getByTestId('status-bar-light')).toBeOnTheScreen();
+  });
+
+  it('waits for the show again when the same photo is picked after a Cancel', async () => {
+    const view = await renderWithTheme(<ReceiptCrop image={photo} {...noop} />);
+    await act(async () => mockModal.onShow?.());
+    expect(screen.getByTestId('status-bar-light')).toBeOnTheScreen();
+    await act(async () => view.rerender(withTheme(<ReceiptCrop image={null} {...noop} />)));
+    await act(async () => view.rerender(withTheme(<ReceiptCrop image={photo} {...noop} />)));
+    expect(screen.getByTestId('modal-up')).toBeOnTheScreen();
     expect(screen.queryByTestId('status-bar-light')).not.toBeOnTheScreen();
     await act(async () => mockModal.onShow?.());
     expect(screen.getByTestId('status-bar-light')).toBeOnTheScreen();

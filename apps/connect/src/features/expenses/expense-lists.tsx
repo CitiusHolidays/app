@@ -100,8 +100,9 @@ function OutboxRow({
   const date = formatDateRange(expenseDate, expenseDate);
   const subtitle = [otherTrip, particulars ? category : null, date].filter(Boolean).join(' · ');
   const attention = item.status === 'needsAttention';
-  // Waiting to send (no signal, or between tries), it can still be deleted; not while it is sending.
-  const deletable = item.status === 'pending' && !sending;
+  // Waiting to send (no signal, or between tries), it can still be deleted; not while it is sending,
+  // nor once submitted for approval (the app was closed before it could mark it sent).
+  const deletable = item.status === 'pending' && item.stage !== 'submitted' && !sending;
   return (
     <View>
       <FieldRow

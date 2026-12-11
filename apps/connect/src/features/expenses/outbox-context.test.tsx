@@ -304,4 +304,48 @@ describe('expense outbox provider', () => {
     expect(mockSettleReceipts).not.toHaveBeenCalled();
     expect(mockDeleteReceipt).not.toHaveBeenCalled();
   });
+
+  it('will not hold back or delete the expense being sent, and holds back one waiting until it is let go', async () => {
+    let releaseFirst: () => void = () => undefined;
+    const firstCreate = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    mockMutation.mockImplementationOnce(async () => {
+      await firstCreate;
+      return { id: 'exp_ob_1' };
+    });
+    await renderApp();
+    await screen.findByText('items:none');
+    await act(async () => handles.outbox?.enqueue(expense('ob_1')));
+    await waitFor(() => expect(handles.outbox?.sending).toBe('ob_1'));
+
+    // Mid-send: no hold, and a delete is refused, photo and all.
+    expect(handles.outbox?.holdBack('ob_1')).toBe(false);
+    await act(async () => handles.outbox?.discard('ob_1'));
+    expect(mockDeleteReceipt).not.toHaveBeenCalled();
+
+    // A second expense held back (its 5-second Undo) is skipped by the run that is going.
+    await act(async () => handles.outbox?.enqueue(expense('ob_2')));
+    expect(handles.outbox?.holdBack('ob_2')).toBe(true);
+    await act(async () => releaseFirst());
+    expect(await screen.findByText('items:ob_1=done,ob_2=pending')).toBeOnTheScreen();
+    expect(handles.outbox?.sending).toBeNull();
+    expect(createdRefs()).toEqual(['ob_1']);
+
+    // Undo: let go, it sends at once.
+    await act(async () => handles.outbox?.letGo('ob_2'));
+    expect(await screen.findByText('items:ob_1=done,ob_2=done')).toBeOnTheScreen();
+    expect(createdRefs()).toEqual(['ob_1', 'ob_2']);
+  });
+
+  it('deletes a held-back expense for good, photo and all, and never sends it', async () => {
+    await mockStore.setJSON(outboxKey, [{ ...expense('ob_1'), nextAttemptAt: Date.now() + 60_000 }]);
+    await renderApp();
+    expect(await screen.findByText('items:ob_1=pending')).toBeOnTheScreen();
+    expect(handles.outbox?.holdBack('ob_1')).toBe(true);
+    await act(async () => handles.outbox?.discard('ob_1'));
+    expect(await screen.findByText('items:none')).toBeOnTheScreen();
+    expect(mockDeleteReceipt).toHaveBeenCalledTimes(1);
+    expect(createdRefs()).toEqual([]);
+  });
 });

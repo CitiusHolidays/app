@@ -22,4 +22,9 @@ describe('FieldRow at large text', () => {
     expect(screen.getByText('Expense rejected by manager').props.numberOfLines).toBeUndefined();
     expect(screen.getByText('F&B expense on 8 Dec was rejected').props.numberOfLines).toBeUndefined();
   });
+
+  it('reads its words without the soft hyphens that only help a long word break', async () => {
+    await renderWithTheme(<FieldRow subtitle={'Trip packs and announce\u00ADments'} title="Offline data" />);
+    expect(screen.getByLabelText('Offline data, Trip packs and announcements')).toBeOnTheScreen();
+  });
 });

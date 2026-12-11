@@ -167,6 +167,12 @@ describe('expenses screen', () => {
       expect(screen.queryByRole('button', { name: /^Delete/ })).not.toBeOnTheScreen();
     });
 
+    it('offers no Delete for an expense already submitted for approval that the app had no time to mark sent', async () => {
+      mockOutbox.items = [{ ...item('ob_a', 'jc_a', 'Tips'), expenseId: 'exp_a', stage: 'submitted', status: 'pending' }];
+      await renderWithToasts();
+      expect(screen.queryByRole('button', { name: /^Delete/ })).not.toBeOnTheScreen();
+    });
+
     it('keeps the expense when its send started between the screen drawing and the tap', async () => {
       mockOutbox.items = [item('ob_a', 'jc_a', 'Tips')];
       mockOutbox.holdBack.mockReturnValue(false);
