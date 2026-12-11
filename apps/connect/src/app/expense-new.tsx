@@ -15,12 +15,12 @@ import {
   useReducedMotion,
   useShake,
 } from '@citius/ui';
-import { router, Stack, usePreventRemove } from 'expo-router';
-import { type ComponentRef, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Alert, Platform, StyleSheet, View } from 'react-native';
+import { router, Stack } from 'expo-router';
+import { type ComponentRef, useRef, useState } from 'react';
+import { Platform, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, ReduceMotion } from 'react-native-reanimated';
 
-import { FieldError } from '@/components/field-error';
+import { MarkedField } from '@/components/field-error';
 import { Screen } from '@/components/kit';
 import { DateField } from '@/features/expenses/date-field';
 import { parseAmount } from '@/features/expenses/format';
@@ -28,6 +28,8 @@ import { createOutboxItem } from '@/features/expenses/outbox';
 import { useOutbox } from '@/features/expenses/outbox-context';
 import { ReceiptCrop } from '@/features/expenses/receipt-crop';
 import { ReceiptField } from '@/features/expenses/receipt-field';
+import { hasEntries, useDiscardQuestion } from '@/features/expenses/use-discard-question';
+import { missingFields, useMissingMarks } from '@/features/expenses/use-missing-marks';
 import { useReceipt } from '@/features/expenses/use-receipt';
 import { localDay } from '@/features/headcount/headcount';
 import { useCanReachServer } from '@/features/gate/reach';
@@ -41,25 +43,6 @@ import { useToast } from '@/lib/toast';
 /** What is wrong with the form drops in 8 pt as it fades (F2); reduced motion: it only fades. */
 const PROBLEM_IN = FadeInDown.duration(motion.contentInsert).easing(EASE_OUT).withInitialValues({ transform: [{ translateY: -motion.distance.base }] });
 const PROBLEM_IN_REDUCED = FadeIn.duration(motion.quick).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
-
-type Field = 'receipt' | 'amount' | 'category';
-const MISSING_WORDS: Record<Field, string> = { amount: 'an amount', category: 'a category', receipt: 'a receipt photo' };
-const FIELD_ERRORS: Record<Field, string> = { amount: 'Add an amount.', category: 'Choose a category.', receipt: 'Add a receipt photo.' };
-
-/** "a, b and c": the missing items as a list, with no comma before the last. */
-function listed(items: string[]): string {
-  if (items.length < 2) return items.join('');
-  return `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
-}
-
-/** The fields still to fill, in the form's order. */
-function missingFields({ category, receipt, value }: { category: unknown; receipt: unknown; value: unknown }): Field[] {
-  const missing: Field[] = [];
-  if (!receipt) missing.push('receipt');
-  if (!value) missing.push('amount');
-  if (!category) missing.push('category');
-  return missing;
-}
 
 /**
  * Receipt photo, amount and currency, saved to the outbox at once; it sends when online.
@@ -92,15 +75,12 @@ export default function NewExpense() {
   const [particulars, setParticulars] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   useAnnounce(problem);
-  // The last save refused for missing fields: from then on each missing field is marked until filled.
-  const [refusal, setRefusal] = useState<{ first: Field; id: number } | null>(null);
   const { cancelCrop, choosePhoto, confirmOnPhone, discard, keep, picked, receipt, takePhoto } = useReceipt({ id: itemId, onProblem: setProblem });
-  const [leaving, setLeaving] = useState(false);
   const reduced = useReducedMotion();
+  const { bringIntoView, scrollRef } = useBringIntoView();
   const receiptShake = useShake();
   const amountShake = useShake();
   const categoryShake = useShake();
-  const { bringIntoView, scrollRef } = useBringIntoView();
   const receiptRef = useRef<ComponentRef<typeof View>>(null);
   const amountRef = useRef<ComponentRef<typeof View>>(null);
   const categoryRef = useRef<ComponentRef<typeof View>>(null);
@@ -108,56 +88,17 @@ export default function NewExpense() {
   const amountErrorRef = useRef<ComponentRef<typeof View>>(null);
   const categoryErrorRef = useRef<ComponentRef<typeof View>>(null);
 
-  // Anything typed or photographed is lost on close, so closing asks first (swipe down or back).
-  const entered = Boolean(receipt || amount.trim() || category || particulars.trim() || expenseDate !== today);
-  const allowLeave = usePreventRemove(entered && !leaving, ({ repeat }) => {
-    const lost = receipt ? 'What you entered and the receipt photo are removed from this phone.' : 'What you entered is not kept.';
-    Alert.alert('Discard this expense?', lost, [
-      { style: 'cancel', text: 'Keep editing' },
-      {
-        onPress: () => {
-          discard();
-          setLeaving(true);
-          repeat();
-        },
-        style: 'destructive',
-        text: 'Discard',
-      },
-    ]);
-  });
+  const entered = hasEntries({ amount, category, dateChanged: expenseDate !== today, particulars, receipt });
+  const { allowLeave, leave, leaving } = useDiscardQuestion({ discard, entered, hasPhoto: Boolean(receipt) });
 
   const value = parseAmount(amount);
   const complete = Boolean(trip && receipt && value && category);
-  const missing = missingFields({ category, receipt, value });
-  const marked = new Set(refusal ? missing : []);
-  const missingProblem = marked.size > 0 ? `Add ${listed(missing.map((field) => MISSING_WORDS[field]))}.` : null;
-  const { shake: shakeReceipt } = receiptShake;
-  const { shake: shakeAmount } = amountShake;
-  const { shake: shakeCategory } = categoryShake;
-
-  // After a refused save is drawn: the first field at fault comes into view and shakes, and a screen
-  // reader moves to its sentence (which says what to do) once the scroll has settled. Once per
-  // refusal: a later change of the motion setting or the insets must not replay it.
-  const handledRefusal = useRef(0);
-  const focusTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => {
-    if (!refusal || refusal.id === handledRefusal.current) return;
-    handledRefusal.current = refusal.id;
-    const field = {
-      amount: { errorRef: amountErrorRef, ref: amountRef, shake: shakeAmount },
-      category: { errorRef: categoryErrorRef, ref: categoryRef, shake: shakeCategory },
-      receipt: { errorRef: receiptErrorRef, ref: receiptRef, shake: shakeReceipt },
-    }[refusal.first];
-    bringIntoView(field.ref.current, (wait) => {
-      field.shake({ delay: wait, haptic: false });
-      clearTimeout(focusTimer.current);
-      focusTimer.current = setTimeout(() => {
-        const target = field.errorRef.current;
-        if (target) AccessibilityInfo.sendAccessibilityEvent(target, 'focus');
-      }, wait);
-    });
-  }, [bringIntoView, refusal, shakeAmount, shakeCategory, shakeReceipt]);
-  useEffect(() => () => clearTimeout(focusTimer.current), []);
+  // The last save refused for missing fields: from then on each missing field is marked until filled.
+  const { errorFor, marked, refuse, summary } = useMissingMarks(missingFields({ category, receipt, value }), bringIntoView, {
+    amount: { errorRef: amountErrorRef, ref: amountRef, shake: amountShake.shake },
+    category: { errorRef: categoryErrorRef, ref: categoryRef, shake: categoryShake.shake },
+    receipt: { errorRef: receiptErrorRef, ref: receiptRef, shake: receiptShake.shake },
+  });
 
   const save = () => {
     if (!trip) {
@@ -170,7 +111,7 @@ export default function NewExpense() {
       setProblem(null);
       // The tap buzzes at once; the first field at fault shakes once it is on screen.
       haptic('error');
-      setRefusal((last) => ({ first: missing[0] ?? 'receipt', id: (last?.id ?? 0) + 1 }));
+      refuse();
       return;
     }
     if (!confirmOnPhone()) {
@@ -180,7 +121,7 @@ export default function NewExpense() {
       bringIntoView(receiptRef.current, (wait) => receiptShake.shake({ delay: wait, haptic: false }));
       return;
     }
-    setLeaving(true);
+    leave();
     enqueue(
       createOutboxItem({
         draft: { amount: value, category, currency, expenseDate, paidBy: staff.name, particulars: particulars.trim() },
@@ -198,32 +139,12 @@ export default function NewExpense() {
     router.back();
   };
 
-  const shownProblem = problem ?? missingProblem;
+  const shownProblem = problem ?? summary;
   return (
     <Screen ref={scrollRef} tabBar={false}>
-      {Platform.OS === 'ios' ? (
-        <Stack.Toolbar placement="left">
-          {/* Closing goes through the discard question when anything is entered. */}
-          <Stack.Toolbar.Button onPress={() => router.back()}>Cancel</Stack.Toolbar.Button>
-        </Stack.Toolbar>
-      ) : null}
-      {trips.length > 0 ? (
-        <ChipRow label="Trip" showLabel>
-          {trips.map((candidate) => (
-            <Chip
-              key={candidate.id}
-              label={`${candidate.jobCode} · ${candidate.clientName}`}
-              onPress={() => setTripId(candidate.id)}
-              selected={candidate.id === tripId}
-            />
-          ))}
-        </ChipRow>
-      ) : (
-        <Surface>
-          <QuietState text="No trips yet, so there is no trip to file an expense against." />
-        </Surface>
-      )}
-      <View ref={receiptRef} style={styles.field}>
+      <CancelInHeader />
+      <TripChips onChoose={setTripId} trips={trips} tripId={tripId} />
+      <MarkedField error={errorFor('receipt')} errorRef={receiptErrorRef} ref={receiptRef}>
         <ReceiptField
           invalid={marked.has('receipt')}
           onChoose={() => void choosePhoto()}
@@ -231,9 +152,8 @@ export default function NewExpense() {
           receipt={receipt}
           style={receiptShake.style}
         />
-        {marked.has('receipt') ? <FieldError ref={receiptErrorRef} text={FIELD_ERRORS.receipt} /> : null}
-      </View>
-      <View ref={amountRef} style={styles.field}>
+      </MarkedField>
+      <MarkedField error={errorFor('amount')} errorRef={amountErrorRef} ref={amountRef}>
         <Animated.View style={amountShake.style}>
           <TextField
             inputMode="decimal"
@@ -245,14 +165,13 @@ export default function NewExpense() {
             value={amount}
           />
         </Animated.View>
-        {marked.has('amount') ? <FieldError ref={amountErrorRef} text={FIELD_ERRORS.amount} /> : null}
-      </View>
+      </MarkedField>
       <ChipRow label="Currency" showLabel>
         {EXPENSE_CURRENCIES.map((code) => (
           <Chip key={code} label={code} onPress={() => setCurrency(code)} selected={currency === code} />
         ))}
       </ChipRow>
-      <View ref={categoryRef} style={styles.field}>
+      <MarkedField error={errorFor('category')} errorRef={categoryErrorRef} ref={categoryRef}>
         <Animated.View style={categoryShake.style}>
           <ChipRow label="Category" showLabel>
             {EXPENSE_CATEGORIES.map((head) => (
@@ -260,8 +179,7 @@ export default function NewExpense() {
             ))}
           </ChipRow>
         </Animated.View>
-        {marked.has('category') ? <FieldError ref={categoryErrorRef} text={FIELD_ERRORS.category} /> : null}
-      </View>
+      </MarkedField>
       <DateField label="Date" onChange={setExpenseDate} today={today} value={expenseDate} />
       <TextField label="What it was for" onChangeText={setParticulars} placeholder="For example: Airport taxi for Bus 2" value={particulars} />
       {shownProblem ? (
@@ -290,8 +208,37 @@ export default function NewExpense() {
   );
 }
 
+/** iOS: Cancel in the sheet's header. Closing goes through the discard question when anything is entered. */
+function CancelInHeader() {
+  if (Platform.OS !== 'ios') return null;
+  return (
+    <Stack.Toolbar placement="left">
+      <Stack.Toolbar.Button onPress={() => router.back()}>Cancel</Stack.Toolbar.Button>
+    </Stack.Toolbar>
+  );
+}
+
+/** The trip the expense is for, one chip a trip; or why there is none to choose. */
+function TripChips({ onChoose, trips, tripId }: { onChoose: (id: string) => void; trips: readonly TripChoice[]; tripId: string | null }) {
+  if (trips.length === 0) {
+    return (
+      <Surface>
+        <QuietState text="No trips yet, so there is no trip to file an expense against." />
+      </Surface>
+    );
+  }
+  return (
+    <ChipRow label="Trip" showLabel>
+      {trips.map((candidate) => (
+        <Chip key={candidate.id} label={`${candidate.jobCode} · ${candidate.clientName}`} onPress={() => onChoose(candidate.id)} selected={candidate.id === tripId} />
+      ))}
+    </ChipRow>
+  );
+}
+
+type TripChoice = { clientName: string; id: string; jobCode: string };
+
 const styles = StyleSheet.create({
   centred: { textAlign: 'center' },
-  field: { gap: space.xs + 2 },
   save: { gap: space.md },
 });
