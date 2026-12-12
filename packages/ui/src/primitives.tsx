@@ -21,7 +21,6 @@ import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } fro
 import { useColorSchemeLive } from "./color-scheme";
 import { EASE_OUT } from "./entrances";
 import { MotionPreference, useReducedMotion } from "./reduced-motion";
-import { Icon } from "./icon";
 import { textScale, useLargeText } from "./text-size";
 import { type AppTheme, type Face, type FontRole, motion, type SansRole, space, type ThemePair, type TypeScale } from "./tokens";
 
@@ -383,7 +382,8 @@ export function StatusPill({ kind, label }: StatusPillProps) {
       ) : (
         <View style={[styles.statusMark, { backgroundColor: look.fill }]}>
           {look.mark === "tick" ? (
-            <Icon color={theme.color.ground} ios="checkmark" md="check" size={9} weight="bold" />
+            // A drawn tick (two borders of a turned box), so this file needs no Icon: icon.tsx reads the theme from here.
+            <View style={[styles.statusTick, { borderColor: theme.color.ground }]} />
           ) : (
             <RNText allowFontScaling={false} style={[styles.statusBang, { color: theme.color.ground }]}>
               !
@@ -430,6 +430,7 @@ const styles = StyleSheet.create({
   statusBang: { fontSize: 10, fontWeight: "800", lineHeight: 13, textAlign: "center" },
   statusDot: { borderRadius: 4, height: 7, width: 7 },
   statusMark: { alignItems: "center", borderRadius: 7, height: 14, justifyContent: "center", width: 14 },
+  statusTick: { borderBottomWidth: 1.8, borderRightWidth: 1.8, height: 7, marginTop: -2, transform: [{ rotate: "45deg" }], width: 4 },
   statusText: { flexShrink: 1 },
   // A label that wraps (large text) stays inside the button and centred under itself.
   buttonLabel: { flexShrink: 1, textAlign: "center" },
