@@ -84,13 +84,13 @@ export function PlaneGlyph({ height, style }: { height: number; style?: StylePro
 /**
  * Citius's paper plane beside a destination set in a display role: its top on the capitals' top
  * line and its height a third of the type's, growing with the text size as the type does (up to
- * the role's cap).
+ * the role's cap, or the title's own `maxScale` when it stops growing sooner).
  */
-export function TitlePlane({ variant }: { variant: "hero" | "poster" }) {
+export function TitlePlane({ maxScale, variant }: { maxScale?: number; variant: "display" | "hero" | "poster" }) {
   const theme = useAppTheme();
   const { fontScale } = useWindowDimensions();
   const role = theme.type[variant];
-  const scale = Math.min(fontScale, role.maxFontSizeMultiplier ?? fontScale);
+  const scale = Math.min(fontScale, maxScale ?? role.maxFontSizeMultiplier ?? fontScale);
   const size = role.fontSize * scale;
   return <PlaneGlyph height={Math.round(size / 3)} style={{ marginTop: Math.round(capTop(size, role.lineHeight * scale)) }} />;
 }

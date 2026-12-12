@@ -51,6 +51,29 @@ describe('photo card', () => {
     expect(screen.getByText('AT', { includeHiddenElements: true })).toBeOnTheScreen();
   });
 
+  it('shows a long destination in full, a size down, at every text size (round 2: titles never cut)', async () => {
+    const long = 'Thiruvananthapuram and the Kerala Backwaters';
+    const window = Dimensions.get('window');
+    try {
+      for (const fontScale of [1, 3.1]) {
+        await act(async () => Dimensions.set({ screen: { ...window, fontScale }, window: { ...window, fontScale } }));
+        await renderWithTheme(card({ ...trip, destination: long }));
+        const title = screen.getByText(long);
+        expect(title.props.numberOfLines).toBeUndefined();
+        expect(StyleSheet.flatten(title.props.style)).toMatchObject({ fontSize: customerTheme.type.display.fontSize });
+      }
+      await renderWithTheme(card(trip));
+      expect(StyleSheet.flatten(screen.getByText('Bali').props.style)).toMatchObject({ fontSize: customerTheme.type.poster.fontSize });
+    } finally {
+      await act(async () => Dimensions.set({ screen: window, window }));
+    }
+  });
+
+  it('stops the destination growing at 1.2 times, so a one-word name never breaks mid-word at the largest sizes (round 2: "Rishikes / h")', async () => {
+    await renderWithTheme(card({ ...trip, destination: 'Rishikesh' }));
+    expect(screen.getByText('Rishikesh').props.maxFontSizeMultiplier).toBe(1.2);
+  });
+
   it('puts the group chip under the party at a large text size, so neither is cut short', async () => {
     type Node = { parent: Node | null; props: { style?: StyleProp<ViewStyle> } };
     const footOf = () => {

@@ -80,6 +80,7 @@ export function PhotoCard({
   // Beside the traveller's face: the children with them, or else whose trip this is.
   const party = children ?? you;
   const group = trip.groupCode ? i18n.t('trip.group', { code: trip.groupCode }) : null;
+  const role = trip.destination.length <= POSTER_NAME ? 'poster' : 'display';
   return (
     <FirstViewportRise ordinal={ordinal ?? Number.POSITIVE_INFINITY}>
       <PressableScale
@@ -106,10 +107,11 @@ export function PhotoCard({
               <View>
                 <TextScrim bleed={CARD_BLEED} />
                 <View style={styles.name}>
-                  <Text numberOfLines={2} style={styles.shrink} tone="onDark" variant="poster">
+                  {/* Never cut: a long name steps a size down and wraps onto as many lines as it needs. */}
+                  <Text maxFontSizeMultiplier={TITLE_SCALE} style={styles.shrink} tone="onDark" variant={role}>
                     {trip.destination}
                   </Text>
-                  <TitlePlane variant="poster" />
+                  <TitlePlane maxScale={TITLE_SCALE} variant={role} />
                 </View>
                 <Text numberOfLines={1} style={{ color: theme.color.onPhotoMuted, marginTop: space.xs + 2 }} variant="mono">
                   {trip.groupName}
@@ -153,6 +155,16 @@ function CardFoot({ group, party, travellerName }: { group: string | null; party
 function markLeadCoverSharp() {
   perfMark('customer', 'lead-cover-sharp');
 }
+
+/** The longest destination set at the poster size (46 pt); a longer name takes the display size (38 pt). */
+const POSTER_NAME = 20;
+
+/**
+ * How far the card's destination grows with the text size. Past this a one-word name such as
+ * "Rishikesh" no longer fits beside the plane on the 330 pt card and breaks mid-word ("Rishikes" /
+ * "h" at the largest sizes).
+ */
+const TITLE_SCALE = 1.2;
 
 /** The card's padding, which the darkening under its type reaches across to the photo's edges. */
 const CARD_PAD = space.lg + 4;
