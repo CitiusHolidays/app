@@ -7,6 +7,7 @@ import { PixelRatio, StyleSheet, useWindowDimensions, View } from 'react-native'
 
 import { cardPhotoWidth, coverUri, originalCoverUri, PREVIEW_WIDTH } from '@/features/trips/cover';
 import { useStaffSession } from '@/features/gate/session';
+import { useLargeText } from '@/lib/large-text';
 
 /** The full photo's sources, tried in order: the optimized width, the original, then none. */
 type CoverStep = 'optimized' | 'original' | 'none';
@@ -42,6 +43,8 @@ export function DestinationCover({ photo, veil = false }: { photo: DestinationPh
   const reduced = useReducedMotion();
   const window = useWindowDimensions();
   const { fail, step } = useCoverStep(photo?.path ?? null);
+  // Large text fills the band to its right edge, where the poster's planes fly: the words win.
+  const large = useLargeText();
   // The same width the offline prefetch saved, so a trip opened without signal finds it on disk.
   const width = cardPhotoWidth(window.width, PixelRatio.get());
   let source: string | null = null;
@@ -66,7 +69,7 @@ export function DestinationCover({ photo, veil = false }: { photo: DestinationPh
           transition={reduced ? 0 : 150}
         />
       ) : (
-        <NightPoster planes={0.6} />
+        <NightPoster planes={large ? 0 : 0.6} />
       )}
       {source ? (
         <Image
