@@ -1,6 +1,6 @@
 import { FADE_IN, haptic, space, Text, useAppTheme, useReducedMotion } from '@citius/ui';
 import type { FlashListRef } from '@shopify/flash-list';
-import { type ReactElement, type Ref, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { type ReactElement, type Ref, useImperativeHandle, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Extrapolation,
@@ -125,7 +125,8 @@ function PagerBody<T>({
   const ring = size + RING_GAP * 2;
   const first = centres[0] ?? 0;
   const last = centres.at(-1) ?? 0;
-  const dots = useMemo(() => dottedPath(first, last, (x) => routeY(x, routeWidth, ROUTE_HEIGHT, ROUTE_PAD), DOT_SPACING), [first, last, routeWidth]);
+  // The React Compiler keeps this until the pins or the width change.
+  const dots = dottedPath(first, last, (x) => routeY(x, routeWidth, ROUTE_HEIGHT, ROUTE_PAD), DOT_SPACING);
 
   const scrollX = useSharedValue(initialIndex * interval);
   const settled = useSharedValue(initialIndex);

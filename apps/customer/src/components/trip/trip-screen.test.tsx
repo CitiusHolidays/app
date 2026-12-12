@@ -1,6 +1,5 @@
-import { render, screen, within } from '@testing-library/react-native';
+import { act, render, screen, within } from '@testing-library/react-native';
 import { isValidElement, type ReactNode } from 'react';
-import { act } from '@testing-library/react-native';
 import { AccessibilityInfo, Dimensions, StyleSheet } from 'react-native';
 
 import { customerTheme, ThemeProvider } from '@citius/ui';
