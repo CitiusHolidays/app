@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react-native';
 import { isValidElement, type ReactNode } from 'react';
 import { act } from '@testing-library/react-native';
-import { Dimensions, StyleSheet } from 'react-native';
+import { AccessibilityInfo, Dimensions, StyleSheet } from 'react-native';
 
 import { customerTheme, ThemeProvider } from '@citius/ui';
 
@@ -124,6 +124,22 @@ describe('the trip screen', () => {
   it('floats Call, Plan, Updates and Email in the tray', async () => {
     await show();
     for (const label of ['Call', 'Plan', 'Updates', 'Email']) expect(screen.getByRole('button', { name: label })).toBeOnTheScreen();
+  });
+
+  it('makes the tray solid night under Reduce Transparency', async () => {
+    const trayOf = () => {
+      let node: Instance | null = screen.getByRole('button', { name: 'Plan' });
+      while (node && StyleSheet.flatten(node.props.style)?.flexWrap !== 'wrap') node = node.parent;
+      return StyleSheet.flatten(node?.props.style);
+    };
+    const asked = jest.spyOn(AccessibilityInfo, 'isReduceTransparencyEnabled').mockResolvedValue(true);
+    try {
+      await show();
+      await act(async () => undefined);
+      expect(trayOf()?.backgroundColor).toBe(customerTheme.color.dark);
+    } finally {
+      asked.mockResolvedValue(false);
+    }
   });
 
   it("has the page's content scroll wait for the drag-back, so a pull at the top takes the page (iOS)", async () => {

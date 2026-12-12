@@ -1,5 +1,5 @@
 import type { TripDetail } from '@citius/backend/customer';
-import { Icon, type IconNames, PressableScale, space, Text, useAppTheme, useReducedMotion } from '@citius/ui';
+import { Icon, type IconNames, PressableScale, space, Text, useAppTheme, useReducedMotion, useReducedTransparency } from '@citius/ui';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -89,6 +89,8 @@ export function ActionTray({
   const [trayWidth, setTrayWidth] = useState<number | null>(null);
   const [labelWidth, setLabelWidth] = useState<number | null>(null);
   const { width: screenWidth } = useWindowDimensions();
+  // Under Reduce Transparency the tray is solid night, as the kit's dark glass is.
+  const solid = useReducedTransparency();
   const actions = [
     caller?.phone ? { icon: { ios: 'phone.fill', md: 'call' } as const, label: t('trip.actionCall'), onPress: () => call(caller.phone!) } : null,
     { icon: { ios: 'calendar', md: 'calendar_month' } as const, label: t('trip.actionPlan'), onPress: () => router.push({ params: { id: tripId }, pathname: '/trip/[id]/plan' }) },
@@ -112,7 +114,7 @@ export function ActionTray({
           setTrayWidth(event.nativeEvent.layout.width);
           onHeight?.(event.nativeEvent.layout.height);
         }}
-        style={[styles.tray, { backgroundColor: theme.color.darkGlass, borderColor: theme.color.darkEdge, borderRadius: 24, boxShadow: theme.elevation.float, width: compact }]}
+        style={[styles.tray, { backgroundColor: solid ? theme.color.dark : theme.color.darkGlass, borderColor: theme.color.darkEdge, borderRadius: 24, boxShadow: theme.elevation.float, width: compact }]}
       >
         <LabelMeasure labels={actions.map((action) => action.label)} onWidth={setLabelWidth} />
         {actions.map((action) => (
