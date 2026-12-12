@@ -71,8 +71,6 @@ export function PhotoCard({
   width: number;
 }) {
   const theme = useAppTheme();
-  // At a large text size the group chip goes under the party, so neither is cut short.
-  const large = useLargeText();
   const i18n = useI18n();
   const { frame, hide, open, pixelWidth, prime } = useCardOpen(trip, width, onOpen);
   const { live, stage, text } = tripTimingText(i18n, trip, now);
@@ -122,25 +120,33 @@ export function PhotoCard({
                 <View style={{ marginTop: space.sm + 2 }}>
                   <TripProgress timing={stage.timing} />
                 </View>
-                {trip.travellerName || group ? (
-                  <View style={[styles.foot, large && styles.footStacked]}>
-                    <View style={styles.party}>
-                      {trip.travellerName ? <AvatarStack names={[trip.travellerName]} onPhoto size={26} /> : null}
-                      {party ? (
-                        <Text numberOfLines={1} style={[styles.shrink, { color: theme.color.onPhotoMuted }]} variant="label">
-                          {party}
-                        </Text>
-                      ) : null}
-                    </View>
-                    {group ? <GlassChip label={group} /> : null}
-                  </View>
-                ) : null}
+                <CardFoot group={group} party={party} travellerName={trip.travellerName} />
               </View>
             </View>
           </View>
         </Animated.View>
       </PressableScale>
     </FirstViewportRise>
+  );
+}
+
+/** The card's foot: the traveller's face and party, and the group's chip (under them at a large text size, so neither is cut short). */
+function CardFoot({ group, party, travellerName }: { group: string | null; party: string | null; travellerName: string | null | undefined }) {
+  const theme = useAppTheme();
+  const large = useLargeText();
+  if (!travellerName && !group) return null;
+  return (
+    <View style={[styles.foot, large && styles.footStacked]}>
+      <View style={styles.party}>
+        {travellerName ? <AvatarStack names={[travellerName]} onPhoto size={26} /> : null}
+        {party ? (
+          <Text numberOfLines={1} style={[styles.shrink, { color: theme.color.onPhotoMuted }]} variant="label">
+            {party}
+          </Text>
+        ) : null}
+      </View>
+      {group ? <GlassChip label={group} /> : null}
+    </View>
   );
 }
 
