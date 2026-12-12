@@ -3,7 +3,7 @@ import type { ReactElement } from "react";
 import { AccessibilityInfo, Dimensions, Pressable, StyleSheet, Text as RNText, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import { AvatarStack, capTop, DarkGlass, NightPoster, PlaneSeal, Raised, SignalMeter, StateShape, TitlePlane, UpNextCard, Wordmark } from "./field";
+import { AvatarStack, baselineDrop, capTop, DarkGlass, NightPoster, PlaneSeal, posterPlanesReach, Raised, SignalMeter, StateShape, TitlePlane, UpNextCard, Wordmark } from "./field";
 import { PageTitle } from "./layout";
 import { StatusPill, ThemeProvider } from "./primitives";
 import { customerTheme, staffTheme, staffDarkTheme } from "./tokens";
@@ -299,6 +299,21 @@ describe("round 1 pieces", () => {
     expect(hosts(view.toJSON() as Walk, "Image")).toHaveLength(0);
     const full = await themed(<NightPoster />);
     expect(hosts(full.toJSON() as Walk, "Image")).toHaveLength(2);
+  });
+
+  it("measures how far the poster's planes reach in from its right edge, to the orange plane's nose", () => {
+    // The orange plane sits 46 in from the edge at full size, its glyph 120 / 540 into a 200 pt image.
+    expect(posterPlanesReach(1)).toBe(Math.round(46 + 200 * (1 - 120 / 540)));
+    expect(posterPlanesReach(0.5)).toBe(Math.round((46 + 200 * (1 - 120 / 540)) * 0.5));
+    expect(posterPlanesReach(0)).toBe(0);
+  });
+
+  it("sets two sizes of type on one baseline: each line's baseline height over its foot", () => {
+    // iOS: from the descent up (Halant 0.486 em, Allo 0.2412 em). Android: the font's box centred in the line.
+    expect(baselineDrop("display", 48, 60, "ios")).toBeCloseTo(0.486 * 48, 5);
+    expect(baselineDrop("sans", 16, 22, "ios")).toBeCloseTo(0.2412 * 16, 5);
+    expect(baselineDrop("display", 48, 60, "android")).toBeCloseTo((60 - 1.575 * 48) / 2 + 0.486 * 48, 5);
+    expect(baselineDrop("sans", 16, 22, "android")).toBeCloseTo((22 - (0.96875 + 0.2412) * 16) / 2 + 0.2412 * 16, 5);
   });
 
   it("puts the title plane's top on the capitals' top line, a third of the type's size", async () => {
