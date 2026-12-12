@@ -199,4 +199,19 @@ describe("the field pieces", () => {
     expect(words).toEqual(["Journeys", "Friday, 11 December"]);
     expect(screen.getByText("citius")).toBeOnTheScreen();
   });
+
+  it("puts what sits beside the title under it at a large text size, so the title keeps the width (AX: \"To/da/y\")", async () => {
+    const window = Dimensions.get("window");
+    const row = () => screen.getByRole("header", { name: "Today, Fri 11 Dec" }).parent as Node;
+    await act(async () => Dimensions.set({ screen: { ...window, fontScale: 1 }, window: { ...window, fontScale: 1 } }));
+    try {
+      await themed(<PageTitle kicker="Fri 11 Dec" title="Today" trailing={<RNText>Synced 14:48</RNText>} />);
+      expect(flat(row()).flexDirection).toBe("row");
+      await act(async () => Dimensions.set({ screen: { ...window, fontScale: 2.35 }, window: { ...window, fontScale: 2.35 } }));
+      expect(flat(row()).flexDirection ?? "column").toBe("column");
+      expect(flat(screen.getByRole("header", { name: "Today, Fri 11 Dec" })).flex).toBeUndefined();
+    } finally {
+      await act(async () => Dimensions.set({ screen: window, window }));
+    }
+  });
 });

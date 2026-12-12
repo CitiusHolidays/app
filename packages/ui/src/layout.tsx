@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon, type IconNames } from "./icon";
 import { FADE_IN } from "./entrances";
 import { face, PressableScale, Text, useAppTheme } from "./primitives";
+import { useLargeText } from "./text-size";
 import { space } from "./tokens";
 
 /** Room under a tab screen's content for the floating tab bar. */
@@ -27,10 +28,12 @@ export function Spacer({ height }: { height: number }) {
  * not added twice.
  */
 export function PageTitle({ kicker, meta, title, trailing }: { kicker?: string; meta?: string; title: string; trailing?: ReactNode }) {
+  // At a large text size the trailing piece goes under the words, so the title keeps the width.
+  const large = useLargeText();
   return (
     <View style={styles.titleBlock}>
-      <View style={styles.titleRow}>
-        <View accessible accessibilityLabel={[title, kicker, meta].filter(Boolean).join(", ")} accessibilityRole="header" style={styles.titleWords}>
+      <View style={large ? styles.titleStack : styles.titleRow}>
+        <View accessible accessibilityLabel={[title, kicker, meta].filter(Boolean).join(", ")} accessibilityRole="header" style={large ? styles.titleWordsStacked : styles.titleWords}>
           <Text variant="display">{title}</Text>
           {kicker ? (
             <Text tone="muted" variant="secondary">
@@ -148,6 +151,8 @@ const styles = StyleSheet.create({
   sectionText: { flexShrink: 1 },
   titleBlock: { gap: space.xs + 2 },
   titleRow: { alignItems: "flex-end", flexDirection: "row", gap: space.md },
+  titleStack: { alignItems: "flex-start", gap: space.sm },
   titleTrailing: { paddingBottom: space.sm },
   titleWords: { flex: 1, gap: 2 },
+  titleWordsStacked: { alignSelf: "stretch", gap: 2 },
 });
