@@ -58,8 +58,18 @@ const mockAnnouncements: { body: string }[] = [];
 jest.mock('@/features/announcements/use-announcements', () => ({ useAnnouncements: () => ({ log: mockAnnouncements }) }));
 jest.mock('@/features/passports/use-field-passports', () => ({ useFieldPassports: () => mockPassports }));
 // Today's headcount at the current stop: Asha (Bus 1) is marked here; null is "not read yet".
-let mockCount: { presentIds: ReadonlySet<string>; stopLabel: string } | null = null;
-const markedAsha = () => ({ presentIds: new Set(['t_2']), stopLabel: 'Hotel lobby' });
+type MockCount = { answer: string; presentIds: ReadonlySet<string>; stopLabel: string; tallies: { here: number; id: string; label: string; total: number }[] };
+let mockCount: MockCount | null = null;
+const countOf = (present: string[], answer: string): MockCount => ({
+  answer,
+  presentIds: new Set(present),
+  stopLabel: 'Hotel lobby',
+  tallies: [
+    { here: present.filter((id) => id === 't_1' || id === 't_2').length, id: 'b_1', label: 'Bus 1', total: 2 },
+    { here: 0, id: 'b_2', label: 'Bus 2', total: 1 },
+  ],
+});
+const markedAsha = () => countOf(['t_2'], '1 of 3 here');
 jest.mock('@/features/trips/use-today-count', () => ({ useTodayCount: () => mockCount }));
 jest.mock('@/features/gate/session', () => ({
   useStaff: () => ({ name: 'Test Tour Manager', roles: ['Tour Manager'], staffId: 'staff_1' }),
@@ -102,7 +112,8 @@ describe('trip screen', () => {
 
   it("marks each traveller by shape from today's headcount, and leaves out who is not travelling", async () => {
     await renderWithTheme(<TripPackScreen />);
-    expect(screen.getByText("Marks show today’s headcount at the current stop, Hotel lobby.")).toBeOnTheScreen();
+    // The band over the list names the stop the marks are from, with today's count.
+    expect(screen.getByRole('button', { name: 'Hotel lobby. 1 of 3 here' })).toBeOnTheScreen();
     expect(screen.getByLabelText(/^Asha Example, here, /)).toBeOnTheScreen();
     expect(screen.getByLabelText(/^Zed Example, not marked here, /)).toBeOnTheScreen();
     expect(screen.getByLabelText(/^Bina Example, not marked here, /)).toBeOnTheScreen();
@@ -111,10 +122,10 @@ describe('trip screen', () => {
   });
 
   it('says All here on a bus everyone is marked in', async () => {
-    mockCount = { presentIds: new Set(['t_1', 't_2']), stopLabel: 'Hotel lobby' };
+    mockCount = countOf(['t_1', 't_2'], '2 of 3 here');
     await renderWithTheme(<TripPackScreen />);
     expect(screen.getByRole('header', { name: 'Bus 1, All 2 here, Travels 5 Nov – 10 Nov' })).toBeOnTheScreen();
-    expect(screen.getByText('All 2 here')).toBeOnTheScreen();
+    expect(screen.getByText(' · All 2 here')).toBeOnTheScreen();
   });
 
   it("says how many travel, with no meter, until today's headcount is read, so it never shows a false 0", async () => {
@@ -196,7 +207,7 @@ describe('trip screen', () => {
   it('marks the signed-in tour manager as You instead of offering a call', async () => {
     mockParams.view = 'contacts';
     await renderWithTheme(<TripPackScreen />);
-    expect(await screen.findByLabelText('You')).toBeOnTheScreen();
+    expect(await screen.findByText('You')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Call Test Tour Manager' })).toBeNull();
   });
 
@@ -212,8 +223,8 @@ describe('trip screen', () => {
     };
     try {
       await renderWithTheme(<TripPackScreen />);
-      expect(screen.getByText('Passports · Available during the trip, until 11 Nov (India time)')).toBeOnTheScreen();
-      expect(screen.getByText('Passports · Opens once the trip dates are set (India time)')).toBeOnTheScreen();
+      expect(screen.getByText(/Passports · Available during the trip, until 11 Nov \(India time\)$/)).toBeOnTheScreen();
+      expect(screen.getByText(/Passports · Opens once the trip dates are set \(India time\)$/)).toBeOnTheScreen();
       expect(screen.queryByRole('button', { name: 'Passport, Zed Example' })).toBeNull();
       expect(screen.queryByRole('button', { name: 'Passport, Bina Example' })).toBeNull();
       const passport = screen.getByRole('button', { name: 'Passport, Asha Example' });
@@ -276,7 +287,7 @@ describe('trip screen', () => {
     };
     try {
       await renderWithTheme(<TripPackScreen />);
-      expect(screen.getByText('Passports · Opens on 4 Nov (India time)')).toBeOnTheScreen();
+      expect(screen.getByText(/Passports · Opens on 4 Nov \(India time\)$/)).toBeOnTheScreen();
       expect(screen.queryByRole('button', { name: 'Passport, Asha Example' })).toBeNull();
     } finally {
       jest.useRealTimers();

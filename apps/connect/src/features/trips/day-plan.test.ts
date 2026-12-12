@@ -1,4 +1,4 @@
-import { clockTimes, countdownLabel, dayPlan, firstTime, minutesUntil, programmeLine, upcomingTime, withoutLeadingTime } from './day-plan';
+import { clockTimes, countdownLabel, dayPlan, dayRun, firstTime, minutesUntil, programmeLine, upcomingTime, withoutLeadingTime } from './day-plan';
 
 const ITINERARY = 'Day 1: Arrive Jaipur, hotel check-in.\nDay 2: City Palace.\nDay 3: Amber Fort, bus 7:30 pm from the lobby.\nDay 4-5: Udaipur';
 const pack = (itineraryText: string, note?: string) => ({
@@ -147,5 +147,30 @@ describe('minutesUntil and countdownLabel', () => {
     expect(countdownLabel(0)).toBe('now');
     expect(countdownLabel(24)).toBe('in 24 min');
     expect(countdownLabel(65)).toBe('in 1 h 05');
+  });
+});
+
+describe('dayRun', () => {
+  it('reads a line of timed stops as each time and what happens then', () => {
+    expect(dayRun('09:00 team-building at the resort, 15:30 Hawa Mahal visit, 20:00 awards night')).toEqual([
+      { time: '09:00', what: 'Team-building at the resort' },
+      { time: '15:30', what: 'Hawa Mahal visit' },
+      { time: '20:00', what: 'Awards night' },
+    ]);
+  });
+
+  it('drops the joining words and dots between stops, and reads a 12-hour clock', () => {
+    expect(dayRun('07:30 coaches leave for Amber Fort … 4:00 pm bazaar walk, and 7.30 pm dinner.')).toEqual([
+      { time: '07:30', what: 'Coaches leave for Amber Fort' },
+      { time: '16:00', what: 'Bazaar walk' },
+      { time: '19:30', what: 'Dinner' },
+    ]);
+  });
+
+  it('is no run when the line does not open with a time, names one time, or has a bare time', () => {
+    expect(dayRun('Land at 09:30, transfer to the hotel, 13:00 lunch')).toEqual([]);
+    expect(dayRun('09:00 city tour')).toEqual([]);
+    expect(dayRun('09:00 city tour, 15:30')).toEqual([]);
+    expect(dayRun(null)).toEqual([]);
   });
 });

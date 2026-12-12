@@ -1,17 +1,19 @@
 import type { FieldPassportRow } from '@citius/backend';
 import { useNow } from '@citius/core/clock';
 import { type ScheduleStep, tripSchedule } from '@citius/core/src/schedule';
-import { ActionPill, Avatar, Banner, Icon, ListCard, ListCardCell, QuietState, Row, Segmented, SkeletonReveal, space, StatusPill, Surface, Text, useAppTheme } from '@citius/ui';
+import { ActionPill, Avatar, Banner, Icon, ListCard, ListCardCell, PageTitle, PressableScale, QuietState, Row, Segmented, SignalMeter, SkeletonReveal, space, Surface, Text, useAppTheme } from '@citius/ui';
 import { router, useLocalSearchParams } from 'expo-router';
 import { memo, type ReactNode, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { FreshnessStamp } from '@/components/freshness';
+import { DestinationCover } from '@/components/destination-cover';
 import { TripBand } from '@/components/trip-band';
 import { FieldRow } from '@/components/field-row';
 import { CallButton, Screen, SCREEN_GAP, ScreenList } from '@/components/kit';
 import { MarkShape } from '@/components/shapes';
 import { useAnnouncements } from '@/features/announcements/use-announcements';
+import { CountBlock, CountLabel } from '@/features/headcount/count-block';
 import { BusCaption } from '@/features/headcount/roster-rows';
 import { canOpenPassportInApp, passportWindowLine } from '@/features/passports/passport-window';
 import { useFieldPassports } from '@/features/passports/use-field-passports';
@@ -33,7 +35,8 @@ import { TripSectionSkeleton } from '@/features/trips/skeletons';
 import { tripsPending } from '@/features/trips/trips-list';
 import { useTrips } from '@/features/trips/trips-context';
 import { TripsStatus } from '@/features/trips/trips-status';
-import { useTodayCount } from '@/features/trips/use-today-count';
+import { type TodayCount, useTodayCount } from '@/features/trips/use-today-count';
+import { nobodyTravelling } from '@/features/headcount/headcount';
 import { useToast } from '@/lib/toast';
 import { formatDateRange, WEEKDAY_DATE } from '@/lib/dates';
 
@@ -47,7 +50,7 @@ const VIEWS: { label: string; value: TripView }[] = [
  * How many are travelling, what the marks mean, and anything the tour manager should know before
  * reading the list.
  */
-function RosterIntro({ groups, online, pack, stopLabel }: { groups: readonly RosterGroup[]; online: boolean; pack: TripPack; stopLabel: string | null }) {
+function RosterIntro({ groups, online, pack }: { groups: readonly RosterGroup[]; online: boolean; pack: TripPack }) {
   const travelling = pack.roster.filter((entry) => entry.travelling).length;
   return (
     <View style={styles.intro}>
@@ -55,11 +58,6 @@ function RosterIntro({ groups, online, pack, stopLabel }: { groups: readonly Ros
         <Text tabular tone="muted" variant="secondary">
           {travelling} travelling in your group · {pack.batches.length} {pack.batches.length === 1 ? 'travel batch' : 'travel batches'}
         </Text>
-        {stopLabel && groups.length > 0 ? (
-          <Text tone="muted" variant="secondary">
-            Marks show today’s headcount at the current stop, {stopLabel}.
-          </Text>
-        ) : null}
       </View>
       {online ? null : (
         <Text tone="muted" variant="secondary">
@@ -91,6 +89,28 @@ function RosterMark({ here }: { here: boolean | null }) {
   return (
     <View importantForAccessibility="no-hide-descendants" style={styles.mark}>
       <Icon color={theme.color.muted} ios="minus" md="remove" size={16} />
+    </View>
+  );
+}
+
+/** How far calling has got, as bars: called is full, no answer one bar, still to call none. */
+const CALLING_LEVEL = { attention: 1, good: 3, neutral: 0 } as const;
+
+/**
+ * Calling by shape (Direction A), not a pill: a three-bar meter over its word, the word in the
+ * state's ink (called green, no response orange, still to call muted).
+ */
+function CallingSignal({ status }: { status: string }) {
+  const theme = useAppTheme();
+  const pill = callingPill(status);
+  const kind = pill.kind === 'good' || pill.kind === 'attention' ? pill.kind : 'neutral';
+  const ink = kind === 'good' ? theme.color.success : kind === 'attention' ? theme.color.warning : theme.color.muted;
+  return (
+    <View style={styles.signal}>
+      <SignalMeter color={ink} level={CALLING_LEVEL[kind]} />
+      <Text style={{ color: ink }} variant="meta">
+        {pill.label}
+      </Text>
     </View>
   );
 }
@@ -137,12 +157,17 @@ const RosterCell = memo(function RosterCell({
             )
           ) : undefined
         }
-        detail={entry.phone ? <StatusPill kind={pill.kind} label={pill.label} /> : undefined}
+        detail={entry.phone ? <CallingSignal status={entry.callingStatus} /> : undefined}
         last={last}
-        leading={<RosterMark here={here} />}
+        leading={
+          <View style={styles.leading}>
+            <RosterMark here={here} />
+            <Avatar name={entry.name} size={32} />
+          </View>
+        }
         subtitle={meta || undefined}
         title={entry.name}
-        trailing={entry.phone ? <CallButton name={entry.name} phone={entry.phone} /> : <StatusPill kind={pill.kind} label={pill.label} />}
+        trailing={entry.phone ? <CallButton name={entry.name} phone={entry.phone} /> : <CallingSignal status={entry.callingStatus} />}
       />
     </ListCardCell>
   );
@@ -253,7 +278,9 @@ function Contacts({ pack }: { pack: TripPack }) {
           title={contact.name}
           trailing={
             contact.name.trim().toLowerCase() === me ? (
-              <StatusPill kind="live" label="You" />
+              <Text tone="muted" variant="label">
+                You
+              </Text>
             ) : contact.phone ? (
               <CallButton name={contact.name} phone={contact.phone} />
             ) : undefined
@@ -353,8 +380,9 @@ export default function TripPackScreen() {
   const destination = [selected.destination || 'Destination not set', formatDateRange(selected.travelStartDate, selected.travelEndDate)].join(' · ');
   return (
     <TripPackList
-      header={<TripBand cover={pack?.cover ?? null} kicker={selected.jobCode} meta={destination} title={selected.clientName || selected.jobCode} />}
+      band={<TripBand cover={pack?.cover ?? null} kicker={selected.jobCode} meta={destination} title={selected.clientName || selected.jobCode} />}
       jobCardId={selected.id}
+      jobCode={selected.jobCode}
       onRefresh={refresh}
       refreshing={refreshing}
       section={section}
@@ -363,17 +391,36 @@ export default function TripPackScreen() {
   );
 }
 
-/** The trip's screen with a pack chosen: the band, the section switch, and the section itself. */
+/**
+ * Today's count on the trip's photo or the night poster (Direction A): the stop, the count large,
+ * the tick bar split by bus in lime, each bus's count. One tap opens Headcount.
+ */
+function CountBand({ count, cover }: { count: TodayCount; cover: TripPack['cover'] }) {
+  const theme = useAppTheme();
+  return (
+    <PressableScale accessibilityHint="Opens Headcount" accessibilityLabel={`${count.stopLabel}. ${count.answer}`} accessibilityRole="button" onPress={() => router.push('/headcount')} style={[styles.band, { borderRadius: theme.radius.hero }]}>
+      <DestinationCover photo={cover ?? null} veil />
+      <View style={styles.bandWords}>
+        <CountLabel night text={count.stopLabel} />
+        <CountBlock answer={count.answer} night tallies={count.tallies} updatedAt={count.updatedAt} />
+      </View>
+    </PressableScale>
+  );
+}
+
+/** The trip's screen with a pack chosen: the title, the section switch, the band, and the section. */
 function TripPackList({
-  header,
+  band,
   jobCardId,
+  jobCode,
   onRefresh,
   refreshing,
   section,
   setSection,
 }: {
-  header: ReactNode;
+  band: ReactNode;
   jobCardId: string;
+  jobCode: string;
   onRefresh: () => void;
   refreshing: boolean;
   section: TripView;
@@ -398,14 +445,27 @@ function TripPackList({
     <ScreenList
       data={items}
       getItemType={tripRosterItemType}
-      header={header}
+      header={
+        <View style={styles.header}>
+          <PageTitle
+            title="Trip"
+            trailing={
+              <Text tone="muted" variant="mono">
+                {jobCode}
+              </Text>
+            }
+          />
+          <Segmented label="Trip pack section" onChange={setSection} options={VIEWS} value={section} />
+          {section === 'roster' && count && ready && !nobodyTravelling(ready.roster) ? <CountBand count={count} cover={ready.cover ?? null} /> : band}
+        </View>
+      }
       keyExtractor={tripRosterKey}
       onRefresh={onRefresh}
       refreshing={refreshing}
       renderItem={({ item }) => {
         switch (item.kind) {
           case 'intro':
-            return ready ? <RosterIntro groups={groups} online={online} pack={ready} stopLabel={count?.stopLabel ?? null} /> : null;
+            return ready ? <RosterIntro groups={groups} online={online} pack={ready} /> : null;
           case 'group':
             return <BusCaption first={false} meter={item.meter} note={item.note} tally={item.tally} window={item.group.departure} />;
           case 'traveller':
@@ -423,17 +483,21 @@ function TripPackList({
     >
       <FreshnessStamp gap={SCREEN_GAP} problem={packProblem} savedAt={pack?.savedAt ?? null} />
       {pack ? <AnnouncementsEntry jobCardId={jobCardId} /> : null}
-      <Segmented label="Trip pack section" onChange={setSection} options={VIEWS} value={section} />
       <TripPackSection now={now} pack={ready} packStatus={packStatus} section={section} />
     </ScreenList>
   );
 }
 
 /** The traveller's mark, and a node on the schedule's timeline: both the size of a 19 shape. */
-const MARK_SIZE = 28;
+const MARK_SIZE = 24;
 const NODE = 22;
 
 const styles = StyleSheet.create({
+  band: { minHeight: 150, overflow: 'hidden' },
+  bandWords: { flex: 1, gap: space.sm, justifyContent: 'flex-end', padding: space.lg + 2 },
+  header: { gap: space.lg },
+  leading: { alignItems: 'center', flexDirection: 'row', gap: space.sm },
+  signal: { alignItems: 'flex-end', gap: 3 },
   dot: { borderRadius: 4, height: 8, width: 8 },
   intro: { gap: space.lg },
   introLines: { gap: 2 },

@@ -128,3 +128,30 @@ export function countdownLabel(minutes: number) {
   const hours = Math.floor(minutes / 60);
   return `in ${hours} h ${String(minutes % 60).padStart(2, '0')}`;
 }
+
+export interface RunStop {
+  time: string;
+  what: string;
+}
+
+/**
+ * Today's line as its timed stops, when it opens with a time and names two or more: "09:00
+ * team-building at the resort, 15:30 Hawa Mahal visit, 20:00 awards night" reads as three stops,
+ * each its time and what happens then. Any other line is not a run (empty), and stays one line.
+ */
+export function dayRun(title: string | null): RunStop[] {
+  if (!title || !LEADING_CLOCK.test(title)) return [];
+  const clocks = [...title.matchAll(CLOCK)];
+  if (clocks.length < 2) return [];
+  const stops = clocks.map((match, index) => {
+    const from = match.index + match[0].length;
+    const to = clocks[index + 1]?.index ?? title.length;
+    const what = title
+      .slice(from, to)
+      .replace(/^[\s\-–—:,·|]+/, '')
+      .replace(/[\s,;.…·|\-–—]+(and|then)?[\s,;.…]*$/i, '')
+      .trim();
+    return { time: clockText(match[1]!, match[2]!, match[3]), what: what ? what.charAt(0).toUpperCase() + what.slice(1) : '' };
+  });
+  return stops.every((stop) => stop.what) ? stops : [];
+}

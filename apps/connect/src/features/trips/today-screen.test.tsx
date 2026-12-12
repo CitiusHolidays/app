@@ -1,5 +1,5 @@
 import { space } from '@citius/ui';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
 
 import Today from '@/app/(app)/index';
@@ -157,19 +157,19 @@ describe('today screen', () => {
     expect(mockRefreshTrips).not.toHaveBeenCalled();
   });
 
-  it('keeps the "Updated" pill\'s place while the office is not reached yet, so the title does not jump when it is', async () => {
+  it('keeps the "Synced" pill\'s place while the office is not reached yet, so the title does not jump when it is', async () => {
     const fresh = () => StyleSheet.flatten(screen.getByTestId('hero-fresh', { includeHiddenElements: true }).props.style);
     mockSession.online = false;
     try {
       const view = await renderWithTheme(<Today />);
       // Laid out from the first frame, unseen and unread.
       expect(fresh()).toMatchObject({ opacity: 0 });
-      expect(screen.queryByText(/^Updated /)).not.toBeOnTheScreen();
+      expect(screen.queryByText(/^Synced /)).not.toBeOnTheScreen();
       mockSession.online = true;
       await view.rerender(withTheme(<Today />));
       // It only fades in.
       expect(fresh()).toMatchObject({ opacity: 1, transitionProperty: 'opacity' });
-      expect(screen.getByText(/^Updated /)).toBeOnTheScreen();
+      expect(screen.getByText(/^Synced /)).toBeOnTheScreen();
     } finally {
       mockSession.online = true;
     }
@@ -232,15 +232,19 @@ describe('today screen', () => {
     it('counts down to the next time in a dated line', async () => {
       onTour('Day 1 (2026-12-06): Arrive.\nDay 2 (2026-12-07): 07:30 coaches leave for Amber Fort … 16:00 bazaar walk.');
       await renderWithTheme(<Today />);
-      expect(screen.getByLabelText('07:30 in 1 h 30')).toBeOnTheScreen();
-      // The line under the hero does not repeat its time.
-      expect(screen.getByText('Coaches leave for Amber Fort … 16:00 bazaar walk')).toBeOnTheScreen();
+      const card = within(screen.getByTestId('up-next'));
+      expect(card.getByText('07:30')).toBeOnTheScreen();
+      expect(card.getByText('in 1 h 30')).toBeOnTheScreen();
+      // Under the time, what happens then; the day's run lists every stop with where it stands.
+      expect(card.getByText('Coaches leave for Amber Fort')).toBeOnTheScreen();
+      expect(screen.getByLabelText('07:30 Coaches leave for Amber Fort, next')).toBeOnTheScreen();
+      expect(screen.getByLabelText('16:00 Bazaar walk, later')).toBeOnTheScreen();
     });
 
     it('does not repeat the hero time in the up-next card', async () => {
       onTour('Day 2 (2026-12-07): 09:00 team-building at the resort, 15:30 Hawa Mahal visit, 20:00 awards night.');
       await renderWithTheme(<Today />);
-      expect(screen.getByText('Team-building at the resort, 15:30 Hawa Mahal visit, 20:00 awards night')).toBeOnTheScreen();
+      within(screen.getByTestId('up-next')).getByText('Team-building at the resort');
       expect(screen.queryByText(/^09:00 team-building/)).toBeNull();
     });
 
@@ -250,7 +254,7 @@ describe('today screen', () => {
       try {
         await act(async () => Dimensions.set({ screen: { ...window, fontScale: 1 }, window: { ...window, fontScale: 1 } }));
         await renderWithTheme(<Today />);
-        const line = () => screen.getByText('Team-building at the resort, 15:30 Hawa Mahal visit, 20:00 awards night');
+        const line = () => within(screen.getByTestId('up-next')).getByText('Team-building at the resort');
         expect(line().props.numberOfLines).toBe(2);
         await act(async () => Dimensions.set({ screen: { ...window, fontScale: 3.571 }, window: { ...window, fontScale: 3.571 } }));
         expect(line().props.numberOfLines).toBeUndefined();
@@ -293,13 +297,13 @@ describe('today screen', () => {
       await textSize(1);
       await renderWithTheme(<Today />);
       const title = () => screen.getByText(jobCard.clientName);
-      expect(title().props.numberOfLines).toBe(3);
-      expect(screen.getByText(jobCard.jobCode).props.numberOfLines).toBe(1);
+      const place = () => screen.getByText(`${jobCard.destination} · ${jobCard.jobCode}`);
+      expect(title().props.numberOfLines).toBe(2);
+      expect(place().props.numberOfLines).toBe(1);
       await textSize(2.35);
       expect(title().props.numberOfLines).toBeUndefined();
-      expect(screen.getByText(new RegExp(`^${jobCard.destination} · `)).props.numberOfLines).toBeUndefined();
-      // The facts on the photo wrap too ("JC-DEVAPP…" and "Updated 03…" at AX5).
-      expect(screen.getByText(jobCard.jobCode).props.numberOfLines).toBeUndefined();
+      // The place and job code wrap too ("JC-DEVAPP…" at AX5).
+      expect(place().props.numberOfLines).toBeUndefined();
     } finally {
       await textSize(window.fontScale);
     }
@@ -333,11 +337,12 @@ describe('today screen', () => {
     it("keeps Up next's stacked faces round, and tucks them under by a third of their grown size", async () => {
       await textSize(2);
       await renderWithTheme(<Today />);
-      const faces = screen.getByLabelText('3 still to mark').children as unknown as { props: { style: unknown } }[];
-      const rings = faces.slice(0, 3).map((face) => StyleSheet.flatten(face.props.style as never) as { borderRadius: number; marginLeft: number });
-      // A 30 pt face grows to 42 at this size: a fixed radius of 17 drew a rounded square around it.
-      rings.forEach((ring) => expect(ring.borderRadius).toBeGreaterThanOrEqual((42 + 4) / 2));
-      expect(rings.map((ring) => ring.marginLeft)).toEqual([0, -14, -14]);
+      type Node = { children: Node[]; props: { style: unknown } };
+      const stack = screen.getByLabelText('3 still to mark') as unknown as Node;
+      const rings = stack.children[0]!.children.slice(0, 3).map((face) => StyleSheet.flatten(face.props.style as never) as { borderRadius: number; marginLeft: number });
+      // A 28 pt face grows to 39 at this size: a fixed radius drew a rounded square around it.
+      rings.forEach((ring) => expect(ring.borderRadius).toBeGreaterThanOrEqual((39 + 4) / 2));
+      expect(rings.map((ring) => ring.marginLeft)).toEqual([0, -11, -11]);
     });
 
     it("gives each Still to mark face its avatar's width below the large-text size (iOS xxL)", async () => {

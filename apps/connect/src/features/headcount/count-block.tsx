@@ -9,15 +9,15 @@ import { useLargeText } from '@/lib/large-text';
 import { answerRoom, type BusTally, metaLine, metaRoom } from './roster-groups';
 
 /** The card's label row: what is counted where, and the group glyph. At large text the label wraps. */
-export function CountLabel({ text }: { text: string }) {
+export function CountLabel({ night = false, text }: { night?: boolean; text: string }) {
   const theme = useAppTheme();
   const large = useLargeText();
   return (
     <View style={styles.label}>
-      <Text numberOfLines={large ? undefined : 1} style={styles.shrink} tone="muted" variant="label">
+      <Text numberOfLines={large ? undefined : 1} style={[styles.shrink, night ? { color: theme.color.onGlassMuted } : null]} tone="muted" variant="label">
         {text}
       </Text>
-      <Icon color={theme.color.muted} ios="person.3" md="groups" size={18} />
+      <Icon color={night ? theme.color.onGlassMuted : theme.color.muted} ios="person.3" md="groups" size={18} />
     </View>
   );
 }
@@ -31,6 +31,7 @@ export function CountBlock({
   answer,
   holdRoom = false,
   live,
+  night = false,
   tallies,
   updatedAt,
 }: {
@@ -42,6 +43,8 @@ export function CountBlock({
    */
   holdRoom?: boolean;
   live?: boolean;
+  /** On the night poster or a photo (Direction A): white words, lime ticks. */
+  night?: boolean;
   tallies: readonly BusTally[];
   /** When the stop last changed, shown at the end of the bus line once someone is marked. */
   updatedAt?: number;
@@ -57,10 +60,10 @@ export function CountBlock({
         <HeldAnswer everyone={everyone} expected={expected} present={present} />
       ) : (
         <View style={styles.answer}>
-          <AnswerParts everyone={everyone} expected={expected} present={present} />
+          <AnswerParts everyone={everyone} expected={expected} night={night} present={present} />
         </View>
       )}
-      <TickBar groups={groups} />
+      <TickBar groups={groups} night={night} />
       {holdRoom ? (
         <View>
           <Unseen>
@@ -69,7 +72,7 @@ export function CountBlock({
           {line ? <MetaText style={styles.over} testID="count-meta" text={line} /> : null}
         </View>
       ) : line ? (
-        <MetaText text={line} />
+        <MetaText night={night} text={line} />
       ) : null}
     </View>
   );
@@ -88,9 +91,10 @@ function Unseen({ children, style, testID }: { children: ReactNode; style?: Styl
   );
 }
 
-function MetaText({ style, testID, text }: { style?: object; testID?: string; text: string }) {
+function MetaText({ night = false, style, testID, text }: { night?: boolean; style?: object; testID?: string; text: string }) {
+  const theme = useAppTheme();
   return (
-    <Text numberOfLines={2} style={style} tabular testID={testID} tone="muted" variant="meta">
+    <Text numberOfLines={2} style={[style, night ? { color: theme.color.onGlassMuted } : null]} tabular testID={testID} tone="muted" variant="meta">
       {text}
     </Text>
   );
@@ -100,11 +104,23 @@ function MetaText({ style, testID, text }: { style?: object; testID?: string; te
  * The large number, its words, and the seal once everyone is here. `stacked` puts the words and the
  * seal on a line of their own under the number.
  */
-function AnswerParts({ everyone, expected, present, stacked = false }: { everyone: boolean; expected: number; present: number; stacked?: boolean }) {
+function AnswerParts({
+  everyone,
+  expected,
+  night = false,
+  present,
+  stacked = false,
+}: {
+  everyone: boolean;
+  expected: number;
+  night?: boolean;
+  present: number;
+  stacked?: boolean;
+}) {
   const theme = useAppTheme();
   const rest = (
     <>
-      <Text style={face(theme, 'medium')} tabular tone="muted" variant="section">
+      <Text style={[face(theme, 'medium'), night ? { color: theme.color.onGlassMuted } : null]} tabular tone="muted" variant="section">
         {everyone ? `${expected} here` : `of ${expected} here`}
       </Text>
       <EveryoneSeal shown={everyone} />
@@ -112,7 +128,7 @@ function AnswerParts({ everyone, expected, present, stacked = false }: { everyon
   );
   return (
     <>
-      <Ticker accessible={false} preset="frequent" value={everyone ? 'All' : String(present)} variant="answer" />
+      <Ticker accessible={false} preset="frequent" style={night ? { color: theme.color.onGlass } : undefined} value={everyone ? 'All' : String(present)} variant="answer" />
       {stacked ? <View style={styles.answer}>{rest}</View> : rest}
     </>
   );

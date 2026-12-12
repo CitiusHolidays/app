@@ -1,19 +1,21 @@
 import { useClock, useToday } from '@citius/core/clock';
-import { Avatar, Icon, PressableScale, space, Surface, Text, useAppTheme, useAvatarSize } from '@citius/ui';
+import { Icon, Raised, space, StateShape, type StateShapeKind, Text, UpNextCard, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
+import { useFake } from '@/features/specimens/fakes';
 import type { TripPack } from '@/features/trip-pack/trip-pack';
 import { useLargeText } from '@/lib/large-text';
 
-import { countdownLabel, type DayPlan, dayPlan, minutesUntil, upcomingTime, withoutLeadingTime } from './day-plan';
+import { countdownLabel, type DayPlan, dayPlan, dayRun, minutesUntil, type RunStop, upcomingTime, withoutLeadingTime } from './day-plan';
 import { phaseLabel } from './trips';
 import { useTrips } from './trips-context';
 import { type TodayCount, useTodayCount } from './use-today-count';
 
 /**
- * What is next today, as the up-next card (board pick 23): the time as the hero, today's programme
- * line, who is still to mark as a stack of faces, and a way into the schedule.
+ * What is next today, as the up-next card (board pick 23, in Direction B's glass rim): the time as
+ * the hero, today's programme line, who is still to mark as a stack of faces, and a way into the
+ * schedule.
  */
 
 const openSchedule = () => router.push({ params: { view: 'schedule' }, pathname: '/trip' });
@@ -37,7 +39,7 @@ function useNextTime(times: readonly string[]) {
     const minutes = minutesUntil(upcoming, now);
     return minutes === null ? null : countdownLabel(minutes);
   });
-  return { countdown, time };
+  return { countdown, time, upcoming };
 }
 
 /**
@@ -45,71 +47,118 @@ function useNextTime(times: readonly string[]) {
  * the reporting note, else a calm word that nothing is timed (the hero already says which day).
  * A line that opens with the hero's time does not say it twice.
  */
-function headlineOf(plan: DayPlan, fallback: string, time: string | null) {
+function headlineOf(plan: DayPlan, fallback: string, time: string | null, run: readonly RunStop[]) {
+  const stop = run.find((entry) => entry.time === time);
+  if (stop) return stop.what;
   const line = plan.title ?? plan.note;
   return line ? withoutLeadingTime(line, time) : plan.day ? 'No timed stops today' : fallback;
 }
 
-/** Up to three faces of who is still to mark, overlapping, or the all-here chip. */
-/** The stacked faces' size at the default text size; each tucks a third of itself under the one before. */
-const STACK_FACE = 30;
+/** Where a stop of the day stands against the next time: passed, next, or later. */
+function stateOf(stop: RunStop, upcoming: string | null): StateShapeKind {
+  if (upcoming === null || stop.time < upcoming) return 'done';
+  return stop.time === upcoming ? 'now' : 'todo';
+}
 
-function FaceStack({ count }: { count: TodayCount }) {
+const STATE_WORD: Record<StateShapeKind, string> = {
+  done: 'done',
+  now: 'next',
+  todo: 'later',
+};
+
+/**
+ * The day's run (Direction A): each timed stop as a row, its state as a shape, its time in mono,
+ * and what happens then. Passed stops are struck through and muted; the next one is set heavier.
+ */
+function DayRun({ run, upcoming }: { run: readonly RunStop[]; upcoming: string | null }) {
   const theme = useAppTheme();
-  // The faces grow with the text (Avatar), so the overlap grows with them: -10 at the default size.
-  const overlap = Math.round(useAvatarSize(STACK_FACE) / 3);
-  if (count.missing.length === 0) {
-    return (
-      <View style={[styles.hereChip, { backgroundColor: theme.color.successSoft, borderRadius: theme.radius.chip }]}>
-        <Icon color={theme.color.success} ios="checkmark" md="check" size={13} />
-        <Text tone="success" variant="label">
-          Everyone here
-        </Text>
-      </View>
-    );
-  }
-  const shown = count.missing.slice(0, 3);
   return (
-    <View accessibilityLabel={`${count.missing.length} still to mark`} accessible style={styles.stack}>
-      {shown.map((entry, index) => (
-        <View key={entry.id} style={[styles.stackFace, { borderColor: theme.color.card, marginLeft: index === 0 ? 0 : -overlap }]}>
-          <Avatar name={entry.name} size={STACK_FACE} />
-        </View>
-      ))}
-      <Text tabular tone="muted" variant="label">
-        {count.missing.length} to mark
+    <Raised padding={space.lg + 4} style={styles.run} testID="day-run">
+      {run.map((stop) => {
+        const state = stateOf(stop, upcoming);
+        return (
+          <View accessibilityLabel={`${stop.time} ${stop.what}, ${STATE_WORD[state]}`} accessible key={`${stop.time}-${stop.what}`} style={styles.runRow}>
+            <StateShape kind={state} size={22} />
+            <Text style={styles.runTime} tabular tone="muted" variant="mono">
+              {stop.time}
+            </Text>
+            <Text
+              style={[
+                styles.runWhat,
+                state === 'done'
+                  ? {
+                      color: theme.color.muted,
+                      textDecorationLine: 'line-through',
+                    }
+                  : null,
+              ]}
+              variant={state === 'now' ? 'bodyStrong' : 'body'}
+            >
+              {stop.what}
+            </Text>
+          </View>
+        );
+      })}
+    </Raised>
+  );
+}
+
+/** All here: a quiet success line in place of the faces. */
+function EveryoneHere() {
+  const theme = useAppTheme();
+  return (
+    <View
+      style={[
+        styles.hereChip,
+        {
+          backgroundColor: theme.color.successSoft,
+          borderRadius: theme.radius.chip,
+        },
+      ]}
+    >
+      <Icon color={theme.color.success} ios="checkmark" md="check" size={13} />
+      <Text tone="success" variant="label">
+        Everyone here
       </Text>
     </View>
   );
 }
 
-function UpNextCard({ count, pack, phase, plan }: { count: TodayCount | null; pack: TripPack; phase: string; plan: DayPlan }) {
-  const theme = useAppTheme();
+/** Who is still to mark, as up to three faces and the count, read as one ("3 still to mark"). */
+function peopleOf(count: TodayCount | null) {
+  if (!count || count.missing.length === 0) return undefined;
+  const missing = count.missing.length;
+  return {
+    label: `${missing} still to mark`,
+    more: `${missing} to mark`,
+    names: count.missing.slice(0, 3).map((entry) => entry.name),
+  };
+}
+
+function TodayUpNext({ count, pack, phase, plan }: { count: TodayCount | null; pack: TripPack; phase: string; plan: DayPlan }) {
   // At large text the headline and its note show every word: the card grows instead.
   const large = useLargeText();
-  const { countdown, time } = useNextTime(plan.times);
+  const raised = useFake('upNext') === 'raised';
+  const { countdown, time, upcoming } = useNextTime(plan.times);
+  const run = dayRun(plan.title);
   const hero = heroOf(plan, time, phase);
-  const headline = headlineOf(plan, pack.destination || 'Programme', time);
-  const meta = [plan.day && plan.totalDays && time ? `Day ${plan.day} of ${plan.totalDays}` : null, plan.note && plan.title ? plan.note : null]
-    .filter(Boolean)
-    .join(' · ');
+  const headline = headlineOf(plan, pack.destination || 'Programme', time, run);
+  const meta = [plan.day && plan.totalDays && time ? `Day ${plan.day} of ${plan.totalDays}` : null, plan.note && plan.title ? plan.note : null].filter(Boolean).join(' · ');
   return (
-    <Surface style={[styles.upNext, { borderRadius: theme.radius.hero }]}>
-      <View style={styles.head}>
-        <Text variant="bodyStrong">Up next</Text>
-        <Icon color={theme.color.muted} ios="clock" md="schedule" size={18} />
-      </View>
-      <View accessibilityLabel={[hero.big, hero.small, countdown].filter(Boolean).join(' ')} accessible style={styles.heroLine}>
-        <Text tabular variant="answer">
-          {hero.big}
-        </Text>
-        {hero.small || countdown ? (
-          <Text tabular tone="muted" variant="bodyStrong">
-            {hero.small ?? countdown}
-          </Text>
-        ) : null}
-      </View>
-      <View style={styles.words}>
+    <>
+      <UpNextCard
+        action={{
+          icon: { ios: 'calendar', md: 'calendar_today' },
+          label: 'Schedule',
+          onPress: openSchedule,
+        }}
+        figure={hero.big}
+        figureNote={hero.small ?? countdown}
+        label="Up next"
+        material={raised ? 'raised' : 'glass'}
+        people={peopleOf(count)}
+        testID="up-next"
+      >
         <Text numberOfLines={large ? undefined : 2} variant="rowTitle">
           {headline}
         </Text>
@@ -118,20 +167,10 @@ function UpNextCard({ count, pack, phase, plan }: { count: TodayCount | null; pa
             {meta}
           </Text>
         ) : null}
-      </View>
-      <View style={styles.foot}>
-        {count ? <FaceStack count={count} /> : <View />}
-        <PressableScale
-          accessibilityLabel="Open schedule"
-          accessibilityRole="button"
-          onPress={openSchedule}
-          style={[styles.pill, { backgroundColor: theme.color.inset, borderColor: theme.color.border, borderRadius: theme.radius.chip }]}
-        >
-          <Icon color={theme.color.ink} ios="location.north.line" md="near_me" size={14} />
-          <Text variant="label">Schedule</Text>
-        </PressableScale>
-      </View>
-    </Surface>
+        {count && count.missing.length === 0 ? <EveryoneHere /> : null}
+      </UpNextCard>
+      {run.length > 0 ? <DayRun run={run} upcoming={upcoming} /> : null}
+    </>
   );
 }
 
@@ -144,20 +183,27 @@ export function TodayNext() {
   if (!pack || !selected) return null;
   const plan = dayPlan(pack, today);
   const phase = phaseLabel(selected, today);
-  return <UpNextCard count={count} pack={pack} phase={phase} plan={plan} />;
+  return <TodayUpNext count={count} pack={pack} phase={phase} plan={plan} />;
 }
 
 const styles = StyleSheet.create({
-  // Faces and the Schedule button share a line while they fit; at large text sizes the button wraps
-  // under the faces instead of running off the card.
-  foot: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: space.md, justifyContent: 'space-between' },
-  head: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
-  hereChip: { alignItems: 'center', flexDirection: 'row', gap: 6, minHeight: 30, paddingHorizontal: space.md },
-  heroLine: { alignItems: 'baseline', flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  pill: { alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, flexDirection: 'row', gap: 6, minHeight: 44, paddingHorizontal: space.lg },
-  stack: { alignItems: 'center', flexDirection: 'row', flexShrink: 1, flexWrap: 'wrap', gap: space.sm },
-  // Round at any size: the face inside grows with the text (up to 1.4×), and a fixed radius would square it off.
-  stackFace: { borderRadius: 999, borderWidth: 2 },
-  upNext: { gap: space.md, padding: space.xl },
-  words: { gap: 2 },
+  run: { paddingVertical: space.xs + 2 },
+  runRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: space.md,
+    minHeight: 42,
+    paddingVertical: space.xs,
+  },
+  runTime: { minWidth: 46 },
+  runWhat: { flex: 1 },
+  hereChip: {
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    gap: 6,
+    marginTop: space.sm,
+    minHeight: 30,
+    paddingHorizontal: space.md,
+  },
 });

@@ -16,13 +16,15 @@ export const FAKES = {
   island: { label: 'Island', options: ['real', 'sending', 'upload', 'synced'] },
   headcount: { label: 'Headcount', options: ['real', 'allClear', 'half'] },
   refusedStop: { label: 'Refused stop', options: ['real', 'refused'] },
+  // The up-next card in Direction B's glass rim (real) or on raised paper only, to compare the two.
+  upNext: { label: 'Up next card', options: ['real', 'raised'] },
 } as const;
 
 export type Fake = keyof typeof FAKES;
 export type FakeOf<F extends Fake> = (typeof FAKES)[F]['options'][number];
 type Fakes = { [F in Fake]: FakeOf<F> };
 
-export const REAL: Fakes = { connection: 'real', headcount: 'real', island: 'real', refusedStop: 'real' };
+export const REAL: Fakes = { connection: 'real', headcount: 'real', island: 'real', refusedStop: 'real', upNext: 'real' };
 
 /** The saved fakes, keeping only known states; anything else is real. */
 export function readFakes(raw: string | null): Fakes {

@@ -48,12 +48,15 @@ export function TickBar({
   groups,
   height = 34,
   label = 'marked here',
+  night = false,
 }: {
   animate?: boolean;
   groups: readonly TickGroup[];
   height?: number;
   /** What the count is, after "9 of 14" for screen readers. */
   label?: string;
+  /** On the night poster or a photo (Direction A): lime ticks on a faint white track. */
+  night?: boolean;
 }) {
   const theme = useAppTheme();
   const reduced = useReducedMotion();
@@ -70,7 +73,9 @@ export function TickBar({
   }
   const layout = layoutTicks(groups, width, height);
   const barHeight = layout.lines.length > 1 ? layout.lines.length * layout.lineHeight + (layout.lines.length - 1) * TICK_LINE_GAP : height;
-  const on = complete ? theme.color.success : theme.color.accent;
+  const on = complete ? (night ? theme.color.onDarkSuccess : theme.color.success) : night ? theme.color.progressOnPhoto : theme.color.accent;
+  const off = night ? theme.color.progressTrackOnPhoto : theme.color.tickOff;
+  const sheen = night ? theme.color.onGlass : theme.color.card;
   return (
     <View
       accessibilityLabel={`${marked} of ${total} ${label}`}
@@ -82,7 +87,7 @@ export function TickBar({
         <View key={start} style={[styles.line, { height: layout.lineHeight, marginTop: start === 0 ? 0 : TICK_LINE_GAP }]}>
           {ticks.map((tick) => {
             const style = {
-              backgroundColor: tick.on ? on : theme.color.tickOff,
+              backgroundColor: tick.on ? on : off,
               borderRadius: Math.min(2, layout.tick / 2),
               marginLeft: tick.lead ?? layout.gap,
               width: layout.tick,
@@ -108,7 +113,7 @@ export function TickBar({
           testID="tick-sheen"
         >
           <LinearGradient
-            colors={[clearOf(theme.color.card), theme.color.card, clearOf(theme.color.card)]}
+            colors={[clearOf(sheen), sheen, clearOf(sheen)]}
             end={{ x: 1, y: 0.5 }}
             start={{ x: 0, y: 0.5 }}
             style={StyleSheet.absoluteFill}
