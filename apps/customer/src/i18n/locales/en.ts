@@ -159,6 +159,7 @@ export const en = {
   'trip.withdrawTitle': 'Withdraw consent for {name}?',
   'trip.partyMany': '{names} and {last}',
   'trip.partyTwo': '{first} and {second}',
+  'trip.todayNote': 'today',
   'trip.you': 'You: {name}',
 
   'doc.notRecorded': 'Not recorded yet',

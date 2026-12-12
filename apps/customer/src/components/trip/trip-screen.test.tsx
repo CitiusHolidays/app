@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native';
+import { render, screen, within } from '@testing-library/react-native';
 import { isValidElement, type ReactNode } from 'react';
 import { act } from '@testing-library/react-native';
 import { AccessibilityInfo, Dimensions, StyleSheet } from 'react-native';
@@ -124,6 +124,13 @@ describe('the trip screen', () => {
   it('floats Call, Plan, Updates and Email in the tray', async () => {
     await show();
     for (const label of ['Call', 'Plan', 'Updates', 'Email']) expect(screen.getByRole('button', { name: label })).toBeOnTheScreen();
+  });
+
+  it("sets today's day card's Today pill on the line with its day and date", async () => {
+    await show();
+    const line = screen.getByTestId('day-today').parent as Instance;
+    expect(StyleSheet.flatten(line.props.style)?.flexDirection).toBe('row');
+    expect(within(line).getByText(/^Day \d+ · /)).toBeOnTheScreen();
   });
 
   it('draws the compact bar in chrome glass', async () => {

@@ -160,6 +160,7 @@ export const hi: Messages = {
   'trip.withdrawTitle': '{name} के लिए सहमति वापस लें?',
   'trip.partyMany': '{names} और {last}',
   'trip.partyTwo': '{first} और {second}',
+  'trip.todayNote': 'आज',
   'trip.you': 'आप: {name}',
 
   'doc.notRecorded': 'अभी दर्ज नहीं',
