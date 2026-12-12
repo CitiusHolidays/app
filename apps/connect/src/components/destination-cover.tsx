@@ -34,7 +34,8 @@ function useCoverStep(path: string | null) {
  * giving up quality: the BlurHash at once (no network), then a ~3 KB preview, then the photo at
  * the card's real pixel width, each fading over the last. Every layer is cached on disk, so the
  * card opens sharp offline once it has been seen. The foot is darkened so white type reads on
- * any picture (`veil`: the whole of it, for words from top to foot). Under reduced motion the layers swap without fading.
+ * any picture (`veil`: the whole of it, for words from top to foot). Under reduced motion the layers
+ * swap without fading.
  */
 export function DestinationCover({ photo, veil = false }: { photo: DestinationPhoto | null; veil?: boolean }) {
   const theme = useAppTheme();
@@ -79,14 +80,14 @@ export function DestinationCover({ photo, veil = false }: { photo: DestinationPh
         />
       ) : null}
       {/* The night poster is dark enough for white type; only a photo needs the darkening. */}
-      {/* `veil` darkens the whole photo evenly, for a band whose words fill it from top to foot. */}
-      {photo ? (
-        <LinearGradient
-          colors={veil ? [theme.color.scrimTitle, theme.color.scrimFoot] : [theme.color.scrimTop, theme.color.scrimClear, theme.color.scrimTitle, theme.color.scrimFoot]}
-          locations={veil ? [0, 1] : [0, 0.26, 0.55, 1]}
-          style={StyleSheet.absoluteFill}
-        />
-      ) : null}
+      {photo ? <CoverScrim veil={veil} /> : null}
     </View>
   );
+}
+
+/** The darkening over a photo: at its foot, or (`veil`) evenly, for a band whose words fill it from top to foot. */
+function CoverScrim({ veil }: { veil: boolean }) {
+  const theme = useAppTheme();
+  const colors = veil ? ([theme.color.scrimTitle, theme.color.scrimFoot] as const) : ([theme.color.scrimTop, theme.color.scrimClear, theme.color.scrimTitle, theme.color.scrimFoot] as const);
+  return <LinearGradient colors={colors} locations={veil ? [0, 1] : [0, 0.26, 0.55, 1]} style={StyleSheet.absoluteFill} />;
 }
