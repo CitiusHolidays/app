@@ -26,7 +26,7 @@ import { EarlierStops, NextStop } from '@/features/headcount/next-stop';
 import { busTallies, type BusTally } from '@/features/headcount/roster-groups';
 import { BusCaption, TravellerCell } from '@/features/headcount/roster-rows';
 import { useHeadcount } from '@/features/headcount/use-headcount';
-import { useFake } from '@/features/specimens/fakes';
+import { fakedPresent, useFake } from '@/features/specimens/fakes';
 import type { RosterEntry, TripPack } from '@/features/trip-pack/trip-pack';
 import { useTrips } from '@/features/trips/trips-context';
 import { DAY_MONTH, parseDay } from '@/lib/dates';
@@ -125,14 +125,16 @@ function PartialNotice() {
 }
 
 /**
- * Marks as the specimen screen fakes them (everyone, or half), for screenshots of states that are
+ * Marks as the specimen screen fakes them (everyone, half, or some), for screenshots of states that are
  * hard to reach. Display only: taps still change the real record.
  */
 function useShownPresent(pack: TripPack, present: ReadonlySet<string>): ReadonlySet<string> {
   const fake = useFake('headcount');
   if (fake === 'real') return present;
-  const travelling = pack.roster.filter((entry) => entry.travelling).map((entry) => entry.id);
-  return new Set(fake === 'allClear' ? travelling : travelling.filter((_, index) => index % 2 === 0));
+  return fakedPresent(
+    fake,
+    pack.roster.filter((entry) => entry.travelling).map((entry) => entry.id)
+  );
 }
 
 /** A refused stop, faked from the specimen screen; its buttons do nothing. */

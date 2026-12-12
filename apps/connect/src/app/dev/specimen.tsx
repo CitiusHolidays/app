@@ -24,7 +24,9 @@ const FAKE_WORDS: Record<string, string> = {
   real: 'Real',
   refused: 'Refused by the office',
   sending: 'Sending',
+  some: 'Some here (1 in 20)',
   synced: 'Just synced',
+  underway: 'Under way today',
   upload: 'Receipt uploading',
 };
 

@@ -14,8 +14,10 @@ import { logEvent } from '@/lib/safe-log';
 export const FAKES = {
   connection: { label: 'Connection', options: ['real', 'offline', 'connecting'] },
   island: { label: 'Island', options: ['real', 'sending', 'upload', 'synced'] },
-  headcount: { label: 'Headcount', options: ['real', 'allClear', 'half'] },
+  headcount: { label: 'Headcount', options: ['real', 'allClear', 'half', 'some'] },
   refusedStop: { label: 'Refused stop', options: ['real', 'refused'] },
+  // The selected trip as if under way today (see `underwayTrip`), with phones on its roster.
+  trip: { label: 'Trip', options: ['real', 'underway'] },
   // The up-next card in Direction B's glass rim (real) or on raised paper only, to compare the two.
   upNext: { label: 'Up next card', options: ['real', 'raised'] },
 } as const;
@@ -24,7 +26,17 @@ export type Fake = keyof typeof FAKES;
 export type FakeOf<F extends Fake> = (typeof FAKES)[F]['options'][number];
 type Fakes = { [F in Fake]: FakeOf<F> };
 
-export const REAL: Fakes = { connection: 'real', headcount: 'real', island: 'real', refusedStop: 'real', upNext: 'real' };
+export const REAL: Fakes = { connection: 'real', headcount: 'real', island: 'real', refusedStop: 'real', trip: 'real', upNext: 'real' };
+
+/**
+ * Who a faked headcount shows marked, from the travellers in roster order: everyone, every second
+ * one, or about one in twenty (mockup A's "14 of 300").
+ */
+export function fakedPresent(fake: Exclude<FakeOf<'headcount'>, 'real'>, travelling: readonly string[]): ReadonlySet<string> {
+  if (fake === 'allClear') return new Set(travelling);
+  const every = fake === 'half' ? 2 : 20;
+  return new Set(travelling.filter((_, index) => index % every === 0));
+}
 
 /** The saved fakes, keeping only known states; anything else is real. */
 export function readFakes(raw: string | null): Fakes {
@@ -47,6 +59,13 @@ export function readFakes(raw: string | null): Fakes {
 const KEY = 'citius-connect.specimen-fakes';
 let fakes: Fakes = REAL;
 let read = false;
+/** When the under-way trip was picked (or first read after a launch): its day is built around it. */
+let underwayAt = 0;
+
+/** The moment the faked under-way trip is built around; fixed while the fake stays on. */
+export function underwayTime() {
+  return underwayAt;
+}
 const listeners = new Set<() => void>();
 
 function current() {
@@ -58,6 +77,7 @@ function current() {
     } catch (error) {
       logEvent('specimen.read-failed', error);
     }
+    if (fakes.trip === 'underway') underwayAt = Date.now();
   }
   return fakes;
 }
@@ -72,7 +92,9 @@ function subscribe(listener: () => void) {
 /** Changes the fakes (specimen builds only) and keeps them for the next launch. */
 export function setFakes(change: (previous: Fakes) => Fakes) {
   if (!SPECIMEN) return;
-  fakes = change(current());
+  const was = current();
+  fakes = change(was);
+  if (fakes.trip === 'underway' && was.trip !== 'underway') underwayAt = Date.now();
   try {
     Storage.setItemSync(KEY, JSON.stringify(fakes));
   } catch (error) {

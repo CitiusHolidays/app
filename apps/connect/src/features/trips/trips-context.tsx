@@ -8,6 +8,8 @@ import { useCanReachServer } from '@/features/gate/reach';
 import { type PackAction, packOf, packPending, packReducer, type PackStatus, STALE_PACK_PROBLEM } from '@/features/trip-pack/pack-status';
 import { deletePack, loadPack, prunePacksNotIn, purgeExpiredPacks, savePack } from '@/features/trip-pack/pack-store';
 import { buildTripPack, type TripPack } from '@/features/trip-pack/trip-pack';
+import { underwayTime, useFake } from '@/features/specimens/fakes';
+import { underwayStatus, underwaySummary } from '@/features/specimens/underway';
 import { useAppStore, useStoredValue } from '@/lib/app-store';
 import { refusalData } from '@/lib/refusal';
 import { logEvent } from '@/lib/safe-log';
@@ -240,7 +242,13 @@ export function TripsProvider({ children }: { children: ReactNode }) {
 
   const selectTrip = useCallback((jobCardId: string) => setSelectedId(jobCardId), [setSelectedId]);
 
-  const packStatus = (selectedTripId === null ? undefined : packs[selectedTripId]) ?? LOADING;
+  const savedStatus = (selectedTripId === null ? undefined : packs[selectedTripId]) ?? LOADING;
+  // Specimen builds only: the selected trip shown as if under way today, from the moment it was
+  // picked (one fixed time, so the faked day does not move under a screenshot). Never saved or sent.
+  const underway = useFake('trip') === 'underway';
+  const fakedAt = underway ? underwayTime() : 0;
+  const packStatus = useMemo(() => (underway ? underwayStatus(savedStatus, fakedAt) : savedStatus), [fakedAt, savedStatus, underway]);
+  const shownSelected = useMemo(() => (underway && selected ? underwaySummary(selected, fakedAt) : selected), [fakedAt, selected, underway]);
   const value: TripsValue = {
     canRefresh: canReachServer,
     pack: packOf(packStatus),
@@ -251,7 +259,7 @@ export function TripsProvider({ children }: { children: ReactNode }) {
     refreshTrips,
     refreshing: tripsFetch.kind === 'loading',
     selectTrip,
-    selected,
+    selected: shownSelected,
     trips,
     tripsComplete: cache?.complete ?? true,
     tripsLoaded,

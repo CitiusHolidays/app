@@ -1,24 +1,34 @@
-import { headcountAnswer, summarize } from '@/features/headcount/headcount';
+import { useMemo } from 'react';
+
+import { type HeadcountState, headcountAnswer, summarize } from '@/features/headcount/headcount';
 import { busTallies } from '@/features/headcount/roster-groups';
 import { useHeadcount } from '@/features/headcount/use-headcount';
-import { useFake } from '@/features/specimens/fakes';
+import { type FakeOf, fakedPresent, useFake } from '@/features/specimens/fakes';
 import type { TripPack } from '@/features/trip-pack/trip-pack';
 
 /**
  * Today's count at the current stop for one trip, as Today's cards show it: the answer, each bus's
  * tally, and who is still to mark. Null until today's record is read, so nothing shows a false 0.
- * A count faked on the specimen screen (everyone, or half) is applied here, for display only.
+ * A count faked on the specimen screen (everyone, half, or some) is applied here, for display only.
  */
 export function useTodayCount(pack: TripPack | null, jobCardId: string | null) {
   const { loaded, state } = useHeadcount(jobCardId);
   const fake = useFake('headcount');
-  if (!pack || !loaded || !state) return null;
+  // The same count object until the pack or today's record changes, so the memoized count band and
+  // its ticks are not redrawn by the screen's other renders (the clock's minute, a pull to refresh).
+  return useMemo(() => (pack && loaded && state ? todayCount(pack, state, fake) : null), [fake, loaded, pack, state]);
+}
+
+function todayCount(pack: TripPack, state: HeadcountState, fake: FakeOf<'headcount'>) {
   const travelling = pack.roster.filter((entry) => entry.travelling);
   const stop = state.stops.at(-1);
   const present: ReadonlySet<string> =
     fake === 'real'
       ? new Set(stop?.present ?? [])
-      : new Set((fake === 'allClear' ? travelling : travelling.filter((_, index) => index % 2 === 0)).map((entry) => entry.id));
+      : fakedPresent(
+          fake,
+          travelling.map((entry) => entry.id)
+        );
   const summary = summarize({ ...state, stops: [...state.stops.slice(0, -1), { ...stop!, present: [...present] }] }, pack.roster);
   const answer = headcountAnswer(summary, pack);
   return {
@@ -35,4 +45,4 @@ export function useTodayCount(pack: TripPack | null, jobCardId: string | null) {
   };
 }
 
-export type TodayCount = NonNullable<ReturnType<typeof useTodayCount>>;
+export type TodayCount = ReturnType<typeof todayCount>;
