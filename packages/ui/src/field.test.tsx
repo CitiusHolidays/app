@@ -6,7 +6,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AvatarStack, NightPoster, Raised, SignalMeter, StateShape, UpNextCard } from "./field";
 import { PageTitle } from "./layout";
 import { StatusPill, ThemeProvider } from "./primitives";
-import { customerTheme, staffTheme, staffThemeDark } from "./tokens";
+import { customerTheme, staffTheme, staffDarkTheme } from "./tokens";
 
 const metrics = { frame: { height: 844, width: 390, x: 0, y: 0 }, insets: { bottom: 34, left: 0, right: 0, top: 47 } };
 const themed = async (node: ReactElement, theme = staffTheme) =>
@@ -185,7 +185,7 @@ describe("the field pieces", () => {
       <View testID="poster">
         <NightPoster />
       </View>,
-      staffThemeDark,
+      staffDarkTheme,
     );
     const poster = screen.getByTestId("poster").children[0] as Node;
     expect(poster.props.importantForAccessibility).toBe("no-hide-descendants");
