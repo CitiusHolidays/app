@@ -58,7 +58,7 @@ function headlineOf(plan: DayPlan, fallback: string, time: string | null, run: r
  * Where a stop of the day stands: passed (by its own time against the clock, so a line whose times
  * are out of order never marks a later stop done), the next one, or later.
  */
-export function stateOf(stop: RunStop, upcoming: string | null, now: number): StateShapeKind {
+function stateOf(stop: RunStop, upcoming: string | null, now: number): StateShapeKind {
   if (minutesUntil(stop.time, now) === null) return 'done';
   return stop.time === upcoming ? 'now' : 'todo';
 }
@@ -135,13 +135,22 @@ function EveryoneHere() {
  * mark" there would read as 300 people missing.
  */
 function peopleOf(count: TodayCount | null, underway: boolean) {
-  if (!underway || !count || count.missing.length === 0) return undefined;
+  if (!underway || !count || count.missing.length === 0) return { allHere: underway && count !== null, people: undefined };
   const missing = count.missing.length;
   return {
-    label: `${missing} still to mark`,
-    more: `${missing} to mark`,
-    names: count.missing.slice(0, 3).map((entry) => entry.name),
+    allHere: false,
+    people: {
+      label: `${missing} still to mark`,
+      more: `${missing} to mark`,
+      names: count.missing.slice(0, 3).map((entry) => entry.name),
+    },
   };
+}
+
+/** The muted line under the headline: the trip day beside a time, and the reporting note beside a programme line. */
+function metaOf(plan: DayPlan, time: string | null) {
+  const day = plan.day && plan.totalDays && time ? `Day ${plan.day} of ${plan.totalDays}` : null;
+  return [day, plan.title ? plan.note : null].filter(Boolean).join(' · ');
 }
 
 function TodayUpNext({ count, pack, phase, plan }: { count: TodayCount | null; pack: TripPack; phase: string; plan: DayPlan }) {
@@ -151,10 +160,10 @@ function TodayUpNext({ count, pack, phase, plan }: { count: TodayCount | null; p
   const { countdown, time, upcoming } = useNextTime(plan.times);
   const run = dayRun(plan.title);
   const hero = heroOf(plan, time, phase);
-  // Under way today: today is one of the trip's days.
-  const underway = Boolean(plan.day);
+  // Under way today (today is one of the trip's days): only then is anyone to mark.
+  const { allHere, people } = peopleOf(count, Boolean(plan.day));
   const headline = headlineOf(plan, pack.destination || 'Programme', time, run);
-  const meta = [plan.day && plan.totalDays && time ? `Day ${plan.day} of ${plan.totalDays}` : null, plan.note && plan.title ? plan.note : null].filter(Boolean).join(' · ');
+  const meta = metaOf(plan, time);
   return (
     <>
       <UpNextCard
@@ -167,7 +176,7 @@ function TodayUpNext({ count, pack, phase, plan }: { count: TodayCount | null; p
         figureNote={hero.small ?? countdown}
         label="Up next"
         material={raised ? 'raised' : 'glass'}
-        people={peopleOf(count, underway)}
+        people={people}
         testID="up-next"
       >
         <Text numberOfLines={large ? undefined : 2} variant="rowTitle">
@@ -178,7 +187,7 @@ function TodayUpNext({ count, pack, phase, plan }: { count: TodayCount | null; p
             {meta}
           </Text>
         ) : null}
-        {underway && count && count.missing.length === 0 ? <EveryoneHere /> : null}
+        {allHere ? <EveryoneHere /> : null}
       </UpNextCard>
       {run.length > 0 ? <DayRun run={run} upcoming={upcoming} /> : null}
     </>

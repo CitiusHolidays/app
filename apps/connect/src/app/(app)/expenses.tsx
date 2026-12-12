@@ -2,7 +2,8 @@ import { SectionTitle, space } from '@citius/ui';
 import { View } from 'react-native';
 
 import { SCREEN_GAP, ScreenList } from '@/components/kit';
-import { ExpenseDayCaption, OnThisPhone, PartialServerList, type PhoneExpense, SubmittedCell, type SubmittedItem, submittedItemType, submittedItems, submittedKey, SubmittedList } from '@/features/expenses/expense-lists';
+import { ExpenseDayCaption, OnThisPhone, PartialServerList, type PhoneExpense, SubmittedCell, SubmittedList } from '@/features/expenses/expense-lists';
+import { type SubmittedItem, submittedItemType, submittedItems, submittedKey } from '@/features/expenses/submitted-items';
 import { useOutbox } from '@/features/expenses/outbox-context';
 import { useServerExpenses } from '@/features/expenses/server-expenses';
 import { SpendCard } from '@/features/expenses/spend-card';

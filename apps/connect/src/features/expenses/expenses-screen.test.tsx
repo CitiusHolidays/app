@@ -7,7 +7,7 @@ import Expenses from '@/app/(app)/expenses';
 import { ToastProvider } from '@/lib/toast';
 import { darkTheme, lightColoursDrawn, renderWithTheme } from '@/test/render';
 
-import { submittedItems } from './expense-lists';
+import { submittedItems } from './submitted-items';
 import { createOutboxItem, type OutboxItem } from './outbox';
 import { serverExpenses } from './server-expenses';
 
