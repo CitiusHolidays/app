@@ -20,6 +20,7 @@ const FAKE_WORDS: Record<string, string> = {
   connecting: 'Connecting',
   half: 'Half here',
   offline: 'Offline',
+  raised: 'Raised only (no glass rim)',
   real: 'Real',
   refused: 'Refused by the office',
   sending: 'Sending',

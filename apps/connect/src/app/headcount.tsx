@@ -1,4 +1,4 @@
-import { Banner, Chip, ChipRow, haptic, QuietState, Segmented, space, Spacer, Surface, Text } from '@citius/ui';
+import { Banner, Chip, ChipRow, haptic, NightPoster, QuietState, Segmented, space, Spacer, Surface, Text, useAppTheme } from '@citius/ui';
 import type { FlashListRef } from '@shopify/flash-list';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -54,11 +54,14 @@ function earlierRefusedTitle(items: SyncItem[]) {
 
 /** The answer at the top: the count at this stop on the tick bar, split by bus. */
 function HeadcountHero({ answer, stopLabel, tallies, updatedAt }: { answer: string; stopLabel: string; tallies: readonly BusTally[]; updatedAt?: number }) {
+  const theme = useAppTheme();
+  // On the night poster (Direction A): white words and lime ticks, as on the Trip tab's band.
   return (
-    <Surface style={{ gap: space.lg }} variant="hero">
-      <CountLabel text={`Headcount · ${stopLabel}`} />
-      <CountBlock answer={answer} holdRoom live tallies={tallies} updatedAt={updatedAt} />
-    </Surface>
+    <View style={{ borderRadius: theme.radius.hero, gap: space.lg, overflow: 'hidden', padding: space.lg + 2 }}>
+      <NightPoster planes={0} />
+      <CountLabel night text={`Headcount · ${stopLabel}`} />
+      <CountBlock answer={answer} holdRoom live night tallies={tallies} updatedAt={updatedAt} />
+    </View>
   );
 }
 

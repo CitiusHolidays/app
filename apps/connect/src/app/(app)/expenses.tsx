@@ -47,7 +47,7 @@ export default function Expenses() {
       footer={listed && !server.complete ? <PartialServerList /> : null}
       getItemType={submittedItemType}
       keyExtractor={submittedKey}
-      kicker={selected?.jobCode}
+      kicker={selected ? [selected.clientName, selected.jobCode].filter(Boolean).join(' · ') : undefined}
       renderItem={({ item }) =>
         item.kind === 'title' ? (
           <View style={{ paddingBottom: space.md }}>

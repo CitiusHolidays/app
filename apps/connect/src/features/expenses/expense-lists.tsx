@@ -45,7 +45,7 @@ function outboxStatus(item: OutboxItem, sending: boolean): StatusPillProps {
 function approvalPill(row: ExpenseRow): StatusPillProps {
   if (!row.submittedForApprovalAt) return { kind: 'neutral', label: 'Draft' };
   if (row.approvalStatus === 'Approved') return { kind: 'good', label: 'Approved' };
-  if (row.approvalStatus === 'Rejected') return { kind: 'attention', label: 'Rejected' };
+  if (row.approvalStatus === 'Rejected') return { kind: 'danger', label: 'Rejected' };
   return { kind: 'neutral', label: row.approvalStatus || 'Pending' };
 }
 

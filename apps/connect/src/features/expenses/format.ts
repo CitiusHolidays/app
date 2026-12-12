@@ -13,3 +13,9 @@ export function formatMoney(amount: number, currency: string, locale?: string) {
     return `${currency} ${amount.toFixed(2)}`;
   }
 }
+
+/** "₹7,858.00" as its whole part and its fraction (".00"), so the fraction can be set quieter. */
+export function moneyParts(text: string) {
+  const match = /^(.*\d)([.,]\d{2})(\D*)$/.exec(text);
+  return match ? { fraction: `${match[2]}${match[3]}`, whole: match[1]! } : { fraction: '', whole: text };
+}

@@ -57,7 +57,7 @@ export function CountBlock({
   return (
     <View accessibilityLabel={answer} accessibilityLiveRegion={live ? 'polite' : undefined} accessible style={{ gap: space.md }}>
       {holdRoom ? (
-        <HeldAnswer everyone={everyone} expected={expected} present={present} />
+        <HeldAnswer everyone={everyone} expected={expected} night={night} present={present} />
       ) : (
         <View style={styles.answer}>
           <AnswerParts everyone={everyone} expected={expected} night={night} present={present} />
@@ -69,7 +69,7 @@ export function CountBlock({
           <Unseen>
             <MetaText testID="count-meta-room" text={metaRoom(tallies)} />
           </Unseen>
-          {line ? <MetaText style={styles.over} testID="count-meta" text={line} /> : null}
+          {line ? <MetaText night={night} style={styles.over} testID="count-meta" text={line} /> : null}
         </View>
       ) : line ? (
         <MetaText night={night} text={line} />
@@ -141,7 +141,7 @@ function AnswerParts({
  * line or back. Where a state's words go under its number (large text), the real words go there
  * too, so the answer reads as that state does instead of leaving the line empty.
  */
-function HeldAnswer({ everyone, expected, present }: { everyone: boolean; expected: number; present: number }) {
+function HeldAnswer({ everyone, expected, night, present }: { everyone: boolean; expected: number; night: boolean; present: number }) {
   const room = answerRoom(expected);
   const [placed, setPlaced] = useState({ allFigures: 0, allWords: 0, figures: 0, words: 0 });
   const place = (key: keyof typeof placed) => (value: number) => setPlaced((was) => (was[key] === value ? was : { ...was, [key]: value }));
@@ -155,7 +155,7 @@ function HeldAnswer({ everyone, expected, present }: { everyone: boolean; expect
         <AnswerRoom figures="All" onFigures={place('allFigures')} onWords={place('allWords')} seal words={`${expected} here`} />
       </Unseen>
       <View style={[styles.over, stacked ? styles.stacked : styles.answer]} testID="count-answer">
-        <AnswerParts everyone={everyone} expected={expected} present={present} stacked={stacked} />
+        <AnswerParts everyone={everyone} expected={expected} night={night} present={present} stacked={stacked} />
       </View>
     </View>
   );
