@@ -14,7 +14,6 @@ import { useI18n } from '@/i18n/i18n';
 import { openUrl } from '@/lib/open-url';
 
 import { DayPager } from './day-pager';
-import { TripFacts } from './trip-facts';
 import { UpNextCard } from './up-next-card';
 
 const openPlan = (tripId: string) => router.push({ params: { id: tripId }, pathname: '/trip/[id]/plan' });
@@ -46,7 +45,7 @@ function Plan({ detail, now, tripId }: { detail: TripDetail; now: number; tripId
 
 /**
  * The trip's sheet, in the order a traveller needs it: how fresh it is, the one thing up next
- * (board pick 23), the trip in three facts, the day plan, who to call, the latest updates, then
+ * (board pick 23), the day plan, who to call, the latest updates, then
  * documents and the traveller's children.
  */
 export function TripSheet({
@@ -75,8 +74,14 @@ export function TripSheet({
           <Text variant="secondary">{t('trip.organizerNote')}</Text>
         </Banner>
       ) : null}
-      {choice ? <UpNextCard choice={choice} onSeeDay={() => openPlan(tripId)} /> : null}
-      <TripFacts detail={detail} trip={detail.trip} />
+      {choice ? (
+        <UpNextCard
+          choice={choice}
+          onSeeDay={() => openPlan(tripId)}
+          party={[detail.trip.travellerName, ...detail.minors.map((minor) => minor.fullName)].filter((name): name is string => Boolean(name))}
+          trip={detail.trip}
+        />
+      ) : null}
       <Plan detail={detail} now={now} tripId={tripId} />
 
       <View style={{ gap: space.sm }}>

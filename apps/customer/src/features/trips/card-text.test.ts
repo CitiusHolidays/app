@@ -38,6 +38,29 @@ describe('the up-next card words', () => {
   });
 });
 
+describe('the up-next figure', () => {
+  const CLOCKED = 'Day 1: Land at 09:30 in Srinagar.\nDay 2: Shikara at 16:30 on Dal Lake.\nDay 3: Check out by 11:00 and fly home.';
+
+  it("leads with the day's first time, a deadline included, and puts the day and date under the title", () => {
+    const now = at(2026, 12, 9);
+    const words = upNextText(i18n, upNext(tripSchedule(CLOCKED, '2026-12-07', '2026-12-09', now).steps, { phase: 'ongoing' }, now)!);
+    expect(words).toMatchObject({ figure: '11:00', figureNote: null, label: 'Today', title: 'Check out by 11:00 and fly home' });
+    expect(words.meta).toBe(`Day 3 · ${i18n.weekday(new Date(2026, 11, 9).getTime())}`);
+  });
+
+  it('says how far away a time is beside it', () => {
+    const now = at(2026, 12, 6);
+    const words = upNextText(i18n, upNext(tripSchedule(CLOCKED, '2026-12-07', '2026-12-09', now).steps, { phase: 'upcoming' }, now)!);
+    expect(words).toMatchObject({ figure: '09:30', figureNote: 'Tomorrow', meta: `Day 1 · ${i18n.weekday(new Date(2026, 11, 7).getTime())}` });
+  });
+
+  it('keeps the day as the figure, with its date beside it, when the day names no time', () => {
+    const now = at(2026, 12, 9);
+    const words = upNextText(i18n, upNext(tripSchedule(PLAN, '2026-12-07', '2026-12-10', now).steps, { phase: 'ongoing' }, now)!);
+    expect(words).toMatchObject({ figure: 'Day 3', figureNote: i18n.weekday(new Date(2026, 11, 9).getTime()), meta: null });
+  });
+});
+
 describe('a day with its date', () => {
   const steps = tripSchedule(PLAN, '2026-12-07', '2026-12-10', at(2026, 12, 9)).steps;
   const day3 = steps.find((step) => step.dayLabel?.startsWith('Day 3'))!;

@@ -1,5 +1,5 @@
 import type { ScheduleStep } from '@citius/core/src/schedule';
-import { PressableScale, space, Text, useAppTheme } from '@citius/ui';
+import { PressableScale, space, Text, useAppTheme, useReducedTransparency } from '@citius/ui';
 import { type Ref, useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -64,23 +64,24 @@ function StopPagerCard({ dayName, onShowRow, stop, width }: { dayName: string; o
   const { state } = stop;
   const lead = state === 'now' || state === 'next';
   const done = state === 'done';
+  const solid = useReducedTransparency();
   return (
     <PressableScale
       accessibilityHint={t('plan.showNext')}
       accessibilityRole="button"
       onPress={() => onShowRow(stop.row)}
-      style={[styles.card, { backgroundColor: theme.color.dark, borderRadius: 22, width }]}
+      style={[styles.card, { backgroundColor: solid ? theme.color.dark : theme.color.darkGlass, borderRadius: theme.radius.surface - 4, boxShadow: 'inset 0px 0px 0px 1px rgba(255, 255, 255, 0.08)', width }]}
     >
+      <Text numberOfLines={2} tone={done ? 'onDarkMuted' : 'onDark'} variant="section">
+        {stop.stop.place}
+      </Text>
       <Text numberOfLines={1} tabular tone="onDarkMuted" variant="mono">
         {[dayName, stop.stop.time].filter(Boolean).join(' · ')}
       </Text>
-      <Text numberOfLines={2} tone={done ? 'onDarkMuted' : 'onDark'} variant="title">
-        {stop.stop.place}
-      </Text>
       {lead ? (
-        <View style={[styles.pill, { backgroundColor: theme.color.darkRaised, borderRadius: theme.radius.chip }]}>
+        <View style={[styles.pill, { backgroundColor: theme.color.glassLight, borderRadius: theme.radius.chip }]}>
           <View style={[styles.dot, state === 'now' ? { backgroundColor: theme.color.live } : { borderColor: theme.color.live, borderWidth: 2 }]} />
-          <Text tone="onDark" variant="label">
+          <Text style={{ color: theme.color.onGlassLight }} variant="label">
             {t(state === 'now' ? 'plan.now' : 'trip.upNext')}
           </Text>
         </View>

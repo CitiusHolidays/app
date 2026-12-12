@@ -1,8 +1,13 @@
+import type { DestinationPhoto } from '@citius/backend/customer';
 import { Icon, PressableScale, space, SwapText, useAppTheme } from '@citius/ui';
 import { NativeTabs } from 'expo-router/native-tabs';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { DestinationCover } from '@/components/destination-cover';
+
 export interface AccessoryTrip {
+  /** The destination's photo, as a small thumbnail beside its name (Direction A). */
+  cover: DestinationPhoto | null;
   destination: string;
   /** Today's stop, or the trip's timing. */
   line: string;
@@ -14,11 +19,11 @@ export interface AccessoryTrip {
 
 /**
  * The trip happening now or next, above the tab bar (board pick 01, iOS 26): its destination and
- * today's stop, or when it starts. Expanded, it reads in two lines with a live dot; tucked inline
- * beside the minimised tab bar, one line. Tapping it opens the trip. When the stop changes, its
+ * today's stop, or when it starts. Expanded, it reads in two lines beside the destination's photo
+ * (Direction A); tucked inline beside the minimised tab bar, one line after a live dot. Tapping it opens the trip. When the stop changes, its
  * words swap in place with a 4 pt rise (F4; a cross-fade under reduced motion).
  */
-export function TodayAccessory({ destination, label, line, live, onPress }: AccessoryTrip) {
+export function TodayAccessory({ cover, destination, label, line, live, onPress }: AccessoryTrip) {
   const theme = useAppTheme();
   const placement = NativeTabs.BottomAccessory.usePlacement();
   const { fontScale } = useWindowDimensions();
@@ -27,7 +32,13 @@ export function TodayAccessory({ destination, label, line, live, onPress }: Acce
   const inline = placement === 'inline' || fontScale > TWO_LINE_MAX_SCALE;
   return (
     <PressableScale accessibilityLabel={label} accessibilityRole="button" onPress={onPress} style={[styles.row, { minHeight: theme.minTarget, paddingHorizontal: inline ? space.md : space.lg }]}>
-      <View style={[styles.dot, { backgroundColor: live ? theme.color.live : theme.color.primary }]} />
+      {inline ? (
+        <View style={[styles.dot, { backgroundColor: live ? theme.color.live : theme.color.primary }]} />
+      ) : (
+        <View style={[styles.thumb, { backgroundColor: theme.color.photoBase }]}>
+          <DestinationCover photo={cover} priority="low" scrim="none" />
+        </View>
+      )}
       {inline ? (
         <SwapText maxFontSizeMultiplier={ACCESSORY_MAX_SCALE} numberOfLines={1} style={styles.text} variant="label">
           {`${destination} · ${line}`}
@@ -59,4 +70,5 @@ const styles = StyleSheet.create({
   dot: { borderRadius: 4, height: 8, width: 8 },
   row: { alignItems: 'center', flexDirection: 'row', gap: space.sm + 2 },
   text: { flex: 1 },
+  thumb: { borderRadius: 10, height: 34, overflow: 'hidden', width: 34 },
 });

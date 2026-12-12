@@ -1,7 +1,6 @@
 import type { DestinationPhoto } from '@citius/backend/customer';
 import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
-import { useAppTheme, useReducedMotion } from '@citius/ui';
+import { NightPoster, useAppTheme, useReducedMotion } from '@citius/ui';
 import { useEffect, useRef, useState } from 'react';
 import { PixelRatio, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 
@@ -9,30 +8,11 @@ import { verticalGradient } from '@/components/gradient';
 import { coverTransitions, type CoverTransitions, coverUri, originalCoverUri, PREVIEW_WIDTH, photoWidth, slowLinkFailure, slowLinkRetryMs } from '@/features/trips/cover';
 import { useOnline } from '@/lib/network';
 
-const planes = require('@/assets/images/splash-icon.png');
-
-/** Night with a low orange glow: the cover for a destination Citius has no sharp photo of yet. */
-function Poster() {
-  const theme = useAppTheme();
-  return (
-    <View style={StyleSheet.absoluteFill}>
-      <LinearGradient colors={[theme.color.posterSky, theme.color.photoBase]} end={{ x: 0.2, y: 1 }} start={{ x: 0.9, y: 0 }} style={StyleSheet.absoluteFill} />
-      <LinearGradient
-        colors={[theme.color.posterGlowClear, theme.color.posterGlow]}
-        end={{ x: 0.5, y: 1 }}
-        start={{ x: 0.5, y: 0.35 }}
-        style={StyleSheet.absoluteFill}
-      />
-      <Image contentFit="contain" source={planes} style={{ height: 210, opacity: 0.85, position: 'absolute', right: -40, top: 6, width: 300 }} />
-    </View>
-  );
-}
-
 type LayerTransition = CoverTransitions['preview'];
 
 /**
  * The cover's first layer: the photo's BlurHash at once, then its ~3 KB preview. With no photo, a
- * bundled `fallback` photo or else the drawn poster.
+ * bundled `fallback` photo or else the Citius night poster.
  */
 function BaseLayer({
   fallback,
@@ -46,7 +26,7 @@ function BaseLayer({
   transition: LayerTransition;
 }) {
   if (fallback && !photo) return <Image contentFit="cover" priority={priority} source={fallback} style={StyleSheet.absoluteFill} transition={0} />;
-  if (!photo) return <Poster />;
+  if (!photo) return <NightPoster />;
   return (
     <Image
       cachePolicy="disk"
@@ -63,14 +43,20 @@ function BaseLayer({
 }
 
 /**
- * The darkening that lets white type read on any photo. bottom: type low on a card. top: type at
- * the top and the foot (the poster hero, the Journeys cover).
+ * The darkening that lets white type read on any photo. bottom: type low on a card. top: the
+ * poster hero, with a button at the top and its type on the foot.
  */
 export function CoverScrim({ kind }: { kind: 'bottom' | 'top' }) {
   const theme = useAppTheme();
-  const { scrimClear: clear, scrimFoot: foot, scrimSoft: soft, scrimTop: top } = theme.color;
-  const colours = { bottom: [soft, clear, foot], top: [top, clear, foot] }[kind];
-  return <View pointerEvents="none" style={[StyleSheet.absoluteFill, verticalGradient(colours, kind === 'top' ? [0, 0.42, 1] : [0, 0.38, 1])]} />;
+  const { scrimClear: clear, scrimFoot: foot, scrimSoft: soft, scrimTitle: title, scrimTop: top } = theme.color;
+  // Direction A: a light edge for the chips and buttons at the top, clear through the middle,
+  // and the foot dark enough under the type that white reads at 4.5:1 over a white picture. The
+  // poster's foot carries more type, so its darkening starts higher.
+  const stops = {
+    bottom: { colours: [soft, clear, clear, foot], at: [0, 0.22, 0.45, 1] },
+    top: { colours: [top, clear, clear, title, foot], at: [0, 0.18, 0.36, 0.56, 0.8] },
+  }[kind];
+  return <View pointerEvents="none" style={[StyleSheet.absoluteFill, verticalGradient(stops.colours, stops.at)]} />;
 }
 
 /**

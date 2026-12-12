@@ -201,6 +201,8 @@ function PagerBody<T>({
           );
         })}
       </View>
+      {/* Open map between the route and the cards, so the panel reads as a map (Direction A). */}
+      <View style={styles.open} />
       <AnimatedFlashList
         ItemSeparatorComponent={Gap}
         contentContainerStyle={{ paddingLeft: theme.frame, paddingRight: trailingRoom(routeWidth, theme.frame, cardWidth) }}
@@ -260,6 +262,7 @@ const styles = StyleSheet.create({
   block: { borderRadius: 4, height: 46, opacity: 0.7, position: 'absolute', width: 64 },
   body: { gap: space.md },
   gap: { width: space.md },
+  open: { height: 56 },
   panel: { overflow: 'hidden', paddingBottom: space.lg + 4, paddingTop: space.lg },
   park: { borderRadius: 18, height: 84, opacity: 0.85, position: 'absolute', width: 120 },
   river: { borderRadius: 30, height: 34, left: -40, opacity: 0.9, position: 'absolute', right: -40, top: '30%', transform: [{ rotate: '8deg' }] },

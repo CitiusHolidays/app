@@ -1,66 +1,58 @@
-import { ActionPill, Icon, space, Text, useAppTheme } from '@citius/ui';
-import { StyleSheet, View } from 'react-native';
+import type { TripSummary } from '@citius/backend/customer';
+import { Text, UpNextCard as FieldUpNext } from '@citius/ui';
 
 import { upNextText } from '@/features/trips/card-text';
 import type { UpNext } from '@/features/trips/up-next';
 import { useI18n } from '@/i18n/i18n';
+import { useUpNextMaterial } from '@/specimens/use-specimen';
 
 /**
- * The trip screen's lead moment (board pick 23, "Up next"): a 24pt-inset card with the label and
- * a clock at the top, the day as the hero figure with its weekday set on the baseline the way the
- * reference sets "PM", the day's first line as the title, when it is, the rest of the day, and a
- * pill to the whole day. Today's card says so with a live dot and names the day after.
+ * The trip screen's lead moment (board pick 23, "Up next", as Direction A draws it): the label and
+ * a clock at the top, the day's first time as the light hero figure ("11:00", or the day when the
+ * plan names no time) with its note on the baseline, the day's first line as the title, the day
+ * and date with the traveller's group, the rest of the day, then the party's faces and a pill to
+ * the whole day. Today's card says so with a live dot. Framed in Direction B's glass rim (the
+ * board's recommendation); the specimen draws A's raised paper alone for comparison.
  */
-export function UpNextCard({ choice, onSeeDay }: { choice: UpNext; onSeeDay: () => void }) {
-  const theme = useAppTheme();
+export function UpNextCard({
+  choice,
+  onSeeDay,
+  party,
+  trip,
+}: {
+  choice: UpNext;
+  onSeeDay: () => void;
+  /** The traveller and the children with them, by name, for their faces. */
+  party: readonly string[];
+  trip: Pick<TripSummary, 'groupCode'>;
+}) {
   const i18n = useI18n();
+  const material = useUpNextMaterial();
   const words = upNextText(i18n, choice);
-  const today = words.today;
+  const group = trip.groupCode ? i18n.t('trip.group', { code: trip.groupCode }) : null;
   return (
-    <View style={[styles.card, { backgroundColor: theme.color.card, borderColor: today ? theme.color.primary : theme.color.border, borderRadius: 24 }]}>
-      <View style={styles.head}>
-        <View style={styles.label}>
-          {today ? <View style={[styles.dot, { backgroundColor: theme.color.warning }]} /> : null}
-          <Text accessibilityRole="header" tone={today ? 'warning' : 'muted'} variant="bodyStrong">
-            {words.label}
-          </Text>
-        </View>
-        <Icon color={theme.color.muted} ios="clock" md="schedule" size={20} />
-      </View>
-      <View accessible style={{ gap: space.xs }}>
-        <View style={styles.figure}>
-          <Text tabular variant="answer">
-            {words.figure}
-          </Text>
-          <Line text={words.weekday} tone="muted" variant="mono" />
-        </View>
-        <Line text={words.title} variant="rowTitle" />
-        <Line text={words.when} tone="muted" variant="secondary" />
-        <Line lines={2} text={words.rest} variant="secondary" />
-        <Line lines={1} text={words.after} tone="muted" variant="secondary" />
-      </View>
-      <View style={styles.foot}>
-        <ActionPill icon={{ ios: 'calendar', md: 'calendar_month' }} label={i18n.t('trip.seeDay')} onPress={onSeeDay} />
-      </View>
-    </View>
+    <FieldUpNext
+      action={{ icon: { ios: 'calendar', md: 'calendar_month' }, label: i18n.t('trip.seeDay'), onPress: onSeeDay }}
+      figure={words.figure}
+      figureNote={words.figureNote}
+      label={words.label}
+      live={words.today}
+      material={material}
+      meta={[words.meta, group].filter(Boolean).join(' · ') || null}
+      people={party.length ? { names: party.slice(0, 4) } : undefined}
+      testID="up-next"
+      title={words.title}
+    >
+      {words.rest ? (
+        <Text numberOfLines={2} variant="secondary">
+          {words.rest}
+        </Text>
+      ) : null}
+      {words.after ? (
+        <Text numberOfLines={1} tone="muted" variant="secondary">
+          {words.after}
+        </Text>
+      ) : null}
+    </FieldUpNext>
   );
 }
-
-/** One line of the card, left out when it has no words. */
-function Line({ lines, text, tone, variant }: { lines?: number; text: string | null; tone?: 'muted'; variant: 'mono' | 'rowTitle' | 'secondary' }) {
-  if (!text) return null;
-  return (
-    <Text numberOfLines={lines} tone={tone} variant={variant}>
-      {text}
-    </Text>
-  );
-}
-
-const styles = StyleSheet.create({
-  card: { borderWidth: 1.5, gap: space.md, padding: space.xl },
-  dot: { borderRadius: 5, height: 9, width: 9 },
-  figure: { alignItems: 'baseline', flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  foot: { alignItems: 'flex-start', paddingTop: space.xs },
-  head: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
-  label: { alignItems: 'center', flexDirection: 'row', gap: space.sm },
-});

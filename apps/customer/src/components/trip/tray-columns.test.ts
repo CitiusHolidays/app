@@ -1,4 +1,4 @@
-import { cellWidth, ROUNDING_ROOM, TRAY_BORDER, TRAY_GAP, TRAY_PAD, trayColumns } from './tray-columns';
+import { cellWidth, compactTrayWidth, ROUNDING_ROOM, TILE, TRAY_BORDER, TRAY_GAP, TRAY_PAD, trayColumns } from './tray-columns';
 
 describe('the trip action tray (C-M4, C-M7)', () => {
   it('keeps every button in one row while the widest label fits its button', () => {
@@ -24,5 +24,21 @@ describe('the trip action tray (C-M4, C-M7)', () => {
         expect(row + ROUNDING_ROOM).toBeLessThanOrEqual(trayWidth - TRAY_BORDER * 2 - TRAY_PAD * 2);
       }
     }
+  });
+});
+
+describe('compactTrayWidth', () => {
+  it('fits four tiles side by side, centred, when the labels are short', () => {
+    const width = compactTrayWidth(4, 50, 358);
+    expect(width).toBeLessThan(358);
+    expect(trayColumns(4, width, 50)).toBe(4);
+    expect(cellWidth(width, 4)).toBeGreaterThanOrEqual(TILE - 1);
+  });
+
+  it('grows with a long label, and takes the full width (then wraps) when that is not enough', () => {
+    expect(compactTrayWidth(4, 70, 358)).toBeGreaterThan(compactTrayWidth(4, 50, 358));
+    const full = compactTrayWidth(4, 200, 358);
+    expect(full).toBe(358);
+    expect(trayColumns(4, full, 200)).toBeLessThan(4);
   });
 });

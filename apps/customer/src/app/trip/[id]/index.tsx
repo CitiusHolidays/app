@@ -41,6 +41,12 @@ function yourChips(i18n: ReturnType<typeof useI18n>, trip: TripSummary, detail: 
   ].filter((item): item is string => Boolean(item));
 }
 
+/** The traveller and the children with them, by name, for their faces on the poster. */
+function partyNames(trip: TripSummary, detail: TripDetail | undefined) {
+  const name = detail ? detail.me?.fullName : trip.travellerName;
+  return [name, ...(detail?.minors.map((minor) => minor.fullName) ?? [])].filter((item): item is string => Boolean(item));
+}
+
 /** The traveller's chips at the top of the sheet, on paper, when the text is too large for the poster. */
 function SheetChips({ chips }: { chips: string[] }) {
   if (!chips.length) return null;
@@ -163,6 +169,7 @@ export default function TripScreen() {
                   height={hero}
                   heldPixelWidth={heldPixelWidth}
                   now={today}
+                  party={partyNames(summary, detail)}
                   scrollY={scrollY}
                   trip={summary}
                 />

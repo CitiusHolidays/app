@@ -41,7 +41,7 @@ function PlainStopCard({ done, onShow, stop }: { done: boolean; onShow?: () => v
   const theme = useAppTheme();
   const head = stop.time || stop.stay;
   return (
-    <View style={[styles.card, { backgroundColor: theme.color.card, borderColor: theme.color.border, borderRadius: theme.radius.surface }]}>
+    <View style={[styles.card, { backgroundColor: theme.color.card, borderRadius: theme.radius.surface, boxShadow: theme.elevation.raised }]}>
       <WordsArea onShow={onShow}>
         {head ? (
           <View style={styles.head}>
@@ -134,7 +134,7 @@ function MapAction({ stop }: { stop: PlanStop }) {
 
 const styles = StyleSheet.create({
   action: { alignItems: 'flex-start', paddingTop: space.sm },
-  card: { borderWidth: 1, padding: space.lg },
+  card: { padding: space.lg },
   dot: { borderRadius: 5, height: 9, width: 9 },
   grow: { flexShrink: 1 },
   head: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingBottom: 2 },

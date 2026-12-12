@@ -42,11 +42,21 @@ describe('photo card', () => {
     flightMotion.homeward.set(false);
   });
 
-  it("shows the traveller's own name, group and children as chips", async () => {
+  it("shows the children beside the traveller's face, and the group as an outlined chip", async () => {
     await renderWithTheme(card(trip));
-    expect(screen.getByText('You: Asha Testguest')).toBeOnTheScreen();
-    expect(screen.getByText('Group B01')).toBeOnTheScreen();
     expect(screen.getByText('With 1 child')).toBeOnTheScreen();
+    expect(screen.getByText('Group B01')).toBeOnTheScreen();
+    expect(screen.getByText('AT', { includeHiddenElements: true })).toBeOnTheScreen();
+  });
+
+  it('names the traveller beside their face when no children travel with them', async () => {
+    await renderWithTheme(card({ ...trip, minorCount: 0 }));
+    expect(screen.getByText('You: Asha Testguest')).toBeOnTheScreen();
+  });
+
+  it('draws a trip under way as one segment per day, the days gone lit', async () => {
+    await renderWithTheme(<PhotoCard height={300} now={new Date(2026, 10, 17, 10).getTime()} onOpen={jest.fn()} trip={trip} width={350} />);
+    expect(screen.getByTestId('trip-progress-segments').children).toHaveLength(6);
   });
 
   it('leaves the group out when there is none, or the trip was saved before groups existed', async () => {
@@ -54,13 +64,13 @@ describe('photo card', () => {
     for (const summary of [{ ...trip, groupCode: null }, savedByOlderBuild]) {
       await renderWithTheme(card(summary));
       expect(screen.queryByText(/Group B01/)).toBeNull();
-      expect(screen.getByText('You: Asha Testguest')).toBeOnTheScreen();
+      expect(screen.getByText('With 1 child')).toBeOnTheScreen();
     }
   });
 
   it('reads as one button with the destination, dates and countdown', async () => {
     await renderWithTheme(card(trip));
-    expect(screen.getByRole('button', { name: 'Bali, 15–20 Nov · 5 nights, Starts in 12 days, Synthetic group' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Bali, 15–20 Nov · 5 nights, Starts in 12 days, Synthetic group, You: Asha Testguest, With 1 child, Group B01' })).toBeOnTheScreen();
     expect(screen.getByLabelText('Starts in 12 days')).toBeOnTheScreen();
   });
 

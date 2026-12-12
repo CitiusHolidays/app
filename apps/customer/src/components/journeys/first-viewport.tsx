@@ -4,14 +4,14 @@ import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } fro
 
 /**
  * CH7, an experiment behind a dev flag (`/dev/specimen`), for the owner to compare on a device:
- * the first time this Journeys shows trips, the lead cover and the next two cards rise 8 pt in,
+ * the first time this Journeys shows trips, the lead card and the next two cards rise 8 pt in,
  * 0, 40 and 70 ms apart, over 250 ms; every other card is simply there. Never on a refresh, and
  * never on a recycled card: each card decides once, as it mounts, and only inside the first
  * viewport's short window. Reduced motion: those cards fade in together, no rise.
  */
 const FirstViewport = createContext(false);
 
-/** How many cards rise: the lead cover and the two after it. */
+/** How many cards rise: the lead card and the two after it. */
 const RISING = 3;
 
 /**
@@ -47,7 +47,7 @@ function Rising({ children, delay, distance }: { children: ReactNode; delay: num
   return <Animated.View style={style}>{children}</Animated.View>;
 }
 
-/** The `ordinal`-th card of Journeys (the lead cover is 0), rising in when CH7's experiment is on. */
+/** The `ordinal`-th card of Journeys (the lead is 0), rising in when CH7's experiment is on. */
 export function FirstViewportRise({ children, ordinal }: { children: ReactNode; ordinal: number }) {
   const first = use(FirstViewport);
   const reduced = useReducedMotion();

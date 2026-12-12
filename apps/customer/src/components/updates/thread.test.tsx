@@ -98,7 +98,7 @@ describe('a message in the thread', () => {
       expect(name.props.numberOfLines).toBeUndefined();
       expect(screen.getByText('RM', { includeHiddenElements: true })).toBeOnTheScreen();
       let bubble = screen.getByText('Coach at 08:30.').parent;
-      while (bubble && StyleSheet.flatten(bubble.props.style)?.borderWidth === undefined) bubble = bubble.parent;
+      while (bubble && StyleSheet.flatten(bubble.props.style)?.borderTopRightRadius === undefined) bubble = bubble.parent;
       expect(StyleSheet.flatten(bubble?.props.style).maxWidth).toBe('100%');
       expect(StyleSheet.flatten(screen.getByText(when).props.style)?.paddingLeft).toBeUndefined();
     } finally {

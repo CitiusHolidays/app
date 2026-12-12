@@ -77,7 +77,7 @@ jest.mock('@/features/trips/use-trips', () => {
   };
 });
 jest.mock('@/features/trips/prefetch-cover', () => ({ prefetchCover: jest.fn() }));
-jest.mock('@/specimens/use-specimen', () => ({ useSeed: () => mockSeed, useStaggerExperiment: () => false }));
+jest.mock('@/specimens/use-specimen', () => ({ useSeed: () => mockSeed, useStaggerExperiment: () => false, useUpNextMaterial: () => 'glass' }));
 jest.mock('@citius/core/clock', () => ({ ...jest.requireActual('@citius/core/clock'), useToday: () => new Date(2026, 11, 9).getTime() }));
 
 async function dark(element: ReactElement) {
@@ -115,10 +115,10 @@ describe('every customer screen in the dark', () => {
     expect(await dark(<Journeys />)).toEqual([]);
   });
 
-  it('Journeys draws the lead cover and the rails below it, so both are checked', async () => {
+  it('Journeys draws the lead rail and the past rail below it, so both are checked', async () => {
     await dark(<Journeys />);
     expect(screen.getByRole('button', { name: /^Kashmir,/ })).toBeOnTheScreen();
-    expect(screen.getByText('Upcoming')).toBeOnTheScreen();
+    expect(screen.getByText('Past journeys')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: /^Bali,/ })).toBeOnTheScreen();
   });
 
@@ -166,7 +166,7 @@ describe('every customer screen in the dark', () => {
   });
 
   it("today's stop above the tabs", async () => {
-    expect(await dark(<TodayAccessory destination="Kashmir" label="Kashmir, today" line="Today: Gulmarg" live onPress={jest.fn()} />)).toEqual([]);
+    expect(await dark(<TodayAccessory cover={null} destination="Kashmir" label="Kashmir, today" line="Today: Gulmarg" live onPress={jest.fn()} />)).toEqual([]);
   });
 
   it('a trip that is not available, and a screen that failed', async () => {

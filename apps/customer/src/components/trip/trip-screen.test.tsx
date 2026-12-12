@@ -52,7 +52,7 @@ jest.mock('@/features/trips/use-trips', () => ({
   useTrip: () => ({ data: undefined, savedAt: null, status: 'loading' }),
   useTrips: () => ({ data: undefined, savedAt: null, status: 'loading' }),
 }));
-jest.mock('@/specimens/use-specimen', () => ({ useSeed: () => 'trips' }));
+jest.mock('@/specimens/use-specimen', () => ({ useSeed: () => 'trips', useUpNextMaterial: () => 'glass' }));
 jest.mock('@citius/core/clock', () => ({ ...jest.requireActual('@citius/core/clock'), useToday: () => new Date(2026, 10, 9).getTime() }));
 
 const show = () =>
@@ -71,10 +71,10 @@ describe('the trip screen', () => {
     expect(screen.getByRole('header', { name: /Kashmir/ })).toBeOnTheScreen();
   });
 
-  it('leads the sheet with today while the trip is under way, then the facts and the plan', async () => {
+  it('leads the sheet with today while the trip is under way, then the plan', async () => {
     await show();
     expect(screen.getAllByText('Today').length).toBeGreaterThan(0);
-    expect(screen.getByText('Nights')).toBeOnTheScreen();
+    expect(screen.getByTestId('up-next')).toBeOnTheScreen();
     expect(screen.getByText('Full plan')).toBeOnTheScreen();
   });
 

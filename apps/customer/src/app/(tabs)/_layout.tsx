@@ -34,6 +34,7 @@ function useAccessoryTrip(enabled: boolean): AccessoryTrip | null {
   const stop = todayStop(plan, featured.travelStartDate ?? '', featured.travelEndDate ?? '', stage.phase, today);
   const line = stop ? i18n.t('accessory.today', { text: stop }) : text;
   return {
+    cover: featured.cover,
     destination: featured.destination,
     label: i18n.t('accessory.label', { destination: featured.destination, timing: line }),
     line,

@@ -106,6 +106,20 @@ interface Clock {
   end: number | null;
 }
 
+/**
+ * The time the up-next card leads with ("11:00"): the day's first start time, or else a deadline
+ * its first line names ("Check out by 11:00 and fly home"). A deadline later in the day ("back by
+ * 5 pm") is not what comes next, so a day with only that gives none. Null when nothing fits.
+ */
+export function firstClock(text: string): string | null {
+  const start = clocks(text)[0];
+  if (start) return start.time.split('–')[0]!;
+  const [title = ''] = text.split('\n');
+  const match = new RegExp(CLOCK.source, 'i').exec(title);
+  // "8 pm." ends a sentence: the full stop is not part of the time ("8 a.m." keeps its own).
+  return match ? match[0].trim().replace(/(\d\s*[ap]m)\.$/i, '$1') : null;
+}
+
 /** The times in a piece of text, a range as one ("09:30 to 13:00"); a deadline ("by 11:00") is no time. */
 function clocks(text: string): Clock[] {
   const found: Clock[] = [];

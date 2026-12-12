@@ -1,12 +1,13 @@
 import { space, Text, useAppTheme, useReducedMotion } from '@citius/ui';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, { Extrapolation, interpolate, type SharedValue, useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RoundBackButton } from '@/components/round-button';
 
 /**
- * Wayfinding once the photo has scrolled away: a paper bar with the destination and a way back
+ * Wayfinding once the photo has scrolled away: a paper bar with the destination centred in the
+ * serif (Direction A) and a way back
  * fades in as the sheet reaches the top (scroll-linked on the UI thread, so it tracks the finger
  * and reverses with it). Reduced motion keeps the fade and drops the 6pt drop-in.
  */
@@ -27,14 +28,16 @@ export function CompactBar({ onSheet, scrollY, sheetTop, title }: { onSheet: boo
       pointerEvents={onSheet ? 'box-none' : 'none'}
       style={[
         styles.bar,
-        { backgroundColor: theme.color.ground, borderBottomColor: theme.color.rule, paddingHorizontal: theme.frame, paddingTop: insets.top + space.xs },
+        { backgroundColor: theme.color.card, borderBottomColor: theme.color.chromeEdge, paddingHorizontal: theme.frame, paddingTop: insets.top + space.xs },
         barStyle,
       ]}
     >
       <RoundBackButton onPaper />
-      <Text accessibilityRole="header" numberOfLines={1} style={styles.title} variant="bodyStrong">
+      <Text accessibilityRole="header" numberOfLines={1} style={styles.title} variant="section">
         {title}
       </Text>
+      {/* As wide as the back button, so the title sits in the middle of the screen. */}
+      <View style={{ width: theme.minTarget }} />
     </Animated.View>
   );
 }
@@ -51,5 +54,5 @@ const styles = StyleSheet.create({
     right: 0,
     top: 0,
   },
-  title: { flex: 1 },
+  title: { flex: 1, textAlign: 'center' },
 });

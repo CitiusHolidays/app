@@ -5,7 +5,7 @@ import { customerTheme, motion, ThemeProvider } from '@citius/ui';
 import Journeys from '@/app/(tabs)/index';
 import Updates from '@/app/(tabs)/updates';
 
-import { CoverSkeleton } from './journeys/skeletons';
+import { RailSkeleton } from './journeys/skeletons';
 
 jest.mock('expo-image', () => {
   const { View } = jest.requireActual('react-native');
@@ -74,10 +74,10 @@ describe('loading placeholders', () => {
     expect(screen.getByRole('header', { name: /Journeys/ })).toBeOnTheScreen();
   });
 
-  it('draws the loading cover in the paper skeleton colours in light mode, not the night layer', async () => {
-    await withTheme(<CoverSkeleton height={600} kicker="Monday, 7 December" label="Loading" title="Journeys" />);
+  it('draws the loading rail in the paper skeleton colours in light mode, not the night layer', async () => {
+    await withTheme(<RailSkeleton label="Loading" />);
     const fills: ({ backgroundColor?: string } | null | undefined)[] = [];
-    for (let node = screen.getByRole('header') as Rendered | null; node; node = node.parent) fills.push(...([node.props.style].flat(Infinity) as typeof fills));
+    for (let node = screen.getByTestId('rail-skeleton') as Rendered | null; node; node = node.parent) fills.push(...([node.props.style].flat(Infinity) as typeof fills));
     expect(fills.some((style) => style?.backgroundColor === customerTheme.color.track)).toBe(true);
     expect(fills.some((style) => style?.backgroundColor === customerTheme.color.photoBase)).toBe(false);
   });
@@ -97,8 +97,8 @@ describe('loading placeholders', () => {
     }
   });
 
-  it('the cover placeholder reads as one loading element, not a pile of empty lines', async () => {
-    await withTheme(<CoverSkeleton height={600} kicker="Monday, 7 December" label="Loading" title="Journeys" />);
+  it('the rail placeholder reads as one loading element, not a pile of empty lines', async () => {
+    await withTheme(<RailSkeleton label="Loading" />);
     expect(screen.getAllByLabelText('Loading')).toHaveLength(1);
     // The sizing lines inside the bars are hidden from screen readers.
     expect(screen.queryAllByText(' ')).toHaveLength(0);
