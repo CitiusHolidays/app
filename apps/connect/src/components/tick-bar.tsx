@@ -1,56 +1,88 @@
-import { CSS_EASE_IN_OUT, CSS_EASE_OUT, motion, useAppTheme, useReducedMotion } from '@citius/ui';
+import { CSS_EASE_IN_OUT, CSS_EASE_OUT, motion, Text, useAppTheme, useReducedMotion } from '@citius/ui';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { layoutTicks, TICK_LINE_GAP, type TickGroup, type TickRun } from '@/features/headcount/tick-layout';
+import { captionsFit, layoutTicks, type TickGroup, type TickLayout, tickFill } from '@/features/headcount/tick-layout';
 import { clearOf } from '@/lib/clear';
 
 const SWEEP_WIDTH = 48;
 /** How strongly the sheen lightens the ticks it crosses, at its middle. */
 const SWEEP_STRENGTH = 0.8;
-/** A tick's colour moving to on, where ticking is occasional (F13); nothing moves. */
-const TICK_FADE = { transitionDuration: motion.quick, transitionProperty: 'backgroundColor', transitionTimingFunction: CSS_EASE_OUT } as const;
+/** A tick filling, where ticking is occasional (F13): its fill, out of flow and childless, grows. */
+const TICK_FILL = { transitionDuration: motion.quick, transitionProperty: 'height', transitionTimingFunction: CSS_EASE_OUT } as const;
 
 /**
- * Every tick of each line, keyed by its place in the whole bar, so a tap that marks one traveller
- * changes one tick's colour and nothing remounts. Plain views, nothing animated: 300 ticks cost 300
- * still views.
+ * One bus's run of ticks: a track per tick with its fill from the bottom. Memoized on plain
+ * numbers, so a mark redraws only its own bus's run, and a re-render of the screen redraws none.
+ * Plain views: 30 ticks at most, two views each.
  */
-function placed(lines: readonly TickRun[][]) {
-  let place = 0;
-  return lines.map((line) => {
-    const start = place;
-    const ticks = line.flatMap((run) =>
-      Array.from({ length: run.count }, (_, offset) => {
-        const tick = { lead: offset === 0 ? run.lead : null, on: run.on, place };
-        place += 1;
-        return tick;
-      })
-    );
-    return { start, ticks };
-  });
-}
+const RunTicks = memo(function RunTicks({
+  animate,
+  gap,
+  height,
+  lead,
+  marked,
+  off,
+  on,
+  per,
+  tick,
+  ticks,
+  total,
+}: {
+  animate: boolean;
+  gap: number;
+  height: number;
+  lead: number;
+  marked: number;
+  off: string;
+  on: string;
+  per: number;
+  tick: number;
+  ticks: number;
+  total: number;
+}) {
+  const radius = Math.min(2, tick / 2);
+  return (
+    <View style={[styles.run, { height, marginLeft: lead }]}>
+      {Array.from({ length: ticks }, (_, index) => {
+        const fill = tickFill({ marked, total }, per, index);
+        return (
+          <View key={index} style={[styles.track, { backgroundColor: off, borderRadius: radius, marginLeft: index === 0 ? 0 : gap, width: tick }]}>
+            {animate ? (
+              <Animated.View style={[styles.fill, { backgroundColor: on, borderRadius: radius, height: `${fill * 100}%` }, TICK_FILL]} />
+            ) : fill > 0 ? (
+              <View style={[styles.fill, { backgroundColor: on, borderRadius: radius, height: `${fill * 100}%` }]} />
+            ) : null}
+          </View>
+        );
+      })}
+    </View>
+  );
+});
 
 /**
- * The tick bar (board pick 20): one thin tick per traveller, split by bus, marked first in each
- * bus. Ticks keep a fixed width and the bar reads from the left like a ruler; a big group takes
- * thinner ticks and then more lines (see `layoutTicks`). Everyone here: the marked ticks turn
- * success and one sheen crosses the bar once, from `motion.sheenAt` after the tap, so the stop's
- * moment ends by 600 ms (CH1, I23: a single view, translateX only, none under reduced motion).
- * Ticks change colour at once by default: the headcount marks 100+ a day (R8). `animate` moves
- * the colour over 150 ms, for a bar ticked now and then (an announcement's acknowledgements, F13).
- * Screen readers hear it as one figure.
+ * The tick bar (board pick 20, mockup A): tall, separate ticks split by bus, one per traveller for
+ * a small group and one per few travellers for a big one (see `layoutTicks`), each filling from
+ * the bottom as its travellers are marked. `captions` puts each bus's count under its own run when
+ * they fit (two or three buses). Everyone here: the ticks turn success and one sheen crosses the
+ * bar once, from `motion.sheenAt` after the tap, so the stop's moment ends by 600 ms (CH1, I23: a
+ * single view, translateX only, none under reduced motion). Ticks fill at once by default: the
+ * headcount marks 100+ a day (R8). `animate` grows the fill over 150 ms, for a bar ticked now and
+ * then (an announcement's acknowledgements, F13). Screen readers hear it as one figure.
  */
 export function TickBar({
   animate = false,
+  captions,
   groups,
-  height = 34,
+  height = 24,
   label = 'marked here',
   night = false,
 }: {
   animate?: boolean;
+  /** Each group's caption, drawn under its run when the runs are wide enough (`captionsFit`). */
+  captions?: readonly string[];
   groups: readonly TickGroup[];
   height?: number;
   /** What the count is, after "9 of 14" for screen readers. */
@@ -71,30 +103,33 @@ export function TickBar({
     setWasComplete(complete);
     if (complete) setSweeps((count) => count + 1);
   }
-  const layout = layoutTicks(groups, width, height);
-  const barHeight = layout.lines.length > 1 ? layout.lines.length * layout.lineHeight + (layout.lines.length - 1) * TICK_LINE_GAP : height;
+  const layout = layoutTicks(groups, width);
   const on = complete ? (night ? theme.color.onDarkSuccess : theme.color.success) : night ? theme.color.progressOnPhoto : theme.color.accent;
   const off = night ? theme.color.progressTrackOnPhoto : theme.color.tickOff;
   const sheen = night ? theme.color.onGlass : theme.color.card;
   return (
+    <View>
     <View
       accessibilityLabel={`${marked} of ${total} ${label}`}
       accessible
       onLayout={(event) => setWidth(Math.floor(event.nativeEvent.layout.width))}
-      style={[styles.bar, { height: barHeight }]}
+      style={[styles.bar, { height }]}
     >
-      {placed(layout.lines).map(({ start, ticks }) => (
-        <View key={start} style={[styles.line, { height: layout.lineHeight, marginTop: start === 0 ? 0 : TICK_LINE_GAP }]}>
-          {ticks.map((tick) => {
-            const style = {
-              backgroundColor: tick.on ? on : off,
-              borderRadius: Math.min(2, layout.tick / 2),
-              marginLeft: tick.lead ?? layout.gap,
-              width: layout.tick,
-            };
-            return animate ? <Animated.View key={tick.place} style={[style, TICK_FADE]} /> : <View key={tick.place} style={style} />;
-          })}
-        </View>
+      {layout.runs.map((run) => (
+        <RunTicks
+          animate={animate}
+          gap={layout.gap}
+          height={height}
+          key={run.group}
+          lead={run.lead}
+          marked={run.marked}
+          off={off}
+          on={on}
+          per={layout.per}
+          tick={layout.tick}
+          ticks={run.ticks}
+          total={run.total}
+        />
       ))}
       {sweeps > 0 && !reduced && width > 0 ? (
         <Animated.View
@@ -121,12 +156,39 @@ export function TickBar({
         </Animated.View>
       ) : null}
     </View>
+      {captions && captionsFit(layout) ? <RunCaptions captions={captions} layout={layout} night={night} /> : null}
+    </View>
+  );
+}
+
+/** Each bus's count under its own run: the first from the left, the last to the right (mockup A). */
+function RunCaptions({ captions, layout, night }: { captions: readonly string[]; layout: TickLayout; night: boolean }) {
+  const theme = useAppTheme();
+  const last = layout.runs.length - 1;
+  return (
+    <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={styles.captions} testID="tick-captions">
+      {layout.runs.map((run, index) => (
+        <Text
+          key={run.group}
+          numberOfLines={1}
+          style={[{ marginLeft: run.lead, textAlign: index === 0 ? 'left' : index === last ? 'right' : 'center', width: run.width }, night ? { color: theme.color.onGlassMuted } : null]}
+          tabular
+          tone="muted"
+          variant="meta"
+        >
+          {captions[run.group] ?? ''}
+        </Text>
+      ))}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: { overflow: 'hidden' },
-  line: { flexDirection: 'row' },
+  bar: { flexDirection: 'row', overflow: 'hidden' },
+  captions: { flexDirection: 'row', marginTop: 6 },
+  fill: { bottom: 0, left: 0, position: 'absolute', right: 0 },
+  run: { flexDirection: 'row' },
+  track: { height: '100%', overflow: 'hidden' },
   // Parked off the bar's left edge (the bar clips it) until its delay runs out.
   sheen: { bottom: 0, left: 0, opacity: SWEEP_STRENGTH, position: 'absolute', top: 0, transform: [{ translateX: -SWEEP_WIDTH }], width: SWEEP_WIDTH },
 });

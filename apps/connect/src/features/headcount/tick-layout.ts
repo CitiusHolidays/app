@@ -1,8 +1,8 @@
 /**
- * The tick bar (board pick 20): one thin, fixed-width tick per traveller, split by bus. Ticks never
- * stretch to fill the card: they keep their width, and the bar starts at the left like a ruler.
- * A big group first takes thinner ticks, then wraps onto more lines that share the bar's height,
- * so 300 travellers are still 300 ticks.
+ * The tick bar (board pick 20, as in mockup A): tall, separate ticks split by bus. A small group
+ * gets one tick per traveller; a big one gets one tick per few travellers (300 → 30 ticks, one per
+ * 10), each filling from the bottom by the share of its travellers who are marked. So a trip-sized
+ * group still reads as distinct ticks instead of a hatch, and the bar draws about 30 ticks at most.
  */
 
 /** One bus: how many of its travellers are marked here, out of how many travelling. */
@@ -11,81 +11,89 @@ export interface TickGroup {
   total: number;
 }
 
-/** A run of ticks in one state on one line; `lead` is the space before its first tick. */
+/** One bus's run of ticks, left to right. */
 export interface TickRun {
-  count: number;
+  /** The index of its group in the groups given (empty buses have no run). */
+  group: number;
+  /** The space before its first tick: none for the first run, the bus gap for the others. */
   lead: number;
-  on: boolean;
+  marked: number;
+  ticks: number;
+  total: number;
+  /** The run's own width, from its first tick to its last. */
+  width: number;
 }
 
 export interface TickLayout {
   /** Space between two ticks of one bus. */
   gap: number;
-  /** Height of each line of ticks. */
-  lineHeight: number;
-  lines: TickRun[][];
+  /** Travellers per tick. */
+  per: number;
+  runs: TickRun[];
+  /** Each tick's width. */
   tick: number;
 }
 
-/** Tick widths and gaps, widest first; the narrowest still reads outdoors. */
-const SIZES = [
-  { gap: 3, tick: 5 },
-  { gap: 3, tick: 4 },
-  { gap: 2, tick: 3 },
-] as const;
-
-/** Space between lines when a big group wraps. */
-export const TICK_LINE_GAP = 4;
-/** No line is drawn shorter than this, however many lines there are. */
-const MIN_LINE_HEIGHT = 6;
-
+/** Travellers per tick, the fewest that keep the bar to its tick budget. */
+const PER_STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000] as const;
+/** The most ticks a bar draws (mockup A: 30 for 300 travellers). */
+const MAX_TICKS = 30;
+/** A tick and the space after it never take less than this, so ticks stay apart outdoors. */
+const MIN_PITCH = 8;
+/** Ticks are about this share of their pitch: 5 pt with 5–6 pt between at trip scale. */
+const TICK_SHARE = 0.47;
+const MIN_TICK = 3;
+const MAX_TICK = 8;
+/** A small group's ticks never spread wider apart than this: the bar reads from the left like a ruler. */
+const MAX_GAP = 8;
 /** The space between two buses: a clear break, wider than any gap inside a bus. */
-export const busGap = (size: { gap: number; tick: number }) => size.tick * 2 + size.gap * 2;
+export const RUN_GAP = 9;
+/** A bus's caption goes under its own run only when the run is at least this wide. */
+const CAPTION_MIN = 84;
 
-function place(groups: readonly TickGroup[], width: number, size: { gap: number; tick: number }) {
-  const lines: TickRun[][] = [];
-  let line: TickRun[] = [];
-  let x = 0;
-  for (const group of groups) {
-    const total = Math.max(0, group.total);
-    if (total === 0) continue;
-    // Marked first: each bus reads as its own small progress bar.
-    const marked = Math.min(Math.max(0, group.marked), total);
-    for (let index = 0; index < total; index += 1) {
-      const on = index < marked;
-      let lead = x === 0 ? 0 : index === 0 ? busGap(size) : size.gap;
-      if (x > 0 && x + lead + size.tick > width) {
-        lines.push(line);
-        line = [];
-        x = 0;
-        lead = 0;
-      }
-      const last = line.at(-1);
-      // A tick continues the run before it when it is the same state, in the same bus, on the same line.
-      if (last && last.on === on && index > 0 && x > 0) {
-        last.count += 1;
-      } else {
-        line.push({ count: 1, lead, on });
-      }
-      x += lead + size.tick;
-    }
-  }
-  if (line.length > 0) lines.push(line);
-  return lines;
+const live = (group: TickGroup) => Math.max(0, group.total);
+
+/** How many travellers each tick stands for in `width` points. */
+export function tickPer(groups: readonly TickGroup[], width: number) {
+  const budget = Math.max(1, Math.min(MAX_TICKS, Math.floor(width / MIN_PITCH)));
+  const ticksAt = (per: number) => groups.reduce((sum, group) => sum + Math.ceil(live(group) / per), 0);
+  return PER_STEPS.find((per) => ticksAt(per) <= budget) ?? PER_STEPS[PER_STEPS.length - 1]!;
 }
 
-/**
- * Lays the ticks out in `width` points, `height` tall: the widest ticks that fit on one line, or,
- * when even the narrowest do not fit, the narrowest wrapped onto as many lines as they need.
- */
-export function layoutTicks(groups: readonly TickGroup[], width: number, height: number): TickLayout {
-  const narrowest = SIZES[SIZES.length - 1]!;
-  if (width <= 0) return { gap: narrowest.gap, lineHeight: height, lines: [], tick: narrowest.tick };
-  for (const size of SIZES) {
-    const lines = place(groups, width, size);
-    if (lines.length <= 1) return { ...size, lineHeight: height, lines };
-  }
-  const lines = place(groups, width, narrowest);
-  const lineHeight = Math.max(MIN_LINE_HEIGHT, Math.floor((height - TICK_LINE_GAP * (lines.length - 1)) / lines.length));
-  return { ...narrowest, lineHeight, lines };
+/** Lays the bar out in `width` points: its travellers per tick, each tick's width, and each bus's run. */
+export function layoutTicks(groups: readonly TickGroup[], width: number): TickLayout {
+  const buses = groups.map((group, index) => ({ group: index, total: live(group), marked: group.marked })).filter((bus) => bus.total > 0);
+  if (width <= 0 || buses.length === 0) return { gap: 0, per: 1, runs: [], tick: 0 };
+  const per = tickPer(groups, width);
+  const counts = buses.map((bus) => Math.ceil(bus.total / per));
+  const ticks = counts.reduce((sum, count) => sum + count, 0);
+  const room = width - RUN_GAP * (buses.length - 1);
+  const tick = Math.min(MAX_TICK, Math.max(MIN_TICK, Math.round((room / ticks) * TICK_SHARE)));
+  const spread = ticks > buses.length ? (room - tick * ticks) / (ticks - buses.length) : 0;
+  const gap = Math.min(MAX_GAP, Math.max(1, Math.floor(spread * 2) / 2));
+  const runs = buses.map((bus, index) => {
+    const count = counts[index]!;
+    return {
+      group: bus.group,
+      lead: index === 0 ? 0 : RUN_GAP,
+      marked: Math.min(Math.max(0, bus.marked), bus.total),
+      ticks: count,
+      total: bus.total,
+      width: count * tick + (count - 1) * gap,
+    };
+  });
+  return { gap, per, runs, tick };
+}
+
+/** How full the tick at `index` of a run is, 0 to 1: the share of its own travellers marked. */
+export function tickFill(run: Pick<TickRun, 'marked' | 'total'>, per: number, index: number) {
+  const start = index * per;
+  const size = Math.min(per, run.total - start);
+  if (size <= 0) return 0;
+  return Math.min(Math.max(run.marked - start, 0), size) / size;
+}
+
+/** Whether each bus's caption fits under its own run: two or three buses, each run wide enough. */
+export function captionsFit(layout: TickLayout) {
+  return layout.runs.length >= 2 && layout.runs.length <= 3 && layout.runs.every((run) => run.width >= CAPTION_MIN);
 }

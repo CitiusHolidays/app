@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { baselineDrop, staffTheme } from '@citius/ui';
+import { Dimensions, StyleSheet } from 'react-native';
 
 import { renderWithTheme, withTheme } from '@/test/render';
 import { unseenBy } from '@/test/unseen';
@@ -230,5 +231,42 @@ describe('the count block', () => {
     expect(screen.queryByTestId('count-meta-room', hidden)).toBeNull();
     expect(screen.queryByTestId('count-answer-room', hidden)).toBeNull();
     expect(screen.getByText('B01 10/160 · B02 99/140 · Updated 06:02')).toBeOnTheScreen();
+  });
+
+  describe('the band on the poster (mockup A)', () => {
+    const window = Dimensions.get('window');
+    const atScale = (fontScale: number) => act(async () => Dimensions.set({ screen: { ...window, fontScale }, window: { ...window, fontScale } }));
+    afterEach(async () => {
+      await act(async () => Dimensions.set({ screen: window, window }));
+    });
+
+    it('sets the figure in the serif and the words on its baseline', async () => {
+      await atScale(1);
+      await renderWithTheme(<CountBlock answer="14 of 300 here" night tallies={buses(9, 5)} />);
+      const glyph = screen.getAllByText('1', hidden)[0]!;
+      expect(style(glyph)).toMatchObject({ fontSize: 48, lineHeight: 60 });
+      expect(style(glyph).fontFamily).toMatch(/Halant/);
+      // Laid out foot to foot, the words are raised by the gap between the two baselines.
+      const drop = (face: 'display' | 'sans', size: number, line: number) => baselineDrop(face, size, line);
+      const body = staffTheme.type.body;
+      expect(style(screen.getByTestId('count-words', hidden)).paddingBottom).toBe(Math.round(drop('display', 48, 60) - drop('sans', body.fontSize, body.lineHeight)));
+    });
+
+    it("puts each bus's count under its own run of ticks, and drops them from the line under the bar", async () => {
+      await atScale(1);
+      await renderWithTheme(<CountBlock answer="14 of 300 here" night tallies={buses(9, 5)} updatedAt={UPDATED} />);
+      await fireEvent(screen.getByLabelText('14 of 300 here'), 'layout', { nativeEvent: { layout: { height: 120, width: 326 } } });
+      await fireEvent(screen.getByLabelText('14 of 300 marked here', hidden), 'layout', { nativeEvent: { layout: { height: 24, width: 326 } } });
+      expect(screen.getByText('B01 · 9 of 160', hidden)).toBeOnTheScreen();
+      expect(screen.getByText('Updated 06:02', hidden)).toBeOnTheScreen();
+    });
+
+    it('keeps the counts in one line at large text, where words under a run would not fit', async () => {
+      await atScale(2);
+      await renderWithTheme(<CountBlock answer="14 of 300 here" night tallies={buses(9, 5)} updatedAt={UPDATED} />);
+      await fireEvent(screen.getByLabelText('14 of 300 here'), 'layout', { nativeEvent: { layout: { height: 120, width: 326 } } });
+      expect(screen.queryByTestId('tick-captions', hidden)).toBeNull();
+      expect(screen.getByText('B01 9/160 · B02 5/140 · Updated 06:02', hidden)).toBeOnTheScreen();
+    });
   });
 });
