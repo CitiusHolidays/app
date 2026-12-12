@@ -40,11 +40,6 @@ export function onPage(offset: number, interval: number) {
   return Math.abs(offset - Math.round(offset / interval) * interval) < 1;
 }
 
-/** How big each stop on the route is: a long route's stops shrink to fit, from 14 pt down to 6 pt. */
-export function stopSize(count: number, room: number) {
-  return Math.max(6, Math.min(14, Math.floor(room / Math.max(1, count) / 1.6)));
-}
-
 /**
  * The touch area of each stop on a route `width` wide with `inset` on each side: 44 pt where the
  * stops have room, else their share of the route, and never smaller than the stop itself.

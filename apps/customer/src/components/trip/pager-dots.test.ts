@@ -1,4 +1,4 @@
-import { androidSnapPage, dottedPath, onPage, pageAt, pinSize, releaseCorrection, releasePage, ringTrack, routeY, stopCentres, stopForPage, stopSize, stopTarget, trailingRoom } from './pager-dots';
+import { androidSnapPage, dottedPath, onPage, pageAt, pinSize, releaseCorrection, releasePage, ringTrack, routeY, stopCentres, stopForPage, stopTarget, trailingRoom } from './pager-dots';
 
 describe('the day pager route', () => {
   it('gives each page its day stop, and a page with no day the day before it', () => {
@@ -69,13 +69,6 @@ describe('where a pager comes to rest when let go', () => {
 });
 
 describe('the map pager frame', () => {
-  it('shrinks a long route\'s stops to fit, from 14 pt down to 6 pt', () => {
-    expect(stopSize(3, 320)).toBe(14);
-    expect(stopSize(20, 320)).toBe(10);
-    expect(stopSize(60, 320)).toBe(6);
-    expect(stopSize(0, 320)).toBe(14);
-  });
-
   it('gives each stop a 44 pt touch area where there is room, else its share, never less than the stop', () => {
     expect(stopTarget(4, 340, 20, 14)).toBe(44);
     expect(stopTarget(12, 340, 20, 10)).toBe(25);
