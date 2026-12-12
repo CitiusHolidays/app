@@ -146,6 +146,16 @@ export function Raised({ children, material = "raised", padding = space.lg + 4, 
 /** The frosted rim's width around the up-next pane. */
 const RIM = 6;
 
+/** Each face keyed by its name and how many times that name came before it ("Asha Rao#2"), as two travellers can share a name. */
+function faceKeys(names: readonly string[]) {
+  const seen = new Map<string, number>();
+  return names.map((name) => {
+    const count = (seen.get(name) ?? 0) + 1;
+    seen.set(name, count);
+    return { first: seen.size === 1 && count === 1, key: `${name}#${count}`, name };
+  });
+}
+
 /**
  * Faces in a row, each overlapping the last by a quarter (the up-next card's people, a party on a
  * photo), with a quiet count of the rest. `onPhoto` rings each face in the photo's night. The faces
@@ -159,8 +169,8 @@ export function AvatarStack({ label, more, names, onPhoto, size = 28 }: { label?
   return (
     <View style={styles.stack} {...a11y}>
       <View style={styles.faces}>
-        {names.map((name, index) => (
-          <View key={`${name}-${index}`} style={{ borderColor: onPhoto ? "rgba(20, 16, 12, 0.6)" : theme.color.card, borderRadius: grown, borderWidth: 2, marginLeft: index ? -Math.round(grown / 3.5) : 0 }}>
+        {faceKeys(names).map(({ first, key, name }) => (
+          <View key={key} style={{ borderColor: onPhoto ? "rgba(20, 16, 12, 0.6)" : theme.color.card, borderRadius: grown, borderWidth: 2, marginLeft: first ? 0 : -Math.round(grown / 3.5) }}>
             <Avatar name={name} size={size} tone={onPhoto ? "dark" : "light"} />
           </View>
         ))}

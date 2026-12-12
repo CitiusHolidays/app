@@ -72,10 +72,10 @@ export function TripProgress({ timing }: { timing: TripTiming }) {
   }
   return (
     <View style={styles.segments} testID="trip-progress-segments">
-      {Array.from({ length: timing.total }, (_, index) => (
+      {Array.from({ length: timing.total }, (_, offset) => offset + 1).map((day) => (
         <View
-          key={index}
-          style={[styles.segment, { backgroundColor: index < timing.day ? theme.color.progressOnPhoto : theme.color.progressTrackOnPhoto }]}
+          key={day}
+          style={[styles.segment, { backgroundColor: day <= timing.day ? theme.color.progressOnPhoto : theme.color.progressTrackOnPhoto }]}
         />
       ))}
     </View>
