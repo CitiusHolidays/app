@@ -129,3 +129,41 @@ export function releaseCorrection(os: string, from: number, offset: number, fing
   const want = releasePage(from, offset, velocity, interval, count);
   return want === androidSnapPage(offset, velocity, interval, count) ? null : want;
 }
+
+/**
+ * The route's curve on the map: the height of the route at `x` across a route `width` wide and
+ * `height` tall, a gentle wave about one swing across with `pad` kept clear above and below, so
+ * the stops on it scatter up and down the panel as a walked route does on a map.
+ */
+export function routeY(x: number, width: number, height: number, pad: number) {
+  if (width <= 0) return height / 2;
+  const swing = Math.max(0, height / 2 - pad);
+  return height / 2 + swing * Math.sin((x / width) * Math.PI * 1.8 + 0.5);
+}
+
+/**
+ * The dots of the dotted path along the curve from `from` to `to` (x), `spacing` apart along the
+ * curve itself, so a steep stretch is as finely dotted as a flat one. Starts on `from`.
+ */
+export function dottedPath(from: number, to: number, y: (x: number) => number, spacing: number) {
+  const points: { x: number; y: number }[] = [];
+  if (to <= from || spacing <= 0) return points;
+  let last = { x: from, y: y(from) };
+  points.push(last);
+  let travelled = 0;
+  for (let x = from + 1; x <= to; x += 1) {
+    const next = { x, y: y(x) };
+    travelled += Math.hypot(next.x - last.x, next.y - last.y);
+    last = next;
+    if (travelled >= spacing) {
+      points.push(next);
+      travelled = 0;
+    }
+  }
+  return points;
+}
+
+/** How big each numbered pin is: 26 pt with room, shrinking for a long route to 18 pt, the least that holds two digits. */
+export function pinSize(count: number, room: number) {
+  return Math.max(18, Math.min(26, Math.floor(room / Math.max(1, count) / 1.2)));
+}

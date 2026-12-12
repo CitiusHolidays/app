@@ -172,6 +172,25 @@ describe('the day plan', () => {
     });
   });
 
+  it('draws the route as numbered pins on a dotted orange path, ringed in ink', async () => {
+    await show();
+    const pins = [1, 2, 3].map((number) => screen.getByRole('button', { name: new RegExp(`^Stop ${number} of 3`) }));
+    pins.forEach((pin, index) => expect(within(pin).getByText(String(index + 1))).toBeTruthy());
+    // The pins scatter along the curve: not all at one height.
+    const tops = pins.map((pin) => StyleSheet.flatten(pin.props.style)?.top);
+    expect(new Set(tops).size).toBeGreaterThan(1);
+    const path = screen.getByTestId('route-path', { includeHiddenElements: true });
+    expect(path.children.length).toBeGreaterThan(10);
+    expect(StyleSheet.flatten((path.children[0] as Instance).props.style)?.backgroundColor).toBe(customerTheme.color.live);
+    let ring: Instance | null = null;
+    const visit = (node: Instance) => {
+      if (StyleSheet.flatten(node.props.style)?.borderColor === customerTheme.color.ink && StyleSheet.flatten(node.props.style)?.position === 'absolute') ring = node;
+      for (const child of node.children) if (typeof child !== 'string') visit(child as Instance);
+    };
+    visit(screen.getByTestId('pager').parent as Instance);
+    expect(ring).not.toBeNull();
+  });
+
   it('pages to a stop tapped on the route, with one tick for the change and none for the page it is on', async () => {
     await show();
     await fireEvent.press(screen.getByRole('button', { name: 'Stop 3 of 3: Hawa Mahal visit' }));

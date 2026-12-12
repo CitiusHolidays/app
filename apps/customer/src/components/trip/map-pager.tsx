@@ -1,6 +1,6 @@
-import { FADE_IN, haptic, space, useAppTheme, useReducedMotion } from '@citius/ui';
+import { FADE_IN, haptic, space, Text, useAppTheme, useReducedMotion } from '@citius/ui';
 import type { FlashListRef } from '@shopify/flash-list';
-import { type ReactElement, type Ref, useImperativeHandle, useRef, useState } from 'react';
+import { type ReactElement, type Ref, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Extrapolation,
@@ -14,14 +14,19 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { AnimatedFlashList } from '@/components/journeys/animated-list';
 
-import { onPage, pageAt, releaseCorrection, ringTrack, stopCentres, stopSize, stopTarget, trailingRoom } from './pager-dots';
+import { dottedPath, onPage, pageAt, pinSize, releaseCorrection, ringTrack, routeY, stopCentres, stopTarget, trailingRoom } from './pager-dots';
 
-/** The route's height: the stops and the ring sit on its middle. */
-const ROUTE_HEIGHT = 22;
+/** The route's height: its curve swings through it, the pins on the curve. */
+const ROUTE_HEIGHT = 92;
+/** What the curve keeps clear above and below, so a pin and its ring stay inside the route. */
+const ROUTE_PAD = 20;
+/** The dotted path: dots this far apart along the curve, this big. */
+const DOT_SPACING = 9;
+const DOT_SIZE = 4;
 /** How far the ring around the page's stop stands out from the stop. */
 const RING_GAP = 4;
-/** A stop's touch area reaches 44 pt tall. */
-const TARGET_SLOP = { bottom: (44 - ROUTE_HEIGHT) / 2, top: (44 - ROUTE_HEIGHT) / 2 };
+/** A stop's touch area is 44 pt tall, centred on its pin. */
+const TARGET_HEIGHT = 44;
 
 /** How a stop on the route looks: happening (Citius orange), the next one (an orange edge), done, or still to come. */
 export type RouteStopLook = 'live' | 'next' | 'done' | 'ahead';
@@ -63,10 +68,11 @@ const OS = Platform.OS;
 /**
  * A card pager on the map palette (board picks 16 and 17). The app ships no map and the plans
  * carry no coordinates, so the panel is the palette, not a map: cyan water, mint parks and cream
- * roads drawn as a quiet backdrop, with the stops on a route along the top. Over it, one dark card
- * per page, the next one peeking, snapping card by card.
+ * roads drawn as a quiet backdrop, with the stops as numbered pins scattered along a curved route
+ * walked in orange dots. Under it, one dark card per page, the next one peeking, snapping card by
+ * card.
  *
- * A ring on the route marks the stop of the page on screen and follows the scroll, frame by frame
+ * A ring on the route marks the stop of the page on screen and follows the scroll along the curve, frame by frame
  * (reduced motion: it moves to the stop once the pager settles). Each time the pager settles on a
  * different page, one `selection` tick, in the frame it settles; a drag back to the same page
  * gives none. Every page, the last too, rests one interval after the one before
@@ -111,11 +117,15 @@ function PagerBody<T>({
   // The panel is the column, out by `space.xs` each side, until it is laid out.
   const [measured, setMeasured] = useState(0);
   const routeWidth = measured || column + space.xs * 2;
-  const size = stopSize(stops.length, column - space.lg);
+  const size = pinSize(stops.length, column - space.lg);
   const target = stopLabel ? stopTarget(stops.length, routeWidth, theme.frame, size) : size;
   const centres = stopCentres(stops.length, routeWidth, theme.frame, target);
   const { offsets, xs } = ringTrack(pageStops, centres, interval);
+  const ys = xs.map((x) => routeY(x, routeWidth, ROUTE_HEIGHT, ROUTE_PAD));
   const ring = size + RING_GAP * 2;
+  const first = centres[0] ?? 0;
+  const last = centres.at(-1) ?? 0;
+  const dots = useMemo(() => dottedPath(first, last, (x) => routeY(x, routeWidth, ROUTE_HEIGHT, ROUTE_PAD), DOT_SPACING), [first, last, routeWidth]);
 
   const scrollX = useSharedValue(initialIndex * interval);
   const settled = useSharedValue(initialIndex);
@@ -149,8 +159,11 @@ function PagerBody<T>({
   });
   const ringStyle = useAnimatedStyle(() => {
     if (!xs.length) return { opacity: 0 };
-    const x = reduced || xs.length < 2 ? (xs[settled.get()] ?? xs[0]!) : interpolate(scrollX.get(), offsets, xs, Extrapolation.CLAMP);
-    return { opacity: 1, transform: [{ translateX: x - ring / 2 }] };
+    const still = reduced || xs.length < 2;
+    const page = settled.get();
+    const x = still ? (xs[page] ?? xs[0]!) : interpolate(scrollX.get(), offsets, xs, Extrapolation.CLAMP);
+    const y = still ? (ys[page] ?? ys[0]!) : interpolate(scrollX.get(), offsets, ys, Extrapolation.CLAMP);
+    return { opacity: 1, transform: [{ translateX: x - ring / 2 }, { translateY: y - ring / 2 }] };
   });
 
   const show = (page: number) => {
@@ -179,24 +192,33 @@ function PagerBody<T>({
         onLayout={(event) => setMeasured(event.nativeEvent.layout.width)}
         style={[styles.route, { paddingHorizontal: theme.frame }]}
       >
-        <View style={[styles.road, { backgroundColor: theme.color.mapRoad }]} />
-        <Animated.View
-          pointerEvents="none"
-          style={[styles.ring, { borderColor: theme.color.dark, borderRadius: ring / 2, height: ring, top: (ROUTE_HEIGHT - ring) / 2, width: ring }, ringStyle]}
-        />
+        {/* The walked route: orange dots along the curve from the first stop to the last. */}
+        <View importantForAccessibility="no-hide-descendants" pointerEvents="none" style={StyleSheet.absoluteFill} testID="route-path">
+          {dots.map((dot) => (
+            <View key={dot.x} style={[styles.pathDot, { backgroundColor: theme.color.live, left: dot.x - DOT_SIZE / 2, top: dot.y - DOT_SIZE / 2 }]} />
+          ))}
+        </View>
+        <Animated.View pointerEvents="none" style={[styles.ring, { borderColor: theme.color.ink, borderRadius: ring / 2, height: ring, width: ring }, ringStyle]} />
         {stops.map((stop, index) => {
-          const dot = <StopDot look={stop.look} size={size} />;
-          if (!stopLabel) return <View key={stop.key}>{dot}</View>;
+          const x = centres[index] ?? 0;
+          const place = { left: x - target / 2, top: routeY(x, routeWidth, ROUTE_HEIGHT, ROUTE_PAD) - TARGET_HEIGHT / 2, width: target };
+          const pin = <StopPin look={stop.look} number={index + 1} size={size} />;
+          if (!stopLabel) {
+            return (
+              <View key={stop.key} style={[styles.target, place]}>
+                {pin}
+              </View>
+            );
+          }
           return (
             <Pressable
               accessibilityLabel={stopLabel(index)}
               accessibilityRole="button"
-              hitSlop={TARGET_SLOP}
               key={stop.key}
               onPress={() => show(pageStops.indexOf(index))}
-              style={[styles.target, { width: target }]}
+              style={[styles.target, place]}
             >
-              {dot}
+              {pin}
             </Pressable>
           );
         })}
@@ -228,11 +250,22 @@ function PagerBody<T>({
   );
 }
 
-function StopDot({ look, size }: { look: RouteStopLook; size: number }) {
+/**
+ * A stop on the route as a numbered pin: happening (filled Citius orange, its number in the
+ * orange's dark ink), the next one (an orange edge), done (the map's block grey) or still to come.
+ */
+function StopPin({ look, number, size }: { look: RouteStopLook; number: number; size: number }) {
   const theme = useAppTheme();
   const fill = look === 'live' ? theme.color.live : look === 'done' ? theme.color.mapBlock : theme.color.card;
   const edge = look === 'live' || look === 'next' ? theme.color.live : theme.color.mapBlock;
-  return <View style={[styles.stop, { backgroundColor: fill, borderColor: edge, borderRadius: size / 2, height: size, width: size }]} />;
+  const ink = look === 'live' ? theme.color.onLive : look === 'done' ? theme.color.muted : theme.color.ink;
+  return (
+    <View style={[styles.stop, { backgroundColor: fill, borderColor: edge, borderRadius: size / 2, height: size, width: size }]}>
+      <Text allowFontScaling={false} style={[styles.pinNumber, { color: ink, fontSize: size < 22 ? 10 : 12 }]} tabular variant="label">
+        {String(number)}
+      </Text>
+    </View>
+  );
 }
 
 function Gap() {
@@ -262,14 +295,15 @@ const styles = StyleSheet.create({
   block: { borderRadius: 4, height: 46, opacity: 0.7, position: 'absolute', width: 64 },
   body: { gap: space.md },
   gap: { width: space.md },
-  open: { height: 56 },
+  open: { height: space.sm },
   panel: { overflow: 'hidden', paddingBottom: space.lg + 4, paddingTop: space.lg },
   park: { borderRadius: 18, height: 84, opacity: 0.85, position: 'absolute', width: 120 },
   river: { borderRadius: 30, height: 34, left: -40, opacity: 0.9, position: 'absolute', right: -40, top: '30%', transform: [{ rotate: '8deg' }] },
-  ring: { borderWidth: 2, left: 0, position: 'absolute' },
-  road: { height: 4, left: 0, position: 'absolute', right: 0, top: 9 },
-  route: { alignItems: 'center', flexDirection: 'row', height: ROUTE_HEIGHT, justifyContent: 'space-between' },
-  stop: { borderWidth: 2 },
+  pathDot: { borderRadius: DOT_SIZE / 2, height: DOT_SIZE, position: 'absolute', width: DOT_SIZE },
+  pinNumber: { lineHeight: 14, textAlign: 'center' },
+  ring: { borderWidth: 2, left: 0, position: 'absolute', top: 0 },
+  route: { height: ROUTE_HEIGHT },
+  stop: { alignItems: 'center', borderWidth: 2, justifyContent: 'center' },
   street: { bottom: -20, position: 'absolute', top: -20, transform: [{ rotate: '12deg' }], width: 8 },
-  target: { alignItems: 'center', height: ROUTE_HEIGHT, justifyContent: 'center' },
+  target: { alignItems: 'center', height: TARGET_HEIGHT, justifyContent: 'center', position: 'absolute' },
 });
