@@ -1,5 +1,5 @@
 import type { DestinationPhoto } from '@citius/backend';
-import { useAppTheme, useReducedMotion } from '@citius/ui';
+import { NightPoster, posterPlanesReach, Text, useAppTheme, useReducedMotion } from '@citius/ui';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
@@ -7,17 +7,40 @@ import { PixelRatio, StyleSheet, useWindowDimensions, View } from 'react-native'
 
 import { cardPhotoWidth, coverUri, originalCoverUri, PREVIEW_WIDTH } from '@/features/trips/cover';
 import { useStaffSession } from '@/features/gate/session';
+import { useLargeText } from '@/lib/large-text';
 
-const mark = require('@/assets/images/splash-icon.png');
+/** The poster's planes at Direction A's size (the mockup's `poster_planes(.5)`). */
+const PLANES = 0.5;
 
-/** Connect navy with the link mark low on the right: the cover when Citius has no photo of the place. */
-function Poster() {
+/**
+ * How far words on this cover stop short of its right edge, so they never run under the poster's
+ * planes: only the night poster has them, and large text drops them for the words.
+ */
+export function useCoverInset(photo: DestinationPhoto | null, padding: number, planes = PLANES): number {
+  const large = useLargeText();
+  if (photo || large || planes === 0) return 0;
+  return Math.max(0, posterPlanesReach(planes) - padding);
+}
+
+/**
+ * A trip's name longer than this is set a size down, as Direction A sets "Synthetic Pharma
+ * Incentive" on two lines; at the display size the planes' room left it three lines and cut.
+ */
+const LONG_NAME = 18;
+const STEP_DOWN = { fontSize: 32, letterSpacing: -0.4, lineHeight: 36 } as const;
+
+/**
+ * A trip's name on its cover, in the display serif, white, clear of the night poster's planes. It is
+ * never cut: a long name steps a size down and wraps onto as many lines as it needs, at every text
+ * size, and the cover grows to hold it.
+ */
+export function CoverTitle({ padding, photo, testID, title }: { padding: number; photo: DestinationPhoto | null; testID?: string; title: string }) {
   const theme = useAppTheme();
+  const inset = useCoverInset(photo, padding);
   return (
-    <View style={StyleSheet.absoluteFill}>
-      <LinearGradient colors={[theme.color.photoGroundRaised, theme.color.photoGround]} end={{ x: 0.2, y: 1 }} start={{ x: 0.9, y: 0 }} style={StyleSheet.absoluteFill} />
-      <Image contentFit="contain" source={mark} style={{ height: 220, opacity: 0.22, position: 'absolute', right: -36, top: -12, width: 220 }} />
-    </View>
+    <Text style={[{ color: theme.color.onGlass, paddingRight: inset }, title.length > LONG_NAME ? STEP_DOWN : null]} testID={testID} variant="display">
+      {title}
+    </Text>
   );
 }
 
@@ -47,9 +70,11 @@ function useCoverStep(path: string | null) {
  * giving up quality: the BlurHash at once (no network), then a ~3 KB preview, then the photo at
  * the card's real pixel width, each fading over the last. Every layer is cached on disk, so the
  * card opens sharp offline once it has been seen. The foot is darkened so white type reads on
- * any picture. Under reduced motion the layers swap without fading.
+ * any picture (`veil`: the whole of it, for words from top to foot). With no photo it is the night
+ * poster, its planes at `planes` (0 for none, where a band's figures fill the right). Under reduced
+ * motion the layers swap without fading.
  */
-export function DestinationCover({ photo }: { photo: DestinationPhoto | null }) {
+export function DestinationCover({ photo, planes = PLANES, veil = false }: { photo: DestinationPhoto | null; planes?: number; veil?: boolean }) {
   const theme = useAppTheme();
   const reduced = useReducedMotion();
   const window = useWindowDimensions();
@@ -66,20 +91,7 @@ export function DestinationCover({ photo }: { photo: DestinationPhoto | null }) 
       pointerEvents="none"
       style={[StyleSheet.absoluteFill, { backgroundColor: theme.color.photoGround }]}
     >
-      {photo ? (
-        <Image
-          cachePolicy="disk"
-          contentFit="cover"
-          placeholder={{ blurhash: photo.placeholder }}
-          placeholderContentFit="cover"
-          recyclingKey={`${photo.path}:preview`}
-          source={{ uri: coverUri(photo.path, PREVIEW_WIDTH) }}
-          style={StyleSheet.absoluteFill}
-          transition={reduced ? 0 : 150}
-        />
-      ) : (
-        <Poster />
-      )}
+      <BaseLayer photo={photo} planes={planes} reduced={reduced} />
       {source ? (
         <Image
           cachePolicy="disk"
@@ -91,11 +103,34 @@ export function DestinationCover({ photo }: { photo: DestinationPhoto | null }) 
           transition={reduced ? 0 : 350}
         />
       ) : null}
-      <LinearGradient
-        colors={[theme.color.scrimTop, theme.color.scrimClear, theme.color.scrimTitle, theme.color.scrimFoot]}
-        locations={[0, 0.26, 0.55, 1]}
-        style={StyleSheet.absoluteFill}
-      />
+      {/* The night poster is dark enough for white type; only a photo needs the darkening. */}
+      {photo ? <CoverScrim veil={veil} /> : null}
     </View>
   );
+}
+
+/** The cover's first layer: the photo's BlurHash, then its ~3 KB preview; with no photo, the night poster. */
+function BaseLayer({ photo, planes, reduced }: { photo: DestinationPhoto | null; planes: number; reduced: boolean }) {
+  // Large text fills the band to its right edge, where the poster's planes fly: the words win.
+  const large = useLargeText();
+  if (!photo) return <NightPoster planes={large ? 0 : planes} />;
+  return (
+    <Image
+      cachePolicy="disk"
+      contentFit="cover"
+      placeholder={{ blurhash: photo.placeholder }}
+      placeholderContentFit="cover"
+      recyclingKey={`${photo.path}:preview`}
+      source={{ uri: coverUri(photo.path, PREVIEW_WIDTH) }}
+      style={StyleSheet.absoluteFill}
+      transition={reduced ? 0 : 150}
+    />
+  );
+}
+
+/** The darkening over a photo: at its foot, or (`veil`) evenly, for a band whose words fill it from top to foot. */
+function CoverScrim({ veil }: { veil: boolean }) {
+  const theme = useAppTheme();
+  const colors = veil ? ([theme.color.scrimTitle, theme.color.scrimFoot] as const) : ([theme.color.scrimTop, theme.color.scrimClear, theme.color.scrimTitle, theme.color.scrimFoot] as const);
+  return <LinearGradient colors={colors} locations={veil ? [0, 1] : [0, 0.26, 0.55, 1]} style={StyleSheet.absoluteFill} />;
 }

@@ -1,9 +1,9 @@
-import { Button, citius, face, Icon, SkeletonBlock, SkeletonLine, SkeletonReveal, space, Surface, Text, useAppTheme } from '@citius/ui';
+import { Button, citius, Icon, SkeletonBlock, SkeletonLine, SkeletonReveal, space, Surface, Text, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
 
-import { formatMoney } from './format';
+import { formatMoney, moneyParts } from './format';
 import { SERVER_PAGE_SIZE } from './server-expenses';
 import { categorySplit, formatAmount, type SpendEntry, totalsByCurrency } from './totals';
 
@@ -21,6 +21,8 @@ const SEGMENTS = [
   LAST_SEGMENT,
 ];
 const segment = (index: number) => SEGMENTS[index] ?? LAST_SEGMENT;
+/** The paise beside the hero amount: about three fifths of its size (mockup A: 28 beside 46). */
+const FRACTION_SIZE = 30;
 const SPLIT_BAR = { borderRadius: 4, flexDirection: 'row', gap: 2, height: 8, overflow: 'hidden' } as const;
 
 /**
@@ -51,11 +53,15 @@ export function SpendCard({ entries, label, loading, partial }: { entries: Spend
   const totals = totalsByCurrency(entries);
   const [main, ...others] = totals;
   const split = main ? categorySplit(entries, main.currency) : [];
+  // The total split once into its whole part and its paise (the paise drawn muted).
+  const amount = main ? moneyParts(formatMoney(main.total, main.currency)) : null;
   return (
     <Surface style={{ gap: space.lg }} variant="hero">
       <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Text variant="label">{label}</Text>
-        <Icon color={theme.color.muted} ios="creditcard" md="account_balance_wallet" size={18} />
+        <Text tone="muted" variant="label">
+          {label}
+        </Text>
+        <Icon color={theme.color.muted} ios="doc.text" md="receipt_long" size={18} />
       </View>
       {/* The total and the split crossfade in over their placeholder (F1). */}
       <SkeletonReveal loading={loading} skeleton={<SpendSkeleton />} style={{ gap: space.lg }}>
@@ -64,20 +70,19 @@ export function SpendCard({ entries, label, loading, partial }: { entries: Spend
           Nothing spent yet
         </Text>
       ) : null}
-      {main ? (
+      {main && amount ? (
         <View
           accessible
           accessibilityLabel={`${label}: ${totals.map((total) => formatMoney(total.total, total.currency)).join(', ')}`}
           style={{ gap: space.sm }}
         >
-          <View style={{ alignItems: 'baseline', flexDirection: 'row', gap: 6 }}>
-            <Text adjustsFontSizeToFit minimumFontScale={0.6} numberOfLines={1} style={{ flexShrink: 1 }} tabular variant="answer">
-              {formatAmount(main.total, main.currency)}
+          {/* The amount as the hero with its currency's sign, the paise muted (Direction A). */}
+          <Text adjustsFontSizeToFit minimumFontScale={0.6} numberOfLines={1} tabular variant="answer">
+            {amount.whole}
+            <Text style={{ color: theme.color.muted, fontSize: FRACTION_SIZE }} tabular variant="answer">
+              {amount.fraction}
             </Text>
-            <Text style={face(theme, 'medium')} tone="muted" variant="rowTitle">
-              {main.currency}
-            </Text>
-          </View>
+          </Text>
           {others.map((total) => (
             <View key={total.currency} style={{ alignItems: 'baseline', flexDirection: 'row', gap: 6 }}>
               <Text tabular variant="bodyStrong">

@@ -1,13 +1,11 @@
 import { useClock, useToday } from '@citius/core/clock';
-import { EASE_OUT, Icon, motion, PressableScale, space, SwapText, Text, Ticker, useAppTheme } from '@citius/ui';
+import { EASE_OUT, Icon, motion, NightPoster, PressableScale, space, SwapText, Text, Ticker, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated';
 
-import { Meter } from '@/components/shapes';
 import { Orb, useFieldStatus } from '@/features/field-sync/status-layer';
 import { nobodyTravelling } from '@/features/headcount/headcount';
-import { busMeter } from '@/features/headcount/roster-groups';
 import { useDockedHeight } from '@/lib/bottom-chrome';
 
 import { ACCESSORY_HEIGHT, accessoryLines, ACCESSORY_TEXT_CAP } from './accessory-metrics';
@@ -26,7 +24,6 @@ export interface AccessoryWords {
   answer: string;
   /** The count, "9/14 here" or "All 14 here": it rolls as travellers are marked. */
   figure: string;
-  meter: ReturnType<typeof busMeter>;
   /** Beside the count: the connection before it, or the stop after it; null for the count alone. */
   note: { before: boolean; text: string } | null;
   orb: 'offline' | 'connecting' | null;
@@ -50,7 +47,6 @@ export function useAccessoryWords(): AccessoryWords | null {
   return {
     answer: count.answer,
     figure,
-    meter: busMeter(count.present, count.expected),
     note,
     orb: orb?.kind ?? null,
     subtitle: note ? (note.before ? `${note.text} · ${figure}` : `${figure} · ${note.text}`) : figure,
@@ -123,22 +119,25 @@ export function AccessoryContent({ compact, words }: { compact: boolean; words: 
       onPress={() => router.push('/headcount')}
       style={styles.content}
     >
-      {words.orb ? (
-        <View style={[styles.glyph, { backgroundColor: theme.color.dark }]}>
-          <Orb kind={words.orb} size={18} />
-        </View>
-      ) : (
-        <View style={[styles.glyph, { backgroundColor: theme.color.accentSoft }]}>
-          <Icon color={theme.color.accent} ios="bus.fill" md="directions_bus" size={16} />
-        </View>
-      )}
+      {/* The trip's night poster as a thumbnail (Direction A), with the bus, or the orb while offline. */}
+      <View style={[styles.glyph, { backgroundColor: theme.color.dark }]}>
+        {words.orb ? <Orb kind={words.orb} size={18} /> : <NightPoster planes={0} />}
+        {words.orb ? null : <Icon color={theme.color.onGlass} ios="bus.fill" md="directions_bus" size={17} />}
+      </View>
       <View style={styles.words}>
         <SwapText maxFontSizeMultiplier={ACCESSORY_TEXT_CAP} numberOfLines={1} tabular variant="bodyStrong">
           {words.title}
         </SwapText>
         {oneLine ? null : <Subtitle words={words} />}
       </View>
-      {oneLine ? <EndWords words={words} /> : <Meter meter={words.meter} />}
+      {oneLine ? (
+        <EndWords words={words} />
+      ) : (
+        // Where the capsule goes: Headcount's people, as a round button in the brand blue.
+        <View style={[styles.go, { backgroundColor: theme.color.primary }]}>
+          <Icon color={theme.color.onPrimary} ios="person.2.fill" md="group" size={17} />
+        </View>
+      )}
     </PressableScale>
   );
 }
@@ -177,10 +176,11 @@ export function FloatingAccessory({ bottom, words }: { bottom: number; words: Ac
 
 const styles = StyleSheet.create({
   capsule: { borderWidth: StyleSheet.hairlineWidth, height: ACCESSORY_HEIGHT, justifyContent: 'center', maxWidth: 480, width: '100%' },
-  content: { alignItems: 'center', flexDirection: 'row', gap: space.md, minHeight: 44, paddingLeft: space.sm, paddingRight: space.lg },
+  content: { alignItems: 'center', flexDirection: 'row', gap: space.md, minHeight: 44, paddingLeft: space.sm, paddingRight: space.sm },
   dock: { alignItems: 'center', left: 0, position: 'absolute', right: 0 },
   end: { flexShrink: 1 },
-  glyph: { alignItems: 'center', borderRadius: 18, height: 36, justifyContent: 'center', width: 36 },
+  glyph: { alignItems: 'center', borderRadius: 10, height: 36, justifyContent: 'center', overflow: 'hidden', width: 36 },
+  go: { alignItems: 'center', borderRadius: 19, height: 38, justifyContent: 'center', width: 38 },
   note: { flexShrink: 1 },
   subtitle: { alignItems: 'center', flexDirection: 'row' },
   words: { flex: 1 },

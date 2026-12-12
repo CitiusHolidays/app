@@ -1,7 +1,7 @@
 import { batches, commandCenter, tourManagers, travellers } from '@/features/trip-pack/fixtures';
 import { buildTripPack, type RosterEntry } from '@/features/trip-pack/trip-pack';
 
-import { answerRoom, type BusTally, busMeter, busTallies, captionCount, metaLine, metaRoom, NO_BUS, rosterItems, tallyLine } from './roster-groups';
+import { answerRoom, type BusTally, busMeter, busTallies, captionCount, metaLine, metaRoom, NO_BUS, rosterCaption, rosterItems, tallyLine } from './roster-groups';
 
 const pack = buildTripPack({ batches, commandCenter, complete: true, savedAt: 1, tourManagers, travellers });
 const travelling = pack.roster.filter((entry) => entry.travelling);
@@ -76,6 +76,26 @@ describe('rosterItems', () => {
     const items = rosterItems(travelling, tallies, true);
     const asha = items.find((item) => item.kind === 'person' && item.entry.id === 't_2');
     expect(asha?.kind === 'person' && asha.entry).toBe(travelling.find((entry) => entry.id === 't_2'));
+  });
+});
+
+describe('rosterCaption', () => {
+  it("reads as mockup A's one line: travellers, then how many are here", () => {
+    const tally = { here: 9, label: 'B01', total: 160 };
+    expect(rosterCaption(tally, busMeter(9, 160))).toBe('B01 · 160 travellers · 9 here');
+    expect(rosterCaption({ ...tally, here: 160 }, busMeter(160, 160))).toBe('B01 · 160 travellers · all here');
+    expect(rosterCaption({ ...tally, total: 1 }, null)).toBe('B01 · 1 traveller');
+    expect(rosterCaption({ ...tally, total: 0 }, null)).toBe('B01 · Nobody travelling');
+  });
+});
+
+describe('metaLine without the buses', () => {
+  it('keeps only the time when each bus is counted under its own ticks', () => {
+    const tallies = [
+      { here: 1, id: 'a', label: 'B01', total: 2 },
+      { here: 0, id: 'b', label: 'B02', total: 2 },
+    ];
+    expect(metaLine(tallies, new Date(2026, 11, 8, 6, 2).getTime(), { buses: false })).toBe('Updated 06:02');
   });
 });
 

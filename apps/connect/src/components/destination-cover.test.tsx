@@ -1,5 +1,6 @@
 import { staffTheme, ThemeProvider } from '@citius/ui';
 import { act, screen } from '@testing-library/react-native';
+import { Dimensions, type ImageStyle, type StyleProp, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { originalCoverUri } from '@/features/trips/cover';
@@ -27,7 +28,7 @@ const fullPhoto = () => {
 };
 
 const metrics = { frame: { height: 844, width: 390, x: 0, y: 0 }, insets: { bottom: 34, left: 0, right: 0, top: 47 } };
-function Cover({ photo }: { photo: typeof bali }) {
+function Cover({ photo }: { photo: typeof bali | null }) {
   return <DestinationCover photo={photo} />;
 }
 const themed = (photo: typeof bali) => (
@@ -70,5 +71,30 @@ describe('destination cover', () => {
     mockSession.online = true;
     await view.rerender(themed(bali));
     expect(fullPhoto()?.source.uri).toContain(encodeURIComponent(bali.path));
+  });
+
+  it('draws the night poster without its planes at a large text size, so the trip name runs clear', async () => {
+    type Json = { children?: (Json | string)[] | null; props: { style?: StyleProp<ImageStyle> }; type: string };
+    const planeWidths = (tree: unknown) => {
+      const widths: unknown[] = [];
+      const walk = (node: Json | string) => {
+        if (!node || typeof node === 'string') return;
+        if (node.type === 'Image') widths.push(StyleSheet.flatten(node.props.style)?.width);
+        node.children?.forEach(walk);
+      };
+      [tree as Json | Json[]].flat().forEach(walk);
+      return widths;
+    };
+    const window = Dimensions.get('window');
+    const atScale = (fontScale: number) => act(async () => Dimensions.set({ screen: { ...window, fontScale }, window: { ...window, fontScale } }));
+    try {
+      await atScale(1);
+      const view = await renderWithTheme(<Cover photo={null} />);
+      expect(planeWidths(view.toJSON())).toEqual([100, 80]);
+      await atScale(2);
+      expect(planeWidths(view.toJSON())).toEqual([]);
+    } finally {
+      await act(async () => Dimensions.set({ screen: window, window }));
+    }
   });
 });

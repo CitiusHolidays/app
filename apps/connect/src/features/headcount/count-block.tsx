@@ -1,23 +1,27 @@
-import { face, Icon, space, Text, Ticker, useAppTheme } from '@citius/ui';
+import { baselineDrop, face, Icon, space, Text, textScale, Ticker, useAppTheme } from '@citius/ui';
 import { type ReactNode, useState } from 'react';
-import { type LayoutChangeEvent, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
+import { type LayoutChangeEvent, type StyleProp, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
 import { EveryoneSeal } from '@/components/kit';
 import { TickBar } from '@/components/tick-bar';
+import { captionsFit, layoutTicks } from '@/features/headcount/tick-layout';
 import { useLargeText } from '@/lib/large-text';
 
 import { answerRoom, type BusTally, metaLine, metaRoom } from './roster-groups';
 
+/** The band's figure in the serif (mockup A: "14" in Halant 48 over the poster), tall enough that no digit is clipped. */
+const SERIF_FIGURE = { fontSize: 48, letterSpacing: -0.5, lineHeight: 60 } as const;
+
 /** The card's label row: what is counted where, and the group glyph. At large text the label wraps. */
-export function CountLabel({ text }: { text: string }) {
+export function CountLabel({ night = false, text }: { night?: boolean; text: string }) {
   const theme = useAppTheme();
   const large = useLargeText();
   return (
     <View style={styles.label}>
-      <Text numberOfLines={large ? undefined : 1} style={styles.shrink} tone="muted" variant="label">
+      <Text numberOfLines={large ? undefined : 1} style={[styles.shrink, night ? { color: theme.color.onGlassMuted } : null]} tone="muted" variant="label">
         {text}
       </Text>
-      <Icon color={theme.color.muted} ios="person.3" md="groups" size={18} />
+      <Icon color={night ? theme.color.onGlassMuted : theme.color.muted} ios="person.3" md="groups" size={18} />
     </View>
   );
 }
@@ -31,6 +35,7 @@ export function CountBlock({
   answer,
   holdRoom = false,
   live,
+  night = false,
   tallies,
   updatedAt,
 }: {
@@ -42,34 +47,46 @@ export function CountBlock({
    */
   holdRoom?: boolean;
   live?: boolean;
+  /** On the night poster or a photo (Direction A): white words, lime ticks. */
+  night?: boolean;
   tallies: readonly BusTally[];
   /** When the stop last changed, shown at the end of the bus line once someone is marked. */
   updatedAt?: number;
 }) {
+  const large = useLargeText();
+  const [width, setWidth] = useState(0);
   const present = tallies.reduce((sum, tally) => sum + tally.here, 0);
   const expected = tallies.reduce((sum, tally) => sum + tally.total, 0);
   const everyone = answer.startsWith('All');
   const groups = tallies.map((tally) => ({ marked: tally.here, total: tally.total }));
-  const line = metaLine(tallies, updatedAt);
+  // Each bus's count under its own run of ticks (mockup A), where they fit; else in the line under the bar.
+  const captioned = !holdRoom && !large && tallies.length > 1 && captionsFit(layoutTicks(groups, width));
+  const line = metaLine(tallies, updatedAt, { buses: !captioned });
   return (
-    <View accessibilityLabel={answer} accessibilityLiveRegion={live ? 'polite' : undefined} accessible style={{ gap: space.md }}>
+    <View
+      accessibilityLabel={answer}
+      accessibilityLiveRegion={live ? 'polite' : undefined}
+      accessible
+      onLayout={(event) => setWidth(Math.floor(event.nativeEvent.layout.width))}
+      style={{ gap: space.md }}
+    >
       {holdRoom ? (
-        <HeldAnswer everyone={everyone} expected={expected} present={present} />
+        <HeldAnswer everyone={everyone} expected={expected} night={night} present={present} />
       ) : (
         <View style={styles.answer}>
-          <AnswerParts everyone={everyone} expected={expected} present={present} />
+          <AnswerParts everyone={everyone} expected={expected} night={night} present={present} serif={night} />
         </View>
       )}
-      <TickBar groups={groups} />
+      <TickBar captions={captioned ? tallies.map((tally) => `${tally.label} · ${tally.here} of ${tally.total}`) : undefined} groups={groups} night={night} />
       {holdRoom ? (
         <View>
           <Unseen>
             <MetaText testID="count-meta-room" text={metaRoom(tallies)} />
           </Unseen>
-          {line ? <MetaText style={styles.over} testID="count-meta" text={line} /> : null}
+          {line ? <MetaText night={night} style={styles.over} testID="count-meta" text={line} /> : null}
         </View>
       ) : line ? (
-        <MetaText text={line} />
+        <MetaText night={night} text={line} />
       ) : null}
     </View>
   );
@@ -88,9 +105,10 @@ function Unseen({ children, style, testID }: { children: ReactNode; style?: Styl
   );
 }
 
-function MetaText({ style, testID, text }: { style?: object; testID?: string; text: string }) {
+function MetaText({ night = false, style, testID, text }: { night?: boolean; style?: object; testID?: string; text: string }) {
+  const theme = useAppTheme();
   return (
-    <Text numberOfLines={2} style={style} tabular testID={testID} tone="muted" variant="meta">
+    <Text numberOfLines={2} style={[style, night ? { color: theme.color.onGlassMuted } : null]} tabular testID={testID} tone="muted" variant="meta">
       {text}
     </Text>
   );
@@ -98,23 +116,69 @@ function MetaText({ style, testID, text }: { style?: object; testID?: string; te
 
 /**
  * The large number, its words, and the seal once everyone is here. `stacked` puts the words and the
- * seal on a line of their own under the number.
+ * seal on a line of their own under the number. `serif` sets the number in Halant, as on mockup A's
+ * band: only where the count is read, not tapped, since Halant's figures are not all one width.
+ * The words sit on the number's baseline: both are laid out bottom to bottom and the words are
+ * raised by the difference in their baselines (Yoga's own baseline does not reach through the
+ * ticker's rolling views).
  */
-function AnswerParts({ everyone, expected, present, stacked = false }: { everyone: boolean; expected: number; present: number; stacked?: boolean }) {
+function AnswerParts({
+  everyone,
+  expected,
+  night = false,
+  present,
+  serif = false,
+  stacked = false,
+}: {
+  everyone: boolean;
+  expected: number;
+  night?: boolean;
+  present: number;
+  serif?: boolean;
+  stacked?: boolean;
+}) {
   const theme = useAppTheme();
+  const { fontScale } = useWindowDimensions();
+  const figure = serif ? { ...theme.type.answer, ...SERIF_FIGURE } : theme.type.answer;
+  const words = theme.type.body;
+  const figureScale = textScale(fontScale, theme.type.answer.maxFontSizeMultiplier);
+  const wordsScale = textScale(fontScale, words.maxFontSizeMultiplier);
+  const raise = stacked
+    ? 0
+    : Math.max(
+        0,
+        Math.round(
+          baselineDrop(serif ? 'display' : 'sans', figure.fontSize * figureScale, figure.lineHeight * figureScale) -
+            baselineDrop('sans', words.fontSize * wordsScale, words.lineHeight * wordsScale)
+        )
+      );
   const rest = (
     <>
-      <Text style={face(theme, 'medium')} tabular tone="muted" variant="section">
-        {everyone ? `${expected} here` : `of ${expected} here`}
-      </Text>
+      <AnswerWords night={night} raise={raise} text={everyone ? `${expected} here` : `of ${expected} here`} />
       <EveryoneSeal shown={everyone} />
     </>
   );
   return (
     <>
-      <Ticker accessible={false} preset="frequent" value={everyone ? 'All' : String(present)} variant="answer" />
+      <Ticker
+        accessible={false}
+        preset="frequent"
+        style={[serif ? [face(theme, 'display'), SERIF_FIGURE] : null, night ? { color: theme.color.onGlass } : null]}
+        value={everyone ? 'All' : String(present)}
+        variant="answer"
+      />
       {stacked ? <View style={styles.answer}>{rest}</View> : rest}
     </>
+  );
+}
+
+/** "of 300 here" beside the number, in the body face (mockup A), `raise` above the row's foot. */
+function AnswerWords({ night = false, onLayout, raise = 0, text }: { night?: boolean; onLayout?: (event: LayoutChangeEvent) => void; raise?: number; text: string }) {
+  const theme = useAppTheme();
+  return (
+    <Text onLayout={onLayout} style={[{ paddingBottom: raise }, night ? { color: theme.color.onGlassMuted } : null]} tabular testID="count-words" tone="muted" variant="body">
+      {text}
+    </Text>
   );
 }
 
@@ -125,7 +189,7 @@ function AnswerParts({ everyone, expected, present, stacked = false }: { everyon
  * line or back. Where a state's words go under its number (large text), the real words go there
  * too, so the answer reads as that state does instead of leaving the line empty.
  */
-function HeldAnswer({ everyone, expected, present }: { everyone: boolean; expected: number; present: number }) {
+function HeldAnswer({ everyone, expected, night, present }: { everyone: boolean; expected: number; night: boolean; present: number }) {
   const room = answerRoom(expected);
   const [placed, setPlaced] = useState({ allFigures: 0, allWords: 0, figures: 0, words: 0 });
   const place = (key: keyof typeof placed) => (value: number) => setPlaced((was) => (was[key] === value ? was : { ...was, [key]: value }));
@@ -139,7 +203,7 @@ function HeldAnswer({ everyone, expected, present }: { everyone: boolean; expect
         <AnswerRoom figures="All" onFigures={place('allFigures')} onWords={place('allWords')} seal words={`${expected} here`} />
       </Unseen>
       <View style={[styles.over, stacked ? styles.stacked : styles.answer]} testID="count-answer">
-        <AnswerParts everyone={everyone} expected={expected} present={present} stacked={stacked} />
+        <AnswerParts everyone={everyone} expected={expected} night={night} present={present} stacked={stacked} />
       </View>
     </View>
   );
@@ -163,13 +227,10 @@ function AnswerRoom({
   seal?: boolean;
   words: string;
 }) {
-  const theme = useAppTheme();
   return (
     <View style={[styles.answer, styles.room]}>
       <Ticker accessible={false} onLayout={(event: LayoutChangeEvent) => onFigures(event.nativeEvent.layout.height)} preset="frequent" value={figures} variant="answer" />
-      <Text onLayout={(event: LayoutChangeEvent) => onWords(event.nativeEvent.layout.y)} style={face(theme, 'medium')} tabular variant="section">
-        {words}
-      </Text>
+      <AnswerWords onLayout={(event: LayoutChangeEvent) => onWords(event.nativeEvent.layout.y)} text={words} />
       {seal ? <View style={styles.sealRoom} /> : null}
     </View>
   );
@@ -178,7 +239,7 @@ function AnswerRoom({
 const ANSWER_GAP = 6;
 
 const styles = StyleSheet.create({
-  answer: { alignItems: 'baseline', flexDirection: 'row', flexWrap: 'wrap', gap: ANSWER_GAP },
+  answer: { alignItems: 'flex-end', flexDirection: 'row', flexWrap: 'wrap', gap: ANSWER_GAP },
   label: { alignItems: 'center', flexDirection: 'row', gap: space.sm, justifyContent: 'space-between' },
   over: { bottom: 0, left: 0, position: 'absolute', right: 0, top: 0 },
   // Each held state at the full width; the second runs past the edge, clipped, and only its height counts.

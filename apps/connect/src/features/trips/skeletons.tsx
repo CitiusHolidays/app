@@ -1,4 +1,4 @@
-import { space, Surface, useAppTheme, useShowAfter } from '@citius/ui';
+import { PageTitle, space, Surface, useAppTheme, useShowAfter } from '@citius/ui';
 import type { ReactNode } from 'react';
 import { type DimensionValue, StyleSheet, View } from 'react-native';
 
@@ -24,34 +24,39 @@ function Loading({ children, gap }: { children: ReactNode; gap?: number }) {
   );
 }
 
-/** The trip photo card on Today: the same 300pt card, with the title, place line and pills. */
+/**
+ * Today's opening while the trip list loads: the screen's own "Today" title (it is there either
+ * way, so it never moves), then a band of the real card's least height with its title, place and
+ * chips at the foot.
+ */
 export function TripHeroSkeleton() {
   const theme = useAppTheme();
   return (
-    <Loading>
-      <View
-        style={{
-          backgroundColor: theme.color.inset,
-          borderRadius: theme.radius.hero,
-          gap: space.sm + 2,
-          justifyContent: 'space-between',
-          minHeight: 300,
-          padding: space.lg + 2,
-        }}
-      >
-        <Bar height={theme.type.mono.lineHeight} width="45%" />
-        <View style={{ gap: space.sm + 2 }}>
-          <View style={{ gap: space.xs }}>
-            <Bar height={theme.type.display.lineHeight} width="70%" />
-            <Bar height={theme.type.secondary.lineHeight} width="85%" />
+    <View style={{ gap: space.lg }}>
+      <PageTitle title="Today" />
+      <Loading>
+        <View
+          style={{
+            backgroundColor: theme.color.inset,
+            borderRadius: theme.radius.hero,
+            gap: space.md - 2,
+            justifyContent: 'flex-end',
+            minHeight: 150,
+            padding: space.lg + 2,
+          }}
+          testID="hero-skeleton-band"
+        >
+          <View style={{ gap: space.xs + 2 }}>
+            <Bar height={theme.type.display.lineHeight} width="60%" />
+            <Bar height={theme.type.mono.lineHeight} width="45%" />
           </View>
           <View style={{ flexDirection: 'row', gap: space.xs + 2 }}>
-            <Bar height={30} radius={15} width={88} />
-            <Bar height={30} radius={15} width={72} />
+            <Bar height={28} radius={14} width={88} />
+            <Bar height={28} radius={14} width={72} />
           </View>
         </View>
-      </View>
-    </Loading>
+      </Loading>
+    </View>
   );
 }
 

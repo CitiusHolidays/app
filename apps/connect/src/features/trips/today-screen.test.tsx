@@ -1,5 +1,5 @@
-import { space } from '@citius/ui';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { posterPlanesReach, space } from '@citius/ui';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
 
 import Today from '@/app/(app)/index';
@@ -140,6 +140,9 @@ describe('today screen', () => {
     await renderWithTheme(<Today />);
     expect(screen.queryByText(/^No trips yet/)).toBeNull();
     expect(screen.getAllByLabelText('Loading')).toHaveLength(2);
+    // The screen's title holds its place, and the band is the real card's least height (F6).
+    expect(screen.getByRole('header', { name: 'Today' })).toBeOnTheScreen();
+    expect(StyleSheet.flatten(screen.getByTestId('hero-skeleton-band').props.style)).toMatchObject({ minHeight: 150 });
   });
 
   it('says when the first trip list could not be loaded', async () => {
@@ -157,19 +160,19 @@ describe('today screen', () => {
     expect(mockRefreshTrips).not.toHaveBeenCalled();
   });
 
-  it('keeps the "Updated" pill\'s place while the office is not reached yet, so the title does not jump when it is', async () => {
+  it('keeps the "Synced" pill\'s place while the office is not reached yet, so the title does not jump when it is', async () => {
     const fresh = () => StyleSheet.flatten(screen.getByTestId('hero-fresh', { includeHiddenElements: true }).props.style);
     mockSession.online = false;
     try {
       const view = await renderWithTheme(<Today />);
       // Laid out from the first frame, unseen and unread.
       expect(fresh()).toMatchObject({ opacity: 0 });
-      expect(screen.queryByText(/^Updated /)).not.toBeOnTheScreen();
+      expect(screen.queryByText(/^Synced /)).not.toBeOnTheScreen();
       mockSession.online = true;
       await view.rerender(withTheme(<Today />));
       // It only fades in.
       expect(fresh()).toMatchObject({ opacity: 1, transitionProperty: 'opacity' });
-      expect(screen.getByText(/^Updated /)).toBeOnTheScreen();
+      expect(screen.getByText(/^Synced /)).toBeOnTheScreen();
     } finally {
       mockSession.online = true;
     }
@@ -232,15 +235,19 @@ describe('today screen', () => {
     it('counts down to the next time in a dated line', async () => {
       onTour('Day 1 (2026-12-06): Arrive.\nDay 2 (2026-12-07): 07:30 coaches leave for Amber Fort … 16:00 bazaar walk.');
       await renderWithTheme(<Today />);
-      expect(screen.getByLabelText('07:30 in 1 h 30')).toBeOnTheScreen();
-      // The line under the hero does not repeat its time.
-      expect(screen.getByText('Coaches leave for Amber Fort … 16:00 bazaar walk')).toBeOnTheScreen();
+      const card = within(screen.getByTestId('up-next'));
+      expect(card.getByText('07:30')).toBeOnTheScreen();
+      expect(card.getByText('in 1 h 30')).toBeOnTheScreen();
+      // Under the time, what happens then; the day's run lists every stop with where it stands.
+      expect(card.getByText('Coaches leave for Amber Fort')).toBeOnTheScreen();
+      expect(screen.getByLabelText('07:30 Coaches leave for Amber Fort, next')).toBeOnTheScreen();
+      expect(screen.getByLabelText('16:00 Bazaar walk, later')).toBeOnTheScreen();
     });
 
     it('does not repeat the hero time in the up-next card', async () => {
       onTour('Day 2 (2026-12-07): 09:00 team-building at the resort, 15:30 Hawa Mahal visit, 20:00 awards night.');
       await renderWithTheme(<Today />);
-      expect(screen.getByText('Team-building at the resort, 15:30 Hawa Mahal visit, 20:00 awards night')).toBeOnTheScreen();
+      within(screen.getByTestId('up-next')).getByText('Team-building at the resort');
       expect(screen.queryByText(/^09:00 team-building/)).toBeNull();
     });
 
@@ -250,7 +257,7 @@ describe('today screen', () => {
       try {
         await act(async () => Dimensions.set({ screen: { ...window, fontScale: 1 }, window: { ...window, fontScale: 1 } }));
         await renderWithTheme(<Today />);
-        const line = () => screen.getByText('Team-building at the resort, 15:30 Hawa Mahal visit, 20:00 awards night');
+        const line = () => within(screen.getByTestId('up-next')).getByText('Team-building at the resort');
         expect(line().props.numberOfLines).toBe(2);
         await act(async () => Dimensions.set({ screen: { ...window, fontScale: 3.571 }, window: { ...window, fontScale: 3.571 } }));
         expect(line().props.numberOfLines).toBeUndefined();
@@ -264,6 +271,58 @@ describe('today screen', () => {
       await renderWithTheme(<Today />);
       expect(screen.getByText('Lobby at 09:15 daily')).toBeOnTheScreen();
       expect(screen.queryByText(/No programme line/)).toBeNull();
+    });
+
+    it('shows who is still to mark only while the trip is under way, never "300 to mark" on a finished trip (F3)', async () => {
+      onTour('Day 2 (2026-12-07): 07:30 coaches leave … 16:00 bazaar walk.');
+      const view = await renderWithTheme(<Today />);
+      expect(within(screen.getByTestId('up-next')).getByLabelText('3 still to mark')).toBeOnTheScreen();
+      await view.unmount();
+      // The trip ended on 10 Dec.
+      jest.spyOn(Date, 'now').mockReturnValue(new Date(2026, 11, 12, 9, 0).getTime());
+      await renderWithTheme(<Today />);
+      expect(within(screen.getByTestId('up-next')).queryByLabelText(/still to mark/)).toBeNull();
+      expect(screen.queryByText(/to mark$/)).toBeNull();
+    });
+
+    it("judges each stop by its own time, so a line out of order never marks a later stop done (F11)", async () => {
+      // 06:00: 15:30 is listed first but both are still to come.
+      onTour('Day 2 (2026-12-07): 15:30 Hawa Mahal visit, 07:30 breakfast at the hotel.');
+      await renderWithTheme(<Today />);
+      expect(screen.getByLabelText('15:30 Hawa Mahal visit, next')).toBeOnTheScreen();
+      expect(screen.getByLabelText('07:30 Breakfast at the hotel, later')).toBeOnTheScreen();
+    });
+
+    it('strikes every stop through once the day has run (F10)', async () => {
+      onTour('Day 2 (2026-12-07): 07:30 coaches leave for Amber Fort … 16:00 bazaar walk.');
+      jest.spyOn(Date, 'now').mockReturnValue(new Date(2026, 11, 7, 21, 0).getTime());
+      await renderWithTheme(<Today />);
+      for (const [label, words] of [
+        ['07:30 Coaches leave for Amber Fort, done', 'Coaches leave for Amber Fort'],
+        ['16:00 Bazaar walk, done', 'Bazaar walk'],
+      ] as const) {
+        const what = within(screen.getByLabelText(label)).getByText(words);
+        expect(StyleSheet.flatten(what.props.style)).toMatchObject({ textDecorationLine: 'line-through' });
+      }
+    });
+
+    it('sets each time over its line at large text, so the words never break mid-word (AX5 round 1)', async () => {
+      const window = Dimensions.get('window');
+      onTour('Day 2 (2026-12-07): 07:30 coaches leave for Amber Fort … 16:00 bazaar walk.');
+      try {
+        await act(async () => Dimensions.set({ screen: { ...window, fontScale: 1 }, window: { ...window, fontScale: 1 } }));
+        await renderWithTheme(<Today />);
+        expect(within(screen.getByTestId('day-run')).queryAllByTestId('day-run-stack')).toHaveLength(0);
+        await act(async () => Dimensions.set({ screen: { ...window, fontScale: 3.571 }, window: { ...window, fontScale: 3.571 } }));
+        const stacks = within(screen.getByTestId('day-run')).getAllByTestId('day-run-stack');
+        expect(stacks).toHaveLength(2);
+        // The time and its words in one column, the words full width under the time.
+        expect(within(stacks[0]!).getByText('07:30')).toBeOnTheScreen();
+        expect(within(stacks[0]!).getByText('Coaches leave for Amber Fort')).toBeOnTheScreen();
+        expect(StyleSheet.flatten(stacks[0]!.props.style)).not.toMatchObject({ flexDirection: 'row' });
+      } finally {
+        await act(async () => Dimensions.set({ screen: window, window }));
+      }
     });
 
     it('says calmly that nothing is timed when there is no line and no note', async () => {
@@ -293,13 +352,14 @@ describe('today screen', () => {
       await textSize(1);
       await renderWithTheme(<Today />);
       const title = () => screen.getByText(jobCard.clientName);
-      expect(title().props.numberOfLines).toBe(3);
-      expect(screen.getByText(jobCard.jobCode).props.numberOfLines).toBe(1);
+      const place = () => screen.getByText(`${jobCard.destination} · ${jobCard.jobCode}`);
+      // The name is never cut at any size (round 2); the place keeps to a line until large text.
+      expect(title().props.numberOfLines).toBeUndefined();
+      expect(place().props.numberOfLines).toBe(1);
       await textSize(2.35);
       expect(title().props.numberOfLines).toBeUndefined();
-      expect(screen.getByText(new RegExp(`^${jobCard.destination} · `)).props.numberOfLines).toBeUndefined();
-      // The facts on the photo wrap too ("JC-DEVAPP…" and "Updated 03…" at AX5).
-      expect(screen.getByText(jobCard.jobCode).props.numberOfLines).toBeUndefined();
+      // The place and job code wrap too ("JC-DEVAPP…" at AX5).
+      expect(place().props.numberOfLines).toBeUndefined();
     } finally {
       await textSize(window.fontScale);
     }
@@ -327,17 +387,21 @@ describe('today screen', () => {
       await act(async () => Dimensions.set({ screen: { ...window, fontScale }, window: { ...window, fontScale } }));
     };
     afterEach(async () => {
+      jest.restoreAllMocks();
       await textSize(window.fontScale);
     });
 
     it("keeps Up next's stacked faces round, and tucks them under by a third of their grown size", async () => {
+      // On a day of the trip (5–10 Nov), where Up next shows who is still to mark.
+      jest.spyOn(Date, 'now').mockReturnValue(new Date(2026, 10, 6, 6, 0).getTime());
       await textSize(2);
       await renderWithTheme(<Today />);
-      const faces = screen.getByLabelText('3 still to mark').children as unknown as { props: { style: unknown } }[];
-      const rings = faces.slice(0, 3).map((face) => StyleSheet.flatten(face.props.style as never) as { borderRadius: number; marginLeft: number });
-      // A 30 pt face grows to 42 at this size: a fixed radius of 17 drew a rounded square around it.
-      rings.forEach((ring) => expect(ring.borderRadius).toBeGreaterThanOrEqual((42 + 4) / 2));
-      expect(rings.map((ring) => ring.marginLeft)).toEqual([0, -14, -14]);
+      type Node = { children: Node[]; props: { style: unknown } };
+      const stack = screen.getByLabelText('3 still to mark') as unknown as Node;
+      const rings = stack.children[0]!.children.slice(0, 3).map((face) => StyleSheet.flatten(face.props.style as never) as { borderRadius: number; marginLeft: number });
+      // A 28 pt face grows to 39 at this size: a fixed radius drew a rounded square around it.
+      rings.forEach((ring) => expect(ring.borderRadius).toBeGreaterThanOrEqual((39 + 4) / 2));
+      expect(rings.map((ring) => ring.marginLeft)).toEqual([0, -11, -11]);
     });
 
     it("gives each Still to mark face its avatar's width below the large-text size (iOS xxL)", async () => {
@@ -361,6 +425,52 @@ describe('today screen', () => {
       const end = screen.getAllByText('/', { includeHiddenElements: true }).at(-1)!;
       expect(end.props.maxFontSizeMultiplier).toBe(1.4);
       expect(StyleSheet.flatten(end.parent!.parent!.parent!.parent!.props.style)).toMatchObject({ flexWrap: 'nowrap' });
+    });
+  });
+
+  describe('the cover (#100 review)', () => {
+    const window = Dimensions.get('window');
+    afterEach(async () => {
+      await act(async () => Dimensions.set({ screen: window, window }));
+    });
+
+    it("sets the trip's name in the display serif, clear of the night poster's planes (F1)", async () => {
+      await act(async () => Dimensions.set({ screen: { ...window, fontScale: 1 }, window: { ...window, fontScale: 1 } }));
+      await renderWithTheme(<Today />);
+      const title = screen.getByTestId('hero-title');
+      // "Example Cement Dealers" is a long name, so a size down from the display's 38.
+      expect(StyleSheet.flatten(title.props.style)).toMatchObject({ fontFamily: 'Halant-Regular', fontSize: 32, paddingRight: posterPlanesReach(0.5) - (space.lg + 2) });
+    });
+
+    it("shows a long trip name in full, a size down, on as many lines as it needs (round 2: \"Synthetic Pharma Incen…\")", async () => {
+      const long = 'Synthetic Pharma Incentive Programme, Kerala Leadership Retreat';
+      mockTrips = { ...readyTrips(), selected: { ...jobCard, clientName: long } };
+      for (const fontScale of [1, 3.571]) {
+        await act(async () => Dimensions.set({ screen: { ...window, fontScale }, window: { ...window, fontScale } }));
+        await renderWithTheme(<Today />);
+        const title = screen.getByTestId('hero-title');
+        expect(title.props.numberOfLines).toBeUndefined();
+        expect(title.props.children).toBe(long);
+        expect(StyleSheet.flatten(title.props.style)).toMatchObject({ fontSize: 32, lineHeight: 36 });
+      }
+      // A short name keeps the full display size.
+      mockTrips = { ...readyTrips(), selected: { ...jobCard, clientName: 'Acme Pharma' } };
+      await renderWithTheme(<Today />);
+      expect(StyleSheet.flatten(screen.getByTestId('hero-title').props.style)).toMatchObject({ fontSize: 38 });
+    });
+
+    it('keeps the sync pill and live dots round at large text (F8)', async () => {
+      await act(async () => Dimensions.set({ screen: { ...window, fontScale: 2 }, window: { ...window, fontScale: 2 } }));
+      await renderWithTheme(<Today />);
+      const pill = screen.getByTestId('hero-fresh');
+      const dot = (pill.children as unknown as { props: { style: unknown } }[])[0]!;
+      expect(StyleSheet.flatten(dot.props.style as never)).toMatchObject({ flexShrink: 0, height: 7, width: 7 });
+    });
+
+    it('draws no sync pill before anything is saved (F10)', async () => {
+      mockTrips = { ...readyTrips(), pack: { ...mockPack, savedAt: undefined }, tripsSavedAt: null };
+      await renderWithTheme(<Today />);
+      expect(screen.queryByTestId('hero-fresh')).toBeNull();
     });
   });
 

@@ -2,11 +2,11 @@ import { Avatar, ListCardCell, PressableScale, space, Text, useAppTheme } from '
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { MarkShape, Meter } from '@/components/shapes';
+import { MarkShape } from '@/components/shapes';
 import { useLargeText } from '@/lib/large-text';
 import type { RosterEntry } from '@/features/trip-pack/trip-pack';
 
-import { type BusTally, captionCount, type Meter as MeterValue } from './roster-groups';
+import { type BusTally, captionCount, type Meter as MeterValue, rosterCaption } from './roster-groups';
 
 /**
  * The headcount roster, grouped with the shape at the edge: bus captions with a status meter
@@ -22,27 +22,32 @@ function metaOf(entry: RosterEntry) {
 }
 
 /**
- * A bus's caption above its card (pick 22): its name, and how many are here in words beside its
- * status meter. Under them, when given, the bus's departure window and a note (the Trip tab's
- * passport window). Headcount and the Trip tab's roster draw this same caption. Without a meter
- * (today's count not read yet) it says how many travel instead, so it never shows a false 0.
+ * A bus's caption above its rows (pick 22, Direction A): its name and how many are here, one
+ * quiet line ("B01 · 9 of 160 here"; the tick bar above draws the meter). On the Trip tab's
+ * `roster` it reads as mockup A's ("B01 · 160 travellers · 9 here"), and the bus's departure window
+ * and passport note are heard, not drawn: the one line stays one line. Headcount and the Trip tab's
+ * roster draw this same caption. Without a meter (today's count not read yet) it says how many
+ * travel instead, so it never shows a false 0.
  */
 export const BusCaption = memo(function BusCaption({
   first,
   meter,
   note,
+  roster = false,
   tally,
   window,
 }: {
   first: boolean;
   meter: MeterValue | null;
   note?: string | null;
+  roster?: boolean;
   tally: BusTally;
   window?: string | null;
 }) {
-  const count = captionCount(tally, meter);
   // At large text the count goes under the bus's name, which keeps the whole width and may wrap.
   const large = useLargeText();
+  const count = captionCount(tally, meter);
+  if (roster) return <RosterCaption first={first} meter={meter} note={note} tally={tally} window={window} />;
   return (
     <View
       accessibilityLabel={[tally.label, count, window, note].filter(Boolean).join(', ')}
@@ -51,29 +56,34 @@ export const BusCaption = memo(function BusCaption({
       style={first ? styles.captionFirst : styles.caption}
     >
       <View style={large ? styles.captionStack : styles.captionTop}>
-        <Text numberOfLines={large ? undefined : 1} style={styles.shrink} tone="muted" variant="label">
+        <Text numberOfLines={large ? undefined : 1} style={styles.shrink} tabular tone="muted" variant="label">
           {tally.label}
-        </Text>
-        <View style={styles.captionCount}>
           <Text tabular tone={meter?.tone === 'all' ? 'success' : 'muted'} variant="label">
-            {count}
+            {` · ${count}`}
           </Text>
-          {meter ? <Meter meter={meter} size="small" /> : null}
-        </View>
-      </View>
-      {window ? (
-        <Text tabular tone="muted" variant="secondary">
-          {window}
         </Text>
-      ) : null}
-      {note ? (
-        <Text tone="muted" variant="secondary">
-          {note}
+      </View>
+      {window || note ? (
+        <Text tabular tone="muted" variant="meta">
+          {[window, note].filter(Boolean).join(' · ')}
         </Text>
       ) : null}
     </View>
   );
 });
+
+/** The Trip tab's one-line caption (see `BusCaption`). */
+function RosterCaption({ first, meter, note, tally, window }: { first: boolean; meter: MeterValue | null; note?: string | null; tally: BusTally; window?: string | null }) {
+  const large = useLargeText();
+  const line = rosterCaption(tally, meter);
+  return (
+    <View accessibilityLabel={[line, window, note].filter(Boolean).join(', ')} accessibilityRole="header" accessible style={first ? styles.captionFirst : styles.caption}>
+      <Text numberOfLines={large ? undefined : 1} tabular tone={meter?.tone === 'all' ? 'success' : 'muted'} variant="label">
+        {line}
+      </Text>
+    </View>
+  );
+}
 
 /**
  * A row to mark (the headcount's, and an announcement's "who has seen it"): the name with its
@@ -168,7 +178,6 @@ const styles = StyleSheet.create({
   captionFirst: { gap: 2, paddingBottom: space.sm, paddingHorizontal: space.xs },
   captionStack: { alignItems: 'flex-start', gap: 2 },
   captionTop: { alignItems: 'center', flexDirection: 'row', gap: space.md, justifyContent: 'space-between' },
-  captionCount: { alignItems: 'center', flexDirection: 'row', gap: space.sm },
   row: { alignItems: 'center', flexDirection: 'row', gap: space.md, minHeight: 64, paddingVertical: space.md },
   shrink: { flexShrink: 1 },
   stacked: { gap: space.sm, minHeight: 64, paddingVertical: space.md },
