@@ -261,6 +261,7 @@ export const hi: Messages = {
   'trip.actionUpdates': 'अपडेट',
   'trip.actionEmail': 'ईमेल',
   'trip.dayCard': '{total} में से दिन {day}',
+  'accessory.heading': '{destination} · आज',
   'accessory.today': 'आज: {text}',
   'accessory.label': '{destination}, {timing}. यात्रा खोलें',
 };

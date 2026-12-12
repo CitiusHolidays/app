@@ -260,6 +260,7 @@ export const en = {
   'trip.actionUpdates': 'Updates',
   'trip.actionEmail': 'Email',
   'trip.dayCard': 'Day {day} of {total}',
+  'accessory.heading': '{destination} · Today',
   'accessory.today': 'Today: {text}',
   'accessory.label': '{destination}, {timing}. Open the trip',
 } as const;

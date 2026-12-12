@@ -166,7 +166,7 @@ describe('every customer screen in the dark', () => {
   });
 
   it("today's stop above the tabs", async () => {
-    expect(await dark(<TodayAccessory cover={null} destination="Kashmir" label="Kashmir, today" line="Today: Gulmarg" live onPress={jest.fn()} />)).toEqual([]);
+    expect(await dark(<TodayAccessory cover={null} heading="Kashmir · Today" inline="Kashmir · Today: Gulmarg" label="Kashmir, today" line="Gulmarg" live onPress={jest.fn()} />)).toEqual([]);
   });
 
   it('a trip that is not available, and a screen that failed', async () => {
