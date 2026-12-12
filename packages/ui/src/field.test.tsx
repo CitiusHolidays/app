@@ -155,6 +155,12 @@ describe("the avatar stack", () => {
     expect(screen.getByText("+2", { includeHiddenElements: true })).toBeTruthy();
   });
 
+  it("keeps the count inside its row, wrapping it rather than running off the card at large text (AX5 round 1)", async () => {
+    await themed(<AvatarStack label="285 still to mark" more="285 to mark" names={["Asha Rao", "Bina Shah", "Chand Das"]} />);
+    expect(flat(screen.getByLabelText("285 still to mark"))).toMatchObject({ flexDirection: "row", maxWidth: "100%" });
+    expect(StyleSheet.flatten(screen.getByText("285 to mark", { includeHiddenElements: true }).props.style)).toMatchObject({ flexShrink: 1 });
+  });
+
   it("grows each ring and its overlap with the face at a large text size, so the faces stay round", async () => {
     const window = Dimensions.get("window");
     const names = ["Asha Rao", "Bina Shah", "Chand Das"];

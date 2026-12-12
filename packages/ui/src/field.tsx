@@ -246,7 +246,7 @@ export function AvatarStack({ label, more, names, onPhoto, size = 28 }: { label?
         ))}
       </View>
       {more ? (
-        <Text style={onPhoto ? { color: theme.color.onPhotoMuted } : null} tone="muted" variant="meta">
+        <Text style={[styles.stackMore, onPhoto ? { color: theme.color.onPhotoMuted } : null]} tone="muted" variant="meta">
           {more}
         </Text>
       ) : null}
@@ -367,7 +367,9 @@ const styles = StyleSheet.create({
   rim: { borderWidth: 1, padding: RIM },
   seal: { alignItems: "center", borderWidth: 1, justifyContent: "center" },
   shape: { alignItems: "center", justifyContent: "center" },
-  stack: { alignItems: "center", flexDirection: "row", gap: space.sm },
+  // Never wider than its row: at large text the count wraps under itself instead of running off the card.
+  stack: { alignItems: "center", flexDirection: "row", gap: space.sm, maxWidth: "100%" },
+  stackMore: { flexShrink: 1 },
   upFigure: { alignItems: "baseline", columnGap: space.sm, flexDirection: "row", flexWrap: "wrap" },
   upFoot: { alignItems: "center", flexDirection: "row", gap: space.md, justifyContent: "space-between", paddingTop: space.md + 2 },
   upFootLarge: { alignItems: "flex-start", flexDirection: "column" },
