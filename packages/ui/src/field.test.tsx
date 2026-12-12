@@ -3,7 +3,7 @@ import type { ReactElement } from "react";
 import { AccessibilityInfo, Dimensions, StyleSheet, Text as RNText, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import { NightPoster, Raised, SignalMeter, StateShape, UpNextCard } from "./field";
+import { AvatarStack, NightPoster, Raised, SignalMeter, StateShape, UpNextCard } from "./field";
 import { PageTitle } from "./layout";
 import { StatusPill, ThemeProvider } from "./primitives";
 import { customerTheme, staffTheme, staffThemeDark } from "./tokens";
@@ -135,6 +135,37 @@ describe("the up-next card", () => {
       let foot: Node | null = screen.getByRole("button", { name: "Directions" });
       while (foot && flat(foot).justifyContent !== "space-between") foot = foot.parent;
       expect(flat(foot).flexDirection).toBe("column");
+    } finally {
+      await act(async () => Dimensions.set({ screen: window, window }));
+    }
+  });
+});
+
+describe("the avatar stack", () => {
+  const rings = () => {
+    const stack = screen.getByLabelText("3 still to mark") as unknown as { children: { children: Node[] }[] };
+    return stack.children[0]!.children.map((ring) => flat(ring) as { borderRadius: number; marginLeft: number });
+  };
+
+  it("reads as one element with a label, and is hidden from a screen reader without one", async () => {
+    await themed(<AvatarStack label="3 still to mark" more="3 to mark" names={["Asha Rao", "Bina Shah", "Chand Das"]} />);
+    expect(screen.getByLabelText("3 still to mark").props.accessible).toBe(true);
+    await themed(<AvatarStack more="+2" names={["Asha Rao"]} />);
+    expect(screen.queryByText("+2")).toBeNull();
+    expect(screen.getByText("+2", { includeHiddenElements: true })).toBeTruthy();
+  });
+
+  it("grows each ring and its overlap with the face at a large text size, so the faces stay round", async () => {
+    const window = Dimensions.get("window");
+    const names = ["Asha Rao", "Bina Shah", "Chand Das"];
+    await act(async () => Dimensions.set({ screen: { ...window, fontScale: 1 }, window: { ...window, fontScale: 1 } }));
+    try {
+      await themed(<AvatarStack label="3 still to mark" names={names} />);
+      expect(rings().map((ring) => ring.marginLeft)).toEqual([0, -8, -8]);
+      await act(async () => Dimensions.set({ screen: { ...window, fontScale: 2 }, window: { ...window, fontScale: 2 } }));
+      const grown = rings();
+      expect(grown[0]!.borderRadius).toBeGreaterThan(28);
+      expect(grown[1]!.marginLeft).toBe(-Math.round(grown[0]!.borderRadius / 3.5));
     } finally {
       await act(async () => Dimensions.set({ screen: window, window }));
     }

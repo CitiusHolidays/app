@@ -4,7 +4,7 @@ import { Image, type ImageStyle, type StyleProp, StyleSheet, View, type ViewProp
 import { ActionPill } from "./controls";
 import { Icon, type IconNames } from "./icon";
 import { Text, useAppTheme } from "./primitives";
-import { Avatar } from "./rows";
+import { Avatar, useAvatarSize } from "./rows";
 import { useLargeText } from "./text-size";
 import { space } from "./tokens";
 import { useReducedTransparency } from "./use-reduced-transparency";
@@ -148,15 +148,19 @@ const RIM = 6;
 
 /**
  * Faces in a row, each overlapping the last by a quarter (the up-next card's people, a party on a
- * photo), with a quiet count of the rest. `onPhoto` rings each face in the photo's night.
+ * photo), with a quiet count of the rest. `onPhoto` rings each face in the photo's night. The faces
+ * grow with the text (Avatar), so the ring and the overlap grow with them. With a `label` the row
+ * is read as one ("3 still to mark"); without one it is decoration beside words that say it.
  */
-export function AvatarStack({ more, names, onPhoto, size = 28 }: { more?: string; names: readonly string[]; onPhoto?: boolean; size?: number }) {
+export function AvatarStack({ label, more, names, onPhoto, size = 28 }: { label?: string; more?: string; names: readonly string[]; onPhoto?: boolean; size?: number }) {
   const theme = useAppTheme();
+  const grown = useAvatarSize(size);
+  const a11y = label ? { accessibilityLabel: label, accessible: true } : { accessibilityElementsHidden: true, importantForAccessibility: "no-hide-descendants" as const };
   return (
-    <View importantForAccessibility="no-hide-descendants" style={styles.stack}>
+    <View style={styles.stack} {...a11y}>
       <View style={styles.faces}>
         {names.map((name, index) => (
-          <View key={`${name}-${index}`} style={{ borderColor: onPhoto ? "rgba(20, 16, 12, 0.6)" : theme.color.card, borderRadius: size, borderWidth: 2, marginLeft: index ? -Math.round(size / 3.5) : 0 }}>
+          <View key={`${name}-${index}`} style={{ borderColor: onPhoto ? "rgba(20, 16, 12, 0.6)" : theme.color.card, borderRadius: grown, borderWidth: 2, marginLeft: index ? -Math.round(grown / 3.5) : 0 }}>
             <Avatar name={name} size={size} tone={onPhoto ? "dark" : "light"} />
           </View>
         ))}
@@ -185,8 +189,8 @@ export interface UpNextProps {
   live?: boolean;
   material?: "raised" | "glass";
   meta?: string | null;
-  /** Who it is for, as faces, and the count of the rest ("+297"). */
-  people?: { more?: string; names: readonly string[] };
+  /** Who it is for, as faces, and the count of the rest ("+297"); `label` reads the row as one. */
+  people?: { label?: string; more?: string; names: readonly string[] };
   testID?: string;
   title?: string | null;
 }
@@ -235,7 +239,7 @@ export function UpNextCard({ action, children, figure, figureNote, label, live, 
       </View>
       {people || action ? (
         <View style={[styles.upFoot, large ? styles.upFootLarge : null]}>
-          {people ? <AvatarStack more={people.more} names={people.names} /> : <View />}
+          {people ? <AvatarStack label={people.label} more={people.more} names={people.names} /> : <View />}
           {action ? <ActionPill icon={action.icon} label={action.label} onPress={action.onPress} /> : null}
         </View>
       ) : null}
