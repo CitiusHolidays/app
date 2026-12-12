@@ -349,6 +349,22 @@ describe('trip screen', () => {
       await act(async () => Dimensions.set({ screen: window, window }));
     });
 
+    it("wraps the schedule's Today tag under its day at large text instead of running it off the screen (AX5 round 1)", async () => {
+      // 6 Nov 2026: Day 2 of the fixture's 5 to 10 Nov.
+      jest.spyOn(Date, 'now').mockReturnValue(new Date(2026, 10, 6, 12, 0).getTime());
+      try {
+        mockParams.view = 'schedule';
+        await renderWithTheme(<TripPackScreen />);
+        const tag = screen.getByText('Today');
+        const heading = tag.parent as unknown as { props: { style: unknown } };
+        expect(StyleSheet.flatten(heading.props.style as never)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
+        // The day itself gives way, so it wraps rather than pushing the tag out.
+        expect(StyleSheet.flatten(screen.getByText(/^Day 2 · /).props.style)).toMatchObject({ flexShrink: 1 });
+      } finally {
+        jest.restoreAllMocks();
+      }
+    });
+
     it('orders the sections as mockup A, Schedule / Roster / Contacts, and still opens on the roster (Q3)', async () => {
       await renderWithTheme(<TripPackScreen />);
       const tabs = screen.getAllByRole('tab');

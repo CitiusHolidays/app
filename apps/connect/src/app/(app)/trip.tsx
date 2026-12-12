@@ -227,7 +227,7 @@ function Step({ last, step }: { last: boolean; step: ScheduleStep }) {
       <View style={last ? styles.stepText : styles.stepTextGap}>
         {heading ? (
           <View style={styles.stepHeading}>
-            <Text tabular tone="muted" variant="label">
+            <Text style={styles.stepDay} tabular tone="muted" variant="label">
               {heading}
             </Text>
             {step.state === 'current' ? (
@@ -552,7 +552,9 @@ const styles = StyleSheet.create({
   railRule: { flex: 1, marginVertical: 4, minHeight: 12, width: 2 },
   schedule: { gap: space.lg },
   step: { flexDirection: 'row', gap: space.md },
-  stepHeading: { alignItems: 'center', flexDirection: 'row', gap: space.sm },
+  // At large text "Today" wraps under the day instead of running off the screen.
+  stepDay: { flexShrink: 1 },
+  stepHeading: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   stepText: { flex: 1, gap: 2, paddingTop: 2 },
   stepTextGap: { flex: 1, gap: 2, paddingBottom: space.lg, paddingTop: 2 },
   summary: { gap: 2 },

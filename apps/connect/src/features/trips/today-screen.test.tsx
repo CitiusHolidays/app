@@ -297,10 +297,31 @@ describe('today screen', () => {
       onTour('Day 2 (2026-12-07): 07:30 coaches leave for Amber Fort … 16:00 bazaar walk.');
       jest.spyOn(Date, 'now').mockReturnValue(new Date(2026, 11, 7, 21, 0).getTime());
       await renderWithTheme(<Today />);
-      for (const label of ['07:30 Coaches leave for Amber Fort, done', '16:00 Bazaar walk, done']) {
-        const row = screen.getByLabelText(label);
-        const what = (row.children as unknown as { props: { style: unknown } }[]).at(-1)!;
-        expect(StyleSheet.flatten(what.props.style as never)).toMatchObject({ textDecorationLine: 'line-through' });
+      for (const [label, words] of [
+        ['07:30 Coaches leave for Amber Fort, done', 'Coaches leave for Amber Fort'],
+        ['16:00 Bazaar walk, done', 'Bazaar walk'],
+      ] as const) {
+        const what = within(screen.getByLabelText(label)).getByText(words);
+        expect(StyleSheet.flatten(what.props.style)).toMatchObject({ textDecorationLine: 'line-through' });
+      }
+    });
+
+    it('sets each time over its line at large text, so the words never break mid-word (AX5 round 1)', async () => {
+      const window = Dimensions.get('window');
+      onTour('Day 2 (2026-12-07): 07:30 coaches leave for Amber Fort … 16:00 bazaar walk.');
+      try {
+        await act(async () => Dimensions.set({ screen: { ...window, fontScale: 1 }, window: { ...window, fontScale: 1 } }));
+        await renderWithTheme(<Today />);
+        expect(within(screen.getByTestId('day-run')).queryAllByTestId('day-run-stack')).toHaveLength(0);
+        await act(async () => Dimensions.set({ screen: { ...window, fontScale: 3.571 }, window: { ...window, fontScale: 3.571 } }));
+        const stacks = within(screen.getByTestId('day-run')).getAllByTestId('day-run-stack');
+        expect(stacks).toHaveLength(2);
+        // The time and its words in one column, the words full width under the time.
+        expect(within(stacks[0]!).getByText('07:30')).toBeOnTheScreen();
+        expect(within(stacks[0]!).getByText('Coaches leave for Amber Fort')).toBeOnTheScreen();
+        expect(StyleSheet.flatten(stacks[0]!.props.style)).not.toMatchObject({ flexDirection: 'row' });
+      } finally {
+        await act(async () => Dimensions.set({ screen: window, window }));
       }
     });
 

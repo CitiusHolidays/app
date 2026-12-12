@@ -75,6 +75,9 @@ const STATE_WORD: Record<StateShapeKind, string> = {
  */
 function DayRun({ run, upcoming }: { run: readonly RunStop[]; upcoming: string | null }) {
   const theme = useAppTheme();
+  // At large text the time sits over its line: beside it, the mono time leaves the words too
+  // narrow a column and breaks them mid-word.
+  const large = useLargeText();
   // Re-renders only when a stop's state changes, read once a minute.
   const states = useClock('minute', (now) => run.map((stop) => stateOf(stop, upcoming, now)).join(' ')).split(' ') as StateShapeKind[];
   return (
@@ -84,23 +87,25 @@ function DayRun({ run, upcoming }: { run: readonly RunStop[]; upcoming: string |
         return (
           <View accessibilityLabel={`${stop.time} ${stop.what}, ${STATE_WORD[state]}`} accessible key={`${stop.time}-${stop.what}`} style={styles.runRow}>
             <StateShape kind={state} size={22} />
-            <Text style={styles.runTime} tabular tone="muted" variant="mono">
-              {stop.time}
-            </Text>
-            <Text
-              style={[
-                styles.runWhat,
-                state === 'done'
-                  ? {
-                      color: theme.color.muted,
-                      textDecorationLine: 'line-through',
-                    }
-                  : null,
-              ]}
-              variant={state === 'now' ? 'bodyStrong' : 'body'}
-            >
-              {stop.what}
-            </Text>
+            <View style={large ? styles.runStack : styles.runLine} testID={large ? 'day-run-stack' : undefined}>
+              <Text style={large ? null : styles.runTime} tabular tone="muted" variant="mono">
+                {stop.time}
+              </Text>
+              <Text
+                style={[
+                  large ? null : styles.runWhat,
+                  state === 'done'
+                    ? {
+                        color: theme.color.muted,
+                        textDecorationLine: 'line-through',
+                      }
+                    : null,
+                ]}
+                variant={state === 'now' ? 'bodyStrong' : 'body'}
+              >
+                {stop.what}
+              </Text>
+            </View>
           </View>
         );
       })}
@@ -215,6 +220,8 @@ const styles = StyleSheet.create({
     minHeight: 42,
     paddingVertical: space.xs,
   },
+  runLine: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: space.md },
+  runStack: { flex: 1, gap: 2 },
   runTime: { minWidth: 46 },
   runWhat: { flex: 1 },
   hereChip: {
