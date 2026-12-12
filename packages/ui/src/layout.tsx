@@ -46,7 +46,7 @@ export function PageTitle({ kicker, meta, title, trailing }: { kicker?: string; 
             </Text>
           ) : null}
         </View>
-        {trailing ? <View style={styles.titleTrailing}>{trailing}</View> : null}
+        {trailing ? <View>{trailing}</View> : null}
       </View>
     </View>
   );
@@ -150,9 +150,9 @@ const styles = StyleSheet.create({
   sectionAction: { fontSize: 15, lineHeight: 20 },
   sectionText: { flexShrink: 1 },
   titleBlock: { gap: space.xs + 2 },
-  titleRow: { alignItems: "flex-end", flexDirection: "row", gap: space.md },
+  // The trailing piece's foot on the title's first baseline (Yoga takes a column's baseline from its first line).
+  titleRow: { alignItems: "baseline", flexDirection: "row", gap: space.md },
   titleStack: { alignItems: "flex-start", gap: space.sm },
-  titleTrailing: { paddingBottom: space.sm },
   titleWords: { flex: 1, gap: 2 },
   titleWordsStacked: { alignSelf: "stretch", gap: 2 },
 });

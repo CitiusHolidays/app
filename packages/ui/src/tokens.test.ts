@@ -38,6 +38,8 @@ const TEXT: [Key, Key][] = [
   ['onDark', 'dark'], ['onDarkMuted', 'dark'], ['onDark', 'darkRaised'], ['onDarkMuted', 'darkRaised'],
   ['onDarkAccent', 'dark'], ['onDarkSuccess', 'dark'], ['onDarkWarning', 'dark'],
   ['onDarkAccent', 'darkRaised'], ['onDarkSuccess', 'darkRaised'], ['onDarkWarning', 'darkRaised'],
+  // A status's word in its own ink on the page (StatusPill), and the "!" on the live orange.
+  ['success', 'ground'], ['warning', 'ground'], ['danger', 'ground'], ['onLive', 'live'],
 ];
 /** Marks and outlines a person must see (control edges, pending rings, filled ticks): 3:1. */
 const MARKS: [Key, Key][] = [['controlBorder', 'card'], ['pending', 'card'], ['accent', 'tickOff'], ['primary', 'ground']];
@@ -76,6 +78,19 @@ describe.each([staffTheme, staffDarkTheme, customerTheme, customerDarkTheme])('$
   it('shows the live dot and the progress fill at 3:1 on the night layer', () => {
     expect(contrast(c.live, c.photoBase)).toBeGreaterThanOrEqual(3);
     expect(contrast(c.progressOnPhoto, over(c.progressTrackOnPhoto, footOnWhite))).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe.each([staffTheme, staffDarkTheme, customerTheme, customerDarkTheme])('$name on the day map', (theme) => {
+  const c = theme.color;
+  it("rings the pager's current stop in ink at 3:1 on the map's ground and its roads", () => {
+    expect(contrast(c.ink, c.mapGround)).toBeGreaterThanOrEqual(3);
+    expect(contrast(c.ink, c.mapRoad)).toBeGreaterThanOrEqual(3);
+  });
+  it('keeps type on the dark glass card at 4.5:1 where it lies over a road', () => {
+    const glass = over(c.darkGlass, c.mapRoad);
+    expect(contrast(c.onDark, glass)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(c.onDarkMuted, glass)).toBeGreaterThanOrEqual(4.5);
   });
 });
 

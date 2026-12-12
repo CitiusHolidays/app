@@ -225,6 +225,8 @@ export interface AppTheme {
     scrimTitle: string;
     /** A trip under way: the live dot, today's day. Citius orange in both appearances. */
     live: string;
+    /** A mark drawn on the live orange (the "!" of a status that needs attention): its dark ink, in both appearances. */
+    onLive: string;
     /** Progress over a photo: the trip's days gone (Citius lime) on a faint track. */
     progressOnPhoto: string;
     progressTrackOnPhoto: string;
@@ -469,6 +471,7 @@ const overDark = {
   scrimFoot: "rgba(20, 16, 12, 0.88)",
   scrimTitle: "rgba(20, 16, 12, 0.66)",
   live: palette.amber[400],
+  onLive: "#16181f",
   progressOnPhoto: palette.lime[300],
   progressTrackOnPhoto: "rgba(255, 255, 255, 0.25)",
 } as const;

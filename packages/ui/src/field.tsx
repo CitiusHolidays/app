@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Image, type ImageStyle, type StyleProp, StyleSheet, View, type ViewProps, type ViewStyle } from "react-native";
+import { Image, type ImageStyle, Platform, type StyleProp, StyleSheet, useWindowDimensions, View, type ViewProps, type ViewStyle } from "react-native";
 
 import { ActionPill } from "./controls";
 import { Icon, type IconNames } from "./icon";
@@ -37,18 +37,65 @@ export function Wordmark({ height = 22, tone }: { height?: number; tone?: "ink" 
   );
 }
 
+/** Where the paper plane sits in plane-orange.png (540 px square): its own box, in pixels. */
+const PLANE_GLYPH = { height: 146, left: 120, top: 195, width: 201 };
+
+/** Halant, the display face, in ems: its ascent and descent, and its capitals' height. */
+const HALANT = { ascent: 1.089, cap: 0.66, descent: 0.486 };
+
+/**
+ * How far below the top of a display line its capitals start. iOS sets a display line from its
+ * descent up (see `displayHeadroom`); Android centres the font's box in the line.
+ */
+export function capTop(fontSize: number, lineHeight: number, os: string = Platform.OS) {
+  if (os === "ios") return lineHeight - (HALANT.descent + HALANT.cap) * fontSize;
+  return lineHeight / 2 - ((HALANT.ascent + HALANT.descent) / 2 - (HALANT.ascent - HALANT.cap)) * fontSize;
+}
+
+/** The logo's orange paper plane on its own, `height` points tall. */
+export function PlaneGlyph({ height, style }: { height: number; style?: StyleProp<ViewStyle> }) {
+  const scale = height / PLANE_GLYPH.height;
+  const sheet = Math.round(540 * scale);
+  return (
+    <View importantForAccessibility="no-hide-descendants" pointerEvents="none" style={[styles.glyph, { height, width: Math.round(PLANE_GLYPH.width * scale) }, style]}>
+      <Image
+        source={PLANE_ORANGE}
+        style={{ height: sheet, left: -Math.round(PLANE_GLYPH.left * scale), position: "absolute", top: -Math.round(PLANE_GLYPH.top * scale), width: sheet }}
+      />
+    </View>
+  );
+}
+
+/**
+ * Citius's paper plane beside a destination set in a display role: its top on the capitals' top
+ * line and its height a third of the type's, growing with the text size as the type does (up to
+ * the role's cap).
+ */
+export function TitlePlane({ variant }: { variant: "hero" | "poster" }) {
+  const theme = useAppTheme();
+  const { fontScale } = useWindowDimensions();
+  const role = theme.type[variant];
+  const scale = Math.min(fontScale, role.maxFontSizeMultiplier ?? fontScale);
+  const size = role.fontSize * scale;
+  return <PlaneGlyph height={Math.round(size / 3)} style={{ marginTop: Math.round(capTop(size, role.lineHeight * scale)) }} />;
+}
+
 /**
  * The drawn cover for a trip with no photo: Citius night from top left with a low orange glow,
  * and the logo's two paper planes flying out of the top right. `planes` scales them for the
- * cover's size (1 on a 330 pt card, about 0.5 on a 150 pt band).
+ * cover's size (1 on a 330 pt card, about 0.5 on a 150 pt band); at 0 it draws only the night.
  */
 export function NightPoster({ planes = 1, style }: { planes?: number; style?: StyleProp<ViewStyle> }) {
   const theme = useAppTheme();
   const size = Math.round(200 * planes);
   return (
     <View importantForAccessibility="no-hide-descendants" pointerEvents="none" style={[StyleSheet.absoluteFill, posterGround(theme.color), style]}>
-      <Image source={PLANE_ORANGE} style={[styles.plane, { height: size, right: Math.round(46 * planes), top: Math.round(-38 * planes), width: size }]} />
-      <Image source={PLANE_GREEN} style={[styles.plane, { height: size * 0.8, right: Math.round(-34 * planes), top: Math.round(-6 * planes), width: size * 0.8 }]} />
+      {size > 0 ? (
+        <>
+          <Image source={PLANE_ORANGE} style={[styles.plane, { height: size, right: Math.round(46 * planes), top: Math.round(-38 * planes), width: size }]} />
+          <Image source={PLANE_GREEN} style={[styles.plane, { height: size * 0.8, right: Math.round(-34 * planes), top: Math.round(-6 * planes), width: size * 0.8 }]} />
+        </>
+      ) : null}
     </View>
   );
 }
@@ -245,8 +292,8 @@ export function UpNextCard({ action, children, figure, figureNote, label, live, 
             {meta}
           </Text>
         ) : null}
-        {children}
       </View>
+      {children ? <View style={styles.upMore}>{children}</View> : null}
       {people || action ? (
         <View style={[styles.upFoot, large ? styles.upFootLarge : null]}>
           {people ? <AvatarStack label={people.label} more={people.more} names={people.names} /> : <View />}
@@ -276,7 +323,7 @@ export function PlaneSeal({ size = 56 }: { size?: number }) {
   const theme = useAppTheme();
   return (
     <View importantForAccessibility="no-hide-descendants" style={[styles.seal, { borderColor: theme.color.border, borderRadius: size / 2, height: size, width: size }]}>
-      <Icon color={theme.color.live} ios="airplane" md="flight" size={Math.round(size * 0.42)} />
+      <PlaneGlyph height={Math.round(size * 0.3)} />
     </View>
   );
 }
@@ -284,6 +331,7 @@ export function PlaneSeal({ size = 56 }: { size?: number }) {
 const styles = StyleSheet.create({
   darkGlass: { boxShadow: "inset 0px 0px 0px 1px rgba(255, 255, 255, 0.08)", padding: space.lg },
   faces: { flexDirection: "row" },
+  glyph: { overflow: "hidden" },
   liveDot: { borderRadius: 4, height: 8, width: 8 },
   meter: { alignItems: "flex-end", flexDirection: "row", gap: 2, height: 14 },
   meterBar: { borderRadius: 1.5, width: 4 },
@@ -298,6 +346,7 @@ const styles = StyleSheet.create({
   upHead: { alignItems: "center", flexDirection: "row", justifyContent: "space-between" },
   upLabel: { alignItems: "center", flexDirection: "row", gap: space.sm },
   upLabelText: { fontSize: 15, lineHeight: 20 },
+  upMore: { gap: 2, paddingTop: 2 },
   upNote: { fontSize: 15, lineHeight: 20 },
   upTitle: { fontSize: 18, lineHeight: 24, paddingTop: space.xs },
   upWords: { gap: 2, paddingTop: space.xs },

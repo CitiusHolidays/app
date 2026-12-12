@@ -1,9 +1,9 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import type { ReactElement } from "react";
-import { AccessibilityInfo, Dimensions, StyleSheet, Text as RNText, View } from "react-native";
+import { AccessibilityInfo, Dimensions, Pressable, StyleSheet, Text as RNText, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import { AvatarStack, NightPoster, Raised, SignalMeter, StateShape, UpNextCard } from "./field";
+import { AvatarStack, capTop, DarkGlass, NightPoster, PlaneSeal, Raised, SignalMeter, StateShape, TitlePlane, UpNextCard, Wordmark } from "./field";
 import { PageTitle } from "./layout";
 import { StatusPill, ThemeProvider } from "./primitives";
 import { customerTheme, staffTheme, staffDarkTheme } from "./tokens";
@@ -210,6 +210,129 @@ describe("the field pieces", () => {
       await act(async () => Dimensions.set({ screen: { ...window, fontScale: 2.35 }, window: { ...window, fontScale: 2.35 } }));
       expect(flat(row()).flexDirection ?? "column").toBe("column");
       expect(flat(screen.getByRole("header", { name: "Today, Fri 11 Dec" })).flex).toBeUndefined();
+    } finally {
+      await act(async () => Dimensions.set({ screen: window, window }));
+    }
+  });
+});
+
+describe("round 1 pieces", () => {
+  type Walk = { children?: Walk[] | null; props?: Record<string, unknown>; type?: string } | string;
+  /** Every host node of one kind in the rendered tree (RNTL 14 has no type queries). */
+  const hosts = (tree: Walk | Walk[] | null, type: string): Exclude<Walk, string>[] => {
+    if (!tree || typeof tree === "string") return [];
+    if (Array.isArray(tree)) return tree.flatMap((node) => hosts(node, type));
+    return [...(tree.type === type ? [tree] : []), ...hosts(tree.children ?? null, type)];
+  };
+
+  it("draws the wordmark as one image read as Citius Holidays, ink on paper and white at night", async () => {
+    const view = await themed(<Wordmark height={24} />);
+    const mark = screen.getByLabelText("Citius Holidays");
+    expect(flat(mark)).toMatchObject({ height: 24, width: Math.round((24 * 360) / 128) });
+    const light = (mark.props.source as unknown);
+    await view.rerender(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <ThemeProvider theme={staffDarkTheme}>
+          <Wordmark height={24} />
+        </ThemeProvider>
+      </SafeAreaProvider>,
+    );
+    expect(screen.getByLabelText("Citius Holidays").props.source).not.toBe(light);
+  });
+
+  it("makes the dark glass card solid under Reduce Transparency", async () => {
+    const asked = jest.spyOn(AccessibilityInfo, "isReduceTransparencyEnabled").mockResolvedValue(true);
+    try {
+      await themed(<DarkGlass testID="glass" />);
+      await act(async () => undefined);
+      expect(flat(screen.getByTestId("glass")).backgroundColor).toBe(staffTheme.color.dark);
+    } finally {
+      asked.mockResolvedValue(false);
+    }
+  });
+
+  it("seals the pass with the logo's paper plane in a ring, hidden from a screen reader", async () => {
+    const view = await themed(
+      <View testID="seal">
+        <PlaneSeal size={56} />
+      </View>,
+    );
+    expect(hosts(view.toJSON() as Walk, "Image")).toHaveLength(1);
+    const seal = screen.getByTestId("seal").children[0] as Node;
+    expect(seal.props.importantForAccessibility).toBe("no-hide-descendants");
+    expect(flat(seal)).toMatchObject({ borderRadius: 28, height: 56, width: 56 });
+  });
+
+  it("keys faces apart when two people share a name, so both are drawn", async () => {
+    const errors = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      await themed(<AvatarStack label="2 to mark" names={["Asha Rao", "Asha Rao"]} />);
+      expect(screen.getAllByText("AR", { includeHiddenElements: true })).toHaveLength(2);
+      expect(errors.mock.calls.filter(([message]) => /same key/.test(String(message)))).toEqual([]);
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
+  it("draws the attention mark's \"!\" in the live orange's dark ink, which reads on it", async () => {
+    for (const theme of [staffTheme, staffDarkTheme]) {
+      await themed(<StatusPill kind="attention" label="Check" />, theme);
+      expect(flat(screen.getByText("!") as never).color).toBe(theme.color.onLive);
+    }
+  });
+
+  it("keeps a button among the up-next card's lines reachable, outside the words read as one", async () => {
+    const onPress = jest.fn();
+    await themed(
+      <UpNextCard figure="15:30" label="Up next" title="Coach to Gulmarg">
+        <Pressable accessibilityLabel="Open the day" accessibilityRole="button" onPress={onPress} />
+      </UpNextCard>,
+    );
+    let node: Node | null = screen.getByRole("button", { name: "Open the day" });
+    for (node = node.parent; node; node = node.parent) expect(node.props.accessible).not.toBe(true);
+    await fireEvent.press(screen.getByRole("button", { name: "Open the day" }));
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it("draws only the night when the poster's planes are scaled to nothing", async () => {
+    const view = await themed(<NightPoster planes={0} />);
+    expect(hosts(view.toJSON() as Walk, "Image")).toHaveLength(0);
+    const full = await themed(<NightPoster />);
+    expect(hosts(full.toJSON() as Walk, "Image")).toHaveLength(2);
+  });
+
+  it("puts the title plane's top on the capitals' top line, a third of the type's size", async () => {
+    // Halant: capitals 0.66 em; iOS sets a display line from its descent (0.486 em) up, Android centres the 1.575 em box.
+    expect(capTop(46, 50, "ios")).toBeCloseTo(50 - 1.146 * 46, 5);
+    expect(capTop(46, 50, "android")).toBeCloseTo(25 - 0.3585 * 46, 5);
+    const window = Dimensions.get("window");
+    await act(async () => Dimensions.set({ screen: { ...window, fontScale: 1 }, window: { ...window, fontScale: 1 } }));
+    try {
+      await themed(
+        <View testID="plane">
+          <TitlePlane variant="poster" />
+        </View>,
+        customerTheme,
+      );
+      const plane = () => flat(screen.getByTestId("plane").children[0] as Node) as { height: number; marginTop: number };
+      const box = plane();
+      expect(box.height).toBe(15);
+      expect(box.marginTop).toBe(Math.round(capTop(46, 50)));
+      // At twice the size the poster type stops at 1.4 times, and the plane with it.
+      await act(async () => Dimensions.set({ screen: { ...window, fontScale: 2 }, window: { ...window, fontScale: 2 } }));
+      expect(plane().height).toBe(Math.round((46 * 1.4) / 3));
+    } finally {
+      await act(async () => Dimensions.set({ screen: window, window }));
+    }
+  });
+
+  it("sets the wordmark's foot on the title's baseline", async () => {
+    const window = Dimensions.get("window");
+    await act(async () => Dimensions.set({ screen: { ...window, fontScale: 1 }, window: { ...window, fontScale: 1 } }));
+    try {
+      await themed(<PageTitle kicker="Friday" title="Journeys" trailing={<RNText>citius</RNText>} />);
+      const row = screen.getByRole("header", { name: "Journeys, Friday" }).parent as Node;
+      expect(flat(row).alignItems).toBe("baseline");
     } finally {
       await act(async () => Dimensions.set({ screen: window, window }));
     }

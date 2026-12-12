@@ -385,7 +385,7 @@ export function StatusPill({ kind, label }: StatusPillProps) {
             // A drawn tick (two borders of a turned box), so this file needs no Icon: icon.tsx reads the theme from here.
             <View style={[styles.statusTick, { borderColor: theme.color.ground }]} />
           ) : (
-            <RNText allowFontScaling={false} style={[styles.statusBang, { color: theme.color.ground }]}>
+            <RNText allowFontScaling={false} style={[styles.statusBang, { color: kind === "attention" ? theme.color.onLive : theme.color.ground }]}>
               !
             </RNText>
           )}
