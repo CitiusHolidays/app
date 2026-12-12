@@ -1,10 +1,8 @@
 import { SectionTitle, space } from '@citius/ui';
 import { View } from 'react-native';
 
-import type { ExpenseRow } from '@citius/backend';
-
 import { SCREEN_GAP, ScreenList } from '@/components/kit';
-import { OnThisPhone, PartialServerList, type PhoneExpense, SubmittedCell, SubmittedList } from '@/features/expenses/expense-lists';
+import { ExpenseDayCaption, OnThisPhone, PartialServerList, type PhoneExpense, SubmittedCell, type SubmittedItem, submittedItemType, submittedItems, submittedKey, SubmittedList } from '@/features/expenses/expense-lists';
 import { useOutbox } from '@/features/expenses/outbox-context';
 import { useServerExpenses } from '@/features/expenses/server-expenses';
 import { SpendCard } from '@/features/expenses/spend-card';
@@ -12,11 +10,6 @@ import { spendEntries, submittedRows } from '@/features/expenses/totals';
 import { useTrips } from '@/features/trips/trips-context';
 
 const SUBMITTED_TITLE = 'Submitted for this trip';
-
-/** What the submitted list draws: its title, then each expense the server holds. */
-type SubmittedItem = { kind: 'title' } | { first: boolean; kind: 'expense'; last: boolean; row: ExpenseRow };
-const submittedKey = (item: SubmittedItem) => (item.kind === 'title' ? 'title' : item.row.id);
-const submittedItemType = (item: SubmittedItem) => item.kind;
 
 /** "What have I spent and has it been sent?" */
 export default function Expenses() {
@@ -38,9 +31,7 @@ export default function Expenses() {
   const hasLocal = tripItems.some((item) => item.status !== 'done');
   // The submitted expenses are drawn only near the screen (a virtualized list), however many.
   const listed = server.kind === 'loaded' && submitted.length > 0;
-  const listItems: SubmittedItem[] = listed
-    ? [{ kind: 'title' }, ...submitted.map((row, index): SubmittedItem => ({ first: index === 0, kind: 'expense', last: index === submitted.length - 1, row }))]
-    : [];
+  const listItems: SubmittedItem[] = listed ? submittedItems(submitted) : [];
   return (
     <ScreenList
       data={listItems}
@@ -50,11 +41,11 @@ export default function Expenses() {
       kicker={selected ? [selected.clientName, selected.jobCode].filter(Boolean).join(' · ') : undefined}
       renderItem={({ item }) =>
         item.kind === 'title' ? (
-          <View style={{ paddingBottom: space.md }}>
-            <SectionTitle>{SUBMITTED_TITLE}</SectionTitle>
-          </View>
+          <SectionTitle>{SUBMITTED_TITLE}</SectionTitle>
+        ) : item.kind === 'day' ? (
+          <ExpenseDayCaption day={item.day} />
         ) : (
-          <SubmittedCell first={item.first} last={item.last} row={item.row} />
+          <SubmittedCell last={item.last} row={item.row} />
         )
       }
       title="Expenses"

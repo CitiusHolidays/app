@@ -1,5 +1,5 @@
 import type { ExpenseRow } from '@citius/backend';
-import { ActionPill, Arrive, Button, CLOSE_UP, EASE_OUT, FADE_IN, type IconNames, IconTile, ListCard, ListCardCell, motion, NOTICE_IN, NOTICE_OUT, NoticeRoom, QuietState, ROW_OUT, SectionTitle, SkeletonBlock, SkeletonLine, space, StatusPill, type StatusPillProps, Surface, Text, useAppTheme, useReducedMotion } from '@citius/ui';
+import { ActionPill, Arrive, Button, CLOSE_UP, EASE_OUT, FADE_IN, type IconNames, IconTile, ListCard, motion, NOTICE_IN, NOTICE_OUT, NoticeRoom, QuietState, ROW_OUT, SectionTitle, SkeletonBlock, SkeletonLine, space, StatusPill, type StatusPillProps, Surface, Text, useAppTheme, useReducedMotion } from '@citius/ui';
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInUp, LayoutAnimationConfig } from 'react-native-reanimated';
@@ -216,33 +216,59 @@ export function OnThisPhone({
   );
 }
 
-/** An expense the server holds, with where it is in approval, in its slice of the card. */
-export const SubmittedCell = memo(function SubmittedCell({ first, last, row }: { first: boolean; last: boolean; row: ExpenseRow }) {
-  return (
-    <ListCardCell first={first} last={last}>
-      <SubmittedRow last={last} row={row} />
-    </ListCardCell>
-  );
-});
+/** The day an expense is filed under: its own date, else the day it was sent. */
+export const expenseDay = (row: Pick<ExpenseRow, 'createdAt' | 'expenseDate'>) => row.expenseDate || row.createdAt.slice(0, 10);
 
-/** An expense the server holds, with where it is in approval. */
-function SubmittedRow({ last, row }: { last: boolean; row: ExpenseRow }) {
+/** A day's caption over its expenses (mockup A: "8 Dec", quiet, on the ground). */
+export function ExpenseDayCaption({ day }: { day: string }) {
+  return (
+    <View accessibilityRole="header" accessible style={styles.dayCaption}>
+      <Text tabular tone="muted" variant="label">
+        {formatDateRange(day, day)}
+      </Text>
+    </View>
+  );
+}
+
+/**
+ * An expense the server holds, on the stone ground under its day (mockup A): two lines, what it was
+ * and where it is in approval, its icon at the edge and the amount at the end. The category and date
+ * are heard, not drawn: the caption above already says the day.
+ */
+export const SubmittedCell = memo(function SubmittedCell({ last, row }: { last: boolean; row: ExpenseRow }) {
   const pill = approvalPill(row);
   const title = row.particulars || row.category;
-  const day = row.expenseDate || row.createdAt.slice(0, 10);
-  const date = formatDateRange(day, day);
+  const day = expenseDay(row);
   return (
     <FieldRow
-      accessibilityLabel={[formatMoney(row.amount, row.currency), title, row.particulars ? row.category : null, date, pill.label].filter(Boolean).join(', ')}
+      accessibilityLabel={[formatMoney(row.amount, row.currency), title, row.particulars ? row.category : null, formatDateRange(day, day), pill.label].filter(Boolean).join(', ')}
       detail={<StatusPill kind={pill.kind} label={pill.label} />}
       last={last}
       leading={<IconTile icon={iconFor(row.category)} />}
-      subtitle={[row.particulars ? row.category : null, date].filter(Boolean).join(' · ')}
+      tight
       title={title}
       trailing={<Amount amount={row.amount} currency={row.currency} />}
     />
   );
+});
+
+/** What the submitted list draws: its title, then each day's caption over the expenses of that day. */
+export type SubmittedItem = { kind: 'title' } | { day: string; kind: 'day' } | { kind: 'expense'; last: boolean; row: ExpenseRow };
+export const submittedKey = (item: SubmittedItem) => (item.kind === 'title' ? 'title' : item.kind === 'day' ? `day:${item.day}` : item.row.id);
+
+/** The expenses under their days, in the order they come (newest first): a caption each time the day changes. */
+export function submittedItems(rows: readonly ExpenseRow[]): SubmittedItem[] {
+  const items: SubmittedItem[] = [{ kind: 'title' }];
+  rows.forEach((row, index) => {
+    const day = expenseDay(row);
+    if (index === 0 || expenseDay(rows[index - 1]!) !== day) items.push({ day, kind: 'day' });
+    const next = rows[index + 1];
+    items.push({ kind: 'expense', last: !next || expenseDay(next) !== day, row });
+  });
+  return items;
 }
+
+export const submittedItemType = (item: SubmittedItem) => item.kind;
 
 const SKELETON_ROWS = 3;
 /** StatusPill's own minimum height. */
@@ -331,4 +357,5 @@ const styles = StyleSheet.create({
   // The kit Row's frame: same padding, gap and 60pt minimum.
   skeletonRow: { alignItems: 'center', flexDirection: 'row', gap: space.md, minHeight: 60, paddingVertical: space.md },
   skeletonText: { flex: 1, gap: 2 },
+  dayCaption: { paddingBottom: space.xs, paddingTop: space.md },
 });

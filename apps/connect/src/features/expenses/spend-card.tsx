@@ -53,6 +53,8 @@ export function SpendCard({ entries, label, loading, partial }: { entries: Spend
   const totals = totalsByCurrency(entries);
   const [main, ...others] = totals;
   const split = main ? categorySplit(entries, main.currency) : [];
+  // The total split once into its whole part and its paise (the paise drawn muted).
+  const amount = main ? moneyParts(formatMoney(main.total, main.currency)) : null;
   return (
     <Surface style={{ gap: space.lg }} variant="hero">
       <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}>
@@ -68,7 +70,7 @@ export function SpendCard({ entries, label, loading, partial }: { entries: Spend
           Nothing spent yet
         </Text>
       ) : null}
-      {main ? (
+      {main && amount ? (
         <View
           accessible
           accessibilityLabel={`${label}: ${totals.map((total) => formatMoney(total.total, total.currency)).join(', ')}`}
@@ -76,9 +78,9 @@ export function SpendCard({ entries, label, loading, partial }: { entries: Spend
         >
           {/* The amount as the hero with its currency's sign, the paise muted (Direction A). */}
           <Text adjustsFontSizeToFit minimumFontScale={0.6} numberOfLines={1} tabular variant="answer">
-            {moneyParts(formatMoney(main.total, main.currency)).whole}
+            {amount.whole}
             <Text style={{ color: theme.color.muted, fontSize: FRACTION_SIZE }} tabular variant="answer">
-              {moneyParts(formatMoney(main.total, main.currency)).fraction}
+              {amount.fraction}
             </Text>
           </Text>
           {others.map((total) => (

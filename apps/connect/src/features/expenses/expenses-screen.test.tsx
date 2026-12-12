@@ -1,11 +1,13 @@
 import type { ExpenseRow } from '@citius/backend';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
-import { AccessibilityInfo, Alert } from 'react-native';
+import { staffTheme } from '@citius/ui';
+import { AccessibilityInfo, Alert, StyleSheet } from 'react-native';
 
 import Expenses from '@/app/(app)/expenses';
 import { ToastProvider } from '@/lib/toast';
 import { darkTheme, lightColoursDrawn, renderWithTheme } from '@/test/render';
 
+import { submittedItems } from './expense-lists';
 import { createOutboxItem, type OutboxItem } from './outbox';
 import { serverExpenses } from './server-expenses';
 
@@ -99,6 +101,46 @@ describe('expenses screen', () => {
     expect(screen.getAllByText('Airport taxi')).toHaveLength(1);
     expect(screen.queryByText('On this phone')).not.toBeOnTheScreen();
     expect(screen.queryByLabelText('Sent')).not.toBeOnTheScreen();
+  });
+
+  describe('submitted rows (mockup A, #100 review)', () => {
+    it('puts a caption each time the day changes, and ends each day with its last row', () => {
+      const rows = [{ ...row('a', 'Dinner'), expenseDate: '2026-11-06' }, row('b', 'Taxi'), row('c', 'Tea')];
+      expect(submittedItems(rows).map((entry) => (entry.kind === 'expense' ? `${entry.row.id}${entry.last ? '.' : ''}` : entry.kind === 'day' ? entry.day : entry.kind))).toEqual([
+        'title',
+        '2026-11-06',
+        'a.',
+        '2026-11-05',
+        'b',
+        'c.',
+      ]);
+    });
+
+    it('lists the expenses under their days, two lines each: what it was, then where it is in approval (G3)', async () => {
+      mockServer = {
+        continueCursor: '',
+        isDone: true,
+        page: [
+          { ...row('exp_1', 'Dinner'), expenseDate: '2026-11-06' },
+          { ...row('exp_2', 'Airport taxi'), approvalStatus: 'Approved' },
+          { ...row('exp_3', 'Tea break'), approvalStatus: 'Rejected' },
+        ],
+      };
+      await renderWithTheme(<Expenses />);
+      const days = screen.getAllByRole('header').map((header) => header.props.children?.props?.children ?? within(header).queryByText(/Nov/)?.props.children);
+      expect(days.filter((day) => typeof day === 'string' && /Nov/.test(day))).toHaveLength(2);
+      // No category or date line between the title and its status.
+      expect(screen.queryByText('Transport · 5 Nov')).toBeNull();
+      expect(screen.getByLabelText('₹900.00, Airport taxi, Transport, 5 Nov, Approved')).toBeOnTheScreen();
+    });
+
+    it('marks a rejected expense in danger, and names the trip under the title (F10)', async () => {
+      mockServer = { continueCursor: '', isDone: true, page: [{ ...row('exp_3', 'Tea break'), approvalStatus: 'Rejected' }] };
+      await renderWithTheme(<Expenses />);
+      const word = within(screen.getByLabelText('Rejected')).getByText('Rejected');
+      expect(StyleSheet.flatten(word.props.style).color).toBe(staffTheme.color.danger);
+      expect(screen.getByText('Client A · JC-A')).toBeOnTheScreen();
+    });
   });
 
   describe('deleting', () => {
