@@ -148,9 +148,14 @@ export interface AppTheme {
     accent: string;
     /** A tint behind accent text or marks (a selected row, an info note). */
     accentSoft: string;
+    /** Outline of a pill or an outlined control (a white pill's edge). */
     border: string;
-    /** Resting card fill, one step lighter than the ground. */
+    /** Resting card fill: raised paper, one step lighter than the stone ground. */
     card: string;
+    /** Light glass on chrome only (the tab accessory, the compact header): never on content. */
+    chrome: string;
+    /** The hairline edge of chrome glass. */
+    chromeEdge: string;
     controlBorder: string;
     danger: string;
     dangerSoft: string;
@@ -158,15 +163,26 @@ export interface AppTheme {
     dark: string;
     /** Edge of a raised element on the dark layer (an avatar on the profile card). */
     darkEdge: string;
+    /**
+     * A dark card that carries its own scrim, over a photo or the drawn map only (the day plan's
+     * pager card): translucent warm night, so the picture shows through at its edges.
+     */
+    darkGlass: string;
     /** A raised element on the dark layer (an avatar on the profile card). */
     darkRaised: string;
     /** Frosted round control over a photo (the Back button on a trip's hero). */
     glass: string;
     /** Edge of a glass control over a photo. */
     glassEdge: string;
+    /**
+     * The thick frosted rim of the up-next widget (borrowed from Direction B, board pick 39) and
+     * its bright edge: the panel sits inside the rim like a pane in its frame.
+     */
+    glassRim: string;
+    glassRimEdge: string;
     ground: string;
     ink: string;
-    /** Inset panel inside a card. */
+    /** Inset panel inside a card: sunk to the ground's tone. */
     inset: string;
     /** Soft drop shadow under a lifted thumb (the selected segment). */
     lift: string;
@@ -192,6 +208,8 @@ export interface AppTheme {
     onPhotoFaint: string;
     /** The ground a photo sits on before any pixel of it arrives. */
     photoBase: string;
+    /** The outline of a read-only chip on a photo's darkened foot (a trip's group). */
+    photoOutline: string;
     /** The drawn cover for a destination with no photo: a night sky and a low orange glow. */
     posterSky: string;
     posterGlow: string;
@@ -214,6 +232,8 @@ export interface AppTheme {
     mapWater: string;
     mapPark: string;
     mapRoad: string;
+    /** The darker edge either side of a drawn road. */
+    mapCasing: string;
     mapBlock: string;
     mapGround: string;
     /** Secondary words over a photo, under a scrim. */
@@ -227,20 +247,28 @@ export interface AppTheme {
     placeholderOnDark: string;
     /** Dashed ring for pending states (non-text, 3:1). */
     pending: string;
-    /** Primary action fill: near-black. */
+    /** Primary action fill: Citius blue. */
     primary: string;
-    /** Row rules inside a card, one step lighter than card edges. */
+    /** Row rules inside a card. */
     rule: string;
     /** Segmented-control track. */
     track: string;
     success: string;
     successSoft: string;
+    /** A white pill or the pass card: one step brighter than a raised card. */
     surface: string;
     /** Unmarked headcount tick. */
     tickOff: string;
     warning: string;
     warningSoft: string;
   };
+  /**
+   * Depth, as React Native `boxShadow` strings (Direction A's material). `raised`: paper cards, a
+   * faint ring, a contact shadow and one large soft layer pulled in by a negative spread, tinted
+   * by the warm ground. `float`: chrome floating over content (the accessory, the action tray).
+   * `photo`: a photo card lifting off the ground.
+   */
+  elevation: { float: string; photo: string; raised: string };
   /** The face behind each font role, for the theme's script (see `themeForScript`). */
   font: FontSet;
   /** Faces for figures (`tabular` text): Allo with tabular numbers in every script. */
@@ -274,12 +302,18 @@ export interface TypeRole {
 }
 
 export interface TypeScale {
+  /** The time or amount as a figure: light weight, large (board picks 23, 39, 20). */
   answer: TypeRole;
   body: TypeRole;
   bodyStrong: TypeRole;
+  /** A code or reference written out (a Job Card number): mono, not forced to capitals. */
+  code: TypeRole;
   display: TypeRole;
+  /** A destination filling the screen (the trip's photo on open): the largest serif. */
+  hero: TypeRole;
   label: TypeRole;
   meta: TypeRole;
+  /** The category line under a title: small mono capitals, never above a title. */
   mono: TypeRole;
   /** A destination's name where it is the subject of the view: over a trip's photo. */
   poster: TypeRole;
@@ -357,7 +391,7 @@ export const faces = {
   alloMedium: { family: "Allo", postScriptName: "Allo-Medium", weight: "500" },
   alloRegular: { family: "Allo", postScriptName: "Allo-Regular", weight: "400" },
   alloSemiBold: { family: "Allo", postScriptName: "Allo-SemiBold", weight: "600" },
-  halantSemiBold: { family: "Halant", postScriptName: "Halant-SemiBold", weight: "600" },
+  halantRegular: { family: "Halant", postScriptName: "Halant-Regular", weight: "400" },
   monoMedium: { family: "JetBrainsMono", postScriptName: "JetBrainsMono-Medium", weight: "500" },
   notoMedium: { family: "NotoSansDevanagari", postScriptName: "NotoSansDevanagari-Medium", weight: "500" },
   notoRegular: { family: "NotoSansDevanagari", postScriptName: "NotoSansDevanagari-Regular", weight: "400" },
@@ -372,11 +406,11 @@ export type SansRole = "regular" | "medium" | "semibold";
 export type FigureSet = Readonly<Record<SansRole, Face>>;
 
 /**
- * Latin: Allo for the interface, Halant SemiBold for titles, JetBrains Mono for codes. The same
+ * Latin: Allo for the interface, Halant Regular for titles (Direction A: big type is light), JetBrains Mono for codes. The same
  * bundled faces on iOS and Android, so both platforms look like the board.
  */
 export const latinFonts: FontSet = {
-  display: faces.halantSemiBold,
+  display: faces.halantRegular,
   medium: faces.alloMedium,
   mono: faces.monoMedium,
   regular: faces.alloRegular,
@@ -404,13 +438,12 @@ export const figureFonts: FigureSet = {
 
 /**
  * Colours on the night layer and over photos. They sit on night or on a picture in either
- * appearance, so light and dark share them.
+ * appearance, so light and dark share them. Scrims are warm night (Direction A), so a photo's
+ * foot darkens toward the stone ground's own temperature instead of turning navy.
  */
 const overDark = {
-  darkEdge: "#2b3352",
-  darkRaised: "#1a2035",
-  glass: "rgba(11, 16, 38, 0.45)",
-  glassEdge: "rgba(255, 255, 255, 0.35)",
+  glass: "rgba(20, 16, 12, 0.38)",
+  glassEdge: "rgba(255, 255, 255, 0.24)",
   onDarkAccent: palette.blue[300],
   onDarkSuccess: palette.sage[300],
   onDarkTrack: "rgba(255, 255, 255, 0.18)",
@@ -422,232 +455,216 @@ const overDark = {
   placeholderOnDark: "rgba(255, 255, 255, 0.14)",
   glassLight: "rgba(255, 255, 255, 0.94)",
   onGlassLight: palette.amber[700],
-  onPhotoMuted: "rgba(255, 255, 255, 0.82)",
-  onPhotoFaint: "rgba(255, 255, 255, 0.7)",
+  onPhotoMuted: "rgba(255, 255, 255, 0.86)",
+  onPhotoFaint: "rgba(255, 255, 255, 0.74)",
   photoBase: palette.night[950],
+  photoOutline: "rgba(255, 255, 255, 0.45)",
   posterSky: "#1a2a6c",
-  posterGlow: "rgba(245, 130, 32, 0.28)",
+  posterGlow: "rgba(245, 130, 32, 0.42)",
   posterGlowClear: "rgba(245, 130, 32, 0)",
-  scrimTop: "rgba(11, 16, 38, 0.55)",
-  scrimSoft: "rgba(11, 16, 38, 0.25)",
-  scrimFaint: "rgba(11, 16, 38, 0.05)",
-  scrimClear: "rgba(11, 16, 38, 0)",
-  scrimFoot: "rgba(11, 16, 38, 0.94)",
-  scrimTitle: "rgba(11, 16, 38, 0.68)",
+  scrimTop: "rgba(20, 16, 12, 0.45)",
+  scrimSoft: "rgba(20, 16, 12, 0.25)",
+  scrimFaint: "rgba(20, 16, 12, 0.05)",
+  scrimClear: "rgba(20, 16, 12, 0)",
+  scrimFoot: "rgba(20, 16, 12, 0.88)",
+  scrimTitle: "rgba(20, 16, 12, 0.66)",
   live: palette.amber[400],
   progressOnPhoto: palette.lime[300],
-  progressTrackOnPhoto: "rgba(255, 255, 255, 0.22)",
+  progressTrackOnPhoto: "rgba(255, 255, 255, 0.25)",
 } as const;
 
-/** The map palette (board pick 16) on paper: cyan water, mint parks, cream roads, blue-grey blocks. */
+/** The map palette (board pick 16) on stone: cyan water, mint parks, warm blocks, cream roads. */
 const mapLight = {
-  mapBlock: "#c9d3e3",
-  mapGround: "#dfe5ee",
-  mapPark: "#8fd0a6",
-  mapRoad: "#f4ecd6",
-  mapWater: "#5cc8ec",
+  mapBlock: "#d4cdbf",
+  mapCasing: "#e2d7bc",
+  mapGround: "#e6e1d6",
+  mapPark: "#a9ddb5",
+  mapRoad: "#fff7e2",
+  mapWater: "#4fc3e8",
 } as const;
 
 /** The same map at night: deep water and parks, roads a warm grey line. */
 const mapDark = {
-  mapBlock: "#252b3a",
-  mapGround: "#1a1f2b",
+  mapBlock: "#232938",
+  mapCasing: "#2c2a24",
+  mapGround: "#1a1e28",
   mapPark: "#1f4a35",
   mapRoad: "#4a4438",
-  mapWater: "#155a78",
+  mapWater: "#0f4c6b",
 } as const;
 
 /**
- * Dark grounds (board pick 44: a dark blueprint of near-black ground, light grey text, a subtle
- * grey, small steps between layers). Each app keeps its own temperature: Connect's dark is navy,
- * from Citius night, for night transfers; the customer app's is warm, from stone. Layers step up in
- * lightness (ground < card < inset) instead of using shadows.
+ * Direction A, "Field guide", light: a warm stone ground (board pick 09's #EAE7E0), raised paper
+ * cards, white pills, ink near-black, warm muted, Citius blue only on actions and data, Citius
+ * orange for what is live with its dark ink for words, and a warm night for the dark layer. Every
+ * text pair is at least 4.5:1 and every mark 3:1 (`tokens.test.ts` measures them).
  */
-const darkNavy = {
-  border: "#2b303d",
-  card: "#161a26",
-  controlBorder: "#7a808f",
-  dark: "#202531",
-  darkEdge: "#3b4254",
-  darkRaised: "#2b3140",
-  ground: "#0c101b",
-  ink: "#e6edfe",
-  inset: "#1e232f",
-  muted: "#a7aebe",
-  pending: "#7a808f",
-  rule: "#212632",
-  tickOff: "#454a58",
-} as const;
-
-const darkWarm = {
-  border: "#33302b",
-  card: "#1d1a16",
-  controlBorder: "#847f7b",
-  dark: "#282521",
-  darkEdge: "#46413b",
-  darkRaised: "#35312c",
-  ground: "#13100c",
-  ink: "#f1ece6",
-  inset: "#26221e",
-  muted: "#b2ada8",
-  pending: "#847f7b",
-  rule: "#292622",
-  tickOff: "#4e4a45",
-} as const;
-
-/** Status and brand colours in the dark: light steps on dark tints, so text keeps 4.5:1. */
-const darkStatus = {
-  accent: palette.blue[300],
-  accentSoft: "#18274b",
-  danger: palette.coral[300],
-  dangerSoft: "#451914",
-  lift: "rgba(0, 0, 0, 0.32)",
+const fieldLight = {
+  ...overDark,
+  ...mapLight,
+  accent: palette.blue[900],
+  accentSoft: "#e2e5ee",
+  border: "#d6cfc4",
+  card: "#f7f4ef",
+  chrome: "rgba(247, 244, 239, 0.94)",
+  chromeEdge: "rgba(60, 45, 30, 0.12)",
+  controlBorder: "#7a736a",
+  danger: "#a3261a",
+  dangerSoft: "#f6dfda",
+  dark: "#1e1a16",
+  darkEdge: "#3a342d",
+  darkGlass: "rgba(26, 22, 19, 0.84)",
+  darkRaised: "#2c2722",
+  glassRim: "rgba(255, 255, 255, 0.55)",
+  glassRimEdge: "rgba(255, 255, 255, 0.9)",
+  ground: "#ebe7e0",
+  ink: "#16181f",
+  inset: "#ebe7e0",
+  lift: "rgba(60, 45, 30, 0.14)",
+  muted: "#5e5952",
   onDark: "#ffffff",
-  onDarkMuted: palette.slate[300],
+  onDarkMuted: "#d8d2c9",
+  onPrimary: "#ffffff",
+  pending: "#7a736a",
+  primary: palette.blue[900],
+  rule: "#dcd5ca",
+  success: "#3b6b1e",
+  successSoft: "#e3edd5",
+  surface: "#ffffff",
+  tickOff: "#c9c2b6",
+  track: "#f7f4ef",
+  warning: palette.amber[700],
+  warningSoft: "#f8e4d3",
+} as const;
+
+/** Direction A at night: warm near-black stone, light Citius blue for actions, lifted status inks. */
+const fieldDark = {
+  ...overDark,
+  ...mapDark,
+  accent: palette.blue[300],
+  accentSoft: "#1d2741",
+  border: "#3e3832",
+  card: "#1e1b17",
+  chrome: "rgba(30, 27, 23, 0.94)",
+  chromeEdge: "rgba(255, 255, 255, 0.10)",
+  controlBorder: "#8a837a",
+  danger: palette.coral[300],
+  dangerSoft: "#3d1a15",
+  dark: "#29241f",
+  darkEdge: "#4a433b",
+  darkGlass: "rgba(10, 9, 8, 0.8)",
+  darkRaised: "#36302a",
+  glassRim: "rgba(255, 255, 255, 0.075)",
+  glassRimEdge: "rgba(255, 255, 255, 0.13)",
+  ground: "#14120f",
+  ink: "#f2eee7",
+  inset: "#14120f",
+  lift: "rgba(0, 0, 0, 0.4)",
+  muted: "#b3aca2",
+  onDark: "#ffffff",
+  onDarkMuted: "#d8d2c9",
   /** In the dark the primary action is a light Citius blue with night text. */
   onPrimary: palette.night[950],
+  pending: "#8a837a",
   primary: palette.blue[300],
+  rule: "#36312b",
   success: palette.sage[300],
-  successSoft: "#1e2e14",
+  successSoft: "#22301a",
+  surface: "#24201c",
+  tickOff: "#4a443d",
+  track: "#1e1b17",
   warning: palette.amber[300],
-  warningSoft: "#401f0a",
+  warningSoft: "#3a2214",
+} as const;
+
+const lightElevation = {
+  float: "0px 0px 0px 0.5px rgba(60, 45, 30, 0.10), 0px 10px 30px 0px rgba(40, 30, 20, 0.14)",
+  photo: "0px 24px 50px -24px rgba(40, 25, 10, 0.55)",
+  raised: "0px 0px 0px 1px rgba(60, 45, 30, 0.05), 0px 1px 2px 0px rgba(60, 45, 30, 0.06), 0px 18px 36px -22px rgba(60, 45, 30, 0.28)",
+} as const;
+
+const darkElevation = {
+  float: "0px 0px 0px 0.5px rgba(255, 255, 255, 0.10), 0px 10px 30px 0px rgba(0, 0, 0, 0.5)",
+  photo: "0px 24px 50px -24px rgba(0, 0, 0, 0.7)",
+  raised: "0px 0px 0px 1px rgba(255, 255, 255, 0.06), 0px 18px 36px -22px rgba(0, 0, 0, 0.6)",
 } as const;
 
 /**
- * Citius Connect, light: the website's slate on a cool ground, white cards, Citius blue for
- * primary actions and data, night for the dark tray and profile card, and the website's
- * account-shell success and gold for status. Every text pair is at least 4.5:1 and every mark 3:1
- * (`tokens.test.ts` measures them). Type: see `latinFonts`.
+ * The type ramp of Direction A: big type is light. Titles are Halant Regular (screen title 38,
+ * a destination on its card 46 and on its photo 64, sections 26); the hero figure, a time or an
+ * amount, is Allo Regular at 50; small mono capitals sit only under a title. Each app sets its own
+ * body size (the customer app a step larger, for older readers).
+ */
+function fieldType(body: { body: number; bodyLine: number; labelLine: number; row: number; rowLine: number }): TypeScale {
+  return {
+    answer: { fontFamily: "regular", fontSize: 50, fontWeight: "400", letterSpacing: -1.5, lineHeight: 56, maxFontSizeMultiplier: 1.5 },
+    body: { fontFamily: "regular", fontSize: body.body, fontWeight: "400", lineHeight: body.bodyLine },
+    bodyStrong: { fontFamily: "semibold", fontSize: body.body, fontWeight: "600", lineHeight: body.bodyLine },
+    code: { fontFamily: "mono", fontSize: 13, fontWeight: "500", lineHeight: 18 },
+    display: { fontFamily: "display", fontSize: 38, fontWeight: "400", letterSpacing: -0.5, lineHeight: 42, maxFontSizeMultiplier: 1.6 },
+    hero: { fontFamily: "display", fontSize: 64, fontWeight: "400", letterSpacing: -1.2, lineHeight: 70, maxFontSizeMultiplier: 1.2 },
+    label: { fontFamily: "medium", fontSize: 13, fontWeight: "500", lineHeight: body.labelLine },
+    meta: { fontFamily: "medium", fontSize: 13, fontWeight: "500", lineHeight: 18 },
+    mono: { fontFamily: "mono", fontSize: 11, fontWeight: "500", letterSpacing: 0.9, lineHeight: 15, uppercase: true },
+    poster: { fontFamily: "display", fontSize: 46, fontWeight: "400", letterSpacing: -0.7, lineHeight: 50, maxFontSizeMultiplier: 1.4 },
+    rowTitle: { fontFamily: "semibold", fontSize: body.row, fontWeight: "600", lineHeight: body.rowLine },
+    secondary: { fontFamily: "regular", fontSize: 15, fontWeight: "400", lineHeight: 21 },
+    section: { fontFamily: "display", fontSize: 26, fontWeight: "400", letterSpacing: -0.2, lineHeight: 30, maxFontSizeMultiplier: 2 },
+    title: { fontFamily: "display", fontSize: 28, fontWeight: "400", letterSpacing: -0.4, lineHeight: 32, maxFontSizeMultiplier: 2 },
+  };
+}
+
+/**
+ * Citius Connect, light: Direction A's stone and paper, with staff density (58 pt rows, 44 pt
+ * targets, 16 pt body).
  */
 export const staffTheme: AppTheme = {
-  color: {
-    accent: palette.blue[900],
-    accentSoft: palette.blue[50],
-    border: palette.slate[200],
-    card: "#ffffff",
-    controlBorder: palette.slate[500],
-    danger: palette.coral[700],
-    dangerSoft: palette.coral[50],
-    ...overDark,
-    ...mapLight,
-    dark: palette.night[950],
-    ground: "#f0f2f4",
-    ink: palette.slate[900],
-    inset: palette.slate[50],
-    lift: "rgba(0, 0, 0, 0.08)",
-    muted: citius.muted,
-    onDark: "#ffffff",
-    onDarkMuted: palette.slate[300],
-    onPrimary: "#ffffff",
-    pending: palette.slate[500],
-    primary: palette.blue[900],
-    rule: "#edf0f4",
-    success: palette.sage[700],
-    successSoft: "#ecf6e3",
-    surface: "#ffffff",
-    tickOff: palette.slate[300],
-    track: palette.slate[200],
-    warning: palette.amber[700],
-    warningSoft: "#ffeee4",
-  },
-  density: { field: 52, row: 60 },
+  color: fieldLight,
+  density: { field: 52, row: 58 },
+  elevation: lightElevation,
   figures: figureFonts,
   font: latinFonts,
   frame: 20,
   minTarget: 44,
   name: "citius-connect",
-  radius: { chip: 999, control: 14, hero: 24, inset: 16, surface: 20 },
+  radius: { chip: 999, control: 14, hero: 24, inset: 14, surface: 24 },
   scheme: "light",
-  type: {
-    answer: { fontFamily: "semibold", fontSize: 44, fontWeight: "600", letterSpacing: -0.9, lineHeight: 48, maxFontSizeMultiplier: 1.5 },
-    body: { fontFamily: "regular", fontSize: 16, fontWeight: "400", lineHeight: 22 },
-    bodyStrong: { fontFamily: "semibold", fontSize: 16, fontWeight: "600", lineHeight: 22 },
-    display: { fontFamily: "display", fontSize: 32, fontWeight: "600", letterSpacing: -0.5, lineHeight: 38, maxFontSizeMultiplier: 1.6 },
-    label: { fontFamily: "medium", fontSize: 13, fontWeight: "500", lineHeight: 16 },
-    meta: { fontFamily: "medium", fontSize: 13, fontWeight: "500", lineHeight: 18 },
-    mono: { fontFamily: "mono", fontSize: 12, fontWeight: "500", letterSpacing: 0.6, lineHeight: 16, uppercase: true },
-    poster: { fontFamily: "display", fontSize: 44, fontWeight: "600", letterSpacing: -0.6, lineHeight: 48, maxFontSizeMultiplier: 1.4 },
-    rowTitle: { fontFamily: "semibold", fontSize: 17, fontWeight: "600", lineHeight: 22 },
-    secondary: { fontFamily: "regular", fontSize: 15, fontWeight: "400", lineHeight: 20 },
-    section: { fontFamily: "semibold", fontSize: 20, fontWeight: "600", lineHeight: 24, maxFontSizeMultiplier: 2 },
-    title: { fontFamily: "display", fontSize: 28, fontWeight: "600", letterSpacing: -0.4, lineHeight: 34, maxFontSizeMultiplier: 2 },
-  },
+  type: fieldType({ body: 16, bodyLine: 22, labelLine: 16, row: 16, rowLine: 21 }),
 };
 
-/** Citius Connect at night: navy grounds from Citius night, light Citius blue for actions. */
+/** Citius Connect at night: Direction A's warm night, light Citius blue for actions. */
 export const staffDarkTheme: AppTheme = {
   ...staffTheme,
-  color: { ...staffTheme.color, ...darkNavy, ...darkStatus, ...mapDark, surface: darkNavy.card, card: darkNavy.card, track: darkNavy.inset },
+  color: fieldDark,
+  elevation: darkElevation,
   name: "citius-connect-dark",
   scheme: "dark",
 };
 
 /**
- * The Citius customer app, light, from the website's Customer Travel Account (`.account-shell`):
- * warm paper ground (stone-50), white cards, public ink, warm muted, Citius blue for the primary
- * action, night for the trip hero, orange-ink for attention and the account success for confirmed
- * states. Targets are 48pt; body type is a step larger than the staff app's because travellers
- * include older readers.
+ * The Citius customer app, light: Direction A's stone and paper with the traveller's sizes:
+ * 48 pt targets and a body a step larger than the staff app's, because travellers include older
+ * readers.
  */
 export const customerTheme: AppTheme = {
-  color: {
-    accent: palette.blue[900],
-    accentSoft: palette.blue[50],
-    border: palette.stone[200],
-    card: "#ffffff",
-    controlBorder: palette.stone[600],
-    danger: palette.coral[700],
-    dangerSoft: palette.coral[50],
-    ...overDark,
-    ...mapLight,
-    dark: palette.night[950],
-    ground: palette.stone[50],
-    ink: palette.slate[900],
-    inset: "#f7f4ee",
-    lift: "rgba(0, 0, 0, 0.08)",
-    muted: palette.stone[700],
-    onDark: "#ffffff",
-    onDarkMuted: palette.slate[300],
-    onPrimary: "#ffffff",
-    pending: palette.stone[500],
-    primary: palette.blue[900],
-    rule: "#efeae1",
-    success: palette.sage[700],
-    successSoft: "#ecf6e3",
-    surface: "#ffffff",
-    tickOff: palette.stone[300],
-    track: "#efeae1",
-    warning: palette.amber[700],
-    warningSoft: "#ffeee4",
-  },
+  color: fieldLight,
   density: { field: 50, row: 60 },
+  elevation: lightElevation,
   figures: figureFonts,
   font: latinFonts,
   frame: 20,
   minTarget: 48,
   name: "citius",
-  radius: { chip: 999, control: 999, hero: 28, inset: 14, surface: 20 },
+  radius: { chip: 999, control: 999, hero: 24, inset: 14, surface: 24 },
   scheme: "light",
-  type: {
-    answer: { fontFamily: "semibold", fontSize: 34, fontWeight: "600", letterSpacing: -0.7, lineHeight: 40, maxFontSizeMultiplier: 1.5 },
-    body: { fontFamily: "regular", fontSize: 17, fontWeight: "400", lineHeight: 24 },
-    bodyStrong: { fontFamily: "semibold", fontSize: 17, fontWeight: "600", lineHeight: 24 },
-    display: { fontFamily: "display", fontSize: 34, fontWeight: "600", letterSpacing: -0.5, lineHeight: 40, maxFontSizeMultiplier: 1.6 },
-    label: { fontFamily: "medium", fontSize: 13, fontWeight: "500", lineHeight: 18 },
-    meta: { fontFamily: "medium", fontSize: 13, fontWeight: "500", lineHeight: 18 },
-    mono: { fontFamily: "mono", fontSize: 12, fontWeight: "500", letterSpacing: 0.6, lineHeight: 16, uppercase: true },
-    poster: { fontFamily: "display", fontSize: 46, fontWeight: "600", letterSpacing: -0.6, lineHeight: 50, maxFontSizeMultiplier: 1.4 },
-    rowTitle: { fontFamily: "semibold", fontSize: 17, fontWeight: "600", lineHeight: 24 },
-    secondary: { fontFamily: "regular", fontSize: 15, fontWeight: "400", lineHeight: 21 },
-    section: { fontFamily: "semibold", fontSize: 20, fontWeight: "600", lineHeight: 26, maxFontSizeMultiplier: 2 },
-    title: { fontFamily: "display", fontSize: 28, fontWeight: "600", letterSpacing: -0.4, lineHeight: 34, maxFontSizeMultiplier: 2 },
-  },
+  type: fieldType({ body: 17, bodyLine: 24, labelLine: 18, row: 17, rowLine: 23 }),
 };
 
-/** The customer app at night: warm near-black grounds from stone, light Citius blue for actions. */
+/** The customer app at night: Direction A's warm night. */
 export const customerDarkTheme: AppTheme = {
   ...customerTheme,
-  color: { ...customerTheme.color, ...darkWarm, ...darkStatus, ...mapDark, surface: darkWarm.card, card: darkWarm.card, track: darkWarm.inset },
+  color: fieldDark,
+  elevation: darkElevation,
   name: "citius-dark",
   scheme: "dark",
 };
@@ -685,7 +702,9 @@ export function themeForScript(theme: AppTheme, script: "latin" | "indic"): AppT
       answer: indic(type.answer),
       body: indic(type.body),
       bodyStrong: indic(type.bodyStrong),
+      code: indic(type.code),
       display: indic(type.display),
+      hero: indic(type.hero),
       label: indic(type.label),
       meta: indic(type.meta),
       mono: indic(type.mono),

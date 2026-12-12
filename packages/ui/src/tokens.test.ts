@@ -101,7 +101,7 @@ describe.each(THEMES)('$name type roles', (theme) => {
 
   it('draws the interface in Allo, titles in Halant and codes in JetBrains Mono', () => {
     expect(SANS.map((role) => theme.font[role].family)).toEqual(['Allo', 'Allo', 'Allo']);
-    expect(theme.font.display).toBe(faces.halantSemiBold);
+    expect(theme.font.display).toBe(faces.halantRegular);
     expect(theme.font.mono).toBe(faces.monoMedium);
   });
 
@@ -111,7 +111,7 @@ describe.each(THEMES)('$name type roles', (theme) => {
 
   it('caps Dynamic Type only for the display figures, serif titles and section headings', () => {
     const capped = roles.filter(([, role]) => role.maxFontSizeMultiplier !== undefined).map(([name]) => name);
-    expect(capped.sort()).toEqual(['answer', 'display', 'poster', 'section', 'title']);
+    expect(capped.sort()).toEqual(['answer', 'display', 'hero', 'poster', 'section', 'title']);
   });
 
   it('keeps a section heading within twice its size, so one long word fits the screen at AX5', () => {
@@ -142,7 +142,7 @@ describe.each(THEMES)('$name in an Indic script', (theme) => {
 
   it('swaps the interface roles to Noto Sans Devanagari and keeps Halant for titles', () => {
     expect(SANS.map((role) => indic.font[role])).toEqual([faces.notoRegular, faces.notoMedium, faces.notoSemiBold]);
-    expect(indic.font.display).toBe(faces.halantSemiBold);
+    expect(indic.font.display).toBe(faces.halantRegular);
     expect(indic.font.mono).toBe(theme.font.mono);
   });
 

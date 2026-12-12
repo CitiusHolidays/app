@@ -3,13 +3,14 @@ import * as Haptics from "expo-haptics";
 import { createGestureController, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
 import type { ReactElement } from "react";
 import * as Reanimated from "react-native-reanimated";
+import { StyleSheet } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { Chip, ChipRow, HoldButton, RoundButton, Segmented, TextField } from "./controls";
 import { MessageScreen } from "./layout";
 import { ThemeProvider } from "./primitives";
 import { initials } from "./initials";
-import { Avatar, Row } from "./rows";
+import { Avatar, avatarTint, Row } from "./rows";
 import { PlaceholderRows } from "./skeleton";
 import { QuietState } from "./states";
 import { customerTheme, staffTheme } from "./tokens";
@@ -279,11 +280,14 @@ describe("people and states", () => {
     expect(initials("Mira")).toBe("M");
   });
 
-  it("draws initials on the dark layer from its own tokens", async () => {
+  it("tints each person's initials by their name, dark on pale or pale on dark", async () => {
     await themed(<Avatar name="Asha Example" tone="dark" />);
     const letters = screen.getByText("AE", { includeHiddenElements: true });
-    expect(letters.props.style).toEqual(expect.arrayContaining([expect.objectContaining({ color: staffTheme.color.onDark })]));
-    expect(letters.parent?.props.style).toEqual(expect.objectContaining({ backgroundColor: staffTheme.color.darkRaised }));
+    const tint = avatarTint("Asha Example", true);
+    expect(StyleSheet.flatten(letters.props.style)).toEqual(expect.objectContaining({ color: tint.ink }));
+    expect(letters.parent?.props.style).toEqual(expect.objectContaining({ backgroundColor: tint.fill }));
+    // Two people get two tints, so a row of faces is not one colour.
+    expect(avatarTint("Kabir Example", false).fill).not.toBe(avatarTint("Asha Example", false).fill);
   });
 
   it("reads a quiet state and a loading card as one element each", async () => {

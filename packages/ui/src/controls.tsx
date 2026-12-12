@@ -163,7 +163,7 @@ export function Segmented<T extends string>({
       accessibilityLabel={label}
       accessibilityRole="tablist"
       onLayout={(event) => setTrackWidth(event.nativeEvent.layout.width)}
-      style={[styles.track, stacked ? styles.trackStacked : null, { backgroundColor: theme.color.track, borderRadius: theme.radius.chip }]}
+      style={[styles.track, stacked ? styles.trackStacked : null, { backgroundColor: theme.color.track, borderRadius: theme.radius.chip, boxShadow: `0px 0px 0px 1px ${theme.color.border}` }]}
     >
       <View
         accessibilityElementsHidden
@@ -385,8 +385,10 @@ export function ActionPill({
         { backgroundColor: theme.color.surface, borderColor: theme.color.border, borderRadius: theme.radius.chip, minHeight: theme.minTarget },
       ]}
     >
-      <Icon ios={icon.ios} md={icon.md} size={15} />
-      <Text variant="label">{label}</Text>
+      <Icon ios={icon.ios} md={icon.md} scaleWithText size={17} />
+      <Text style={[styles.actionPillLabel, face(theme, "semibold")]} variant="label">
+        {label}
+      </Text>
     </PressableScale>
   );
 }
@@ -502,7 +504,8 @@ export function HoldButton({ accessibilityHint, busy, hold = true, holdLabel, la
 const ACTIVATE = [{ name: "activate" }];
 
 const styles = StyleSheet.create({
-  actionPill: { alignItems: "center", borderWidth: 1, flexDirection: "row", gap: 6, paddingHorizontal: space.md },
+  actionPill: { alignItems: "center", borderWidth: 1, flexDirection: "row", gap: space.sm, paddingHorizontal: space.lg },
+  actionPillLabel: { flexShrink: 1, fontSize: 15, lineHeight: 20 },
   chipRow: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   fieldStack: { gap: space.xs + 2 },
   hold: {

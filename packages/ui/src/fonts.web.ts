@@ -12,7 +12,7 @@ const WEB_FACES = {
   [faces.alloMedium.postScriptName]: require("../fonts/allo/Allo-Medium.otf"),
   [faces.alloRegular.postScriptName]: require("../fonts/allo/Allo-Regular.otf"),
   [faces.alloSemiBold.postScriptName]: require("../fonts/allo/Allo-SemiBold.otf"),
-  [faces.halantSemiBold.postScriptName]: require("@expo-google-fonts/halant/600SemiBold/Halant_600SemiBold.ttf"),
+  [faces.halantRegular.postScriptName]: require("@expo-google-fonts/halant/400Regular/Halant_400Regular.ttf"),
   [faces.monoMedium.postScriptName]: require("@expo-google-fonts/jetbrains-mono/500Medium/JetBrainsMono_500Medium.ttf"),
   [faces.notoMedium.postScriptName]: require("@expo-google-fonts/noto-sans-devanagari/500Medium/NotoSansDevanagari_500Medium.ttf"),
   [faces.notoRegular.postScriptName]: require("@expo-google-fonts/noto-sans-devanagari/400Regular/NotoSansDevanagari_400Regular.ttf"),

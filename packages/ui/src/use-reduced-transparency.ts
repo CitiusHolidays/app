@@ -5,7 +5,7 @@ import { AccessibilityInfo, Platform } from "react-native";
  * Whether the phone asks for solid surfaces in place of see-through ones (A1). iOS: Settings →
  * Accessibility → Display & Text Size → Reduce Transparency. Android has no such setting; High
  * contrast text is the nearest ask (it is what people turn on when text over a backdrop is hard to
- * read), so it stands in there. Under it, status veils, the `TopTint` wash and any blurred header
+ * read), so it stands in there. Under it, status veils and any blurred header
  * become the solid ground: a veil is either fully in or out, with no fading edge.
  *
  * One listener for the whole app, attached while anything reads it; the answer survives between
