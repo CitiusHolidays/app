@@ -19,11 +19,25 @@ describe('TripBand', () => {
   };
   afterEach(() => textSize(window.fontScale));
 
-  it('keeps its lines short at the default text size', async () => {
+  it("keeps the place and dates to a line, and never cuts the trip's name (round 2)", async () => {
     await textSize(1);
     await renderWithTheme(band);
-    expect(screen.getByText('Synthetic Pharma Incentive').props.numberOfLines).toBe(2);
+    expect(screen.getByText('Synthetic Pharma Incentive').props.numberOfLines).toBeUndefined();
     expect(screen.getByText('Jaipur, Rajasthan · JC-DEVAPP-002').props.numberOfLines).toBe(1);
+  });
+
+  it('sets a long name a size down and in full, at every text size (round 2: "Synthetic Pharma Incen…")', async () => {
+    const long = 'Synthetic Pharma Incentive Programme, Kerala Leadership Retreat';
+    for (const fontScale of [1, 3.571]) {
+      await textSize(fontScale);
+      await renderWithTheme(<TripBand cover={null} meta="6–9 Dec" place="Kochi, Kerala · JC-DEVAPP-002" title={long} />);
+      const title = screen.getByText(long);
+      expect(title.props.numberOfLines).toBeUndefined();
+      expect(StyleSheet.flatten(title.props.style)).toMatchObject({ fontSize: 32, lineHeight: 36 });
+    }
+    await textSize(1);
+    await renderWithTheme(<TripBand cover={null} meta="6–9 Dec" place="Jaipur" title="Acme Pharma" />);
+    expect(StyleSheet.flatten(screen.getByText('Acme Pharma').props.style)).toMatchObject({ fontSize: 38 });
   });
 
   it('sets the job code once, in mono under the title, never as a line above it (F9)', async () => {

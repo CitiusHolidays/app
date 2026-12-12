@@ -1,5 +1,5 @@
 import type { DestinationPhoto } from '@citius/backend';
-import { NightPoster, posterPlanesReach, useAppTheme, useReducedMotion } from '@citius/ui';
+import { NightPoster, posterPlanesReach, Text, useAppTheme, useReducedMotion } from '@citius/ui';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
@@ -20,6 +20,28 @@ export function useCoverInset(photo: DestinationPhoto | null, padding: number, p
   const large = useLargeText();
   if (photo || large || planes === 0) return 0;
   return Math.max(0, posterPlanesReach(planes) - padding);
+}
+
+/**
+ * A trip's name longer than this is set a size down, as Direction A sets "Synthetic Pharma
+ * Incentive" on two lines; at the display size the planes' room left it three lines and cut.
+ */
+const LONG_NAME = 18;
+const STEP_DOWN = { fontSize: 32, letterSpacing: -0.4, lineHeight: 36 } as const;
+
+/**
+ * A trip's name on its cover, in the display serif, white, clear of the night poster's planes. It is
+ * never cut: a long name steps a size down and wraps onto as many lines as it needs, at every text
+ * size, and the cover grows to hold it.
+ */
+export function CoverTitle({ padding, photo, testID, title }: { padding: number; photo: DestinationPhoto | null; testID?: string; title: string }) {
+  const theme = useAppTheme();
+  const inset = useCoverInset(photo, padding);
+  return (
+    <Text style={[{ color: theme.color.onGlass, paddingRight: inset }, title.length > LONG_NAME ? STEP_DOWN : null]} testID={testID} variant="display">
+      {title}
+    </Text>
+  );
 }
 
 /** The full photo's sources, tried in order: the optimized width, the original, then none. */

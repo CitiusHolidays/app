@@ -353,7 +353,8 @@ describe('today screen', () => {
       await renderWithTheme(<Today />);
       const title = () => screen.getByText(jobCard.clientName);
       const place = () => screen.getByText(`${jobCard.destination} · ${jobCard.jobCode}`);
-      expect(title().props.numberOfLines).toBe(2);
+      // The name is never cut at any size (round 2); the place keeps to a line until large text.
+      expect(title().props.numberOfLines).toBeUndefined();
       expect(place().props.numberOfLines).toBe(1);
       await textSize(2.35);
       expect(title().props.numberOfLines).toBeUndefined();
@@ -437,7 +438,25 @@ describe('today screen', () => {
       await act(async () => Dimensions.set({ screen: { ...window, fontScale: 1 }, window: { ...window, fontScale: 1 } }));
       await renderWithTheme(<Today />);
       const title = screen.getByTestId('hero-title');
-      expect(StyleSheet.flatten(title.props.style)).toMatchObject({ fontSize: 38, paddingRight: posterPlanesReach(0.5) - (space.lg + 2) });
+      // "Example Cement Dealers" is a long name, so a size down from the display's 38.
+      expect(StyleSheet.flatten(title.props.style)).toMatchObject({ fontFamily: 'Halant-Regular', fontSize: 32, paddingRight: posterPlanesReach(0.5) - (space.lg + 2) });
+    });
+
+    it("shows a long trip name in full, a size down, on as many lines as it needs (round 2: \"Synthetic Pharma Incen…\")", async () => {
+      const long = 'Synthetic Pharma Incentive Programme, Kerala Leadership Retreat';
+      mockTrips = { ...readyTrips(), selected: { ...jobCard, clientName: long } };
+      for (const fontScale of [1, 3.571]) {
+        await act(async () => Dimensions.set({ screen: { ...window, fontScale }, window: { ...window, fontScale } }));
+        await renderWithTheme(<Today />);
+        const title = screen.getByTestId('hero-title');
+        expect(title.props.numberOfLines).toBeUndefined();
+        expect(title.props.children).toBe(long);
+        expect(StyleSheet.flatten(title.props.style)).toMatchObject({ fontSize: 32, lineHeight: 36 });
+      }
+      // A short name keeps the full display size.
+      mockTrips = { ...readyTrips(), selected: { ...jobCard, clientName: 'Acme Pharma' } };
+      await renderWithTheme(<Today />);
+      expect(StyleSheet.flatten(screen.getByTestId('hero-title').props.style)).toMatchObject({ fontSize: 38 });
     });
 
     it('keeps the sync pill and live dots round at large text (F8)', async () => {

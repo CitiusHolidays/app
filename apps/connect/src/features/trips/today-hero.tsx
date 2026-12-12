@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { DestinationCover, useCoverInset } from '@/components/destination-cover';
+import { CoverTitle, DestinationCover } from '@/components/destination-cover';
 import { FreshnessStamp } from '@/components/freshness';
 import { useOutbox } from '@/features/expenses/outbox-context';
 import { useFieldSync } from '@/features/field-sync/field-sync-context';
@@ -180,11 +180,9 @@ function HeroCard() {
   // The date and the trip day change at midnight, and only then does the clock re-render this.
   const today = useToday();
   const { pack, packProblem, selected, tripsProblem, tripsSavedAt } = useTrips('pack', 'packProblem', 'selected', 'tripsProblem', 'tripsSavedAt');
-  // At large text the trip's name and place wrap in full instead of being cut; the card grows.
+  // At large text the place wraps in full instead of being cut; the card grows.
   const large = useLargeText();
   const cover = pack?.cover ?? null;
-  // On the night poster the name stops short of the planes in its top right, as in Direction A.
-  const inset = useCoverInset(cover, BAND_PAD);
   if (!selected) {
     return <PageTitle kicker={dateKicker(today)} title="Today" />;
   }
@@ -213,9 +211,8 @@ function HeroCard() {
         >
           {/* The words are one heading; the chips under them stay separate, so the waiting one can be tapped. */}
           <View accessibilityLabel={[title, place, dates].join('. ')} accessibilityRole="header" accessible style={{ gap: space.xs + 2 }}>
-            <Text numberOfLines={large ? undefined : 2} style={{ color: theme.color.onGlass, paddingRight: inset }} testID="hero-title" variant="display">
-              {title}
-            </Text>
+            {/* The name in full, clear of the planes; a long one steps a size down. */}
+            <CoverTitle padding={BAND_PAD} photo={cover} testID="hero-title" title={title} />
             <Text numberOfLines={large ? undefined : 1} style={{ color: theme.color.onGlassMuted }} variant="mono">
               {place}
             </Text>
