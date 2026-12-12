@@ -301,11 +301,11 @@ describe("people and states", () => {
     expect(screen.getByLabelText("Loading")).toBeOnTheScreen();
   });
 
-  it("opens a message screen with a heading and its actions", async () => {
+  it("opens a message screen with its title, the mono line under it, and its actions", async () => {
     await themed(
       <MessageScreen actions={null} detail="Ask the office" icon={{ ios: "lock", md: "lock" }} kicker="Citius" text="This account is not staff." title="Not here" />,
     );
-    expect(screen.getByRole("header")).toHaveTextContent("CitiusNot here");
+    expect(screen.getByRole("header")).toHaveTextContent("Not hereCitius");
     expect(screen.getByText("Ask the office")).toBeOnTheScreen();
   });
 });

@@ -309,13 +309,18 @@ export function UpNextCard({ action, children, figure, figureNote, label, live, 
  * drawn map only: warm night, translucent at its edges. Under Reduce Transparency it is solid.
  */
 export function DarkGlass({ children, style, ...rest }: ViewProps) {
-  const theme = useAppTheme();
-  const solid = useReducedTransparency();
   return (
-    <View style={[styles.darkGlass, { backgroundColor: solid ? theme.color.dark : theme.color.darkGlass, borderRadius: theme.radius.surface - 4 }, style]} {...rest}>
+    <View style={[useDarkGlass(), style]} {...rest}>
       {children}
     </View>
   );
+}
+
+/** Dark glass's own look, for a pressable card that wears it (the plan's stop pager). */
+export function useDarkGlass(): StyleProp<ViewStyle> {
+  const theme = useAppTheme();
+  const solid = useReducedTransparency();
+  return [styles.darkGlass, { backgroundColor: solid ? theme.color.dark : theme.color.darkGlass, borderRadius: theme.radius.surface - 4 }];
 }
 
 /** A small round cut-out stand-in: the plane in a ring, the pass card's mark (board pick 14). */

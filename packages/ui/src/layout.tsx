@@ -107,14 +107,14 @@ export function MessageScreen({
               <Icon ios={icon.ios} md={icon.md} size={24} />
             </Animated.View>
             <View accessible accessibilityRole="header" style={styles.messageHeading}>
+              <Text style={styles.centred} variant="display">
+                {title}
+              </Text>
               {kicker ? (
                 <Text tone="muted" variant="mono">
                   {kicker}
                 </Text>
               ) : null}
-              <Text style={styles.centred} variant="display">
-                {title}
-              </Text>
             </View>
             <Text style={styles.sentence}>{text}</Text>
             {detail ? (
