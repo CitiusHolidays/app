@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react-native';
 import { isValidElement, type ReactNode } from 'react';
-import { StyleSheet } from 'react-native';
+import { act } from '@testing-library/react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 
 import { customerTheme, ThemeProvider } from '@citius/ui';
 
@@ -69,6 +70,26 @@ describe('the trip screen', () => {
     await show();
     expect(screen.getAllByText('Kashmir').length).toBeGreaterThan(0);
     expect(screen.getByRole('header', { name: /Kashmir/ })).toBeOnTheScreen();
+  });
+
+  it("says the party by first name beside their faces, and at a large text size leaves the poster to the destination", async () => {
+    const window = Dimensions.get('window');
+    const atScale = (fontScale: number) => act(async () => Dimensions.set({ screen: { ...window, fontScale }, window: { ...window, fontScale } }));
+    try {
+      await atScale(1);
+      await show();
+      expect(screen.getByText(/^Asha and Mira · Group /)).toBeOnTheScreen();
+      // Her face on the poster, beside any on the sheet.
+      const faces = screen.getAllByText('AR', { includeHiddenElements: true }).length;
+      // The type block carries its own darkening, so the title reads on a white sky at any size.
+      expect(screen.getByTestId('text-scrim', { includeHiddenElements: true })).toBeTruthy();
+      await atScale(2);
+      expect(screen.queryByText(/^Asha and Mira/)).toBeNull();
+      expect(screen.queryAllByText('AR', { includeHiddenElements: true })).toHaveLength(faces - 1);
+      expect(screen.getByText('You: Asha Rao')).toBeOnTheScreen();
+    } finally {
+      await act(async () => Dimensions.set({ screen: window, window }));
+    }
   });
 
   it('leads the sheet with today while the trip is under way, then the plan', async () => {

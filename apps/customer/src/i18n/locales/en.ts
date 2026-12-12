@@ -157,6 +157,8 @@ export const en = {
   'trip.withdrawBody': "Citius Holidays will be told. Contact them about what this means for {name}'s trip.",
   'trip.withdrawConsent': 'Withdraw consent',
   'trip.withdrawTitle': 'Withdraw consent for {name}?',
+  'trip.partyMany': '{names} and {last}',
+  'trip.partyTwo': '{first} and {second}',
   'trip.you': 'You: {name}',
 
   'doc.notRecorded': 'Not recorded yet',

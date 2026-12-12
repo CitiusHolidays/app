@@ -1,11 +1,12 @@
 import type { TripSummary } from '@citius/backend/customer';
-import { AvatarStack, Icon, space, Text, useAppTheme } from '@citius/ui';
+import { AvatarStack, space, Text, TitlePlane, useAppTheme } from '@citius/ui';
 import { StyleSheet, View } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TimingPill, TripProgress } from '@/components/photo-chrome';
 import { RoundBackButton } from '@/components/round-button';
+import { TextScrim } from '@/components/text-scrim';
 import { tripTimingText } from '@/features/trips/card-text';
 import { datesAndNights } from '@/features/trips/labels';
 import { useI18n } from '@/i18n/i18n';
@@ -14,7 +15,7 @@ import { HeroPhoto } from './hero-photo';
 import { HERO_TOP_GAP } from './hero-size';
 
 interface PosterHeroProps {
-  /** The traveller's own facts, said on one line beside their faces: their name, children and group. */
+  /** Who is travelling, by first name, and their group, said on one line beside their faces. */
   chips: string[];
   height: number;
   /** The pixel width of the card's photo this hero grew out of, held while its own size loads. */
@@ -49,15 +50,14 @@ export function PosterHero({ chips, height, heldPixelWidth, now, party, scrollY,
       <View style={[styles.body, { paddingBottom: theme.radius.hero + space.xl, paddingHorizontal: theme.frame, paddingTop: insets.top + HERO_TOP_GAP }]}>
         <RoundBackButton />
         <View>
+          <TextScrim bleed={{ bottom: theme.radius.hero + space.xl, side: theme.frame }} />
           <TimingPill live={live} text={text} />
           <View accessible accessibilityRole="header" style={styles.words}>
             <View style={styles.name}>
               <Text style={styles.shrink} tone="onDark" variant={short ? 'hero' : 'poster'}>
                 {trip.destination}
               </Text>
-              <View importantForAccessibility="no-hide-descendants" style={{ marginTop: short ? space.md : space.sm }}>
-                <Icon color={theme.color.live} ios="airplane" md="flight" size={20} />
-              </View>
+              <TitlePlane variant={short ? 'hero' : 'poster'} />
             </View>
             <Text style={{ color: theme.color.onPhotoMuted, marginTop: space.sm }} variant="mono">
               {trip.groupName}

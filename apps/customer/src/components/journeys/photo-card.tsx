@@ -1,12 +1,13 @@
 import type { TripSummary } from '@citius/backend/customer';
 import { perfMark } from '@citius/core/perf';
-import { AvatarStack, Icon, PressableScale, space, Text, useAppTheme, useLargeText } from '@citius/ui';
+import { AvatarStack, PressableScale, space, Text, TitlePlane, useAppTheme, useLargeText } from '@citius/ui';
 import { type ComponentRef, useRef } from 'react';
 import { PixelRatio, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 import { DestinationCover } from '@/components/destination-cover';
 import { GlassChip, RoundChevron, TimingPill, TripProgress } from '@/components/photo-chrome';
+import { TextScrim } from '@/components/text-scrim';
 import { tripTimingText } from '@/features/trips/card-text';
 import { datesAndNights } from '@/features/trips/labels';
 import { photoWidth } from '@/features/trips/cover';
@@ -103,13 +104,12 @@ export function PhotoCard({
                 <RoundChevron />
               </View>
               <View>
+                <TextScrim bleed={CARD_BLEED} />
                 <View style={styles.name}>
                   <Text numberOfLines={2} style={styles.shrink} tone="onDark" variant="poster">
                     {trip.destination}
                   </Text>
-                  <View importantForAccessibility="no-hide-descendants" style={styles.plane}>
-                    <Icon color={theme.color.live} ios="airplane" md="flight" size={18} />
-                  </View>
+                  <TitlePlane variant="poster" />
                 </View>
                 <Text numberOfLines={1} style={{ color: theme.color.onPhotoMuted, marginTop: space.xs + 2 }} variant="mono">
                   {trip.groupName}
@@ -154,14 +154,17 @@ function markLeadCoverSharp() {
   perfMark('customer', 'lead-cover-sharp');
 }
 
+/** The card's padding, which the darkening under its type reaches across to the photo's edges. */
+const CARD_PAD = space.lg + 4;
+const CARD_BLEED = { bottom: CARD_PAD, side: CARD_PAD };
+
 const styles = StyleSheet.create({
-  body: { flex: 1, justifyContent: 'space-between', padding: space.lg + 4, paddingTop: space.lg },
+  body: { flex: 1, justifyContent: 'space-between', padding: CARD_PAD, paddingTop: space.lg },
   card: { overflow: 'hidden' },
   foot: { alignItems: 'center', flexDirection: 'row', gap: space.sm, justifyContent: 'space-between', marginTop: space.md - 2 },
   footStacked: { alignItems: 'flex-start', flexDirection: 'column' },
   name: { alignItems: 'flex-start', flexDirection: 'row', gap: space.sm },
   party: { alignItems: 'center', flexDirection: 'row', flexShrink: 1, gap: space.sm },
-  plane: { marginTop: space.sm },
   shrink: { flexShrink: 1 },
   top: { alignItems: 'flex-start', flexDirection: 'row', justifyContent: 'space-between' },
 });

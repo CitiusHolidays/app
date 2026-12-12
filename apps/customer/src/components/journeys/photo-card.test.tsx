@@ -1,11 +1,13 @@
 import type { TripSummary } from '@citius/backend/customer';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { customerTheme } from '@citius/ui';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { Dimensions, type StyleProp, StyleSheet, type ViewStyle } from 'react-native';
 
 import { renderWithTheme } from '@/test/render';
 
 import { flightMotion, hiddenTrip } from './flight';
 import { PhotoCard } from './photo-card';
+import { cardSizes } from './sizes';
 
 jest.mock('@/lib/env', () => ({ WEBSITE_URL: 'https://example.com' }));
 jest.mock('@/components/destination-cover', () => ({ DestinationCover: () => null }));
@@ -67,6 +69,32 @@ describe('photo card', () => {
     } finally {
       await act(async () => Dimensions.set({ screen: window, window }));
     }
+  });
+
+  it('darkens under its own type block, from the title down, so the darkening rises with the text size', async () => {
+    type Stop = { color: string; positions: string[] };
+    const window = Dimensions.get('window');
+    const atScale = (fontScale: number) => act(async () => Dimensions.set({ screen: { ...window, fontScale }, window: { ...window, fontScale } }));
+    try {
+      for (const fontScale of [1, 3.1]) {
+        await atScale(fontScale);
+        await renderWithTheme(card(trip));
+        const under = screen.getByTestId('text-scrim', { includeHiddenElements: true });
+        // The block it darkens holds the title, and is dark enough for white type from its first line.
+        expect(within(under.parent as never).getByText('Bali')).toBeOnTheScreen();
+        const style = StyleSheet.flatten(under.props.style) as { backgroundImage: { colorStops: Stop[] }[]; top: number };
+        expect(style.top).toBe(0);
+        expect(style.backgroundImage[0]?.colorStops[0]?.color).toBe(customerTheme.color.scrimTitle);
+      }
+    } finally {
+      await act(async () => Dimensions.set({ screen: window, window }));
+    }
+  });
+
+  it('grows its card on up to the largest text size, where the dates and party still grow', () => {
+    expect(cardSizes(362, 874, 3.1).rail).toBeGreaterThan(cardSizes(362, 874, 2).rail + 120);
+    expect(cardSizes(362, 874, 1).rail).toBe(410);
+    expect(cardSizes(362, 874, 2).rail).toBe(610);
   });
 
   it('names the traveller beside their face when no children travel with them', async () => {

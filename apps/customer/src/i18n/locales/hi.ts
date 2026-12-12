@@ -158,6 +158,8 @@ export const hi: Messages = {
   'trip.withdrawBody': 'Citius Holidays को सूचित किया जाएगा। {name} की यात्रा पर इसका क्या असर होगा, इसके लिए उनसे संपर्क करें।',
   'trip.withdrawConsent': 'सहमति वापस लें',
   'trip.withdrawTitle': '{name} के लिए सहमति वापस लें?',
+  'trip.partyMany': '{names} और {last}',
+  'trip.partyTwo': '{first} और {second}',
   'trip.you': 'आप: {name}',
 
   'doc.notRecorded': 'अभी दर्ज नहीं',
