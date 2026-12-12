@@ -1,5 +1,5 @@
 import type { ScheduleStep } from '@citius/core/src/schedule';
-import { PressableScale, space, Text, useAppTheme, useReducedTransparency } from '@citius/ui';
+import { PressableScale, space, Text, useAppTheme, useDarkGlass } from '@citius/ui';
 import { type Ref, useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -64,13 +64,13 @@ function StopPagerCard({ dayName, onShowRow, stop, width }: { dayName: string; o
   const { state } = stop;
   const lead = state === 'now' || state === 'next';
   const done = state === 'done';
-  const solid = useReducedTransparency();
+  const glass = useDarkGlass();
   return (
     <PressableScale
       accessibilityHint={t('plan.showNext')}
       accessibilityRole="button"
       onPress={() => onShowRow(stop.row)}
-      style={[styles.card, { backgroundColor: solid ? theme.color.dark : theme.color.darkGlass, borderRadius: theme.radius.surface - 4, boxShadow: 'inset 0px 0px 0px 1px rgba(255, 255, 255, 0.08)', width }]}
+      style={[glass, styles.card, { width }]}
     >
       <Text numberOfLines={2} tone={done ? 'onDarkMuted' : 'onDark'} variant="section">
         {stop.stop.place}
@@ -96,7 +96,7 @@ function StopPagerCard({ dayName, onShowRow, stop, width }: { dayName: string; o
 }
 
 const styles = StyleSheet.create({
-  card: { gap: space.sm, minHeight: 148, padding: space.lg },
+  card: { gap: space.sm, minHeight: 148 },
   dot: { borderRadius: 4, height: 8, width: 8 },
   pill: { alignItems: 'center', alignSelf: 'flex-start', flexDirection: 'row', gap: 6, paddingHorizontal: 10, paddingVertical: 4 },
 });

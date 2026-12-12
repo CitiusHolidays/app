@@ -2,7 +2,7 @@ import type { TripDetail } from '@citius/backend/customer';
 import { customerTheme, ThemeProvider } from '@citius/ui';
 import { haptic } from '@citius/ui/src/haptics';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
-import { Linking } from 'react-native';
+import { Linking, StyleSheet } from 'react-native';
 
 import PlanScreen from '@/app/trip/[id]/plan';
 
@@ -85,6 +85,8 @@ jest.mock('@citius/core/clock', () => {
   };
 });
 
+type Instance = ReturnType<typeof screen.getByText>;
+
 const show = () =>
   render(
     <ThemeProvider theme={customerTheme}>
@@ -157,6 +159,17 @@ describe('the day plan', () => {
     expect(pager.getByText('Up next')).toBeOnTheScreen();
     // Not yesterday's or tomorrow's stops.
     expect(pager.queryByText('Arrival in Jaipur')).toBeNull();
+  });
+
+  it("draws each stop card in the kit's dark glass", async () => {
+    await show();
+    let card: Instance | null = within(screen.getByTestId('pager')).getByText('Day 2 · 08:30');
+    while (card && !StyleSheet.flatten(card.props.style)?.boxShadow) card = card.parent;
+    expect(StyleSheet.flatten(card?.props.style)).toMatchObject({
+      backgroundColor: customerTheme.color.darkGlass,
+      borderRadius: customerTheme.radius.surface - 4,
+      boxShadow: 'inset 0px 0px 0px 1px rgba(255, 255, 255, 0.08)',
+    });
   });
 
   it('pages to a stop tapped on the route, with one tick for the change and none for the page it is on', async () => {
