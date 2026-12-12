@@ -12,6 +12,8 @@ import { ThreadSkeleton, UpdateMessage } from './thread';
 
 const NOW = new Date(2026, 11, 9, 12).getTime();
 let mockTripStatus: 'live' | 'loading' | 'saved' = 'live';
+// Trips as the server sends them (seed data under plain ids, so the specimen path stays out of the way).
+let mockRouteId = 'kashmir';
 let mockAnnouncements: { authorName: string; body: string; id: string; sharedAt: number }[] | null = null;
 
 jest.mock('expo-image', () => {
@@ -23,7 +25,7 @@ jest.mock('expo-router', () => ({
   router: { push: (...args: unknown[]) => mockPush(...args) },
   Stack: { Screen: () => null },
   useFocusEffect: jest.fn(),
-  useLocalSearchParams: () => ({ id: 'seed-kashmir' }),
+  useLocalSearchParams: () => ({ id: mockRouteId }),
 }));
 jest.mock('@/lib/env', () => ({ WEBSITE_URL: 'https://www.citiusholidays.com' }));
 jest.mock('@/lib/use-pull-refresh', () => ({ usePullRefresh: () => ({ onRefresh: jest.fn(), refreshing: false }) }));
@@ -33,6 +35,9 @@ jest.mock('@/i18n/i18n', () => {
   const i18n = createI18n(languageFor('en'));
   return { useI18n: () => i18n };
 });
+// No specimen seed is picked: only a `seed-` trip id draws seeded data.
+jest.mock('@/specimens/use-specimen', () => ({ useSeed: () => 'off' }));
+jest.mock('@/lib/app-store', () => ({ useStoredValue: (_key: string, fallback: unknown) => [fallback, jest.fn()] }));
 jest.mock('@/features/session/session', () => ({ useCustomerSession: () => ({ live: true, offline: false }) }));
 jest.mock('@/features/trips/use-trips', () => {
   const seed = jest.requireActual('@/specimens/seed');
@@ -40,10 +45,14 @@ jest.mock('@/features/trips/use-trips', () => {
   return {
     useTrip: (id: string) => {
       if (mockTripStatus === 'loading') return { data: undefined, savedAt: null, status: 'loading' };
-      const detail = seed.seedDetail(id, now);
+      const detail = seed.seedDetail(`seed-${id}`, now);
       return { data: mockAnnouncements ? { ...detail, announcements: mockAnnouncements } : detail, savedAt: null, status: mockTripStatus };
     },
-    useTrips: () => ({ data: seed.seedTrips('trips', now), savedAt: null, status: 'live' }),
+    useTrips: () => ({
+      data: seed.seedTrips('trips', now).map((trip: { tripId: string }) => ({ ...trip, tripId: trip.tripId.replace('seed-', '') })),
+      savedAt: null,
+      status: 'live',
+    }),
   };
 });
 jest.mock('@citius/core/clock', () => ({
@@ -60,6 +69,7 @@ const many = Array.from({ length: 8 }, (_, index) => ({
 }));
 
 beforeEach(() => {
+  mockRouteId = 'kashmir';
   mockTripStatus = 'live';
   mockAnnouncements = null;
   mockPush.mockClear();
@@ -116,6 +126,13 @@ describe("a trip's updates, on the Updates pattern", () => {
   it('draws every message in the thread', async () => {
     await renderWithTheme(<TripUpdates />);
     for (const { body } of seedDetail('seed-kashmir', NOW)!.announcements) expect(screen.getByText(body)).toBeOnTheScreen();
+  });
+
+  it("draws a specimen trip's messages from its seed, whatever the server says", async () => {
+    mockRouteId = 'seed-kashmir';
+    mockTripStatus = 'loading';
+    await renderWithTheme(<TripUpdates />);
+    expect(screen.getByText(/Coach leaves the hotel at 08:30 sharp tomorrow/)).toBeOnTheScreen();
   });
 
   it('shows the thread placeholder while the trip loads', async () => {

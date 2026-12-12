@@ -13,11 +13,10 @@ import { DayPlanList } from '@/components/plan/day-plan-list';
 import { PlanSkeleton } from '@/components/skeletons';
 import { NotSaved, TripUnavailable } from '@/components/trip-states';
 import { dayPlan, minuteOfDay } from '@/features/plan/day-plan';
-import { useCustomerSession } from '@/features/session/session';
 import { tripDates } from '@/features/trips/labels';
 import { tripStage } from '@/features/trips/model';
-import { useTrip } from '@/features/trips/use-trips';
 import { useI18n } from '@/i18n/i18n';
+import { useTripData } from '@/specimens/use-seeded-data';
 
 export { ScreenError as ErrorBoundary } from '@/components/error-boundary';
 
@@ -31,8 +30,7 @@ export { ScreenError as ErrorBoundary } from '@/components/error-boundary';
 export default function PlanScreen() {
   const i18n = useI18n();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const trip = useTrip(id);
-  const { offline } = useCustomerSession();
+  const { offline, trip } = useTripData(id);
   const detail = trip.data;
   if (detail === null) return <TripUnavailable />;
   // The plan crossfades in over its placeholder when it lands after the screen opened (F1).

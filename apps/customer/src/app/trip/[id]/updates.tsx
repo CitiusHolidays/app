@@ -8,10 +8,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Freshness } from '@/components/freshness';
 import { NotSaved, TripUnavailable } from '@/components/trip-states';
 import { ThreadSkeleton, UpdateMessage, UpdatesEmpty } from '@/components/updates/thread';
-import { useCustomerSession } from '@/features/session/session';
 import { threadOf } from '@/features/trips/thread';
-import { useTrip } from '@/features/trips/use-trips';
 import { useI18n } from '@/i18n/i18n';
+import { useTripData } from '@/specimens/use-seeded-data';
 
 export { ScreenError as ErrorBoundary } from '@/components/error-boundary';
 
@@ -28,8 +27,7 @@ export default function TripUpdates() {
   const insets = useSafeAreaInsets();
   const { t } = useI18n();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const trip = useTrip(id);
-  const { offline } = useCustomerSession();
+  const { offline, trip } = useTripData(id);
   const announcements = trip.data?.announcements;
   const thread = useMemo(() => threadOf(announcements ?? []), [announcements]);
   if (trip.data === null) return <TripUnavailable />;

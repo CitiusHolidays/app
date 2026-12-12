@@ -37,8 +37,9 @@ const DETAIL: TripDetail = {
 
 let mockTrip: { data: TripDetail | null | undefined; savedAt: number | null; status: string } = { data: DETAIL, savedAt: null, status: 'live' };
 let mockOffline = false;
+let mockRouteId = 'trip-1';
 
-jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useLocalSearchParams: () => ({ id: 'trip-1' }) }));
+jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useLocalSearchParams: () => ({ id: mockRouteId }) }));
 jest.mock('@citius/ui/src/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('@/lib/safe-log', () => ({ logEvent: jest.fn() }));
 jest.mock('@/lib/env', () => ({ WEBSITE_URL: 'https://www.citiusholidays.com' }));
@@ -49,8 +50,10 @@ jest.mock('@/i18n/i18n', () => {
   const i18n = createI18n(languageFor('en'));
   return { useI18n: () => i18n };
 });
+// No specimen seed is picked: only a `seed-` trip id draws seeded data.
+jest.mock('@/specimens/use-specimen', () => ({ useSeed: () => 'off' }));
 jest.mock('@/features/session/session', () => ({ useCustomerSession: () => ({ offline: mockOffline }) }));
-jest.mock('@/features/trips/use-trips', () => ({ useTrip: () => mockTrip }));
+jest.mock('@/features/trips/use-trips', () => ({ useTrip: () => mockTrip, useTrips: () => ({ data: undefined, savedAt: null, status: 'loading' }) }));
 const mockScrollToIndex = jest.fn();
 const mockScrollToOffset = jest.fn();
 // Jest lays nothing out, so the virtualised lists would mount a row or two: every row here, in order.
@@ -93,6 +96,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockTrip = { data: DETAIL, savedAt: null, status: 'live' };
   mockOffline = false;
+  mockRouteId = 'trip-1';
 });
 
 describe('the day plan', () => {
@@ -190,6 +194,13 @@ describe('the day plan', () => {
     mockTrip = { data: DETAIL, savedAt: new Date(2026, 11, 7, 7, 12).getTime(), status: 'saved' };
     await show();
     expect(screen.getByText(/You're offline/)).toBeOnTheScreen();
+  });
+
+  it("draws a specimen trip's plan from its seed, whatever the server says", async () => {
+    mockRouteId = 'seed-kashmir';
+    mockTrip = { data: undefined, savedAt: null, status: 'loading' };
+    await show();
+    expect(screen.getAllByText(/Srinagar|Shikara|Gulmarg|Pahalgam|Dal Lake/).length).toBeGreaterThan(0);
   });
 
   it('keeps its placeholder while the trip is on the way', async () => {

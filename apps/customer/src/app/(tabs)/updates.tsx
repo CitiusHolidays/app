@@ -16,12 +16,11 @@ import { NotSaved } from '@/components/trip-states';
 import { Freshness } from '@/components/freshness';
 import { NewUpdatePill } from '@/components/updates/new-update-pill';
 import { ThreadSkeleton, UpdateMessage, UpdatesEmpty, UpdatesSkeleton } from '@/components/updates/thread';
-import { useCustomerSession } from '@/features/session/session';
 import { splitTrips } from '@/features/trips/model';
 import { threadOf } from '@/features/trips/thread';
-import { useTrip, useTrips } from '@/features/trips/use-trips';
 import { useI18n } from '@/i18n/i18n';
 import { usePullRefresh } from '@/lib/use-pull-refresh';
+import { useJourneysData, useTripData } from '@/specimens/use-seeded-data';
 
 /** At most this many trips feed the tab: the ones under way or coming up (`useTripDetails` reads each). */
 const MAX_TRIPS = 4;
@@ -68,7 +67,7 @@ function TripUpdates({ arrive, detail, trip }: { arrive: boolean; detail: TripDe
   );
 }
 
-type TripDetailResult = ReturnType<typeof useTrip>;
+type TripDetailResult = ReturnType<typeof useTripData>['trip'];
 
 /**
  * The detail of each trip on the tab, read here rather than in each section so the screen sees a
@@ -76,10 +75,10 @@ type TripDetailResult = ReturnType<typeof useTrip>;
  * with no trip asks for nothing. Convex shares each subscription with the trip's own screens.
  */
 function useTripDetails(shown: TripSummary[]): TripDetailResult[] {
-  const first = useTrip(shown[0]?.tripId);
-  const second = useTrip(shown[1]?.tripId);
-  const third = useTrip(shown[2]?.tripId);
-  const fourth = useTrip(shown[3]?.tripId);
+  const first = useTripData(shown[0]?.tripId).trip;
+  const second = useTripData(shown[1]?.tripId).trip;
+  const third = useTripData(shown[2]?.tripId).trip;
+  const fourth = useTripData(shown[3]?.tripId).trip;
   return [first, second, third, fourth];
 }
 
@@ -113,8 +112,7 @@ export default function Updates() {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const { t } = useI18n();
-  const trips = useTrips();
-  const { offline } = useCustomerSession();
+  const { offline, trips } = useJourneysData();
   // Which trips are past follows the calendar day.
   const today = useToday();
   const { active } = splitTrips(trips.data ?? [], today);
