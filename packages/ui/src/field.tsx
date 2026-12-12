@@ -38,10 +38,25 @@ export function Wordmark({ height = 22, tone }: { height?: number; tone?: "ink" 
 }
 
 /** Where the paper plane sits in plane-orange.png (540 px square): its own box, in pixels. */
-const PLANE_GLYPH = { height: 146, left: 120, top: 195, width: 201 };
+const PLANE_GLYPH = { box: 540, height: 146, left: 120, top: 195, width: 201 };
 
 /** Halant, the display face, in ems: its ascent and descent, and its capitals' height. */
 const HALANT = { ascent: 1.089, cap: 0.66, descent: 0.486 };
+
+/** Allo, the interface face, in ems: its ascent and descent. */
+const ALLO = { ascent: 0.96875, descent: 0.2412 };
+
+/**
+ * How far above the bottom of its line a line of text sets its baseline, for the display face
+ * (Halant) or the interface face (Allo). iOS sets a line from its descent up; Android centres the
+ * font's box in the line. Two texts of different sizes laid out bottom to bottom share a baseline
+ * when the smaller is raised by the difference.
+ */
+export function baselineDrop(face: "display" | "sans", fontSize: number, lineHeight: number, os: string = Platform.OS) {
+  const metrics = face === "display" ? HALANT : ALLO;
+  if (os === "ios") return metrics.descent * fontSize;
+  return (lineHeight - (metrics.ascent + metrics.descent) * fontSize) / 2 + metrics.descent * fontSize;
+}
 
 /**
  * How far below the top of a display line its capitals start. iOS sets a display line from its
@@ -55,7 +70,7 @@ export function capTop(fontSize: number, lineHeight: number, os: string = Platfo
 /** The logo's orange paper plane on its own, `height` points tall. */
 export function PlaneGlyph({ height, style }: { height: number; style?: StyleProp<ViewStyle> }) {
   const scale = height / PLANE_GLYPH.height;
-  const sheet = Math.round(540 * scale);
+  const sheet = Math.round(PLANE_GLYPH.box * scale);
   return (
     <View importantForAccessibility="no-hide-descendants" pointerEvents="none" style={[styles.glyph, { height, width: Math.round(PLANE_GLYPH.width * scale) }, style]}>
       <Image
@@ -85,6 +100,14 @@ export function TitlePlane({ variant }: { variant: "hero" | "poster" }) {
  * and the logo's two paper planes flying out of the top right. `planes` scales them for the
  * cover's size (1 on a 330 pt card, about 0.5 on a 150 pt band); at 0 it draws only the night.
  */
+/**
+ * How far in from the poster's right edge its planes reach, to the orange plane's nose (the
+ * glyph starts 120 / 540 into its square image). Words beside the planes stop short of this.
+ */
+export function posterPlanesReach(planes: number): number {
+  return Math.round((46 + 200 * (1 - PLANE_GLYPH.left / PLANE_GLYPH.box)) * planes);
+}
+
 export function NightPoster({ planes = 1, style }: { planes?: number; style?: StyleProp<ViewStyle> }) {
   const theme = useAppTheme();
   const size = Math.round(200 * planes);
