@@ -43,8 +43,6 @@ export function DestinationCover({ photo, veil = false }: { photo: DestinationPh
   const reduced = useReducedMotion();
   const window = useWindowDimensions();
   const { fail, step } = useCoverStep(photo?.path ?? null);
-  // Large text fills the band to its right edge, where the poster's planes fly: the words win.
-  const large = useLargeText();
   // The same width the offline prefetch saved, so a trip opened without signal finds it on disk.
   const width = cardPhotoWidth(window.width, PixelRatio.get());
   let source: string | null = null;
@@ -57,20 +55,7 @@ export function DestinationCover({ photo, veil = false }: { photo: DestinationPh
       pointerEvents="none"
       style={[StyleSheet.absoluteFill, { backgroundColor: theme.color.photoGround }]}
     >
-      {photo ? (
-        <Image
-          cachePolicy="disk"
-          contentFit="cover"
-          placeholder={{ blurhash: photo.placeholder }}
-          placeholderContentFit="cover"
-          recyclingKey={`${photo.path}:preview`}
-          source={{ uri: coverUri(photo.path, PREVIEW_WIDTH) }}
-          style={StyleSheet.absoluteFill}
-          transition={reduced ? 0 : 150}
-        />
-      ) : (
-        <NightPoster planes={large ? 0 : 0.6} />
-      )}
+      <BaseLayer photo={photo} reduced={reduced} />
       {source ? (
         <Image
           cachePolicy="disk"
@@ -85,6 +70,25 @@ export function DestinationCover({ photo, veil = false }: { photo: DestinationPh
       {/* The night poster is dark enough for white type; only a photo needs the darkening. */}
       {photo ? <CoverScrim veil={veil} /> : null}
     </View>
+  );
+}
+
+/** The cover's first layer: the photo's BlurHash, then its ~3 KB preview; with no photo, the night poster. */
+function BaseLayer({ photo, reduced }: { photo: DestinationPhoto | null; reduced: boolean }) {
+  // Large text fills the band to its right edge, where the poster's planes fly: the words win.
+  const large = useLargeText();
+  if (!photo) return <NightPoster planes={large ? 0 : 0.6} />;
+  return (
+    <Image
+      cachePolicy="disk"
+      contentFit="cover"
+      placeholder={{ blurhash: photo.placeholder }}
+      placeholderContentFit="cover"
+      recyclingKey={`${photo.path}:preview`}
+      source={{ uri: coverUri(photo.path, PREVIEW_WIDTH) }}
+      style={StyleSheet.absoluteFill}
+      transition={reduced ? 0 : 150}
+    />
   );
 }
 
