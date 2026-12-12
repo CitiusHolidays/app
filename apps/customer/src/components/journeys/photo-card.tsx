@@ -1,6 +1,6 @@
 import type { TripSummary } from '@citius/backend/customer';
 import { perfMark } from '@citius/core/perf';
-import { AvatarStack, Icon, PressableScale, space, Text, useAppTheme } from '@citius/ui';
+import { AvatarStack, Icon, PressableScale, space, Text, useAppTheme, useLargeText } from '@citius/ui';
 import { type ComponentRef, useRef } from 'react';
 import { PixelRatio, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
@@ -71,6 +71,8 @@ export function PhotoCard({
   width: number;
 }) {
   const theme = useAppTheme();
+  // At a large text size the group chip goes under the party, so neither is cut short.
+  const large = useLargeText();
   const i18n = useI18n();
   const { frame, hide, open, pixelWidth, prime } = useCardOpen(trip, width, onOpen);
   const { live, stage, text } = tripTimingText(i18n, trip, now);
@@ -121,7 +123,7 @@ export function PhotoCard({
                   <TripProgress timing={stage.timing} />
                 </View>
                 {trip.travellerName || group ? (
-                  <View style={styles.foot}>
+                  <View style={[styles.foot, large && styles.footStacked]}>
                     <View style={styles.party}>
                       {trip.travellerName ? <AvatarStack names={[trip.travellerName]} onPhoto size={26} /> : null}
                       {party ? (
@@ -150,6 +152,7 @@ const styles = StyleSheet.create({
   body: { flex: 1, justifyContent: 'space-between', padding: space.lg + 4, paddingTop: space.lg },
   card: { overflow: 'hidden' },
   foot: { alignItems: 'center', flexDirection: 'row', gap: space.sm, justifyContent: 'space-between', marginTop: space.md - 2 },
+  footStacked: { alignItems: 'flex-start', flexDirection: 'column' },
   name: { alignItems: 'flex-start', flexDirection: 'row', gap: space.sm },
   party: { alignItems: 'center', flexDirection: 'row', flexShrink: 1, gap: space.sm },
   plane: { marginTop: space.sm },

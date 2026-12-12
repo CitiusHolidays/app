@@ -1,6 +1,6 @@
 import type { TripSummary } from '@citius/backend/customer';
-import { fireEvent, screen } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { Dimensions, type StyleProp, StyleSheet, type ViewStyle } from 'react-native';
 
 import { renderWithTheme } from '@/test/render';
 
@@ -47,6 +47,26 @@ describe('photo card', () => {
     expect(screen.getByText('With 1 child')).toBeOnTheScreen();
     expect(screen.getByText('Group B01')).toBeOnTheScreen();
     expect(screen.getByText('AT', { includeHiddenElements: true })).toBeOnTheScreen();
+  });
+
+  it('puts the group chip under the party at a large text size, so neither is cut short', async () => {
+    type Node = { parent: Node | null; props: { style?: StyleProp<ViewStyle> } };
+    const footOf = () => {
+      let node: Node | null = screen.getByText('With 1 child') as unknown as Node;
+      while (node && StyleSheet.flatten(node.props.style)?.justifyContent !== 'space-between') node = node.parent;
+      return StyleSheet.flatten(node?.props.style);
+    };
+    const window = Dimensions.get('window');
+    const atScale = (fontScale: number) => act(async () => Dimensions.set({ screen: { ...window, fontScale }, window: { ...window, fontScale } }));
+    try {
+      await atScale(1);
+      await renderWithTheme(card(trip));
+      expect(footOf()?.flexDirection).toBe('row');
+      await atScale(2);
+      expect(footOf()?.flexDirection).toBe('column');
+    } finally {
+      await act(async () => Dimensions.set({ screen: window, window }));
+    }
   });
 
   it('names the traveller beside their face when no children travel with them', async () => {
