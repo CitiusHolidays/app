@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react-native';
+import { act, render, screen, within } from '@testing-library/react-native';
 import { isValidElement, type ReactNode } from 'react';
-import { StyleSheet } from 'react-native';
+import { AccessibilityInfo, Dimensions, StyleSheet } from 'react-native';
 
 import { customerTheme, ThemeProvider } from '@citius/ui';
 
@@ -52,7 +52,7 @@ jest.mock('@/features/trips/use-trips', () => ({
   useTrip: () => ({ data: undefined, savedAt: null, status: 'loading' }),
   useTrips: () => ({ data: undefined, savedAt: null, status: 'loading' }),
 }));
-jest.mock('@/specimens/use-specimen', () => ({ useSeed: () => 'trips' }));
+jest.mock('@/specimens/use-specimen', () => ({ useSeed: () => 'trips', useUpNextMaterial: () => 'glass' }));
 jest.mock('@citius/core/clock', () => ({ ...jest.requireActual('@citius/core/clock'), useToday: () => new Date(2026, 10, 9).getTime() }));
 
 const show = () =>
@@ -71,10 +71,30 @@ describe('the trip screen', () => {
     expect(screen.getByRole('header', { name: /Kashmir/ })).toBeOnTheScreen();
   });
 
-  it('leads the sheet with today while the trip is under way, then the facts and the plan', async () => {
+  it("says the party by first name beside their faces, and at a large text size leaves the poster to the destination", async () => {
+    const window = Dimensions.get('window');
+    const atScale = (fontScale: number) => act(async () => Dimensions.set({ screen: { ...window, fontScale }, window: { ...window, fontScale } }));
+    try {
+      await atScale(1);
+      await show();
+      expect(screen.getByText(/^Asha and Mira · Group /)).toBeOnTheScreen();
+      // Her face on the poster, beside any on the sheet.
+      const faces = screen.getAllByText('AR', { includeHiddenElements: true }).length;
+      // The type block carries its own darkening, so the title reads on a white sky at any size.
+      expect(screen.getByTestId('text-scrim', { includeHiddenElements: true })).toBeTruthy();
+      await atScale(2);
+      expect(screen.queryByText(/^Asha and Mira/)).toBeNull();
+      expect(screen.queryAllByText('AR', { includeHiddenElements: true })).toHaveLength(faces - 1);
+      expect(screen.getByText('You: Asha Rao')).toBeOnTheScreen();
+    } finally {
+      await act(async () => Dimensions.set({ screen: window, window }));
+    }
+  });
+
+  it('leads the sheet with today while the trip is under way, then the plan', async () => {
     await show();
     expect(screen.getAllByText('Today').length).toBeGreaterThan(0);
-    expect(screen.getByText('Nights')).toBeOnTheScreen();
+    expect(screen.getByTestId('up-next')).toBeOnTheScreen();
     expect(screen.getByText('Full plan')).toBeOnTheScreen();
   });
 
@@ -103,6 +123,38 @@ describe('the trip screen', () => {
   it('floats Call, Plan, Updates and Email in the tray', async () => {
     await show();
     for (const label of ['Call', 'Plan', 'Updates', 'Email']) expect(screen.getByRole('button', { name: label })).toBeOnTheScreen();
+  });
+
+  it("sets today's day card's Today pill on the line with its day and date", async () => {
+    await show();
+    const line = screen.getByTestId('day-today').parent as Instance;
+    expect(StyleSheet.flatten(line.props.style)?.flexDirection).toBe('row');
+    expect(within(line).getByText(/^Day \d+ · /)).toBeOnTheScreen();
+  });
+
+  it('draws the compact bar in chrome glass', async () => {
+    await show();
+    const bar = StyleSheet.flatten((screen.getByRole('header', { name: 'Kashmir', hidden: true }) as Instance).parent?.props.style);
+    expect(bar?.backgroundColor).toBe(customerTheme.color.chrome);
+  });
+
+  it('makes the tray solid night and the compact bar solid paper under Reduce Transparency', async () => {
+    const trayOf = () => {
+      let node: Instance | null = screen.getByRole('button', { name: 'Plan' });
+      while (node && StyleSheet.flatten(node.props.style)?.flexWrap !== 'wrap') node = node.parent;
+      return StyleSheet.flatten(node?.props.style);
+    };
+    const asked = jest.spyOn(AccessibilityInfo, 'isReduceTransparencyEnabled').mockResolvedValue(true);
+    try {
+      await show();
+      await act(async () => undefined);
+      expect(trayOf()?.backgroundColor).toBe(customerTheme.color.dark);
+      // The compact bar over the sheet goes from chrome glass to solid paper too.
+      const bar = StyleSheet.flatten((screen.getByRole('header', { name: 'Kashmir', hidden: true }) as Instance).parent?.props.style);
+      expect(bar?.backgroundColor).toBe(customerTheme.color.card);
+    } finally {
+      asked.mockResolvedValue(false);
+    }
   });
 
   it("has the page's content scroll wait for the drag-back, so a pull at the top takes the page (iOS)", async () => {

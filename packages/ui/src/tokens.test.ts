@@ -38,6 +38,8 @@ const TEXT: [Key, Key][] = [
   ['onDark', 'dark'], ['onDarkMuted', 'dark'], ['onDark', 'darkRaised'], ['onDarkMuted', 'darkRaised'],
   ['onDarkAccent', 'dark'], ['onDarkSuccess', 'dark'], ['onDarkWarning', 'dark'],
   ['onDarkAccent', 'darkRaised'], ['onDarkSuccess', 'darkRaised'], ['onDarkWarning', 'darkRaised'],
+  // A status's word in its own ink on the page (StatusPill), and the "!" on the live orange.
+  ['success', 'ground'], ['warning', 'ground'], ['danger', 'ground'], ['onLive', 'live'],
 ];
 /** Marks and outlines a person must see (control edges, pending rings, filled ticks): 3:1. */
 const MARKS: [Key, Key][] = [['controlBorder', 'card'], ['pending', 'card'], ['accent', 'tickOff'], ['primary', 'ground']];
@@ -79,6 +81,19 @@ describe.each([staffTheme, staffDarkTheme, customerTheme, customerDarkTheme])('$
   });
 });
 
+describe.each([staffTheme, staffDarkTheme, customerTheme, customerDarkTheme])('$name on the day map', (theme) => {
+  const c = theme.color;
+  it("rings the pager's current stop in ink at 3:1 on the map's ground and its roads", () => {
+    expect(contrast(c.ink, c.mapGround)).toBeGreaterThanOrEqual(3);
+    expect(contrast(c.ink, c.mapRoad)).toBeGreaterThanOrEqual(3);
+  });
+  it('keeps type on the dark glass card at 4.5:1 where it lies over a road', () => {
+    const glass = over(c.darkGlass, c.mapRoad);
+    expect(contrast(c.onDark, glass)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(c.onDarkMuted, glass)).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
 describe('palette', () => {
   it('keeps the Citius colours exactly, in their ramps', () => {
     expect([palette.blue[900], palette.amber[400], palette.sage[400], palette.lime[300], palette.night[950], palette.stone[50]]).toEqual([
@@ -101,7 +116,7 @@ describe.each(THEMES)('$name type roles', (theme) => {
 
   it('draws the interface in Allo, titles in Halant and codes in JetBrains Mono', () => {
     expect(SANS.map((role) => theme.font[role].family)).toEqual(['Allo', 'Allo', 'Allo']);
-    expect(theme.font.display).toBe(faces.halantSemiBold);
+    expect(theme.font.display).toBe(faces.halantRegular);
     expect(theme.font.mono).toBe(faces.monoMedium);
   });
 
@@ -111,7 +126,7 @@ describe.each(THEMES)('$name type roles', (theme) => {
 
   it('caps Dynamic Type only for the display figures, serif titles and section headings', () => {
     const capped = roles.filter(([, role]) => role.maxFontSizeMultiplier !== undefined).map(([name]) => name);
-    expect(capped.sort()).toEqual(['answer', 'display', 'poster', 'section', 'title']);
+    expect(capped.sort()).toEqual(['answer', 'display', 'hero', 'poster', 'section', 'title']);
   });
 
   it('keeps a section heading within twice its size, so one long word fits the screen at AX5', () => {
@@ -142,7 +157,7 @@ describe.each(THEMES)('$name in an Indic script', (theme) => {
 
   it('swaps the interface roles to Noto Sans Devanagari and keeps Halant for titles', () => {
     expect(SANS.map((role) => indic.font[role])).toEqual([faces.notoRegular, faces.notoMedium, faces.notoSemiBold]);
-    expect(indic.font.display).toBe(faces.halantSemiBold);
+    expect(indic.font.display).toBe(faces.halantRegular);
     expect(indic.font.mono).toBe(theme.font.mono);
   });
 

@@ -1,29 +1,29 @@
 {
   "customer": {
     "dark": {
-      "citius_dialog_surface": "#35312c",
-      "citius_dialog_title": "#f1ece6",
-      "citius_dialog_body": "#b2ada8",
+      "citius_dialog_surface": "#36302a",
+      "citius_dialog_title": "#f2eee7",
+      "citius_dialog_body": "#b3aca2",
       "citius_dialog_action": "#aec7fe"
     },
     "light": {
       "citius_dialog_surface": "#ffffff",
-      "citius_dialog_title": "#0f172a",
-      "citius_dialog_body": "#645e56",
+      "citius_dialog_title": "#16181f",
+      "citius_dialog_body": "#5e5952",
       "citius_dialog_action": "#102a83"
     }
   },
   "staff": {
     "dark": {
-      "citius_dialog_surface": "#2b3140",
-      "citius_dialog_title": "#e6edfe",
-      "citius_dialog_body": "#a7aebe",
+      "citius_dialog_surface": "#36302a",
+      "citius_dialog_title": "#f2eee7",
+      "citius_dialog_body": "#b3aca2",
       "citius_dialog_action": "#aec7fe"
     },
     "light": {
       "citius_dialog_surface": "#ffffff",
-      "citius_dialog_title": "#0f172a",
-      "citius_dialog_body": "#55647b",
+      "citius_dialog_title": "#16181f",
+      "citius_dialog_body": "#5e5952",
       "citius_dialog_action": "#102a83"
     }
   }

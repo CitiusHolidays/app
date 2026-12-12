@@ -1,6 +1,6 @@
 import { tripSchedule } from '@citius/core/src/schedule';
 
-import { dayPlan, dayStops, mapQuery, mapUrl, minuteOfDay, type PlanRow } from './day-plan';
+import { dayPlan, dayStops, firstClock, mapQuery, mapUrl, minuteOfDay, type PlanRow } from './day-plan';
 
 const at = (year: number, month: number, day: number, hour = 9, minute = 0) => new Date(year, month - 1, day, hour, minute).getTime();
 const day = (year: number, month: number, date: number) => new Date(year, month - 1, date).getTime();
@@ -293,5 +293,24 @@ describe('the Bali plan', () => {
     const { steps } = tripSchedule('Day 1: Breakfast on the terrace. 09:30 Dealers conference, 13:00 Lunch.', '2026-12-08', '2026-12-08', day(2026, 12, 8));
     const plan = dayPlan(steps, { destination: 'Bali', minutes: 10 * 60, phase: 'ongoing' });
     expect(stopRows(plan.rows).map((row) => row.state)).toEqual(['done', 'now', 'next']);
+  });
+});
+
+describe('firstClock', () => {
+  it("takes the day's first start time, or a deadline its first line names", () => {
+    expect(firstClock('Check out by 11:00 and fly home.')).toBe('11:00');
+    expect(firstClock('Breakfast, then the 9.15 a.m. ferry; lunch at 13:00')).toBe('9.15 a.m.');
+    expect(firstClock('Dinner at 8 pm.')).toBe('8 pm');
+    expect(firstClock('Boat 09:30–11:00 on the lake')).toBe('09:30');
+    expect(firstClock('Check out by 11:00\nCoach at 13:00 to the airport')).toBe('13:00');
+  });
+
+  it('leaves out a deadline later in the day: it is not what comes next', () => {
+    expect(firstClock('Gulmarg gondola\nLunch in the meadow, back by 5 pm.')).toBeNull();
+  });
+
+  it('gives nothing for a day with no time in it', () => {
+    expect(firstClock('Free day in Ubud')).toBeNull();
+    expect(firstClock('Day 2 of 6, room 204')).toBeNull();
   });
 });

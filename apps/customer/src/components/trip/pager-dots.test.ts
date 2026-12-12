@@ -1,4 +1,4 @@
-import { androidSnapPage, onPage, pageAt, releaseCorrection, releasePage, ringTrack, stopCentres, stopForPage, stopSize, stopTarget, trailingRoom } from './pager-dots';
+import { androidSnapPage, dottedPath, onPage, pageAt, pinSize, releaseCorrection, releasePage, ringTrack, routeY, stopCentres, stopForPage, stopTarget, trailingRoom } from './pager-dots';
 
 describe('the day pager route', () => {
   it('gives each page its day stop, and a page with no day the day before it', () => {
@@ -69,13 +69,6 @@ describe('where a pager comes to rest when let go', () => {
 });
 
 describe('the map pager frame', () => {
-  it('shrinks a long route\'s stops to fit, from 14 pt down to 6 pt', () => {
-    expect(stopSize(3, 320)).toBe(14);
-    expect(stopSize(20, 320)).toBe(10);
-    expect(stopSize(60, 320)).toBe(6);
-    expect(stopSize(0, 320)).toBe(14);
-  });
-
   it('gives each stop a 44 pt touch area where there is room, else its share, never less than the stop', () => {
     expect(stopTarget(4, 340, 20, 14)).toBe(44);
     expect(stopTarget(12, 340, 20, 10)).toBe(25);
@@ -105,5 +98,34 @@ describe('the map pager frame', () => {
   it('reads the last page from its own offset', () => {
     expect(pageAt(4 * 291, 291, 5)).toBe(4);
     expect(onPage(4 * 291, 291)).toBe(true);
+  });
+});
+
+describe('the curved route', () => {
+  it('swings up and down the route and keeps its pad clear above and below', () => {
+    const ys = Array.from({ length: 351 }, (_, x) => routeY(x, 350, 92, 20));
+    expect(Math.min(...ys)).toBeGreaterThanOrEqual(20);
+    expect(Math.max(...ys)).toBeLessThanOrEqual(72);
+    // A real swing, not a straight line: the stops scatter at least half the free height apart.
+    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(26);
+  });
+
+  it('dots the path evenly along the curve from the first stop to the last', () => {
+    const y = (x: number) => routeY(x, 350, 92, 20);
+    const dots = dottedPath(33, 317, y, 9);
+    expect(dots[0]).toEqual({ x: 33, y: y(33) });
+    expect(dots.at(-1)!.x).toBeLessThanOrEqual(317);
+    const gaps = dots.slice(1).map((dot, index) => Math.hypot(dot.x - dots[index]!.x, dot.y - dots[index]!.y));
+    for (const gap of gaps) {
+      expect(gap).toBeGreaterThanOrEqual(8);
+      expect(gap).toBeLessThan(11);
+    }
+    expect(dottedPath(10, 10, y, 9)).toEqual([]);
+  });
+
+  it('numbers pins at 26 pt with room, and never below the 18 pt that holds two digits', () => {
+    expect(pinSize(4, 330)).toBe(26);
+    expect(pinSize(14, 330)).toBe(19);
+    expect(pinSize(40, 330)).toBe(18);
   });
 });

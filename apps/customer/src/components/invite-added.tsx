@@ -1,4 +1,4 @@
-import { Button, haptic, Icon, Pop, Rise, space, Surface, Text, TopTint, useAppTheme } from '@citius/ui';
+import { Button, haptic, Icon, Pop, Rise, space, Surface, Text, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { View } from 'react-native';
@@ -35,7 +35,6 @@ export function AddedMoment({ destination, tripId }: { destination: string | nul
   const items: MessageKey[] = ['trip.plan', 'trip.documents', 'trip.contacts', 'trip.updates'];
   return (
     <View style={{ backgroundColor: theme.color.ground, flex: 1, justifyContent: 'center', padding: theme.frame, paddingBottom: insets.bottom + space.xxl, paddingTop: insets.top + space.xxl }}>
-      <TopTint />
       <View accessibilityLiveRegion="polite" style={{ alignItems: 'center', gap: space.lg }}>
         <Pop
           style={{

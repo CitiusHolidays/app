@@ -40,11 +40,6 @@ export function onPage(offset: number, interval: number) {
   return Math.abs(offset - Math.round(offset / interval) * interval) < 1;
 }
 
-/** How big each stop on the route is: a long route's stops shrink to fit, from 14 pt down to 6 pt. */
-export function stopSize(count: number, room: number) {
-  return Math.max(6, Math.min(14, Math.floor(room / Math.max(1, count) / 1.6)));
-}
-
 /**
  * The touch area of each stop on a route `width` wide with `inset` on each side: 44 pt where the
  * stops have room, else their share of the route, and never smaller than the stop itself.
@@ -128,4 +123,42 @@ export function releaseCorrection(os: string, from: number, offset: number, fing
   const velocity = -fingerVelocity;
   const want = releasePage(from, offset, velocity, interval, count);
   return want === androidSnapPage(offset, velocity, interval, count) ? null : want;
+}
+
+/**
+ * The route's curve on the map: the height of the route at `x` across a route `width` wide and
+ * `height` tall, a gentle wave about one swing across with `pad` kept clear above and below, so
+ * the stops on it scatter up and down the panel as a walked route does on a map.
+ */
+export function routeY(x: number, width: number, height: number, pad: number) {
+  if (width <= 0) return height / 2;
+  const swing = Math.max(0, height / 2 - pad);
+  return height / 2 + swing * Math.sin((x / width) * Math.PI * 1.8 + 0.5);
+}
+
+/**
+ * The dots of the dotted path along the curve from `from` to `to` (x), `spacing` apart along the
+ * curve itself, so a steep stretch is as finely dotted as a flat one. Starts on `from`.
+ */
+export function dottedPath(from: number, to: number, y: (x: number) => number, spacing: number) {
+  const points: { x: number; y: number }[] = [];
+  if (to <= from || spacing <= 0) return points;
+  let last = { x: from, y: y(from) };
+  points.push(last);
+  let travelled = 0;
+  for (let x = from + 1; x <= to; x += 1) {
+    const next = { x, y: y(x) };
+    travelled += Math.hypot(next.x - last.x, next.y - last.y);
+    last = next;
+    if (travelled >= spacing) {
+      points.push(next);
+      travelled = 0;
+    }
+  }
+  return points;
+}
+
+/** How big each numbered pin is: 26 pt with room, shrinking for a long route to 18 pt, the least that holds two digits. */
+export function pinSize(count: number, room: number) {
+  return Math.max(18, Math.min(26, Math.floor(room / Math.max(1, count) / 1.2)));
 }

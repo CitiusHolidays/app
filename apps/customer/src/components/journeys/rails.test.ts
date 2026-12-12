@@ -27,12 +27,17 @@ const trips = [
 ];
 
 describe('journey rails', () => {
-  it('puts each other section on its own rail, in order, and leaves the lead to the cover', () => {
+  it('opens with the lead and the trips coming up on one rail without a heading, then each other section', () => {
     const rails = journeyRails(journeyRows(trips, now));
-    expect(rails.map((rail) => [rail.section, rail.trips.map((item) => item.tripId)])).toEqual([
-      ['upcoming', ['japan', 'santorini']],
-      ['past', ['bali']],
+    expect(rails.map((rail) => [rail.section, rail.headless, rail.trips.map((item) => item.tripId)])).toEqual([
+      ['now', true, ['kashmir', 'japan', 'santorini']],
+      ['past', false, ['bali']],
     ]);
+  });
+
+  it('gives past trips their heading when nothing is coming up', () => {
+    const rails = journeyRails(journeyRows([trip('bali', '2026-07-20', '2026-07-24')], now));
+    expect(rails.map((rail) => [rail.section, rail.headless])).toEqual([['past', false]]);
   });
 
   it('draws no rails without trips', () => {
@@ -41,15 +46,14 @@ describe('journey rails', () => {
 });
 
 describe('railOrdinals', () => {
-  it('numbers the cards from the top: the lead cover first, then every rail in order', () => {
+  it('numbers the cards from the top, every rail in order', () => {
     const rails = [
-      { key: 'upcoming', section: 'upcoming', trips: [trip('a', '2027-01-01', '2027-01-05'), trip('b', '2027-02-01', '2027-02-05')] },
-      { key: 'past', section: 'past', trips: [trip('c', '2025-01-01', '2025-01-05')] },
+      { headless: true, key: 'now', section: 'now', trips: [trip('a', '2027-01-01', '2027-01-05'), trip('b', '2027-02-01', '2027-02-05')] },
+      { headless: false, key: 'past', section: 'past', trips: [trip('c', '2025-01-01', '2025-01-05')] },
     ] as unknown as Parameters<typeof railOrdinals>[0];
-    expect([...railOrdinals(rails, true)]).toEqual([
-      ['upcoming', 1],
-      ['past', 3],
+    expect([...railOrdinals(rails)]).toEqual([
+      ['now', 0],
+      ['past', 2],
     ]);
-    expect(railOrdinals(rails, false).get('upcoming')).toBe(0);
   });
 });

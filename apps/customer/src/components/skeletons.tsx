@@ -129,12 +129,11 @@ function EmailRowSkeleton() {
  * own sheet, so the sheet itself never moves.
  */
 export function TripSheetSkeleton({ label, ongoing }: { label: string; ongoing: boolean }) {
-  const theme = useAppTheme();
   return (
     <Pulse>
       <View accessibilityLabel={label} accessible style={{ gap: space.lg + 4 }}>
         {ongoing ? (
-          <Surface style={{ borderColor: theme.color.primary, borderWidth: 1.5, gap: space.sm }} variant="hero">
+          <Surface style={{ gap: space.sm }} variant="hero">
             <Line variant="bodyStrong" width="45%" />
             <Line variant="section" width="30%" />
             <Paragraph />
@@ -182,7 +181,7 @@ export function PlanSkeleton({ label }: { label: string }) {
           {[0, 1, 2].map((index) => (
             <View
               key={index}
-              style={{ backgroundColor: theme.color.card, borderColor: theme.color.border, borderRadius: theme.radius.surface, borderWidth: 1, gap: space.xs, padding: space.lg }}
+              style={{ backgroundColor: theme.color.card, borderRadius: theme.radius.surface, boxShadow: theme.elevation.raised, gap: space.xs, padding: space.lg }}
             >
               <Line variant="bodyStrong" width="20%" />
               <Line variant="rowTitle" width="60%" />
@@ -206,9 +205,9 @@ export function InviteSkeleton({ label }: { label: string }) {
           <Line variant="display" width="60%" />
         </View>
         {/* The trip pass: its paper, the photo window with the destination, the chips and the rule. */}
-        <View style={[styles.pass, { borderColor: theme.color.border, borderRadius: theme.radius.hero }]}>
-          <View style={[styles.passSlot, { borderColor: theme.color.border }]} />
-          <View style={[styles.passWindow, { backgroundColor: theme.color.dark, borderRadius: theme.radius.inset }]}>
+        <View style={[styles.pass, { backgroundColor: theme.color.card, borderRadius: theme.radius.hero, boxShadow: theme.elevation.raised }]}>
+          <View style={[styles.passSlot, { backgroundColor: theme.color.ground }]} />
+          <View style={[styles.passWindow, { backgroundColor: theme.color.photoBase, borderRadius: theme.radius.inset }]}>
             <Line dark style={DESTINATION_TYPE.invite} variant="display" width="45%" />
           </View>
           <Line variant="mono" width={90} />
@@ -237,8 +236,8 @@ export function DeletionStepSkeleton({ label }: { label: string }) {
 }
 
 const styles = StyleSheet.create({
-  pass: { borderWidth: StyleSheet.hairlineWidth, gap: space.lg, padding: space.xl },
-  passSlot: { alignSelf: 'center', borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, height: 14, marginTop: -space.sm, width: 64 },
+  pass: { gap: space.md, padding: space.lg + 4 },
+  passSlot: { alignSelf: 'center', borderBottomLeftRadius: 8, borderBottomRightRadius: 8, height: 10, position: 'absolute', top: 0, width: 46 },
   passChips: { flexDirection: 'row', gap: space.sm },
   passWindow: { height: TRIP_PASS_WINDOW, justifyContent: 'flex-end', padding: space.lg },
 });

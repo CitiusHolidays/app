@@ -54,6 +54,19 @@ describe('ui primitives', () => {
     expect(screen.getByLabelText('No response')).toBeOnTheScreen();
   });
 
+  it("sets the typographer's apostrophe in the serif display type, and leaves body text and quotes alone", async () => {
+    await render(
+      <ThemeProvider theme={customerTheme}>
+        <Text variant="title">This trip isn't available</Text>
+        <Text>Don't panic</Text>
+        <Text variant="section">'Quoted'</Text>
+      </ThemeProvider>
+    );
+    expect(screen.getByText('This trip isn\u2019t available')).toBeOnTheScreen();
+    expect(screen.getByText("Don't panic")).toBeOnTheScreen();
+    expect(screen.getByText("'Quoted'")).toBeOnTheScreen();
+  });
+
   it('caps only the answer figure for Dynamic Type', async () => {
     await themed(
       <>
@@ -89,7 +102,7 @@ describe('ui primitives', () => {
         <Text>Body</Text>
       </>
     );
-    expect(styleOf('Bali').fontFamily).toBe('Halant-SemiBold');
+    expect(styleOf('Bali').fontFamily).toBe('Halant-Regular');
     expect(styleOf('Body').fontFamily).toBe('Allo-Regular');
   });
 

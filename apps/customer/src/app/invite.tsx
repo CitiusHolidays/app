@@ -1,5 +1,5 @@
 import { customerApi, PARENTAL_CONSENT_TEXT_VERSION } from '@citius/backend/customer';
-import { Banner, Button, haptic, Icon, MessageScreen, motion, PressableScale, QuietState, SkeletonReveal, space, Surface, SurfaceIn, Text, TopTint, useAppTheme, useProblemIn, useSkeletonSeen } from '@citius/ui';
+import { Banner, Button, haptic, Icon, MessageScreen, motion, PressableScale, QuietState, SkeletonReveal, space, Surface, SurfaceIn, Text, useAppTheme, useProblemIn, useSkeletonSeen } from '@citius/ui';
 import { useMutation, useQuery } from 'convex/react';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -288,7 +288,6 @@ function InviteForAccount({ token }: { token: string }) {
   }
   return (
     <View style={styles.fill}>
-      <TopTint />
       {/* The invite crossfades in over its pass-shaped placeholder when it lands after the screen
           opened (F1); an answer inside 300 ms is simply there. */}
       <SkeletonReveal

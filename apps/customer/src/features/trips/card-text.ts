@@ -3,6 +3,8 @@ import type { ScheduleStep } from '@citius/core/src/schedule';
 
 import type { I18n } from '@/i18n/i18n';
 
+import { firstClock } from '@/features/plan/day-plan';
+
 import { timingText } from './labels';
 import { dayNumber, tripStage } from './model';
 import { stepTitle, type UpNext } from './up-next';
@@ -39,14 +41,21 @@ export function upNextText(i18n: I18n, choice: UpNext) {
   const [, ...rest] = step.text.split('\n');
   const when = choice.kind === 'next' ? (choice.daysAway === 1 ? i18n.t('trip.tomorrow') : i18n.tn('trip.inDays', choice.daysAway)) : null;
   const next = choice.kind === 'today' ? choice.next : null;
+  const weekday = step.date ? i18n.weekday(step.date) : null;
+  // The hero is the day's first time when it names one (Direction A: "11:00"), the day otherwise.
+  const clock = firstClock(step.text);
   return {
     after: next ? i18n.t('trip.after', { text: [dayName(i18n, next), stepTitle(next)].filter(Boolean).join(': ') }) : null,
-    figure: dayName(i18n, step),
+    figure: clock ?? dayName(i18n, step),
+    // Beside the figure: when a time is ("11:00 today", "09:30 tomorrow"), or a day's date.
+    figureNote: clock ? (today ? i18n.t('trip.todayNote') : when) : weekday,
     label: i18n.t(today ? 'trip.today' : 'trip.upNext'),
+    // Under the title: the day and its date under a time, or how far away a day is.
+    meta: clock ? dayAndDate(i18n, step) || null : when,
     rest: rest.join(' ').trim() || null,
     title: stepTitle(step) || null,
     today,
-    weekday: step.date ? i18n.weekday(step.date) : null,
+    weekday,
     when,
   };
 }

@@ -46,7 +46,7 @@ function useBubbleStyle(first: boolean, width?: DimensionValue) {
     styles.bubble,
     {
       backgroundColor: theme.color.card,
-      borderColor: theme.color.border,
+      boxShadow: theme.elevation.raised,
       borderTopLeftRadius: first ? BUBBLE_RADIUS : JOIN_RADIUS,
       width,
     },
@@ -181,7 +181,6 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: JOIN_RADIUS,
     borderBottomRightRadius: BUBBLE_RADIUS,
     borderTopRightRadius: BUBBLE_RADIUS,
-    borderWidth: StyleSheet.hairlineWidth,
     flexShrink: 1,
     maxWidth: '86%',
     paddingHorizontal: space.md,

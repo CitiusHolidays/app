@@ -35,3 +35,16 @@ export const ROUNDING_ROOM = 1;
 export function cellWidth(trayWidth: number, columns: number) {
   return Math.floor((trayWidth - TRAY_BORDER * 2 - TRAY_PAD * 2 - TRAY_GAP * (columns - 1) - ROUNDING_ROOM) / columns);
 }
+
+/** A button's least width when the tray sits compact in the middle of the screen (Direction A's 68 pt tiles). */
+export const TILE = 68;
+
+/**
+ * The tray's width (Direction A): just wide enough for its buttons side by side, each a tile or its
+ * widest label, and centred; the full width (`full`) when that is more than the screen has, where
+ * `trayColumns` then wraps the buttons.
+ */
+export function compactTrayWidth(count: number, labelWidth: number, full: number) {
+  const tile = Math.max(TILE, labelWidth + CELL_PAD * 2);
+  return Math.min(full, Math.ceil(tile * count + TRAY_GAP * (count - 1) + TRAY_PAD * 2 + TRAY_BORDER * 2 + ROUNDING_ROOM));
+}

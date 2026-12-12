@@ -22,7 +22,7 @@ import { useColorSchemeLive } from "./color-scheme";
 import { EASE_OUT } from "./entrances";
 import { MotionPreference, useReducedMotion } from "./reduced-motion";
 import { textScale, useLargeText } from "./text-size";
-import { type AppTheme, citius, type Face, type FontRole, motion, type SansRole, space, type ThemePair, type TypeScale } from "./tokens";
+import { type AppTheme, type Face, type FontRole, motion, type SansRole, space, type ThemePair, type TypeScale } from "./tokens";
 
 /**
  * The style that draws one embedded face. Android registers each family with its weights (the
@@ -131,9 +131,19 @@ function RoleText({ children, style, tabular, tone = "ink", variant = "body", ..
       ]}
       {...rest}
     >
-      {children}
+      {role === "display" ? curled(children) : children}
     </RNText>
   );
+}
+
+/**
+ * Halant draws the straight apostrophe as a tall upright tick that reads as a gap ("isn ' t"), so
+ * display type sets the typographer's apostrophe between letters instead.
+ */
+export function curled(children: ReactNode): ReactNode {
+  if (typeof children === "string") return children.replace(/(\p{L})'(?=\p{L})/gu, "$1\u2019");
+  if (Array.isArray(children)) return children.map((child: ReactNode) => (typeof child === "string" ? curled(child) : child));
+  return children;
 }
 
 /**
@@ -179,24 +189,19 @@ export interface SurfaceProps extends ViewProps {
   variant?: "card" | "hero" | "inset";
 }
 
-/** Flat surfaces: a fill one step off the ground and a hairline, never a shadow. */
+/**
+ * Direction A's paper: a card and the hero block are raised paper (the card fill one step lighter
+ * than the stone ground, with the theme's three-layer `raised` shadow, no outline); an inset is a
+ * panel sunk to the ground's tone inside a card, flat.
+ */
 export function Surface({ style, variant = "card", ...rest }: SurfaceProps) {
   const theme = useAppTheme();
   const look = {
-    card: { backgroundColor: theme.color.card, borderRadius: theme.radius.surface, padding: space.lg },
-    hero: { backgroundColor: theme.color.card, borderRadius: theme.radius.hero, padding: space.xl - 4 },
+    card: { backgroundColor: theme.color.card, borderRadius: theme.radius.surface, boxShadow: theme.elevation.raised, padding: space.lg },
+    hero: { backgroundColor: theme.color.card, borderRadius: theme.radius.hero, boxShadow: theme.elevation.raised, padding: space.xl - 4 },
     inset: { backgroundColor: theme.color.inset, borderRadius: theme.radius.inset, padding: space.md },
   }[variant];
-  return (
-    <View
-      style={[
-        { borderColor: variant === "inset" ? theme.color.rule : theme.color.border, borderWidth: StyleSheet.hairlineWidth },
-        look,
-        style,
-      ]}
-      {...rest}
-    />
-  );
+  return <View style={[look, style]} {...rest} />;
 }
 
 /** React Native's Pressable shows a press for at least this long, so a quick tap still reads. */
@@ -353,53 +358,40 @@ export interface StatusPillProps {
 }
 
 /**
- * A pale pill with ink of the same hue and a shape marker, so the state reads without colour:
- * check for done, exclamation for attention, a dashed ring for pending, a dot for live.
+ * Status by shape and ink, not a pill (Direction A, board picks 19 and 21): a small mark and the
+ * state's word in its own ink, with no fill behind it, so a list of states stays quiet and the
+ * names and amounts keep the eye. done: a filled disc with a tick. attention and danger: a filled
+ * disc with "!" (danger red, live orange). neutral: a dashed ring. live: the orange dot.
  */
 export function StatusPill({ kind, label }: StatusPillProps) {
   const theme = useAppTheme();
   const look = {
-    attention: { bg: theme.color.warningSoft, fg: "warning" as const, mark: "!" },
-    danger: { bg: theme.color.dangerSoft, fg: "danger" as const, mark: "!" },
-    good: { bg: theme.color.successSoft, fg: "success" as const, mark: "✓" },
-    live: { bg: "transparent", fg: "ink" as const, mark: "dot" },
-    neutral: { bg: "transparent", fg: "muted" as const, mark: "ring" },
+    attention: { fg: "warning" as const, fill: theme.color.live, mark: "!" },
+    danger: { fg: "danger" as const, fill: theme.color.danger, mark: "!" },
+    good: { fg: "success" as const, fill: theme.color.success, mark: "tick" },
+    live: { fg: "ink" as const, fill: theme.color.live, mark: "dot" },
+    neutral: { fg: "muted" as const, fill: "transparent", mark: "ring" },
   }[kind];
+  const strong = kind === "danger" || kind === "attention";
   return (
-    <View
-      accessible
-      accessibilityLabel={label}
-      style={{
-        alignItems: "center",
-        alignSelf: "flex-start",
-        backgroundColor: look.bg,
-        borderColor: kind === "live" || kind === "neutral" ? theme.color.border : "transparent",
-        borderRadius: theme.radius.chip,
-        // A live pill sits among the trip's outlined chips, so it takes their outline and size.
-        borderWidth: kind === "live" ? 1 : StyleSheet.hairlineWidth,
-        flexDirection: "row",
-        flexShrink: 0,
-        gap: 6,
-        // Never wider than its line: where a pill has a line to itself (stacked under a name at a
-        // large text size) a long state wraps inside it rather than losing its end.
-        maxWidth: "100%",
-        minHeight: kind === "live" ? 30 : 26,
-        paddingHorizontal: kind === "live" ? 12 : 10,
-        paddingVertical: 2,
-      }}
-    >
+    <View accessible accessibilityLabel={label} style={styles.status}>
       {look.mark === "dot" ? (
-        <View style={{ backgroundColor: citius.green, borderRadius: 4, height: 7, width: 7 }} />
+        <View style={[styles.statusDot, { backgroundColor: look.fill }]} />
       ) : look.mark === "ring" ? (
-        <View
-          style={{ borderColor: theme.color.pending, borderRadius: 6, borderStyle: "dashed", borderWidth: 1.2, height: 11, width: 11 }}
-        />
+        <View style={[styles.statusMark, { borderColor: theme.color.pending, borderStyle: "dashed", borderWidth: 1.5 }]} />
       ) : (
-        <Text importantForAccessibility="no" variant="label" tone={look.fg}>
-          {look.mark}
-        </Text>
+        <View style={[styles.statusMark, { backgroundColor: look.fill }]}>
+          {look.mark === "tick" ? (
+            // A drawn tick (two borders of a turned box), so this file needs no Icon: icon.tsx reads the theme from here.
+            <View style={[styles.statusTick, { borderColor: theme.color.ground }]} />
+          ) : (
+            <RNText allowFontScaling={false} style={[styles.statusBang, { color: kind === "attention" ? theme.color.onLive : theme.color.ground }]}>
+              !
+            </RNText>
+          )}
+        </View>
       )}
-      <Text style={{ flexShrink: 1 }} variant="label" tone={look.fg}>
+      <Text style={[styles.statusText, strong ? face(theme, "semibold") : null]} variant="label" tone={look.fg}>
         {label}
       </Text>
     </View>
@@ -434,6 +426,12 @@ export function Banner({ children, tone = "neutral" }: { children: ReactNode; to
 }
 
 const styles = StyleSheet.create({
+  status: { alignItems: "center", alignSelf: "flex-start", flexDirection: "row", flexShrink: 0, gap: 5, maxWidth: "100%", minHeight: 20 },
+  statusBang: { fontSize: 10, fontWeight: "800", lineHeight: 13, textAlign: "center" },
+  statusDot: { borderRadius: 4, height: 7, width: 7 },
+  statusMark: { alignItems: "center", borderRadius: 7, height: 14, justifyContent: "center", width: 14 },
+  statusTick: { borderBottomWidth: 1.8, borderRightWidth: 1.8, height: 7, marginTop: -2, transform: [{ rotate: "45deg" }], width: 4 },
+  statusText: { flexShrink: 1 },
   // A label that wraps (large text) stays inside the button and centred under itself.
   buttonLabel: { flexShrink: 1, textAlign: "center" },
   fullWidth: { alignSelf: "stretch" },

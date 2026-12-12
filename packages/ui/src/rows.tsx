@@ -4,7 +4,7 @@ import Animated from "react-native-reanimated";
 
 import { Icon, type IconNames } from "./icon";
 import { initials } from "./initials";
-import { PressableScale, Surface, Text, useAppTheme } from "./primitives";
+import { face, PressableScale, Surface, Text, useAppTheme } from "./primitives";
 import { textScale, useLargeText } from "./text-size";
 import { space } from "./tokens";
 
@@ -30,13 +30,8 @@ export function ListCardCell({ children, first, last }: { children: ReactNode; f
         backgroundColor: theme.color.card,
         borderBottomLeftRadius: last ? radius : 0,
         borderBottomRightRadius: last ? radius : 0,
-        borderBottomWidth: last ? StyleSheet.hairlineWidth : 0,
-        borderColor: theme.color.border,
-        borderLeftWidth: StyleSheet.hairlineWidth,
-        borderRightWidth: StyleSheet.hairlineWidth,
         borderTopLeftRadius: first ? radius : 0,
         borderTopRightRadius: first ? radius : 0,
-        borderTopWidth: first ? StyleSheet.hairlineWidth : 0,
         paddingBottom: last ? LIST_CARD_INSET : 0,
         paddingHorizontal: space.lg,
         paddingTop: first ? LIST_CARD_INSET : 0,
@@ -155,7 +150,7 @@ function RowChevron() {
 export function IconTile({ icon }: { icon: IconNames }) {
   const theme = useAppTheme();
   return (
-    <View importantForAccessibility="no-hide-descendants" style={[styles.iconTile, { backgroundColor: theme.color.inset, borderColor: theme.color.rule }]}>
+    <View importantForAccessibility="no-hide-descendants" style={[styles.iconTile, { backgroundColor: theme.color.surface, borderColor: theme.color.border }]}>
       <Icon ios={icon.ios} md={icon.md} size={17} />
     </View>
   );
@@ -183,23 +178,33 @@ export function useAvatarSize(size: number) {
 }
 
 /**
+ * Each person's own tint, from their name, so a row of faces is not one colour ("AT AT AT"): a
+ * pale wash with dark initials of the same hue, or the reverse at night (7:1 or more either way).
+ */
+export function avatarTint(name: string, dark: boolean) {
+  let sum = 0;
+  for (let index = 0; index < name.length; index += 1) sum += name.charCodeAt(index) * (index + 3);
+  const hue = (sum * 37) % 360;
+  return dark ? { fill: `hsl(${hue}, 30%, 24%)`, ink: `hsl(${hue}, 45%, 86%)` } : { fill: `hsl(${hue}, 38%, 87%)`, ink: `hsl(${hue}, 45%, 26%)` };
+}
+
+/**
  * A person: an initials circle, on paper or on the dark layer (`tone="dark"`), with a check badge
  * once they are marked. `size` is the diameter at the default text size; at a larger one the circle
  * grows with its initials (`avatarSize`).
  */
 export function Avatar({ checked, name, size = 40, tone = "light" }: { checked?: boolean; name: string; size?: number; tone?: "light" | "dark" }) {
   const theme = useAppTheme();
-  const dark = tone === "dark";
+  const dark = tone === "dark" || theme.scheme === "dark";
   const diameter = useAvatarSize(size);
+  const tint = avatarTint(name, dark);
   return (
     <View importantForAccessibility="no-hide-descendants" style={{ height: diameter, width: diameter }}>
       <View
         style={{
           alignItems: "center",
-          backgroundColor: dark ? theme.color.darkRaised : theme.color.inset,
-          borderColor: dark ? theme.color.darkEdge : theme.color.border,
+          backgroundColor: tint.fill,
           borderRadius: diameter / 2,
-          borderWidth: 1,
           height: diameter,
           justifyContent: "center",
           width: diameter,
@@ -208,8 +213,7 @@ export function Avatar({ checked, name, size = 40, tone = "light" }: { checked?:
         <Text
           maxFontSizeMultiplier={INITIALS_MAX_SCALE}
           numberOfLines={1}
-          style={{ fontSize: Math.round(size * 0.36), lineHeight: Math.round(size * 0.44) }}
-          tone={dark ? "onDark" : "ink"}
+          style={[{ color: tint.ink, fontSize: Math.round(size * 0.36), lineHeight: Math.round(size * 0.44) }, face(theme, "semibold")]}
           variant="label"
         >
           {initials(name)}
@@ -244,11 +248,11 @@ const styles = StyleSheet.create({
   },
   iconTile: {
     alignItems: "center",
-    borderRadius: 11,
+    borderRadius: 12,
     borderWidth: StyleSheet.hairlineWidth,
-    height: 36,
+    height: 40,
     justifyContent: "center",
-    width: 36,
+    width: 40,
   },
   listCard: { paddingHorizontal: space.lg, paddingVertical: LIST_CARD_INSET },
   largeRow: { alignItems: "flex-start", flexDirection: "column", gap: space.sm },

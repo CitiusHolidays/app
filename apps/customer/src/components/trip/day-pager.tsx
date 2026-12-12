@@ -1,5 +1,5 @@
 import type { ScheduleStep } from '@citius/core/src/schedule';
-import { space, Text, useAppTheme } from '@citius/ui';
+import { DarkGlass, space, Text, useAppTheme } from '@citius/ui';
 import { StyleSheet, View } from 'react-native';
 
 import { dayAndDate } from '@/features/trips/card-text';
@@ -11,8 +11,9 @@ import { stopForPage } from './pager-dots';
 
 /**
  * The trip's days as a card pager on the map palette (`MapPager`): the trip's days as stops on the
- * route (today's in Citius orange), and over it one dark card per line of the plan: the day in
- * mono capitals, its first line in the serif, a Today pill, and the rest of the day. It opens on
+ * route (today's in Citius orange), and over it one dark glass card per line of the plan
+ * (Direction A): its first line in the serif, the day in mono capitals, a bright Today pill, and
+ * the rest of the day. It opens on
  * today, or the next day to come.
  */
 export function DayPager({ initialIndex, steps }: { initialIndex: number; steps: ScheduleStep[] }) {
@@ -48,32 +49,37 @@ function DayCard({ step, width }: { step: ScheduleStep; width: number }) {
   const title = stepTitle(step) || (step.date ? i18n.weekday(step.date) : '');
   const kicker = dayAndDate(i18n, step);
   return (
-    <View accessible style={[styles.card, { backgroundColor: theme.color.dark, borderRadius: 22, width }]}>
-      <Text numberOfLines={1} tone="onDarkMuted" variant="mono">
-        {kicker}
-      </Text>
-      <Text numberOfLines={2} tone="onDark" variant="title">
+    <DarkGlass accessible style={[styles.card, { width }]}>
+      <Text numberOfLines={2} tone="onDark" variant="section">
         {title}
       </Text>
-      {step.state === 'current' ? (
-        <View style={[styles.today, { backgroundColor: theme.color.darkRaised, borderRadius: theme.radius.chip }]}>
-          <View style={[styles.dot, { backgroundColor: theme.color.live }]} />
-          <Text tone="onDark" variant="label">
-            {i18n.t('trip.today')}
-          </Text>
-        </View>
-      ) : null}
+      {/* The day and its date, with Today beside them on the same line (it wraps under at a large size). */}
+      <View style={styles.dayLine}>
+        <Text numberOfLines={1} style={styles.shrink} tone="onDarkMuted" variant="mono">
+          {kicker}
+        </Text>
+        {step.state === 'current' ? (
+          <View style={[styles.today, { backgroundColor: theme.color.glassLight, borderRadius: theme.radius.chip }]} testID="day-today">
+            <View style={[styles.dot, { backgroundColor: theme.color.live }]} />
+            <Text style={{ color: theme.color.onGlassLight }} variant="label">
+              {i18n.t('trip.today')}
+            </Text>
+          </View>
+        ) : null}
+      </View>
       {rest.length ? (
-        <Text numberOfLines={3} tone="onDarkMuted" variant="secondary">
+        <Text numberOfLines={2} tone="onDarkMuted" variant="secondary">
           {rest.join(' ')}
         </Text>
       ) : null}
-    </View>
+    </DarkGlass>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { gap: space.sm, minHeight: 196, padding: space.lg + 4 },
+  card: { gap: space.sm, minHeight: 150 },
+  dayLine: { alignItems: 'center', columnGap: space.sm, flexDirection: 'row', flexWrap: 'wrap', rowGap: space.xs },
   dot: { borderRadius: 4, height: 8, width: 8 },
-  today: { alignItems: 'center', alignSelf: 'flex-start', flexDirection: 'row', gap: 6, paddingHorizontal: 10, paddingVertical: 4 },
+  shrink: { flexShrink: 1 },
+  today: { alignItems: 'center', flexDirection: 'row', gap: 6, paddingHorizontal: 10, paddingVertical: 4 },
 });

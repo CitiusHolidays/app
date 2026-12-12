@@ -32,11 +32,13 @@ function useAccessoryTrip(enabled: boolean): AccessoryTrip | null {
   const { live, stage, text } = tripTimingText(i18n, featured, today);
   const plan = trip.data?.trip.tripId === featured.tripId ? (trip.data.plan?.content ?? '') : '';
   const stop = todayStop(plan, featured.travelStartDate ?? '', featured.travelEndDate ?? '', stage.phase, today);
-  const line = stop ? i18n.t('accessory.today', { text: stop }) : text;
+  const timing = stop ? i18n.t('accessory.today', { text: stop }) : text;
   return {
-    destination: featured.destination,
-    label: i18n.t('accessory.label', { destination: featured.destination, timing: line }),
-    line,
+    cover: featured.cover,
+    heading: stop ? i18n.t('accessory.heading', { destination: featured.destination }) : featured.destination,
+    inline: `${featured.destination} · ${timing}`,
+    label: i18n.t('accessory.label', { destination: featured.destination, timing }),
+    line: stop ?? text,
     live,
     onPress: () => router.push({ params: { id: featured.tripId }, pathname: '/trip/[id]' }),
   };

@@ -5,9 +5,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Icon, type IconNames } from "./icon";
 import { FADE_IN } from "./entrances";
-import { PressableScale, Text, useAppTheme } from "./primitives";
+import { face, PressableScale, Text, useAppTheme } from "./primitives";
+import { useLargeText } from "./text-size";
 import { space } from "./tokens";
-import { useReducedTransparency } from "./use-reduced-transparency";
 
 /** Room under a tab screen's content for the floating tab bar. */
 export const TAB_BAR_CLEARANCE = 96;
@@ -21,38 +21,48 @@ export function Spacer({ height }: { height: number }) {
 }
 
 /**
- * The screen's opening: an optional mono kicker (a Job Card code, a date line) over a serif title
- * and an optional muted meta line. Read as one heading. Stack screens with a native header use it
- * as their first child so the top inset is not added twice.
+ * The screen's opening (Direction A): the serif title, light and large, with an optional trailing
+ * element on its baseline (the wordmark, a sync pill, a reference), then a muted line under it (a
+ * date, the trip) and an optional mono category line. Nothing sits above the title. Read as one
+ * heading. Stack screens with a native header use it as their first child so the top inset is
+ * not added twice.
  */
-export function PageTitle({ kicker, meta, title }: { kicker?: string; meta?: string; title: string }) {
+export function PageTitle({ kicker, meta, title, trailing }: { kicker?: string; meta?: string; title: string; trailing?: ReactNode }) {
+  // At a large text size the trailing piece goes under the words, so the title keeps the width.
+  const large = useLargeText();
   return (
-    <View accessible accessibilityLabel={[title, kicker, meta].filter(Boolean).join(", ")} accessibilityRole="header" style={styles.titleBlock}>
-      {kicker ? (
-        <Text numberOfLines={1} tone="muted" variant="mono">
-          {kicker}
-        </Text>
-      ) : null}
-      <Text variant="display">{title}</Text>
-      {meta ? (
-        <Text tone="muted" variant="secondary">
-          {meta}
-        </Text>
-      ) : null}
+    <View style={styles.titleBlock}>
+      <View style={large ? styles.titleStack : styles.titleRow}>
+        <View accessible accessibilityLabel={[title, kicker, meta].filter(Boolean).join(", ")} accessibilityRole="header" style={large ? styles.titleWordsStacked : styles.titleWords}>
+          <Text variant="display">{title}</Text>
+          {kicker ? (
+            <Text tone="muted" variant="secondary">
+              {kicker}
+            </Text>
+          ) : null}
+          {meta ? (
+            <Text tone="muted" variant="mono">
+              {meta}
+            </Text>
+          ) : null}
+        </View>
+        {trailing ? <View>{trailing}</View> : null}
+      </View>
     </View>
   );
 }
 
-/** A section heading with an optional trailing text action ("See all"). */
+/** A section heading in the serif, with an optional trailing text action ("Full plan", "See all"). */
 export function SectionTitle({ action, children }: { action?: { label: string; onPress: () => void }; children: string }) {
+  const theme = useAppTheme();
   return (
     <View style={styles.sectionTitle}>
-      <Text accessibilityRole="header" variant="section">
+      <Text accessibilityRole="header" style={styles.sectionText} variant="section">
         {children}
       </Text>
       {action ? (
         <PressableScale accessibilityRole="button" hitSlop={10} onPress={action.onPress}>
-          <Text tone="accent" variant="label">
+          <Text style={[styles.sectionAction, face(theme, "semibold")]} tone="accent" variant="label">
             {action.label}
           </Text>
         </PressableScale>
@@ -61,28 +71,8 @@ export function SectionTitle({ action, children }: { action?: { label: string; o
   );
 }
 
-const TINT_BANDS = Array.from({ length: 18 }, (_, index) => index);
-
 /**
- * A faint Citius-blue wash that fades into the ground from the top of the screen. Stacked bands
- * stand in for a gradient; at these opacities the steps do not show. Under Reduce Transparency
- * (A1) there is no wash: the screen is the plain, solid ground.
- */
-export function TopTint() {
-  const theme = useAppTheme();
-  const solid = useReducedTransparency();
-  if (solid) return null;
-  return (
-    <View importantForAccessibility="no-hide-descendants" pointerEvents="none" style={styles.tint}>
-      {TINT_BANDS.map((band) => (
-        <View key={band} style={{ backgroundColor: theme.color.accent, flex: 1, opacity: 0.1 * (1 - band / TINT_BANDS.length) ** 1.6 }} />
-      ))}
-    </View>
-  );
-}
-
-/**
- * The frame for screens that only say one thing (refusals, the error screen): the tinted ground,
+ * The frame for screens that only say one thing (refusals, the error screen): the stone ground,
  * a mark, an optional mono kicker over a serif title, one sentence, an optional muted detail and
  * the actions, centred on the screen. The mark fades in (150ms); the words and the way out are
  * there at once, so the next tap is never held back.
@@ -106,7 +96,6 @@ export function MessageScreen({
   const insets = useSafeAreaInsets();
   return (
     <View style={{ backgroundColor: theme.color.ground, flex: 1 }}>
-      <TopTint />
       <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: theme.frame + space.xs }} contentInsetAdjustmentBehavior="never">
         <Spacer height={insets.top + space.xxl} />
         <View style={styles.messageBody}>
@@ -118,14 +107,14 @@ export function MessageScreen({
               <Icon ios={icon.ios} md={icon.md} size={24} />
             </Animated.View>
             <View accessible accessibilityRole="header" style={styles.messageHeading}>
+              <Text style={styles.centred} variant="display">
+                {title}
+              </Text>
               {kicker ? (
                 <Text tone="muted" variant="mono">
                   {kicker}
                 </Text>
               ) : null}
-              <Text style={styles.centred} variant="display">
-                {title}
-              </Text>
             </View>
             <Text style={styles.sentence}>{text}</Text>
             {detail ? (
@@ -158,6 +147,12 @@ const styles = StyleSheet.create({
   // At a large text size the action wraps under the title rather than running off the edge.
   sectionTitle: { alignItems: "baseline", columnGap: space.md, flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" },
   sentence: { maxWidth: 340, textAlign: "center" },
-  tint: { height: 360, left: 0, position: "absolute", right: 0, top: 0 },
+  sectionAction: { fontSize: 15, lineHeight: 20 },
+  sectionText: { flexShrink: 1 },
   titleBlock: { gap: space.xs + 2 },
+  // The trailing piece's foot on the title's first baseline (Yoga takes a column's baseline from its first line).
+  titleRow: { alignItems: "baseline", flexDirection: "row", gap: space.md },
+  titleStack: { alignItems: "flex-start", gap: space.sm },
+  titleWords: { flex: 1, gap: 2 },
+  titleWordsStacked: { alignSelf: "stretch", gap: 2 },
 });

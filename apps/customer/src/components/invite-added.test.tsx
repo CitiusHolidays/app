@@ -27,7 +27,7 @@ jest.mock('@citius/ui', () => {
   const { View } = jest.requireActual('react-native');
   // Each entrance wrapper is marked, so a test can see what moves and what is there from frame 0.
   const Rise = (props: object) => <View {...props} testID="rise" />;
-  return { ...jest.requireActual('@citius/ui'), Icon: () => null, Pop: View, Rise, TopTint: () => <View /> };
+  return { ...jest.requireActual('@citius/ui'), Icon: () => null, Pop: View, Rise };
 });
 
 const { router } = jest.requireMock<{ router: { replace: jest.Mock } }>('expo-router');

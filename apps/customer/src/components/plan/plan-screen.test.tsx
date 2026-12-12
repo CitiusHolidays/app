@@ -2,7 +2,7 @@ import type { TripDetail } from '@citius/backend/customer';
 import { customerTheme, ThemeProvider } from '@citius/ui';
 import { haptic } from '@citius/ui/src/haptics';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
-import { Linking } from 'react-native';
+import { Linking, StyleSheet } from 'react-native';
 
 import PlanScreen from '@/app/trip/[id]/plan';
 
@@ -37,8 +37,9 @@ const DETAIL: TripDetail = {
 
 let mockTrip: { data: TripDetail | null | undefined; savedAt: number | null; status: string } = { data: DETAIL, savedAt: null, status: 'live' };
 let mockOffline = false;
+let mockRouteId = 'trip-1';
 
-jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useLocalSearchParams: () => ({ id: 'trip-1' }) }));
+jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useLocalSearchParams: () => ({ id: mockRouteId }) }));
 jest.mock('@citius/ui/src/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('@/lib/safe-log', () => ({ logEvent: jest.fn() }));
 jest.mock('@/lib/env', () => ({ WEBSITE_URL: 'https://www.citiusholidays.com' }));
@@ -49,8 +50,10 @@ jest.mock('@/i18n/i18n', () => {
   const i18n = createI18n(languageFor('en'));
   return { useI18n: () => i18n };
 });
+// No specimen seed is picked: only a `seed-` trip id draws seeded data.
+jest.mock('@/specimens/use-specimen', () => ({ useSeed: () => 'off' }));
 jest.mock('@/features/session/session', () => ({ useCustomerSession: () => ({ offline: mockOffline }) }));
-jest.mock('@/features/trips/use-trips', () => ({ useTrip: () => mockTrip }));
+jest.mock('@/features/trips/use-trips', () => ({ useTrip: () => mockTrip, useTrips: () => ({ data: undefined, savedAt: null, status: 'loading' }) }));
 const mockScrollToIndex = jest.fn();
 const mockScrollToOffset = jest.fn();
 // Jest lays nothing out, so the virtualised lists would mount a row or two: every row here, in order.
@@ -82,6 +85,8 @@ jest.mock('@citius/core/clock', () => {
   };
 });
 
+type Instance = ReturnType<typeof screen.getByText>;
+
 const show = () =>
   render(
     <ThemeProvider theme={customerTheme}>
@@ -93,6 +98,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockTrip = { data: DETAIL, savedAt: null, status: 'live' };
   mockOffline = false;
+  mockRouteId = 'trip-1';
 });
 
 describe('the day plan', () => {
@@ -155,6 +161,36 @@ describe('the day plan', () => {
     expect(pager.queryByText('Arrival in Jaipur')).toBeNull();
   });
 
+  it("draws each stop card in the kit's dark glass", async () => {
+    await show();
+    let card: Instance | null = within(screen.getByTestId('pager')).getByText('Day 2 · 08:30');
+    while (card && !StyleSheet.flatten(card.props.style)?.boxShadow) card = card.parent;
+    expect(StyleSheet.flatten(card?.props.style)).toMatchObject({
+      backgroundColor: customerTheme.color.darkGlass,
+      borderRadius: customerTheme.radius.surface - 4,
+      boxShadow: 'inset 0px 0px 0px 1px rgba(255, 255, 255, 0.08)',
+    });
+  });
+
+  it('draws the route as numbered pins on a dotted orange path, ringed in ink', async () => {
+    await show();
+    const pins = [1, 2, 3].map((number) => screen.getByRole('button', { name: new RegExp(`^Stop ${number} of 3`) }));
+    pins.forEach((pin, index) => expect(within(pin).getByText(String(index + 1))).toBeTruthy());
+    // The pins scatter along the curve: not all at one height.
+    const tops = pins.map((pin) => StyleSheet.flatten(pin.props.style)?.top);
+    expect(new Set(tops).size).toBeGreaterThan(1);
+    const path = screen.getByTestId('route-path', { includeHiddenElements: true });
+    expect(path.children.length).toBeGreaterThan(10);
+    expect(StyleSheet.flatten((path.children[0] as Instance).props.style)?.backgroundColor).toBe(customerTheme.color.live);
+    let ring: Instance | null = null;
+    const visit = (node: Instance) => {
+      if (StyleSheet.flatten(node.props.style)?.borderColor === customerTheme.color.ink && StyleSheet.flatten(node.props.style)?.position === 'absolute') ring = node;
+      for (const child of node.children) if (typeof child !== 'string') visit(child as Instance);
+    };
+    visit(screen.getByTestId('pager').parent as Instance);
+    expect(ring).not.toBeNull();
+  });
+
   it('pages to a stop tapped on the route, with one tick for the change and none for the page it is on', async () => {
     await show();
     await fireEvent.press(screen.getByRole('button', { name: 'Stop 3 of 3: Hawa Mahal visit' }));
@@ -190,6 +226,13 @@ describe('the day plan', () => {
     mockTrip = { data: DETAIL, savedAt: new Date(2026, 11, 7, 7, 12).getTime(), status: 'saved' };
     await show();
     expect(screen.getByText(/You're offline/)).toBeOnTheScreen();
+  });
+
+  it("draws a specimen trip's plan from its seed, whatever the server says", async () => {
+    mockRouteId = 'seed-kashmir';
+    mockTrip = { data: undefined, savedAt: null, status: 'loading' };
+    await show();
+    expect(screen.getAllByText(/Srinagar|Shikara|Gulmarg|Pahalgam|Dal Lake/).length).toBeGreaterThan(0);
   });
 
   it('keeps its placeholder while the trip is on the way', async () => {

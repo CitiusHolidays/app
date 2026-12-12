@@ -11,7 +11,17 @@ export function useSpecimenSetting() {
   const [stored, setStored] = useStoredValue<SpecimenSetting | null>(SPECIMEN ? SPECIMEN_KEY : null, null);
   const seed = useCallback((next: Seed) => setStored({ ...stored, seed: next }), [setStored, stored]);
   const stagger = useCallback((on: boolean) => setStored({ ...stored, stagger: on }), [setStored, stored]);
-  return { seed, stagger, stored };
+  const upNextRaised = useCallback((on: boolean) => setStored({ ...stored, upNextRaised: on }), [setStored, stored]);
+  return { seed, stagger, stored, upNextRaised };
+}
+
+/**
+ * The up-next card's material: B's glass rim around A's card (the board's recommendation), or A's
+ * raised paper alone when the specimen asks for it. Glass in a normal build.
+ */
+export function useUpNextMaterial(): 'glass' | 'raised' {
+  const { stored } = useSpecimenSetting();
+  return SPECIMEN && stored?.upNextRaised === true ? 'raised' : 'glass';
 }
 
 /** CH7's experiment: Journeys' first cards rise in one after another. Off in a normal build. */

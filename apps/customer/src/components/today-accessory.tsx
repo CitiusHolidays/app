@@ -1,10 +1,19 @@
-import { Icon, PressableScale, space, SwapText, useAppTheme } from '@citius/ui';
+import type { DestinationPhoto } from '@citius/backend/customer';
+import { Icon, NightPoster, PlaneGlyph, PressableScale, space, SwapText, useAppTheme } from '@citius/ui';
+import { Image } from 'expo-image';
 import { NativeTabs } from 'expo-router/native-tabs';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { coverUri, PREVIEW_WIDTH } from '@/features/trips/cover';
+
 export interface AccessoryTrip {
-  destination: string;
-  /** Today's stop, or the trip's timing. */
+  /** The destination's photo, as a small thumbnail beside its name (Direction A). */
+  cover: DestinationPhoto | null;
+  /** The first of its two lines: the destination, and "Today" while a stop is on today ("Kashmir · Today"). */
+  heading: string;
+  /** Its one line beside the minimised tab bar ("Kashmir · Today: Gulmarg gondola"). */
+  inline: string;
+  /** The second line: today's stop, or the trip's timing. */
   line: string;
   live: boolean;
   onPress: () => void;
@@ -14,11 +23,11 @@ export interface AccessoryTrip {
 
 /**
  * The trip happening now or next, above the tab bar (board pick 01, iOS 26): its destination and
- * today's stop, or when it starts. Expanded, it reads in two lines with a live dot; tucked inline
- * beside the minimised tab bar, one line. Tapping it opens the trip. When the stop changes, its
+ * today's stop, or when it starts. Expanded, it reads in two lines beside the destination's photo
+ * (Direction A); tucked inline beside the minimised tab bar, one line after a live dot. Tapping it opens the trip. When the stop changes, its
  * words swap in place with a 4 pt rise (F4; a cross-fade under reduced motion).
  */
-export function TodayAccessory({ destination, label, line, live, onPress }: AccessoryTrip) {
+export function TodayAccessory({ cover, heading, inline: oneLine, label, line, live, onPress }: AccessoryTrip) {
   const theme = useAppTheme();
   const placement = NativeTabs.BottomAccessory.usePlacement();
   const { fontScale } = useWindowDimensions();
@@ -27,15 +36,19 @@ export function TodayAccessory({ destination, label, line, live, onPress }: Acce
   const inline = placement === 'inline' || fontScale > TWO_LINE_MAX_SCALE;
   return (
     <PressableScale accessibilityLabel={label} accessibilityRole="button" onPress={onPress} style={[styles.row, { minHeight: theme.minTarget, paddingHorizontal: inline ? space.md : space.lg }]}>
-      <View style={[styles.dot, { backgroundColor: live ? theme.color.live : theme.color.primary }]} />
+      {inline ? (
+        <View style={[styles.dot, { backgroundColor: live ? theme.color.live : theme.color.primary }]} />
+      ) : (
+        <Thumbnail cover={cover} />
+      )}
       {inline ? (
         <SwapText maxFontSizeMultiplier={ACCESSORY_MAX_SCALE} numberOfLines={1} style={styles.text} variant="label">
-          {`${destination} · ${line}`}
+          {oneLine}
         </SwapText>
       ) : (
         <View style={styles.text}>
           <SwapText maxFontSizeMultiplier={ACCESSORY_MAX_SCALE} numberOfLines={1} variant="bodyStrong">
-            {destination}
+            {heading}
           </SwapText>
           <SwapText maxFontSizeMultiplier={ACCESSORY_MAX_SCALE} numberOfLines={1} tone="muted" variant="label">
             {line}
@@ -44,6 +57,36 @@ export function TodayAccessory({ destination, label, line, live, onPress }: Acce
       )}
       <Icon color={theme.color.muted} ios="chevron.right" md="chevron_right" size={14} />
     </PressableScale>
+  );
+}
+
+/**
+ * The destination at 34 pt: the photo's ~3 KB preview, the copy Journeys already keeps on the
+ * phone (its BlurHash first), or with no photo the Citius night with the logo's plane in its middle.
+ */
+function Thumbnail({ cover }: { cover: DestinationPhoto | null }) {
+  const theme = useAppTheme();
+  return (
+    <View importantForAccessibility="no-hide-descendants" style={[styles.thumb, { backgroundColor: theme.color.photoBase }]}>
+      {cover ? (
+        <Image
+          cachePolicy="disk"
+          contentFit="cover"
+          placeholder={{ blurhash: cover.placeholder }}
+          placeholderContentFit="cover"
+          priority="low"
+          recyclingKey={`${cover.path}:preview`}
+          source={{ uri: coverUri(cover.path, PREVIEW_WIDTH) }}
+          style={StyleSheet.absoluteFill}
+          testID="accessory-photo"
+        />
+      ) : (
+        <>
+          <NightPoster planes={0} />
+          <PlaneGlyph height={12} />
+        </>
+      )}
+    </View>
   );
 }
 
@@ -59,4 +102,5 @@ const styles = StyleSheet.create({
   dot: { borderRadius: 4, height: 8, width: 8 },
   row: { alignItems: 'center', flexDirection: 'row', gap: space.sm + 2 },
   text: { flex: 1 },
+  thumb: { alignItems: 'center', borderRadius: 10, height: 34, justifyContent: 'center', overflow: 'hidden', width: 34 },
 });

@@ -41,6 +41,34 @@ function yourChips(i18n: ReturnType<typeof useI18n>, trip: TripSummary, detail: 
   ].filter((item): item is string => Boolean(item));
 }
 
+/**
+ * The poster's line beside the party's faces: who is travelling by first name, as one phrase
+ * ("Asha, Kiran and Tara"), then the group. Until the detail arrives with the children's names,
+ * the children are counted.
+ */
+function posterLine(i18n: ReturnType<typeof useI18n>, trip: TripSummary, detail: TripDetail | undefined) {
+  const first = partyNames(trip, detail).map((name) => name.trim().split(/\s+/)[0] ?? name);
+  const [one, two] = first;
+  const last = first.at(-1) ?? null;
+  const party =
+    first.length > 2
+      ? i18n.t('trip.partyMany', { last: last ?? '', names: first.slice(0, -1).join(', ') })
+      : one && two
+        ? i18n.t('trip.partyTwo', { first: one, second: two })
+        : last;
+  return [
+    party,
+    !detail && trip.minorCount ? i18n.tn('journeys.withChildren', trip.minorCount) : null,
+    detail?.me?.groupCode ? i18n.t('trip.group', { code: detail.me.groupCode }) : null,
+  ].filter((item): item is string => Boolean(item));
+}
+
+/** The traveller and the children with them, by name, for their faces on the poster. */
+function partyNames(trip: TripSummary, detail: TripDetail | undefined) {
+  const name = detail ? detail.me?.fullName : trip.travellerName;
+  return [name, ...(detail?.minors.map((minor) => minor.fullName) ?? [])].filter((item): item is string => Boolean(item));
+}
+
 /** The traveller's chips at the top of the sheet, on paper, when the text is too large for the poster. */
 function SheetChips({ chips }: { chips: string[] }) {
   if (!chips.length) return null;
@@ -117,8 +145,9 @@ export default function TripScreen() {
   const veil = veilIn(statusVeilRange(HERO_TOP_GAP));
 
   const { onScroll, onSheet, scrollY, sheetTop } = useTripScroll();
-  // Large text: the traveller's chips move from the poster into the sheet (the poster keeps its
-  // height for the grow and the drag-back, and has no room for them under the sheet's lip).
+  // Large text: the traveller's chips move from the poster into the sheet and their faces leave it
+  // (the poster keeps its height for the grow and the drag-back, and has no room for them under
+  // the sheet's lip).
   const large = useLargeText();
   const [trayHeight, setTrayHeight] = useState(0);
   useFlyHomeOnClose(hero, scrollY, tripId);
@@ -159,10 +188,11 @@ export default function TripScreen() {
             >
               {summary ? (
                 <PosterHero
-                  chips={large ? [] : yourChips(i18n, summary, detail)}
+                  chips={large ? [] : posterLine(i18n, summary, detail)}
                   height={hero}
                   heldPixelWidth={heldPixelWidth}
                   now={today}
+                  party={large ? [] : partyNames(summary, detail)}
                   scrollY={scrollY}
                   trip={summary}
                 />

@@ -19,6 +19,8 @@ export interface SpecimenSetting {
   seed?: string;
   /** CH7, for the owner's pick on a device: Journeys' first cards rise in one after another. */
   stagger?: boolean;
+  /** For the owner's pick: the trip's up-next card in Direction A's raised paper alone, not in B's glass rim. */
+  upNextRaised?: boolean;
 }
 
 /** The seed to draw: always real data in a normal build, and only a seed that still exists. */
