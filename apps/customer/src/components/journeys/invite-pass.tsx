@@ -1,27 +1,28 @@
-import { face, Icon, PlaneSeal, PressableScale, space, Text, useAppTheme } from '@citius/ui';
+import { face, PlaneSeal, PressableScale, space, Text, useAppTheme } from '@citius/ui';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useI18n } from '@/i18n/i18n';
 
 /**
- * The way into a trip, drawn as a pass (board pick 14, as Direction A draws it): raised paper
- * with a lanyard notch cut from its top edge, the round plane seal, the title in the serif, its
- * kind in mono capitals, the small print, and the action as a pill. In the dark the paper is the
- * dark card, so it reads as the same pass at night. `waiting` is an invite link that arrived
- * before sign-in and has not been opened yet: its action is filled, as it is the one to take.
+ * The way into a trip, drawn as a pass (board pick 14, as Direction A draws it): a compact white
+ * card with a lanyard notch cut from its top edge, the round plane seal, the title in the serif,
+ * its kind in mono capitals and the small print. The whole pass is the button. In the dark it is
+ * the dark pass card, so it reads as the same pass at night. `waiting` is an invite link that
+ * arrived before sign-in and has not been opened yet: it adds its action as a filled pill, as it
+ * is the one to take.
  */
 export type PassKind = 'entry' | 'waiting';
 
 /**
- * The pass's paper: the raised card at the hero radius with the lanyard notch cut from its top
- * edge (it shows the ground behind it). Shared by the Journeys pass and the invite's trip pass, so
+ * The pass's paper: the white pass card (`surface`) at the hero radius with the lanyard notch cut
+ * from its top edge (it shows the ground behind it). Shared by the Journeys pass and the invite's trip pass, so
  * both read as the same object.
  */
 export function PassPaper({ children }: { children: ReactNode }) {
   const theme = useAppTheme();
   return (
-    <View style={[styles.pass, { backgroundColor: theme.color.card, borderRadius: theme.radius.hero, boxShadow: theme.elevation.raised }]}>
+    <View style={[styles.pass, { backgroundColor: theme.color.surface, borderRadius: theme.radius.hero, boxShadow: theme.elevation.raised }]}>
       <View style={[styles.notch, { backgroundColor: theme.color.ground }]} />
       <View style={styles.body}>{children}</View>
     </View>
@@ -70,18 +71,13 @@ function PaperPass({ kind }: { kind: PassKind }) {
       </Text>
       {/* A pill on one line; a rounded rectangle when large text wraps the words (a full-round
           blob would cut them). */}
-      <View
-        style={[
-          styles.action,
-          waiting ? { backgroundColor: theme.color.primary } : { backgroundColor: theme.color.surface, borderColor: theme.color.border, borderWidth: 1 },
-          { borderRadius: Math.min(theme.radius.chip, theme.minTarget / 2), minHeight: theme.minTarget },
-        ]}
-      >
-        {waiting ? null : <Icon color={theme.color.ink} ios="link" md="link" scaleWithText size={17} />}
-        <Text style={[styles.actionLabel, face(theme, 'semibold')]} tone={waiting ? 'onPrimary' : undefined} variant="secondary">
-          {t(waiting ? 'pass.waitingAction' : 'journeys.haveLink')}
-        </Text>
-      </View>
+      {waiting ? (
+        <View style={[styles.action, { backgroundColor: theme.color.primary, borderRadius: Math.min(theme.radius.chip, theme.minTarget / 2), minHeight: theme.minTarget }]}>
+          <Text style={[styles.actionLabel, face(theme, 'semibold')]} tone="onPrimary" variant="secondary">
+            {t('pass.waitingAction')}
+          </Text>
+        </View>
+      ) : null}
     </PassPaper>
   );
 }
@@ -103,7 +99,7 @@ export function InvitePass({ kind, onPress }: { kind: PassKind; onPress: () => v
 const styles = StyleSheet.create({
   action: { alignItems: 'center', alignSelf: 'flex-start', flexDirection: 'row', gap: space.sm, justifyContent: 'center', paddingHorizontal: space.lg, paddingVertical: space.sm },
   actionLabel: { flexShrink: 1, textAlign: 'center' },
-  body: { gap: space.md, padding: space.lg + 4 },
+  body: { gap: space.md, paddingHorizontal: space.lg + 4, paddingVertical: space.lg + 2 },
   chip: { borderWidth: 1, paddingHorizontal: 10, paddingVertical: 5 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   head: { alignItems: 'flex-start', flexDirection: 'row', gap: space.md, justifyContent: 'space-between' },
