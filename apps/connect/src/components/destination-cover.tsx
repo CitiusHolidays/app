@@ -1,5 +1,5 @@
 import type { DestinationPhoto } from '@citius/backend';
-import { NightPoster, useAppTheme, useReducedMotion } from '@citius/ui';
+import { NightPoster, posterPlanesReach, useAppTheme, useReducedMotion } from '@citius/ui';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
@@ -8,6 +8,19 @@ import { PixelRatio, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { cardPhotoWidth, coverUri, originalCoverUri, PREVIEW_WIDTH } from '@/features/trips/cover';
 import { useStaffSession } from '@/features/gate/session';
 import { useLargeText } from '@/lib/large-text';
+
+/** The poster's planes at Direction A's size (the mockup's `poster_planes(.5)`). */
+const PLANES = 0.5;
+
+/**
+ * How far words on this cover stop short of its right edge, so they never run under the poster's
+ * planes: only the night poster has them, and large text drops them for the words.
+ */
+export function useCoverInset(photo: DestinationPhoto | null, padding: number, planes = PLANES): number {
+  const large = useLargeText();
+  if (photo || large || planes === 0) return 0;
+  return Math.max(0, posterPlanesReach(planes) - padding);
+}
 
 /** The full photo's sources, tried in order: the optimized width, the original, then none. */
 type CoverStep = 'optimized' | 'original' | 'none';
@@ -35,10 +48,11 @@ function useCoverStep(path: string | null) {
  * giving up quality: the BlurHash at once (no network), then a ~3 KB preview, then the photo at
  * the card's real pixel width, each fading over the last. Every layer is cached on disk, so the
  * card opens sharp offline once it has been seen. The foot is darkened so white type reads on
- * any picture (`veil`: the whole of it, for words from top to foot). Under reduced motion the layers
- * swap without fading.
+ * any picture (`veil`: the whole of it, for words from top to foot). With no photo it is the night
+ * poster, its planes at `planes` (0 for none, where a band's figures fill the right). Under reduced
+ * motion the layers swap without fading.
  */
-export function DestinationCover({ photo, veil = false }: { photo: DestinationPhoto | null; veil?: boolean }) {
+export function DestinationCover({ photo, planes = PLANES, veil = false }: { photo: DestinationPhoto | null; planes?: number; veil?: boolean }) {
   const theme = useAppTheme();
   const reduced = useReducedMotion();
   const window = useWindowDimensions();
@@ -55,7 +69,7 @@ export function DestinationCover({ photo, veil = false }: { photo: DestinationPh
       pointerEvents="none"
       style={[StyleSheet.absoluteFill, { backgroundColor: theme.color.photoGround }]}
     >
-      <BaseLayer photo={photo} reduced={reduced} />
+      <BaseLayer photo={photo} planes={planes} reduced={reduced} />
       {source ? (
         <Image
           cachePolicy="disk"
@@ -74,10 +88,10 @@ export function DestinationCover({ photo, veil = false }: { photo: DestinationPh
 }
 
 /** The cover's first layer: the photo's BlurHash, then its ~3 KB preview; with no photo, the night poster. */
-function BaseLayer({ photo, reduced }: { photo: DestinationPhoto | null; reduced: boolean }) {
+function BaseLayer({ photo, planes, reduced }: { photo: DestinationPhoto | null; planes: number; reduced: boolean }) {
   // Large text fills the band to its right edge, where the poster's planes fly: the words win.
   const large = useLargeText();
-  if (!photo) return <NightPoster planes={large ? 0 : 0.6} />;
+  if (!photo) return <NightPoster planes={large ? 0 : planes} />;
   return (
     <Image
       cachePolicy="disk"

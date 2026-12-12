@@ -1,13 +1,16 @@
+import { posterPlanesReach } from '@citius/ui';
 import { act, screen } from '@testing-library/react-native';
-import { Dimensions } from 'react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 
-import { renderWithTheme } from '@/test/render';
+import { renderWithTheme, withTheme } from '@/test/render';
 
 import { TripBand } from './trip-band';
 
-jest.mock('@/components/destination-cover', () => ({ DestinationCover: () => null }));
+jest.mock('@/features/gate/session', () => ({ useStaffSession: () => ({ gate: { kind: 'staff', offline: false }, online: true }) }));
+jest.mock('@/components/destination-cover', () => ({ ...jest.requireActual('@/components/destination-cover'), DestinationCover: () => null }));
 
-const band = <TripBand cover={null} kicker="JC-DEVAPP-002" meta="Jaipur, Rajasthan · 6–9 Dec" title="Synthetic Pharma Incentive" />;
+const band = <TripBand cover={null} meta="6–9 Dec" place="Jaipur, Rajasthan · JC-DEVAPP-002" title="Synthetic Pharma Incentive" />;
+const photo = { path: '/images/jaipur.jpg', placeholder: 'L00000fQfQfQfQfQfQfQfQfQfQfQ' };
 
 describe('TripBand', () => {
   const window = Dimensions.get('window');
@@ -20,13 +23,32 @@ describe('TripBand', () => {
     await textSize(1);
     await renderWithTheme(band);
     expect(screen.getByText('Synthetic Pharma Incentive').props.numberOfLines).toBe(2);
-    expect(screen.getByText('Jaipur, Rajasthan · 6–9 Dec').props.numberOfLines).toBe(1);
+    expect(screen.getByText('Jaipur, Rajasthan · JC-DEVAPP-002').props.numberOfLines).toBe(1);
+  });
+
+  it('sets the job code once, in mono under the title, never as a line above it (F9)', async () => {
+    await textSize(1);
+    await renderWithTheme(band);
+    const title = screen.getByText('Synthetic Pharma Incentive');
+    const place = screen.getByText('Jaipur, Rajasthan · JC-DEVAPP-002');
+    const lines = title.parent!.children as unknown[];
+    expect(lines.indexOf(title)).toBeLessThan(lines.indexOf(place));
+    expect(screen.getAllByText(/JC-DEVAPP-002/)).toHaveLength(1);
+  });
+
+  it("keeps the title clear of the night poster's planes, and takes the full width on a photo (F1)", async () => {
+    await textSize(1);
+    const view = await renderWithTheme(band);
+    const inset = () => StyleSheet.flatten(screen.getByText('Synthetic Pharma Incentive').props.style).paddingRight;
+    expect(inset()).toBe(posterPlanesReach(0.5) - 18);
+    await view.rerender(withTheme(<TripBand cover={photo} meta="6–9 Dec" place="Jaipur, Rajasthan · JC-DEVAPP-002" title="Synthetic Pharma Incentive" />));
+    expect(inset()).toBe(0);
   });
 
   it('cuts no line at large text, so the trip and place stay readable (AX2: "Synthetic Pharma Ince…")', async () => {
     await textSize(2.35);
     await renderWithTheme(band);
-    for (const text of ['JC-DEVAPP-002', 'Synthetic Pharma Incentive', 'Jaipur, Rajasthan · 6–9 Dec']) {
+    for (const text of ['Jaipur, Rajasthan · JC-DEVAPP-002', 'Synthetic Pharma Incentive', '6–9 Dec']) {
       expect(screen.getByText(text).props.numberOfLines).toBeUndefined();
     }
   });

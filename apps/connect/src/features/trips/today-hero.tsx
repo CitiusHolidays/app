@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { DestinationCover } from '@/components/destination-cover';
+import { DestinationCover, useCoverInset } from '@/components/destination-cover';
 import { FreshnessStamp } from '@/components/freshness';
 import { useOutbox } from '@/features/expenses/outbox-context';
 import { useFieldSync } from '@/features/field-sync/field-sync-context';
@@ -47,6 +47,7 @@ function HeroTag({ icon, label, tone = 'plain', trailing }: { icon?: ReactNode; 
           style={{
             backgroundColor: theme.color.onDarkSuccess,
             borderRadius: 4,
+            flexShrink: 0,
             height: 7,
             width: 7,
           }}
@@ -118,7 +119,7 @@ function HeroFacts({ dates, jobCardId }: { dates: string; jobCardId: string }) {
  * dot and the time it was last updated. It keeps its place from the first frame and only fades
  * in, so the office being reached a moment after launch does not move the title.
  */
-function SyncPill() {
+export function SyncPill() {
   const theme = useAppTheme();
   const canReachServer = useCanReachServer();
   // The label only names the day when the save was on an earlier one, so it changes at midnight.
@@ -158,7 +159,7 @@ function SyncPill() {
 /**
  * The opening, after Direction A: the screen's title with the date, the trip day and a synced
  * pill, then the trip as a band on the photo of its destination (cached, so it opens offline) or
- * the Citius night poster: the client in the serif, the place and job code in mono, and its dates,
+ * the Citius night poster: the client in the display serif (clear of the poster's planes), the place and job code in mono, and its dates,
  * batches and waiting work as outlined chips. Offline or failing, the
  * notice under the card says so in words. While the trip list is still coming, a card of the same
  * size holds its place.
@@ -181,6 +182,9 @@ function HeroCard() {
   const { pack, packProblem, selected, tripsProblem, tripsSavedAt } = useTrips('pack', 'packProblem', 'selected', 'tripsProblem', 'tripsSavedAt');
   // At large text the trip's name and place wrap in full instead of being cut; the card grows.
   const large = useLargeText();
+  const cover = pack?.cover ?? null;
+  // On the night poster the name stops short of the planes in its top right, as in Direction A.
+  const inset = useCoverInset(cover, BAND_PAD);
   if (!selected) {
     return <PageTitle kicker={dateKicker(today)} title="Today" />;
   }
@@ -198,18 +202,18 @@ function HeroCard() {
           overflow: 'hidden',
         }}
       >
-        <DestinationCover photo={pack?.cover ?? null} />
+        <DestinationCover photo={cover} />
         <View
           style={{
             flex: 1,
             gap: space.md - 2,
             justifyContent: 'flex-end',
-            padding: space.lg + 2,
+            padding: BAND_PAD,
           }}
         >
           {/* The words are one heading; the chips under them stay separate, so the waiting one can be tapped. */}
           <View accessibilityLabel={[title, place, dates].join('. ')} accessibilityRole="header" accessible style={{ gap: space.xs + 2 }}>
-            <Text numberOfLines={large ? undefined : 2} style={{ color: theme.color.onGlass }} variant="title">
+            <Text numberOfLines={large ? undefined : 2} style={{ color: theme.color.onGlass, paddingRight: inset }} testID="hero-title" variant="display">
               {title}
             </Text>
             <Text numberOfLines={large ? undefined : 1} style={{ color: theme.color.onGlassMuted }} variant="mono">
@@ -224,6 +228,9 @@ function HeroCard() {
   );
 }
 
+/** The band's inner margin. */
+const BAND_PAD = space.lg + 2;
+
 const styles = StyleSheet.create({
   sync: {
     alignItems: 'center',
@@ -232,5 +239,5 @@ const styles = StyleSheet.create({
     minHeight: 30,
     paddingHorizontal: 12,
   },
-  syncDot: { borderRadius: 4, height: 7, width: 7 },
+  syncDot: { borderRadius: 4, flexShrink: 0, height: 7, width: 7 },
 });

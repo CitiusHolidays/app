@@ -54,9 +54,12 @@ function headlineOf(plan: DayPlan, fallback: string, time: string | null, run: r
   return line ? withoutLeadingTime(line, time) : plan.day ? 'No timed stops today' : fallback;
 }
 
-/** Where a stop of the day stands against the next time: passed, next, or later. */
-function stateOf(stop: RunStop, upcoming: string | null): StateShapeKind {
-  if (upcoming === null || stop.time < upcoming) return 'done';
+/**
+ * Where a stop of the day stands: passed (by its own time against the clock, so a line whose times
+ * are out of order never marks a later stop done), the next one, or later.
+ */
+export function stateOf(stop: RunStop, upcoming: string | null, now: number): StateShapeKind {
+  if (minutesUntil(stop.time, now) === null) return 'done';
   return stop.time === upcoming ? 'now' : 'todo';
 }
 
@@ -72,10 +75,12 @@ const STATE_WORD: Record<StateShapeKind, string> = {
  */
 function DayRun({ run, upcoming }: { run: readonly RunStop[]; upcoming: string | null }) {
   const theme = useAppTheme();
+  // Re-renders only when a stop's state changes, read once a minute.
+  const states = useClock('minute', (now) => run.map((stop) => stateOf(stop, upcoming, now)).join(' ')).split(' ') as StateShapeKind[];
   return (
     <Raised padding={space.lg + 4} style={styles.run} testID="day-run">
-      {run.map((stop) => {
-        const state = stateOf(stop, upcoming);
+      {run.map((stop, index) => {
+        const state = states[index] ?? 'todo';
         return (
           <View accessibilityLabel={`${stop.time} ${stop.what}, ${STATE_WORD[state]}`} accessible key={`${stop.time}-${stop.what}`} style={styles.runRow}>
             <StateShape kind={state} size={22} />
@@ -124,9 +129,13 @@ function EveryoneHere() {
   );
 }
 
-/** Who is still to mark, as up to three faces and the count, read as one ("3 still to mark"). */
-function peopleOf(count: TodayCount | null) {
-  if (!count || count.missing.length === 0) return undefined;
+/**
+ * Who is still to mark, as up to three faces and the count, read as one ("3 still to mark"). Only
+ * while the trip is under way today: a trip not started or finished has nobody to mark, and "300 to
+ * mark" there would read as 300 people missing.
+ */
+function peopleOf(count: TodayCount | null, underway: boolean) {
+  if (!underway || !count || count.missing.length === 0) return undefined;
   const missing = count.missing.length;
   return {
     label: `${missing} still to mark`,
@@ -142,6 +151,8 @@ function TodayUpNext({ count, pack, phase, plan }: { count: TodayCount | null; p
   const { countdown, time, upcoming } = useNextTime(plan.times);
   const run = dayRun(plan.title);
   const hero = heroOf(plan, time, phase);
+  // Under way today: today is one of the trip's days.
+  const underway = Boolean(plan.day);
   const headline = headlineOf(plan, pack.destination || 'Programme', time, run);
   const meta = [plan.day && plan.totalDays && time ? `Day ${plan.day} of ${plan.totalDays}` : null, plan.note && plan.title ? plan.note : null].filter(Boolean).join(' · ');
   return (
@@ -156,7 +167,7 @@ function TodayUpNext({ count, pack, phase, plan }: { count: TodayCount | null; p
         figureNote={hero.small ?? countdown}
         label="Up next"
         material={raised ? 'raised' : 'glass'}
-        people={peopleOf(count)}
+        people={peopleOf(count, underway)}
         testID="up-next"
       >
         <Text numberOfLines={large ? undefined : 2} variant="rowTitle">
@@ -167,7 +178,7 @@ function TodayUpNext({ count, pack, phase, plan }: { count: TodayCount | null; p
             {meta}
           </Text>
         ) : null}
-        {count && count.missing.length === 0 ? <EveryoneHere /> : null}
+        {underway && count && count.missing.length === 0 ? <EveryoneHere /> : null}
       </UpNextCard>
       {run.length > 0 ? <DayRun run={run} upcoming={upcoming} /> : null}
     </>

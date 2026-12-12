@@ -90,9 +90,9 @@ describe('destination cover', () => {
     try {
       await atScale(1);
       const view = await renderWithTheme(<Cover photo={null} />);
-      expect(planeWidths(view.toJSON())).toEqual([120, 96]);
+      expect(planeWidths(view.toJSON())).toEqual([100, 80]);
       await atScale(2);
-      expect(planeWidths(view.toJSON())).toEqual([0, 0]);
+      expect(planeWidths(view.toJSON())).toEqual([]);
     } finally {
       await act(async () => Dimensions.set({ screen: window, window }));
     }

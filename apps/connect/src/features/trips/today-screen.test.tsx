@@ -1,4 +1,4 @@
-import { space } from '@citius/ui';
+import { posterPlanesReach, space } from '@citius/ui';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
 
@@ -140,6 +140,9 @@ describe('today screen', () => {
     await renderWithTheme(<Today />);
     expect(screen.queryByText(/^No trips yet/)).toBeNull();
     expect(screen.getAllByLabelText('Loading')).toHaveLength(2);
+    // The screen's title holds its place, and the band is the real card's least height (F6).
+    expect(screen.getByRole('header', { name: 'Today' })).toBeOnTheScreen();
+    expect(StyleSheet.flatten(screen.getByTestId('hero-skeleton-band').props.style)).toMatchObject({ minHeight: 150 });
   });
 
   it('says when the first trip list could not be loaded', async () => {
@@ -270,6 +273,37 @@ describe('today screen', () => {
       expect(screen.queryByText(/No programme line/)).toBeNull();
     });
 
+    it('shows who is still to mark only while the trip is under way, never "300 to mark" on a finished trip (F3)', async () => {
+      onTour('Day 2 (2026-12-07): 07:30 coaches leave … 16:00 bazaar walk.');
+      const view = await renderWithTheme(<Today />);
+      expect(within(screen.getByTestId('up-next')).getByLabelText('3 still to mark')).toBeOnTheScreen();
+      await view.unmount();
+      // The trip ended on 10 Dec.
+      jest.spyOn(Date, 'now').mockReturnValue(new Date(2026, 11, 12, 9, 0).getTime());
+      await renderWithTheme(<Today />);
+      expect(within(screen.getByTestId('up-next')).queryByLabelText(/still to mark/)).toBeNull();
+      expect(screen.queryByText(/to mark$/)).toBeNull();
+    });
+
+    it("judges each stop by its own time, so a line out of order never marks a later stop done (F11)", async () => {
+      // 06:00: 15:30 is listed first but both are still to come.
+      onTour('Day 2 (2026-12-07): 15:30 Hawa Mahal visit, 07:30 breakfast at the hotel.');
+      await renderWithTheme(<Today />);
+      expect(screen.getByLabelText('15:30 Hawa Mahal visit, next')).toBeOnTheScreen();
+      expect(screen.getByLabelText('07:30 Breakfast at the hotel, later')).toBeOnTheScreen();
+    });
+
+    it('strikes every stop through once the day has run (F10)', async () => {
+      onTour('Day 2 (2026-12-07): 07:30 coaches leave for Amber Fort … 16:00 bazaar walk.');
+      jest.spyOn(Date, 'now').mockReturnValue(new Date(2026, 11, 7, 21, 0).getTime());
+      await renderWithTheme(<Today />);
+      for (const label of ['07:30 Coaches leave for Amber Fort, done', '16:00 Bazaar walk, done']) {
+        const row = screen.getByLabelText(label);
+        const what = (row.children as unknown as { props: { style: unknown } }[]).at(-1)!;
+        expect(StyleSheet.flatten(what.props.style as never)).toMatchObject({ textDecorationLine: 'line-through' });
+      }
+    });
+
     it('says calmly that nothing is timed when there is no line and no note', async () => {
       onTour('Arrive and rest.');
       await renderWithTheme(<Today />);
@@ -331,10 +365,13 @@ describe('today screen', () => {
       await act(async () => Dimensions.set({ screen: { ...window, fontScale }, window: { ...window, fontScale } }));
     };
     afterEach(async () => {
+      jest.restoreAllMocks();
       await textSize(window.fontScale);
     });
 
     it("keeps Up next's stacked faces round, and tucks them under by a third of their grown size", async () => {
+      // On a day of the trip (5–10 Nov), where Up next shows who is still to mark.
+      jest.spyOn(Date, 'now').mockReturnValue(new Date(2026, 10, 6, 6, 0).getTime());
       await textSize(2);
       await renderWithTheme(<Today />);
       type Node = { children: Node[]; props: { style: unknown } };
@@ -366,6 +403,34 @@ describe('today screen', () => {
       const end = screen.getAllByText('/', { includeHiddenElements: true }).at(-1)!;
       expect(end.props.maxFontSizeMultiplier).toBe(1.4);
       expect(StyleSheet.flatten(end.parent!.parent!.parent!.parent!.props.style)).toMatchObject({ flexWrap: 'nowrap' });
+    });
+  });
+
+  describe('the cover (#100 review)', () => {
+    const window = Dimensions.get('window');
+    afterEach(async () => {
+      await act(async () => Dimensions.set({ screen: window, window }));
+    });
+
+    it("sets the trip's name in the display serif, clear of the night poster's planes (F1)", async () => {
+      await act(async () => Dimensions.set({ screen: { ...window, fontScale: 1 }, window: { ...window, fontScale: 1 } }));
+      await renderWithTheme(<Today />);
+      const title = screen.getByTestId('hero-title');
+      expect(StyleSheet.flatten(title.props.style)).toMatchObject({ fontSize: 38, paddingRight: posterPlanesReach(0.5) - (space.lg + 2) });
+    });
+
+    it('keeps the sync pill and live dots round at large text (F8)', async () => {
+      await act(async () => Dimensions.set({ screen: { ...window, fontScale: 2 }, window: { ...window, fontScale: 2 } }));
+      await renderWithTheme(<Today />);
+      const pill = screen.getByTestId('hero-fresh');
+      const dot = (pill.children as unknown as { props: { style: unknown } }[])[0]!;
+      expect(StyleSheet.flatten(dot.props.style as never)).toMatchObject({ flexShrink: 0, height: 7, width: 7 });
+    });
+
+    it('draws no sync pill before anything is saved (F10)', async () => {
+      mockTrips = { ...readyTrips(), pack: { ...mockPack, savedAt: undefined }, tripsSavedAt: null };
+      await renderWithTheme(<Today />);
+      expect(screen.queryByTestId('hero-fresh')).toBeNull();
     });
   });
 
