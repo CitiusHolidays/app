@@ -38,11 +38,12 @@ export function tallyLine(tallies: readonly BusTally[]) {
 }
 
 /**
- * The line under the bar: each bus's count when there is more than one ("B01 6/8 · B02 3/6"), then
- * when the stop last changed, once someone is marked.
+ * The line under the bar: each bus's count when there is more than one ("B01 6/8 · B02 3/6"), unless
+ * `buses` is off (the counts sit under their own runs of ticks), then when the stop last changed,
+ * once someone is marked.
  */
-export function metaLine(tallies: readonly BusTally[], updatedAt?: number) {
-  const parts = tallies.length > 1 ? [tallyLine(tallies)] : [];
+export function metaLine(tallies: readonly BusTally[], updatedAt?: number, { buses = true }: { buses?: boolean } = {}) {
+  const parts = buses && tallies.length > 1 ? [tallyLine(tallies)] : [];
   if (updatedAt !== undefined && tallies.some((tally) => tally.here > 0)) parts.push(`Updated ${CLOCK.format(updatedAt)}`);
   return parts.join(' · ');
 }
@@ -88,6 +89,18 @@ export function captionCount(tally: Pick<BusTally, 'here' | 'total'>, meter: Met
   if (tally.total <= 0) return 'Nobody travelling';
   if (!meter) return `${tally.total} travelling`;
   return meter.tone === 'all' ? `All ${tally.total} here` : `${tally.here} of ${tally.total} here`;
+}
+
+/**
+ * A bus's caption on the Trip tab's roster, one line (mockup A): "B01 · 160 travellers · 9 here",
+ * "… · all here" once everyone is, and without a meter (today's count not read yet) only how many
+ * travel, so it never shows a false 0.
+ */
+export function rosterCaption(tally: Pick<BusTally, 'here' | 'label' | 'total'>, meter: Meter | null) {
+  if (tally.total <= 0) return `${tally.label} · Nobody travelling`;
+  const travellers = `${tally.label} · ${tally.total} ${tally.total === 1 ? 'traveller' : 'travellers'}`;
+  if (!meter) return travellers;
+  return `${travellers} · ${meter.tone === 'all' ? 'all' : tally.here} here`;
 }
 
 /** An item of the headcount list: a bus caption, or one traveller in that bus's card. */

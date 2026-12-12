@@ -30,6 +30,8 @@ interface FieldRowProps {
   subtitle?: string;
   /** Lines before the subtitle truncates; 0 shows it all, and so does large text. */
   subtitleLines?: number;
+  /** A dense list's row (the roster, mockup A): less padding, still the theme's row height. */
+  tight?: boolean;
   title: string;
   trailing?: ReactNode;
 }
@@ -103,8 +105,8 @@ function TextColumn({ actions, detail, label, words }: { actions?: ReactNode; de
 /** The words as heard: soft hyphens (line-break hints for large text) are not read out. */
 const spoken = (words: string) => words.replaceAll('\u00AD', '');
 
-export function FieldRow({ accessibilityLabel, actions, chevron, detail, last, leading, onPress, subtitle, subtitleLines, title, trailing }: FieldRowProps) {
-  const rowStyle = useRowStyle(last);
+export function FieldRow({ accessibilityLabel, actions, chevron, detail, last, leading, onPress, subtitle, subtitleLines, tight = false, title, trailing }: FieldRowProps) {
+  const rowStyle = [useRowStyle(last), tight ? styles.tight : null];
   const large = useLargeText();
   const words = <Words large={large} subtitle={subtitle} subtitleLines={subtitleLines} title={title} />;
   if (onPress) {
@@ -138,5 +140,6 @@ const styles = StyleSheet.create({
   column: { flex: 1, gap: 2 },
   detail: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingTop: space.xs },
   group: { gap: 2 },
+  tight: { paddingVertical: space.sm },
   under: { alignItems: 'flex-start', paddingTop: space.xs },
 });

@@ -1,10 +1,11 @@
 import { staffTheme, ThemeProvider } from '@citius/ui';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import type { FieldPassports } from '@citius/backend';
 
-import TripPackScreen from '@/app/(app)/trip';
+import TripPackScreen, { CallingSignal } from '@/app/(app)/trip';
 import { batches, commandCenter, jobCard, tourManagers, travellers } from '@/features/trip-pack/fixtures';
 import { buildTripPack } from '@/features/trip-pack/trip-pack';
 import { darkTheme, lightColoursDrawn, renderWithTheme } from '@/test/render';
@@ -76,6 +77,27 @@ jest.mock('@/features/gate/session', () => ({
   useStaffSession: () => ({ gate: { kind: 'staff', offline: false }, online: true }),
 }));
 
+/** The screen as `renderWithTheme` draws it, for a rerender. */
+const trip = () => (
+  <SafeAreaProvider initialMetrics={metrics}>
+    <ThemeProvider theme={staffTheme}>
+      <TripPackScreen />
+    </ThemeProvider>
+  </SafeAreaProvider>
+);
+type Json = { children?: (Json | string)[] | null; props: Record<string, unknown>; type: string };
+/** Every node in a rendered tree, depth first. */
+const nodesOf = (tree: unknown): Json[] => {
+  const out: Json[] = [];
+  const walk = (node: Json | string) => {
+    if (!node || typeof node === 'string') return;
+    out.push(node);
+    node.children?.forEach(walk);
+  };
+  [tree as Json | Json[]].flat().forEach(walk);
+  return out;
+};
+
 describe('trip screen', () => {
   beforeEach(() => {
     delete mockParams.view;
@@ -100,8 +122,8 @@ describe('trip screen', () => {
   it('shows the roster grouped by batch by default, and keeps the param in step when switching', async () => {
     await renderWithTheme(<TripPackScreen />);
     expect(screen.getByRole('tab', { name: 'Roster' })).toBeSelected();
-    expect(screen.getByRole('header', { name: 'Bus 1, 1 of 2 here, Travels 5 Nov – 10 Nov' })).toBeOnTheScreen();
-    expect(screen.getByRole('header', { name: 'Bus 2, 0 of 1 here, Travels 6 Nov – 11 Nov' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Bus 1 · 2 travellers · 1 here, Travels 5 Nov – 10 Nov' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Bus 2 · 1 traveller · 0 here, Travels 6 Nov – 11 Nov' })).toBeOnTheScreen();
     expect(screen.getByLabelText(/^Asha Example, here, VIP .*calling: Called$/)).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByRole('tab', { name: 'Schedule' }));
@@ -124,14 +146,16 @@ describe('trip screen', () => {
   it('says All here on a bus everyone is marked in', async () => {
     mockCount = countOf(['t_1', 't_2'], '2 of 3 here');
     await renderWithTheme(<TripPackScreen />);
-    expect(screen.getByRole('header', { name: 'Bus 1, All 2 here, Travels 5 Nov – 10 Nov' })).toBeOnTheScreen();
-    expect(screen.getByText(' · All 2 here')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Bus 1 · 2 travellers · all here, Travels 5 Nov – 10 Nov' })).toBeOnTheScreen();
+    // One line, in success once everyone is here.
+    const line = screen.getByText('Bus 1 · 2 travellers · all here');
+    expect(StyleSheet.flatten(line.props.style).color).toBe(staffTheme.color.success);
   });
 
   it("says how many travel, with no meter, until today's headcount is read, so it never shows a false 0", async () => {
     mockCount = null;
     await renderWithTheme(<TripPackScreen />);
-    expect(screen.getByRole('header', { name: 'Bus 1, 2 travelling, Travels 5 Nov – 10 Nov' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Bus 1 · 2 travellers, Travels 5 Nov – 10 Nov' })).toBeOnTheScreen();
     expect(screen.queryByText(/ of \d+ here$/)).toBeNull();
     expect(screen.queryByText(/today’s headcount/)).toBeNull();
   });
@@ -189,15 +213,19 @@ describe('trip screen', () => {
     expect(mockRefreshPack).toHaveBeenCalled();
   });
 
-  it('opens earlier announcements from the trip', async () => {
+  it("opens earlier announcements from the trip's schedule, and keeps them off the roster's first screen (Q3)", async () => {
     mockAnnouncements.push({ body: 'Lobby at 7.' }, { body: 'Bus leaves at 8.' });
-    await renderWithTheme(<TripPackScreen />);
+    const view = await renderWithTheme(<TripPackScreen />);
+    expect(screen.queryByRole('button', { name: 'Announcements' })).toBeNull();
+    mockParams.view = 'schedule';
+    await view.rerender(trip());
     await fireEvent.press(screen.getByRole('button', { name: 'Announcements' }));
     expect(mockPush).toHaveBeenCalledWith('/announce');
     expect(screen.getByText('2 shared · Latest: Lobby at 7.')).toBeOnTheScreen();
   });
 
   it('breaks "Announcements" at its syllable when it is wider than the phone (AX5: "Announcement/s")', async () => {
+    mockParams.view = 'schedule';
     await renderWithTheme(<TripPackScreen />);
     // Drawn with a soft hyphen, spoken as the plain word.
     expect(screen.getByText('Announce\u00ADments')).toBeOnTheScreen();
@@ -303,7 +331,7 @@ describe('trip screen', () => {
 
   it('draws the roster, marks and meters from the dark tokens alone in the dark', async () => {
     await renderWithTheme(<TripPackScreen />, darkTheme);
-    expect(screen.getByRole('header', { name: /^Bus 1, 1 of 2 here/ })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: /^Bus 1 · 2 travellers · 1 here/ })).toBeOnTheScreen();
     expect(lightColoursDrawn()).toEqual([]);
   });
 
@@ -312,5 +340,71 @@ describe('trip screen', () => {
     await renderWithTheme(<TripPackScreen />, darkTheme);
     expect(screen.getByText('Ubud tour.')).toBeOnTheScreen();
     expect(lightColoursDrawn()).toEqual([]);
+  });
+
+  describe('round 1 (#100 review)', () => {
+    const window = Dimensions.get('window');
+    const textSize = (fontScale: number) => act(async () => Dimensions.set({ screen: { ...window, fontScale }, window: { ...window, fontScale } }));
+    afterEach(async () => {
+      await act(async () => Dimensions.set({ screen: window, window }));
+    });
+
+    it('orders the sections as mockup A, Schedule / Roster / Contacts, and still opens on the roster (Q3)', async () => {
+      await renderWithTheme(<TripPackScreen />);
+      const tabs = screen.getAllByRole('tab');
+      expect(['Schedule', 'Roster', 'Contacts'].map((name) => tabs.indexOf(screen.getByRole('tab', { name })))).toEqual([0, 1, 2]);
+      expect(screen.getByRole('tab', { name: 'Roster' })).toBeSelected();
+    });
+
+    it('goes from the count straight to the first bus: no intro or saved line on an ordinary day, the sync pill by the title (Q3)', async () => {
+      await renderWithTheme(<TripPackScreen />);
+      expect(screen.queryByText(/travelling in your group/)).toBeNull();
+      expect(screen.queryByText(/^Saved, updated/)).toBeNull();
+      expect(screen.getByTestId('hero-fresh')).toBeOnTheScreen();
+    });
+
+    it('draws the count band on the poster without its planes (F2)', async () => {
+      // The default text size, where the poster elsewhere has its planes.
+      await textSize(1);
+      const view = await renderWithTheme(<TripPackScreen />);
+      expect(nodesOf(view.toJSON()).filter((node) => node.type === 'Image')).toEqual([]);
+    });
+
+    it('puts the calling signal at the right edge, before the Call button, for a traveller with a phone (F4)', async () => {
+      await textSize(1);
+      await renderWithTheme(<TripPackScreen />);
+      // Up from the button to the row it shares with the signal.
+      let ends = screen.getByRole('button', { name: 'Call Asha Example' }).parent;
+      while (ends && !(StyleSheet.flatten(ends.props.style)?.flexDirection === 'row' && within(ends).queryByText('Called'))) ends = ends.parent;
+      expect(ends).not.toBeNull();
+      const [signal, call] = ends!.children as NonNullable<typeof ends>[];
+      expect(within(signal!).getByText('Called')).toBeOnTheScreen();
+      expect(within(call!).getByRole('button', { name: 'Call Asha Example' })).toBeOnTheScreen();
+    });
+
+    it('drops the face at large text, so the name keeps the width (F5)', async () => {
+      await textSize(1);
+      const view = await renderWithTheme(<TripPackScreen />);
+      expect(screen.getAllByText('AE', { includeHiddenElements: true }).length).toBeGreaterThan(0);
+      await textSize(2);
+      await view.rerender(trip());
+      expect(screen.queryAllByText('AE', { includeHiddenElements: true })).toEqual([]);
+    });
+
+    it('draws each calling state as a level and an ink: called full and green, no response one bar, any other none (F10)', async () => {
+      for (const [status, word, lit, ink] of [
+        ['Done', 'Called', 3, staffTheme.color.success],
+        ['No response', 'No response', 1, staffTheme.color.warning],
+        ['Pending', 'To call', 0, staffTheme.color.muted],
+        ['Left message', 'Left message', 0, staffTheme.color.muted],
+      ] as const) {
+        const view = await renderWithTheme(<CallingSignal status={status} />);
+        expect(StyleSheet.flatten(screen.getByText(word).props.style).color).toBe(ink);
+        const bars = nodesOf(view.toJSON()).filter((node) => node.type === 'View' && typeof StyleSheet.flatten(node.props.style as never)?.height === 'number' && !node.children?.length);
+        expect(bars).toHaveLength(3);
+        expect(bars.filter((bar) => StyleSheet.flatten(bar.props.style as never)?.backgroundColor === staffTheme.color.tickOff)).toHaveLength(3 - lit);
+        await view.unmount();
+      }
+    });
   });
 });
