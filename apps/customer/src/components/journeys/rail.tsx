@@ -12,6 +12,13 @@ import { SECTION_TITLE } from './section-titles';
 import { cardSizes } from './sizes';
 
 /**
+ * Room under a rail's cards for their deep shadow (`elevation.photo`, about 40 pt below the card):
+ * a horizontal list clips what it draws to its own bounds, so it is this much taller, and pulled
+ * back up by as much past the rail's own spacing, which leaves the layout where it was.
+ */
+export const RAIL_SHADOW_ROOM = 40;
+
+/**
  * One section as a rail of photo cards (board pick 10): its heading (none on the first rail, under
  * the screen's title), then the cards side by side,
  * each narrower than the screen so the next one shows at the edge and says "swipe". A section
@@ -41,7 +48,7 @@ export function JourneyRail({
   const single = rail.trips.length === 1;
   const cardWidth = single ? column : sizes.peek;
   return (
-    <View style={{ gap: space.md, paddingBottom: space.lg }}>
+    <View style={{ gap: space.md, paddingBottom: single ? space.lg : 0 }}>
       {rail.headless ? null : (
         <View style={{ paddingHorizontal: theme.frame }}>
           <SectionTitle>{t(SECTION_TITLE[rail.section])}</SectionTitle>
@@ -54,7 +61,7 @@ export function JourneyRail({
       ) : (
         <FlashList
           ItemSeparatorComponent={RailGap}
-          contentContainerStyle={{ paddingHorizontal: theme.frame }}
+          contentContainerStyle={{ paddingBottom: RAIL_SHADOW_ROOM, paddingHorizontal: theme.frame }}
           data={rail.trips}
           decelerationRate="fast"
           disableIntervalMomentum
@@ -75,7 +82,8 @@ export function JourneyRail({
           showsHorizontalScrollIndicator={false}
           snapToAlignment="start"
           snapToInterval={cardWidth + space.md}
-          style={{ height: cardHeight }}
+          style={{ height: cardHeight + RAIL_SHADOW_ROOM, marginBottom: space.lg - RAIL_SHADOW_ROOM }}
+          testID="rail-list"
         />
       )}
     </View>

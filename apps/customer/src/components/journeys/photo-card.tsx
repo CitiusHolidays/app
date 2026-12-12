@@ -134,7 +134,7 @@ export function PhotoCard({
 function CardFoot({ group, party, travellerName }: { group: string | null; party: string | null; travellerName: string | null | undefined }) {
   const theme = useAppTheme();
   const large = useLargeText();
-  if (!travellerName && !group) return null;
+  if (!travellerName && !group && !party) return null;
   return (
     <View style={[styles.foot, large && styles.footStacked]}>
       <View style={styles.party}>

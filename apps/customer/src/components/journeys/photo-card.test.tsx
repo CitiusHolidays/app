@@ -97,6 +97,11 @@ describe('photo card', () => {
     expect(cardSizes(362, 874, 2).rail).toBe(610);
   });
 
+  it('still says who travels when the trip names no traveller and no group', async () => {
+    await renderWithTheme(card({ ...trip, groupCode: null, travellerName: null }));
+    expect(screen.getByText('With 1 child')).toBeOnTheScreen();
+  });
+
   it('names the traveller beside their face when no children travel with them', async () => {
     await renderWithTheme(card({ ...trip, minorCount: 0 }));
     expect(screen.getByText('You: Asha Testguest')).toBeOnTheScreen();
