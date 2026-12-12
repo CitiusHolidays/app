@@ -126,7 +126,13 @@ describe('the trip screen', () => {
     for (const label of ['Call', 'Plan', 'Updates', 'Email']) expect(screen.getByRole('button', { name: label })).toBeOnTheScreen();
   });
 
-  it('makes the tray solid night under Reduce Transparency', async () => {
+  it('draws the compact bar in chrome glass', async () => {
+    await show();
+    const bar = StyleSheet.flatten((screen.getByRole('header', { name: 'Kashmir', hidden: true }) as Instance).parent?.props.style);
+    expect(bar?.backgroundColor).toBe(customerTheme.color.chrome);
+  });
+
+  it('makes the tray solid night and the compact bar solid paper under Reduce Transparency', async () => {
     const trayOf = () => {
       let node: Instance | null = screen.getByRole('button', { name: 'Plan' });
       while (node && StyleSheet.flatten(node.props.style)?.flexWrap !== 'wrap') node = node.parent;
@@ -137,6 +143,9 @@ describe('the trip screen', () => {
       await show();
       await act(async () => undefined);
       expect(trayOf()?.backgroundColor).toBe(customerTheme.color.dark);
+      // The compact bar over the sheet goes from chrome glass to solid paper too.
+      const bar = StyleSheet.flatten((screen.getByRole('header', { name: 'Kashmir', hidden: true }) as Instance).parent?.props.style);
+      expect(bar?.backgroundColor).toBe(customerTheme.color.card);
     } finally {
       asked.mockResolvedValue(false);
     }
