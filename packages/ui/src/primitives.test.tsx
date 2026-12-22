@@ -4,7 +4,7 @@ import { Platform, StyleSheet } from 'react-native';
 import { createGestureController, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 
 import { Button, faceStyle, PressableScale, StatusPill, Text, ThemeProvider } from './primitives';
-import { type AppTheme, customerTheme, staffTheme, themeForScript } from './tokens';
+import { type AppTheme, customerTheme, staffDarkTheme, staffTheme, themeForScript } from './tokens';
 import { faces, typeSet } from './typefaces';
 
 type Shared = { get: () => number };
@@ -41,6 +41,23 @@ describe('ui primitives', () => {
     expect(button).toBeDisabled();
     await fireEvent.press(button);
     expect(onPress).not.toHaveBeenCalled();
+  });
+
+  it('makes the light pill the main action on a navy panel, day and night, and a raised navy pill the other', async () => {
+    for (const theme of [staffTheme, staffDarkTheme]) {
+      const fillOf = (name: string) => StyleSheet.flatten((screen.getByRole('button', { name }).children[0] as unknown as { props: { style: object } }).props.style) as { backgroundColor?: string };
+      await themed(
+        <>
+          <Button label="Take headcount" onPanel />
+          <Button label="Announce" onPanel variant="secondary" />
+        </>,
+        theme,
+      );
+      expect(fillOf('Take headcount').backgroundColor).toBe('#ffffff');
+      expect(styleOf('Take headcount').color).toBe(theme.color.navy);
+      expect(fillOf('Announce').backgroundColor).toBe(theme.color.panelRaised);
+      expect(styleOf('Announce').color).toBe(theme.color.onNavy);
+    }
   });
 
   it('presses an enabled button', async () => {

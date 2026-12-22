@@ -27,8 +27,9 @@ import type { TypeScale } from "./typefaces";
  * Under a `SkeletonPulse` the bars breathe slowly (opacity 1 → 0.55 over `motion.pulse`, ease-in-out,
  * and back): one clock on the UI thread for the whole screen, so every bar breathes together however
  * late it mounts, and still under reduced motion. A slow 3G answer reads as on its way rather than
- * stuck. Outside a pulse a bar is still (a list's quiet placeholder). Bars on
- * the night layer take `placeholderOnDark`; on paper they are the neutral tick grey. No shimmer.
+ * stuck. Outside a pulse a bar is still (a list's quiet placeholder). Bars are a see-through tint
+ * (`placeholder`), so they show on paper, a card or a filled panel alike; on navy and over a photo's
+ * ground, `dark` makes them brighter (`placeholderOnDark`). No shimmer.
  * Every bar holds its place but draws nothing for its first 300 ms (`motion.showAfter`): a load
  * that lands sooner goes straight to the content, never flashing a skeleton for a frame or two (R9).
  */
@@ -39,9 +40,6 @@ const PulseContext = createContext<SharedValue<number> | null>(null);
 
 /** The lowest a breathing bar fades to, at the bottom of each breath. */
 const PULSE_LOW = 0.55;
-
-/** A bar on paper is the tick grey at this opacity; on the night layer, at full strength. */
-const PAPER_BAR = 0.55;
 
 /** One breath shared by every placeholder under it. */
 export function SkeletonPulse({ children }: { children: ReactNode }) {
@@ -60,9 +58,9 @@ export function SkeletonBlock({ children, dark, style }: { children?: ReactNode;
   const theme = useAppTheme();
   const pulse = useContext(PulseContext);
   const shown = useShowAfter(true);
-  const breath = useAnimatedStyle(() => ({ opacity: shown ? (pulse ? pulse.get() : 1) * (dark ? 1 : PAPER_BAR) : 0 }));
+  const breath = useAnimatedStyle(() => ({ opacity: shown ? (pulse ? pulse.get() : 1) : 0 }));
   return (
-    <Animated.View style={[{ backgroundColor: dark ? theme.color.placeholderOnDark : theme.color.tickOff }, styles.block, style, breath]}>
+    <Animated.View style={[{ backgroundColor: dark ? theme.color.placeholderOnDark : theme.color.placeholder, borderRadius: theme.radius.small }, style, breath]}>
       {children}
     </Animated.View>
   );
@@ -143,7 +141,7 @@ export function PlaceholderBar({ role = "meta", width = "100%" }: { role?: Role;
   const theme = useAppTheme();
   const height = useLineHeight(role);
   const shown = useShowAfter(true);
-  return <View style={[styles.staticBar, { backgroundColor: theme.color.tickOff, height, width }, shown ? null : styles.waiting]} />;
+  return <View style={[{ backgroundColor: theme.color.placeholder, borderRadius: theme.radius.small, height, width }, shown ? null : styles.waiting]} />;
 }
 
 function PlaceholderRow({ last }: { last: boolean }) {
@@ -257,12 +255,10 @@ export function SkeletonReveal({
 
 const styles = StyleSheet.create({
   bar: { bottom: "18%", left: 0, position: "absolute", right: 0, top: "18%" },
-  block: { borderRadius: 6 },
   button: { borderRadius: 999, justifyContent: "center", paddingVertical: 8 },
   // Opacity, never a clear colour: Android draws `transparent` text in its default black.
   ghost: { opacity: 0 },
   pill: { alignSelf: "flex-start", borderRadius: 999, paddingHorizontal: 12 },
   rowText: { flex: 1, gap: 2 },
-  staticBar: { borderRadius: 6, opacity: 0.6 },
   waiting: { opacity: 0 },
 });

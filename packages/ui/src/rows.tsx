@@ -19,22 +19,31 @@ export function ListCard({ children }: { children: ReactNode }) {
 /**
  * One row's slice of a `ListCard`, for a virtualized list where each row is its own item: the
  * first slice draws the card's top edge and corners, the last its bottom, and stacked together
- * they draw the same card as a `ListCard` of the same rows.
+ * they draw the same card as a `ListCard` of the same rows. A shadow would show at every seam, so a
+ * slice draws only the card's 1 pt edge, taken out of its own padding.
  */
 export function ListCardCell({ children, first, last }: { children: ReactNode; first: boolean; last: boolean }) {
   const theme = useAppTheme();
-  const radius = theme.radius.surface;
+  const radius = theme.radius.card;
   return (
     <View
       style={{
-        backgroundColor: theme.color.card,
+        backgroundColor: theme.color.raised,
         borderBottomLeftRadius: last ? radius : 0,
         borderBottomRightRadius: last ? radius : 0,
+        borderBottomWidth: last ? 1 : 0,
+        borderColor: theme.color.edge,
+        borderLeftWidth: 1,
+        borderRightWidth: 1,
         borderTopLeftRadius: first ? radius : 0,
         borderTopRightRadius: first ? radius : 0,
-        paddingBottom: last ? LIST_CARD_INSET : 0,
-        paddingHorizontal: space.lg,
-        paddingTop: first ? LIST_CARD_INSET : 0,
+        borderTopWidth: first ? 1 : 0,
+        // Android draws a bordered fill a hair short, so the page showed between two slices. Each one
+        // runs 1 pt on, under the next; the list's own spacing does not change.
+        marginBottom: last ? 0 : -1,
+        paddingBottom: last ? LIST_CARD_INSET - 1 : 1,
+        paddingHorizontal: space.lg - 1,
+        paddingTop: first ? LIST_CARD_INSET - 1 : 0,
       }}
     >
       {children}
@@ -47,7 +56,7 @@ export function useRowStyle(last?: boolean) {
   const theme = useAppTheme();
   return [
     styles.row,
-    { borderBottomColor: theme.color.rule, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, minHeight: theme.density.row },
+    { borderBottomColor: theme.color.line, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, minHeight: theme.density.row },
   ];
 }
 
@@ -131,7 +140,7 @@ function RowWords({ detail, large, subtitle, subtitleLines, title }: { detail?: 
         {title}
       </Text>
       {subtitle ? (
-        <Text numberOfLines={subtitleLimit} variant="secondary" tone="muted">
+        <Text numberOfLines={subtitleLimit} variant="secondary" tone="quiet">
           {subtitle}
         </Text>
       ) : null}
@@ -143,14 +152,14 @@ function RowWords({ detail, large, subtitle, subtitleLines, title }: { detail?: 
 /** The trailing chevron of a row that opens something; it scales with the text beside it. */
 function RowChevron() {
   const theme = useAppTheme();
-  return <Icon color={theme.color.muted} ios="chevron.right" md="chevron_right" scaleWithText size={14} />;
+  return <Icon color={theme.color.quiet} ios="chevron.right" md="chevron_right" scaleWithText size={14} />;
 }
 
-/** A 36pt square tile with an ink glyph on the inset fill: the leading mark of a row. */
+/** A 40 pt square tile with an ink glyph on the pale fill: the leading mark of a row. */
 export function IconTile({ icon }: { icon: IconNames }) {
   const theme = useAppTheme();
   return (
-    <View importantForAccessibility="no-hide-descendants" style={[styles.iconTile, { backgroundColor: theme.color.surface, borderColor: theme.color.border }]}>
+    <View importantForAccessibility="no-hide-descendants" style={[styles.iconTile, { backgroundColor: theme.color.fill, borderRadius: theme.radius.small }]}>
       <Icon ios={icon.ios} md={icon.md} size={17} />
     </View>
   );
@@ -178,32 +187,21 @@ export function useAvatarSize(size: number) {
 }
 
 /**
- * Each person's own tint, from their name, so a row of faces is not one colour ("AT AT AT"): a
- * pale wash with dark initials of the same hue, or the reverse at night (7:1 or more either way).
- */
-export function avatarTint(name: string, dark: boolean) {
-  let sum = 0;
-  for (let index = 0; index < name.length; index += 1) sum += name.charCodeAt(index) * (index + 3);
-  const hue = (sum * 37) % 360;
-  return dark ? { fill: `hsl(${hue}, 30%, 24%)`, ink: `hsl(${hue}, 45%, 86%)` } : { fill: `hsl(${hue}, 38%, 87%)`, ink: `hsl(${hue}, 45%, 26%)` };
-}
-
-/**
- * A person: an initials circle, on paper or on the dark layer (`tone="dark"`), with a check badge
- * once they are marked. `size` is the diameter at the default text size; at a larger one the circle
+ * A person: ink initials on the pale fill, or navy ones on a light disc over navy or a photo
+ * (`tone="dark"`), so colour stays free for states and the name tells people apart. A check badge
+ * shows once they are marked. `size` is the diameter at the default text size; at a larger one the circle
  * grows with its initials (`avatarSize`).
  */
 export function Avatar({ checked, name, size = 40, tone = "light" }: { checked?: boolean; name: string; size?: number; tone?: "light" | "dark" }) {
   const theme = useAppTheme();
-  const dark = tone === "dark" || theme.scheme === "dark";
+  const onNavy = tone === "dark";
   const diameter = useAvatarSize(size);
-  const tint = avatarTint(name, dark);
   return (
     <View importantForAccessibility="no-hide-descendants" style={{ height: diameter, width: diameter }}>
       <View
         style={{
           alignItems: "center",
-          backgroundColor: tint.fill,
+          backgroundColor: onNavy ? theme.color.onNavy : theme.color.fill,
           borderRadius: diameter / 2,
           height: diameter,
           justifyContent: "center",
@@ -213,7 +211,7 @@ export function Avatar({ checked, name, size = 40, tone = "light" }: { checked?:
         <Text
           maxFontSizeMultiplier={INITIALS_MAX_SCALE}
           numberOfLines={1}
-          style={[{ color: tint.ink, fontSize: Math.round(size * 0.36), lineHeight: Math.round(size * 0.44) }, face(theme, "semibold")]}
+          style={[{ color: onNavy ? theme.color.navy : theme.color.ink, fontSize: Math.round(size * 0.36), lineHeight: Math.round(size * 0.44) }, face(theme, "semibold")]}
           variant="label"
         >
           {initials(name)}
@@ -223,7 +221,7 @@ export function Avatar({ checked, name, size = 40, tone = "light" }: { checked?:
           only a change does. Marking is the most frequent tap in Connect, so the badge only fades
           (150 ms ease-out): no scale, no overshoot, nothing that moves under reduced motion. */}
       {checked === undefined ? null : (
-        <Animated.View style={[styles.badge, { backgroundColor: theme.color.surface, borderColor: theme.color.border, opacity: checked ? 1 : 0, ...BADGE_FADE }]}>
+        <Animated.View style={[styles.badge, { backgroundColor: theme.color.raised, borderColor: theme.color.line, opacity: checked ? 1 : 0, ...BADGE_FADE }]}>
           <Icon color={theme.color.success} ios="checkmark" md="check" size={11} />
         </Animated.View>
       )}
@@ -248,8 +246,6 @@ const styles = StyleSheet.create({
   },
   iconTile: {
     alignItems: "center",
-    borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
     height: 40,
     justifyContent: "center",
     width: 40,

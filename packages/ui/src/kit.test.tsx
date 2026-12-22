@@ -3,17 +3,17 @@ import * as Haptics from "expo-haptics";
 import { createGestureController, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
 import type { ReactElement } from "react";
 import * as Reanimated from "react-native-reanimated";
-import { StyleSheet } from "react-native";
+import { StyleSheet, Text } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { Chip, ChipRow, HoldButton, RoundButton, Segmented, TextField } from "./controls";
 import { MessageScreen } from "./layout";
 import { ThemeProvider } from "./primitives";
 import { initials } from "./initials";
-import { Avatar, avatarTint, Row } from "./rows";
+import { Avatar, ListCardCell, Row } from "./rows";
 import { PlaceholderRows } from "./skeleton";
 import { QuietState } from "./states";
-import { customerTheme, staffTheme } from "./tokens";
+import { customerTheme, staffDarkTheme, staffTheme } from "./tokens";
 
 const metrics = { frame: { height: 844, width: 390, x: 0, y: 0 }, insets: { bottom: 34, left: 0, right: 0, top: 47 } };
 const themed = async (node: ReactElement, theme = staffTheme) =>
@@ -270,7 +270,7 @@ describe("TextField", () => {
     expect(border()).toBe(staffTheme.color.danger);
     await themed(<TextField label="Password" />);
     await act(async () => fireEvent(screen.getByLabelText("Password"), "focus"));
-    expect(border()).toBe(staffTheme.color.accent);
+    expect(border()).toBe(staffTheme.color.link);
   });
 });
 
@@ -280,14 +280,37 @@ describe("people and states", () => {
     expect(initials("Mira")).toBe("M");
   });
 
-  it("tints each person's initials by their name, dark on pale or pale on dark", async () => {
-    await themed(<Avatar name="Asha Example" tone="dark" />);
-    const letters = screen.getByText("AE", { includeHiddenElements: true });
-    const tint = avatarTint("Asha Example", true);
-    expect(StyleSheet.flatten(letters.props.style)).toEqual(expect.objectContaining({ color: tint.ink }));
-    expect(letters.parent?.props.style).toEqual(expect.objectContaining({ backgroundColor: tint.fill }));
-    // Two people get two tints, so a row of faces is not one colour.
-    expect(avatarTint("Kabir Example", false).fill).not.toBe(avatarTint("Asha Example", false).fill);
+  it("sets initials in ink on the pale fill, and in navy on a light disc over navy", async () => {
+    const letters = () => screen.getByText("AE", { includeHiddenElements: true });
+    for (const theme of [staffTheme, staffDarkTheme]) {
+      await themed(<Avatar name="Asha Example" />, theme);
+      expect(StyleSheet.flatten(letters().props.style).color).toBe(theme.color.ink);
+      expect(letters().parent?.props.style.backgroundColor).toBe(theme.color.fill);
+      await themed(<Avatar name="Asha Example" tone="dark" />, theme);
+      expect(StyleSheet.flatten(letters().props.style).color).toBe(theme.color.navy);
+      expect(letters().parent?.props.style.backgroundColor).toBe(theme.color.onNavy);
+    }
+  });
+
+  it("draws a card's edge round the slices of a long list and never across a seam", async () => {
+    const edges = async (first: boolean, last: boolean) => {
+      await themed(
+        <ListCardCell first={first} last={last}>
+          <Text>Guest</Text>
+        </ListCardCell>,
+      );
+      const { borderBottomWidth, borderColor, borderLeftWidth, borderRightWidth, borderTopWidth } = screen.getByText("Guest").parent?.props.style as Record<string, unknown>;
+      expect(borderColor).toBe(staffTheme.color.edge);
+      return [borderTopWidth, borderRightWidth, borderBottomWidth, borderLeftWidth];
+    };
+    expect(await edges(true, false)).toEqual([1, 1, 0, 1]);
+    expect(await edges(false, false)).toEqual([0, 1, 0, 1]);
+    expect(await edges(false, true)).toEqual([0, 1, 1, 1]);
+    // Every slice but the last runs 1 pt on under the next one, and takes no extra room for it.
+    const tuck = () => screen.getByText("Guest").parent?.props.style as Record<string, unknown>;
+    expect(tuck()).toMatchObject({ marginBottom: 0 });
+    await edges(true, false);
+    expect(tuck()).toMatchObject({ marginBottom: -1, paddingBottom: 1 });
   });
 
   it("reads a quiet state and a loading card as one element each", async () => {
@@ -301,7 +324,7 @@ describe("people and states", () => {
     expect(screen.getByLabelText("Loading")).toBeOnTheScreen();
   });
 
-  it("opens a message screen with its title, the mono line under it, and its actions", async () => {
+  it("opens a message screen with its title, the small line under it, and its actions", async () => {
     await themed(
       <MessageScreen actions={null} detail="Ask the office" icon={{ ios: "lock", md: "lock" }} kicker="Citius" text="This account is not staff." title="Not here" />,
     );

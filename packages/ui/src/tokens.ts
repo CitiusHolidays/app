@@ -2,8 +2,8 @@ import { type FigureSet, type FontSet, type TypeRole, type TypeScale, typeScale,
 
 /**
  * Shared craft layer: spacing, motion, haptic moments and the accessibility floor. Type is in `typefaces.ts`.
- * Palettes, radii and density are per app: `staffTheme` for Connect, `customerTheme` for the
- * customer app.
+ * Both apps share one set of colours, corners and shadows; density and text sizes are per app:
+ * `staffTheme` for Connect, `customerTheme` for the customer app.
  */
 
 export const space = {
@@ -143,141 +143,184 @@ export function staggerDelay(index: number): number | null {
   return motion.stagger[index] ?? null;
 }
 
+/**
+ * The colours screens read, by job ("Window", approved 2026-12-22). One navy family by day and by
+ * night: ink on warm paper, white cards, a pale blue fill; at night navy ground and lifted navy.
+ * Orange is only ever "now", and never carries a meaning alone: a word always says it too.
+ */
+export interface ColorRoles {
+  // Grounds, from the page up.
+  /** The page. */
+  paper: string;
+  /** Anything lying on the page: a card, a field, a round button. */
+  raised: string;
+  /** Sunk or chosen: a note, a progress track, the current tab, initials. */
+  fill: string;
+  /** A bar floating over the page (the tab bar, a dialog). */
+  bar: string;
+  /** A segmented control's track and the thumb in it. They trade places at night. */
+  segmentTrack: string;
+  segmentThumb: string;
+
+  // Words.
+  ink: string;
+  /** Everything secondary. */
+  quiet: string;
+  /** Words and icons a person can press. */
+  link: string;
+  /** The word on the chosen item: blue by day, plain ink on the night fill. */
+  chosen: string;
+  /**
+   * The words for what is happening now or needs a look. At night never small on `fill` or on
+   * `panelRaised` (one colour): that pair is 4.39:1, under the 4.5 floor.
+   */
+  now: string;
+  /** Done, here, received. */
+  success: string;
+  danger: string;
+
+  // Actions and marks.
+  /** The main action's fill, and the words on it: Citius blue by day, a white pill at night. */
+  action: string;
+  onAction: string;
+  /**
+   * The mark for now: a dot, a bar, today's segment. Citius orange, day and night. As small words
+   * it goes on `navy` and `panel`, never on `panelRaised` at night (4.39:1, as `now`).
+   */
+  nowMark: string;
+  /** Drawn on `nowMark` (the "!" of a status, today's number on the map). */
+  onNowMark: string;
+  /** Soft grounds behind a message, by its kind. */
+  successSoft: string;
+  warningSoft: string;
+  dangerSoft: string;
+  /** A field's or an empty control's outline (3:1). */
+  controlBorder: string;
+  /** Dashed ring for something still to come (3:1). */
+  pending: string;
+  /** An unlit tick, bar or dot. */
+  tickOff: string;
+  /**
+   * Loading bars. See-through, so a bar shows on whatever it lies on: exactly `fill` on a card, a
+   * step past it on `fill` itself.
+   */
+  placeholder: string;
+  /** Rules and outlines. */
+  line: string;
+  /** The edge drawn round a raised card, the same as in `elevation`, for a card built in slices. */
+  edge: string;
+
+  // The navy layer: the trip card, the coach panel, the dock. Its words are the same day and night.
+  navy: string;
+  navyRaised: string;
+  /** The lighter blue at the top of the drawn night sky, and the ember under it. */
+  navyGlow: string;
+  ember: string;
+  emberClear: string;
+  /** A navy panel on the page (a lifted navy at night), and a button or tile on it. */
+  panel: string;
+  panelRaised: string;
+  onNavy: string;
+  onNavyQuiet: string;
+  onNavyLink: string;
+  onNavySuccess: string;
+  /** An outline on navy, and an unlit track. */
+  onNavyLine: string;
+  onNavyOff: string;
+  /** The main action on navy or over a photo: a white pill, its words in `navy` or `nowOnLight`. */
+  light: string;
+  nowOnLight: string;
+  /** Loading bars on navy or over a photo's ground. */
+  placeholderOnDark: string;
+
+  // Over a photo. The same day and night, but for `foot`.
+  /** What a photo sinks into at its foot, and the water above it, when the photo gives no colour of its own. */
+  foot: string;
+  lake: string;
+  /** Behind a window's glass while its photo loads. */
+  cloud: string;
+  /** A round control over a photo, its edge, and its glyph. */
+  glass: string;
+  glassEdge: string;
+  onGlass: string;
+  onGlassMuted: string;
+  /** Secondary and tertiary words over a photo's darkened foot. */
+  onPhotoMuted: string;
+  onPhotoFaint: string;
+  /** Navy laid over a photo: its top edge, a trace, clear, behind words at the top, the foot that carries type. */
+  scrimTop: string;
+  scrimSoft: string;
+  scrimFaint: string;
+  scrimClear: string;
+  scrimTitle: string;
+  scrimFoot: string;
+
+  // The day map.
+  mapGround: string;
+  mapBlock: string;
+  mapRoad: string;
+  mapPark: string;
+  mapWater: string;
+  /** A day's card over the map. */
+  mapCard: string;
+}
+
+/**
+ * The names from before the Window colours, each now a role above (`withOldNames`), so both apps
+ * keep building while their screens move over. Use the role; these go with slice 2d.
+ */
+export type OldColorName =
+  | "accent" | "accentSoft" | "border" | "card" | "chrome" | "chromeEdge" | "dark" | "darkEdge" | "darkGlass" | "darkRaised"
+  | "glassLight" | "glassRim" | "glassRimEdge" | "ground" | "inset" | "lift" | "live" | "mapCasing" | "muted"
+  | "onDark" | "onDarkAccent" | "onDarkMuted" | "onDarkSuccess" | "onDarkTrack" | "onDarkWarning" | "onGlassLight" | "onLive" | "onPrimary"
+  | "photoBase" | "photoGround" | "photoGroundRaised" | "photoOutline" | "posterGlow" | "posterGlowClear" | "posterSky" | "primary"
+  | "progressOnPhoto" | "progressTrackOnPhoto" | "rule" | "surface" | "track" | "warning";
+
+/**
+ * Depth, as React Native `boxShadow` strings in one navy tint. `touch`: a thumb in its track.
+ * `rest`: a card lying on the page. `float`: a bar over the page. Each starts with a 1 pt edge, so
+ * a white card still shows on paper where a phone draws the soft part weakly.
+ */
+export interface Elevation {
+  float: string;
+  rest: string;
+  touch: string;
+  /** @deprecated `rest`; goes with slice 2d. */
+  photo: string;
+  /** @deprecated `rest`; goes with slice 2d. */
+  raised: string;
+}
+
+export interface Radius {
+  /** A card, a panel, a sheet's top. */
+  card: number;
+  /** Something inside a card: a note, a field, a tile. */
+  inner: number;
+  /** A small mark: an icon's tile, a loading bar. */
+  small: number;
+  /** Buttons, chips, bars. */
+  pill: number;
+  /** @deprecated `pill`; goes with slice 2d. */
+  chip: number;
+  /** @deprecated `inner`; goes with slice 2d. */
+  control: number;
+  /** @deprecated `card`; goes with slice 2d. */
+  hero: number;
+  /** @deprecated `inner`; goes with slice 2d. */
+  inset: number;
+  /** @deprecated `card`; goes with slice 2d. */
+  surface: number;
+}
+
 export interface AppTheme {
   name: string;
-  color: {
-    /** Citius blue: data and the one active state (filled ticks, selected segment, links). */
-    accent: string;
-    /** A tint behind accent text or marks (a selected row, an info note). */
-    accentSoft: string;
-    /** Outline of a pill or an outlined control (a white pill's edge). */
-    border: string;
-    /** Resting card fill: raised paper, one step lighter than the stone ground. */
-    card: string;
-    /** Light glass on chrome only (the tab accessory, the compact header): never on content. */
-    chrome: string;
-    /** The hairline edge of chrome glass. */
-    chromeEdge: string;
-    controlBorder: string;
-    danger: string;
-    dangerSoft: string;
-    /** Floating dark layer: the action tray and the profile card. */
-    dark: string;
-    /** Edge of a raised element on the dark layer (an avatar on the profile card). */
-    darkEdge: string;
-    /**
-     * A dark card that carries its own scrim, over a photo or the drawn map only (the day plan's
-     * pager card): translucent warm night, so the picture shows through at its edges.
-     */
-    darkGlass: string;
-    /** A raised element on the dark layer (an avatar on the profile card). */
-    darkRaised: string;
-    /** Frosted round control over a photo (the Back button on a trip's hero). */
-    glass: string;
-    /** Edge of a glass control over a photo. */
-    glassEdge: string;
-    /**
-     * The thick frosted rim of the up-next widget (borrowed from Direction B, board pick 39) and
-     * its bright edge: the panel sits inside the rim like a pane in its frame.
-     */
-    glassRim: string;
-    glassRimEdge: string;
-    ground: string;
-    ink: string;
-    /** Inset panel inside a card: sunk to the ground's tone. */
-    inset: string;
-    /** Soft drop shadow under a lifted thumb (the selected segment). */
-    lift: string;
-    muted: string;
-    onDark: string;
-    onDarkMuted: string;
-    /** Data and progress marks on the dark layer (the island's progress, the departure widget). */
-    onDarkAccent: string;
-    /** Done and synced on the dark layer (the island's check, a toast's tick grid on night). */
-    onDarkSuccess: string;
-    /** Unlit segments and tracks on the dark layer. */
-    onDarkTrack: string;
-    /** Needs a look, on the dark layer (a refused stop in the island). */
-    onDarkWarning: string;
-    /** Glyphs on a glass control over a photo. */
-    onGlass: string;
-    /** A bright pill over a photo (a trip's timing), and its text. */
-    glassLight: string;
-    onGlassLight: string;
-    /** Secondary text over a photo's darkened foot (dates, the group's name). */
-    onPhotoMuted: string;
-    /** Tertiary text over a photo (the party line). */
-    onPhotoFaint: string;
-    /** The ground a photo sits on before any pixel of it arrives. */
-    photoBase: string;
-    /** The outline of a read-only chip on a photo's darkened foot (a trip's group). */
-    photoOutline: string;
-    /** The drawn cover for a destination with no photo: a night sky and a low orange glow. */
-    posterSky: string;
-    posterGlow: string;
-    posterGlowClear: string;
-    /** Darkening over a photo: the top edge, clear in the middle, the foot that carries type. */
-    scrimTop: string;
-    /** A light darkening at the top of a card, and a trace of it mid-photo. */
-    scrimSoft: string;
-    scrimFaint: string;
-    scrimClear: string;
-    scrimFoot: string;
-    /** Behind type at the top of a photo (the poster hero's title block): white reads at 4.5:1 over a white picture. */
-    scrimTitle: string;
-    /** A trip under way: the live dot, today's day. Citius orange in both appearances. */
-    live: string;
-    /** A mark drawn on the live orange (the "!" of a status that needs attention): its dark ink, in both appearances. */
-    onLive: string;
-    /** Progress over a photo: the trip's days gone (Citius lime) on a faint track. */
-    progressOnPhoto: string;
-    progressTrackOnPhoto: string;
-    /** The day-plan panel, in the map palette of board pick 16: water, parks, roads, blocks. */
-    mapWater: string;
-    mapPark: string;
-    mapRoad: string;
-    /** The darker edge either side of a drawn road. */
-    mapCasing: string;
-    mapBlock: string;
-    mapGround: string;
-    /** Secondary words over a photo, under a scrim. */
-    onGlassMuted: string;
-    /** Night under a photo: what shows before the picture loads, and the ground it fades into. */
-    photoGround: string;
-    /** The lighter navy at the top of the no-photo poster. */
-    photoGroundRaised: string;
-    onPrimary: string;
-    /** Placeholder bars on the dark layer (a trip card loading). */
-    placeholderOnDark: string;
-    /** Dashed ring for pending states (non-text, 3:1). */
-    pending: string;
-    /** Primary action fill: Citius blue. */
-    primary: string;
-    /** Row rules inside a card. */
-    rule: string;
-    /** Segmented-control track. */
-    track: string;
-    success: string;
-    successSoft: string;
-    /** A white pill or the pass card: one step brighter than a raised card. */
-    surface: string;
-    /** Unmarked headcount tick. */
-    tickOff: string;
-    warning: string;
-    warningSoft: string;
-  };
-  /**
-   * Depth, as React Native `boxShadow` strings (Direction A's material). `raised`: paper cards, a
-   * faint ring, a contact shadow and one large soft layer pulled in by a negative spread, tinted
-   * by the warm ground. `float`: chrome floating over content (the accessory, the action tray).
-   * `photo`: a photo card lifting off the ground.
-   */
-  elevation: { float: string; photo: string; raised: string };
+  color: ColorRoles & Readonly<Record<OldColorName, string>>;
+  elevation: Elevation;
   /** The face behind each font role, for the theme's script (see `themeForScript`). */
   font: FontSet;
   /** Faces for figures (`tabular` text), the same in every script. */
   figures: FigureSet;
-  radius: { chip: number; control: number; hero: number; inset: number; surface: number };
+  radius: Radius;
   /** Resting heights in points: a text field and a list row. */
   density: { field: number; row: number };
   /** Minimum touch target in points (staff 44, customer 48). */
@@ -315,8 +358,8 @@ export type Ramp = Readonly<Record<RampStep, string>>;
 /**
  * Colour ramps, 50 (lightest) to 950, made in OKLCH so each step is an even perceptual step, with
  * the Citius colours pinned in place (board pick 45: named ramps). Slate is the website's own
- * (Tailwind slate). Stone is the warm neutral of the customer app, night the navy neutral of
- * Connect's dark mode, amber the Citius orange, sage the Citius green, coral the error red
+ * (Tailwind slate). Stone is the warm neutral the apps used before the Window colours, night the
+ * navy neutral, amber the Citius orange, sage the Citius green, coral the error red
  * (#b42318 at 700, as on the website). On white, step 600 and darker pass 4.5:1 for text (amber
  * from 600, sage from 700), and 500 passes 3:1 for marks and outlines.
  * Screens use the semantic colours in `AppTheme`, never a ramp step directly.
@@ -332,211 +375,242 @@ export const palette = {
   stone: { 50: "#fdfbf7", 100: "#f1ece5", 200: "#e1dbd3", 300: "#cdc6bd", 400: "#b3aba1", 500: "#978f85", 600: "#7c756c", 700: "#645e56", 800: "#4d4842", 900: "#3a3631", 950: "#211e19" },
 } as const satisfies Record<string, Ramp>;
 
-/**
- * Colours on the night layer and over photos. They sit on night or on a picture in either
- * appearance, so light and dark share them. Scrims are warm night (Direction A), so a photo's
- * foot darkens toward the stone ground's own temperature instead of turning navy.
- */
-const overDark = {
-  glass: "rgba(20, 16, 12, 0.38)",
-  glassEdge: "rgba(255, 255, 255, 0.24)",
-  onDarkAccent: palette.blue[300],
-  onDarkSuccess: palette.sage[300],
-  onDarkTrack: "rgba(255, 255, 255, 0.18)",
-  onDarkWarning: palette.amber[300],
+/** The same by day and by night: the navy layer, what lies over a photo, and the marks for now. */
+const both = {
+  cloud: "#9cc4dc",
+  ember: "rgba(245, 130, 32, 0.42)",
+  emberClear: "rgba(245, 130, 32, 0)",
+  glass: "rgba(10, 48, 100, 0.62)",
+  glassEdge: "rgba(244, 246, 252, 0.4)",
+  lake: "#05588d",
+  light: "#ffffff",
+  mapCard: "rgba(11, 16, 38, 0.92)",
+  navy: citius.night,
+  navyGlow: "#1a2a6c",
+  navyRaised: "#1c2647",
+  nowMark: citius.orange,
+  nowOnLight: "#ba3e00",
   onGlass: "#ffffff",
   onGlassMuted: "rgba(255, 255, 255, 0.84)",
-  photoGround: palette.night[950],
-  photoGroundRaised: "#1b2547",
-  placeholderOnDark: "rgba(255, 255, 255, 0.14)",
-  glassLight: "rgba(255, 255, 255, 0.94)",
-  onGlassLight: palette.amber[700],
-  onPhotoMuted: "rgba(255, 255, 255, 0.86)",
+  onNavy: "#f4f6fc",
+  onNavyLine: "rgba(244, 246, 252, 0.4)",
+  onNavyLink: "#a9c1ff",
+  onNavyOff: "rgba(244, 246, 252, 0.3)",
+  onNavyQuiet: "#b9c5de",
+  onNavySuccess: citius.green,
+  onNowMark: citius.night,
   onPhotoFaint: "rgba(255, 255, 255, 0.74)",
-  photoBase: palette.night[950],
-  photoOutline: "rgba(255, 255, 255, 0.45)",
-  posterSky: "#1a2a6c",
-  posterGlow: "rgba(245, 130, 32, 0.42)",
-  posterGlowClear: "rgba(245, 130, 32, 0)",
-  scrimTop: "rgba(20, 16, 12, 0.45)",
-  scrimSoft: "rgba(20, 16, 12, 0.25)",
-  scrimFaint: "rgba(20, 16, 12, 0.05)",
-  scrimClear: "rgba(20, 16, 12, 0)",
-  scrimFoot: "rgba(20, 16, 12, 0.88)",
-  scrimTitle: "rgba(20, 16, 12, 0.66)",
-  live: palette.amber[400],
-  onLive: "#16181f",
-  progressOnPhoto: palette.lime[300],
-  progressTrackOnPhoto: "rgba(255, 255, 255, 0.25)",
-} as const;
-
-/** The map palette (board pick 16) on stone: cyan water, mint parks, warm blocks, cream roads. */
-const mapLight = {
-  mapBlock: "#d4cdbf",
-  mapCasing: "#e2d7bc",
-  mapGround: "#e6e1d6",
-  mapPark: "#a9ddb5",
-  mapRoad: "#fff7e2",
-  mapWater: "#4fc3e8",
-} as const;
-
-/** The same map at night: deep water and parks, roads a warm grey line. */
-const mapDark = {
-  mapBlock: "#232938",
-  mapCasing: "#2c2a24",
-  mapGround: "#1a1e28",
-  mapPark: "#1f4a35",
-  mapRoad: "#4a4438",
-  mapWater: "#0f4c6b",
+  onPhotoMuted: "rgba(255, 255, 255, 0.86)",
+  placeholderOnDark: "rgba(244, 246, 252, 0.14)",
+  scrimClear: "rgba(11, 16, 38, 0)",
+  scrimFaint: "rgba(11, 16, 38, 0.05)",
+  scrimFoot: "rgba(11, 16, 38, 0.88)",
+  scrimSoft: "rgba(11, 16, 38, 0.25)",
+  scrimTitle: "rgba(11, 16, 38, 0.66)",
+  scrimTop: "rgba(11, 16, 38, 0.45)",
 } as const;
 
 /**
- * Direction A, "Field guide", light: a warm stone ground (board pick 09's #EAE7E0), raised paper
- * cards, white pills, ink near-black, warm muted, Citius blue only on actions and data, Citius
- * orange for what is live with its dark ink for words, and a warm night for the dark layer. Every
- * text pair is at least 4.5:1 and every mark 3:1 (`tokens.test.ts` measures them).
+ * Day. Every text pair is at least 4.5:1 and every mark 3:1 (`tokens.test.ts` measures them).
+ * `now` is a step darker than the drawn #c04100, which was 4.47 on `fill`. `danger` is a cool red,
+ * so it is not taken for the orange words.
  */
-const fieldLight = {
-  ...overDark,
-  ...mapLight,
-  accent: palette.blue[900],
-  accentSoft: "#e2e5ee",
-  border: "#d6cfc4",
-  card: "#f7f4ef",
-  chrome: "rgba(247, 244, 239, 0.94)",
-  chromeEdge: "rgba(60, 45, 30, 0.12)",
-  controlBorder: "#7a736a",
-  danger: "#a3261a",
-  dangerSoft: "#f6dfda",
-  dark: "#1e1a16",
-  darkEdge: "#3a342d",
-  darkGlass: "rgba(26, 22, 19, 0.84)",
-  darkRaised: "#2c2722",
-  glassRim: "rgba(255, 255, 255, 0.55)",
-  glassRimEdge: "rgba(255, 255, 255, 0.9)",
-  ground: "#ebe7e0",
-  ink: "#16181f",
-  inset: "#ebe7e0",
-  lift: "rgba(60, 45, 30, 0.14)",
-  muted: "#5e5952",
-  onDark: "#ffffff",
-  onDarkMuted: "#d8d2c9",
-  onPrimary: "#ffffff",
-  pending: "#7a736a",
-  primary: palette.blue[900],
-  rule: "#dcd5ca",
-  success: "#3b6b1e",
-  successSoft: "#e3edd5",
-  surface: "#ffffff",
-  tickOff: "#c9c2b6",
-  track: "#f7f4ef",
-  warning: palette.amber[700],
-  warningSoft: "#f8e4d3",
-} as const;
+const day: ColorRoles = {
+  ...both,
+  action: citius.blue,
+  bar: "#ffffff",
+  chosen: citius.blue,
+  controlBorder: "#7d8495",
+  danger: "#b3152f",
+  dangerSoft: "#fbe4e7",
+  edge: "rgba(11, 16, 38, 0.07)",
+  fill: "#e8edf7",
+  foot: "#0a3064",
+  ink: citius.night,
+  line: "rgba(11, 16, 38, 0.13)",
+  link: citius.blue,
+  mapBlock: "#cfd8ea",
+  mapGround: "#e3e9f5",
+  mapPark: "#cfe2c3",
+  mapRoad: "#f8fafd",
+  mapWater: "#a5c1ea",
+  now: "#ba3e00",
+  onAction: "#ffffff",
+  panel: both.navy,
+  panelRaised: both.navyRaised,
+  paper: citius.paper,
+  pending: "#4a546c",
+  placeholder: "rgba(91, 126, 198, 0.14)",
+  quiet: "#4a546c",
+  raised: "#ffffff",
+  segmentThumb: "#ffffff",
+  segmentTrack: "#e8edf7",
+  success: "#3a750a",
+  successSoft: "#e4efdb",
+  tickOff: "#cccfd6",
+  warningSoft: "#fdeadb",
+};
 
-/** Direction A at night: warm near-black stone, light Citius blue for actions, lifted status inks. */
-const fieldDark = {
-  ...overDark,
-  ...mapDark,
-  accent: palette.blue[300],
-  accentSoft: "#1d2741",
-  border: "#3e3832",
-  card: "#1e1b17",
-  chrome: "rgba(30, 27, 23, 0.94)",
-  chromeEdge: "rgba(255, 255, 255, 0.10)",
-  controlBorder: "#8a837a",
-  danger: palette.coral[300],
-  dangerSoft: "#3d1a15",
-  dark: "#29241f",
-  darkEdge: "#4a433b",
-  darkGlass: "rgba(10, 9, 8, 0.8)",
-  darkRaised: "#36302a",
-  glassRim: "rgba(255, 255, 255, 0.075)",
-  glassRimEdge: "rgba(255, 255, 255, 0.13)",
-  ground: "#14120f",
-  ink: "#f2eee7",
-  inset: "#14120f",
-  lift: "rgba(0, 0, 0, 0.4)",
-  muted: "#b3aca2",
-  onDark: "#ffffff",
-  onDarkMuted: "#d8d2c9",
-  /** In the dark the primary action is a light Citius blue with night text. */
-  onPrimary: palette.night[950],
-  pending: "#8a837a",
-  primary: palette.blue[300],
-  rule: "#36312b",
-  success: palette.sage[300],
-  successSoft: "#22301a",
-  surface: "#24201c",
-  tickOff: "#4a443d",
-  track: "#1e1b17",
-  warning: palette.amber[300],
-  warningSoft: "#3a2214",
-} as const;
+/** Night: a navy ground, lifted navy for what lies on it, and the light pill for the main action. */
+const night: ColorRoles = {
+  ...both,
+  action: both.light,
+  bar: both.navyRaised,
+  chosen: both.onNavy,
+  controlBorder: "#8b96b1",
+  danger: "#ff9aa5",
+  dangerSoft: "#40233f",
+  edge: "rgba(185, 197, 222, 0.12)",
+  fill: "#2a3768",
+  foot: "#0a2046",
+  ink: both.onNavy,
+  line: "rgba(185, 197, 222, 0.18)",
+  link: both.onNavyLink,
+  mapBlock: "#222d55",
+  mapGround: "#17203f",
+  mapPark: "#234238",
+  mapRoad: "#33406f",
+  mapWater: "#1f4275",
+  now: citius.orange,
+  onAction: citius.night,
+  panel: "#161e3e",
+  panelRaised: "#2a3768",
+  paper: citius.night,
+  pending: both.onNavyQuiet,
+  placeholder: "rgba(113, 144, 253, 0.22)",
+  quiet: both.onNavyQuiet,
+  raised: "#161e3e",
+  segmentThumb: "#2a3768",
+  segmentTrack: "#161e3e",
+  success: citius.green,
+  successSoft: "#1d3540",
+  tickOff: "#444d6b",
+  warningSoft: "#352a3e",
+};
 
-const lightElevation = {
-  float: "0px 0px 0px 0.5px rgba(60, 45, 30, 0.10), 0px 10px 30px 0px rgba(40, 30, 20, 0.14)",
-  photo: "0px 24px 50px -24px rgba(40, 25, 10, 0.55)",
-  raised: "0px 0px 0px 1px rgba(60, 45, 30, 0.05), 0px 1px 2px 0px rgba(60, 45, 30, 0.06), 0px 18px 36px -22px rgba(60, 45, 30, 0.28)",
-} as const;
+/** The roles' names, without the old ones. */
+export const colorRoles = Object.keys(day) as (keyof ColorRoles)[];
 
-const darkElevation = {
-  float: "0px 0px 0px 0.5px rgba(255, 255, 255, 0.10), 0px 10px 30px 0px rgba(0, 0, 0, 0.5)",
-  photo: "0px 24px 50px -24px rgba(0, 0, 0, 0.7)",
-  raised: "0px 0px 0px 1px rgba(255, 255, 255, 0.06), 0px 18px 36px -22px rgba(0, 0, 0, 0.6)",
-} as const;
+/** Every old colour name, read from the role that replaces it. */
+function withOldNames(roles: ColorRoles, lift: string): AppTheme["color"] {
+  return {
+    ...roles,
+    accent: roles.link,
+    accentSoft: roles.fill,
+    border: roles.line,
+    card: roles.raised,
+    chrome: roles.paper,
+    chromeEdge: roles.line,
+    dark: roles.panel,
+    darkEdge: roles.onNavyOff,
+    darkGlass: roles.mapCard,
+    darkRaised: roles.panelRaised,
+    glassLight: roles.light,
+    glassRim: roles.raised,
+    glassRimEdge: roles.line,
+    ground: roles.paper,
+    inset: roles.fill,
+    // A shadow's tint, for the few shadows the apps still write by hand; `elevation.float` replaces them.
+    lift,
+    live: roles.nowMark,
+    mapCasing: roles.mapBlock,
+    muted: roles.quiet,
+    onDark: roles.onNavy,
+    onDarkAccent: roles.onNavyLink,
+    onDarkMuted: roles.onNavyQuiet,
+    onDarkSuccess: roles.onNavySuccess,
+    onDarkTrack: roles.onNavyOff,
+    onDarkWarning: roles.nowMark,
+    onGlassLight: roles.nowOnLight,
+    onLive: roles.onNowMark,
+    onPrimary: roles.onAction,
+    photoBase: roles.navy,
+    photoGround: roles.navy,
+    photoGroundRaised: roles.navyRaised,
+    photoOutline: roles.onNavyLine,
+    posterGlow: roles.ember,
+    posterGlowClear: roles.emberClear,
+    posterSky: roles.navyGlow,
+    primary: roles.action,
+    progressOnPhoto: roles.onNavy,
+    progressTrackOnPhoto: roles.onNavyOff,
+    rule: roles.line,
+    surface: roles.raised,
+    track: roles.fill,
+    warning: roles.now,
+  };
+}
 
-/**
- * Citius Connect, light: Direction A's stone and paper, with staff density (58 pt rows, 44 pt
- * targets, 16 pt body).
- */
+const dayColors = withOldNames(day, "rgba(11, 16, 38, 0.2)");
+const nightColors = withOldNames(night, "rgba(0, 0, 0, 0.55)");
+
+const elevation = (touch: string, soft: string, float: string): Elevation => {
+  const rest = `${touch}, ${soft}`;
+  return { float, photo: rest, raised: rest, rest, touch };
+};
+
+const dayElevation = elevation(
+  "0px 0px 0px 1px rgba(11, 16, 38, 0.07), 0px 1px 2px 0px rgba(11, 16, 38, 0.05)",
+  "0px 18px 36px -22px rgba(11, 16, 38, 0.3)",
+  "0px 0px 0px 1px rgba(11, 16, 38, 0.08), 0px 10px 28px -4px rgba(11, 16, 38, 0.2)",
+);
+const nightElevation = elevation(
+  "0px 0px 0px 1px rgba(185, 197, 222, 0.12)",
+  "0px 18px 36px -22px rgba(0, 0, 0, 0.6)",
+  "0px 0px 0px 1px rgba(185, 197, 222, 0.16), 0px 10px 28px -4px rgba(0, 0, 0, 0.55)",
+);
+
+/** Corners, the same in both apps: 24, 16, 10 and pill. */
+const corners = { card: 24, inner: 16, pill: 999, small: 10 } as const;
+const radius: Radius = { ...corners, chip: corners.pill, control: corners.inner, hero: corners.card, inset: corners.inner, surface: corners.card };
+
+/** Citius Connect by day, with staff density (58 pt rows, 44 pt targets, 16 pt body). */
 export const staffTheme: AppTheme = {
-  color: fieldLight,
+  color: dayColors,
   density: { field: 52, row: 58 },
-  elevation: lightElevation,
+  elevation: dayElevation,
   figures: typeSet.figures,
   font: typeSet.latin,
   frame: 20,
   minTarget: 44,
   name: "citius-connect",
-  radius: { chip: 999, control: 14, hero: 24, inset: 14, surface: 24 },
+  radius,
   scheme: "light",
   type: typeScale(typeSet, { body: [16, 22], labelLine: 16, row: [16, 21] }),
 };
 
-/** Citius Connect at night: Direction A's warm night, light Citius blue for actions. */
+/** Citius Connect at night. */
 export const staffDarkTheme: AppTheme = {
   ...staffTheme,
-  color: fieldDark,
-  elevation: darkElevation,
+  color: nightColors,
+  elevation: nightElevation,
   name: "citius-connect-dark",
   scheme: "dark",
 };
 
 /**
- * The Citius customer app, light: Direction A's stone and paper with the traveller's sizes:
- * 48 pt targets and a body a step larger than the staff app's, because travellers include older
- * readers.
+ * The Citius customer app by day, in the traveller's sizes: 48 pt targets and a body a step larger
+ * than the staff app's, because travellers include older readers.
  */
 export const customerTheme: AppTheme = {
-  color: fieldLight,
+  color: dayColors,
   density: { field: 50, row: 60 },
-  elevation: lightElevation,
+  elevation: dayElevation,
   figures: typeSet.figures,
   font: typeSet.latin,
   frame: 20,
   minTarget: 48,
   name: "citius",
-  radius: { chip: 999, control: 999, hero: 24, inset: 14, surface: 24 },
+  radius,
   scheme: "light",
   type: typeScale(typeSet, { body: [17, 24], labelLine: 18, row: [17, 23] }),
 };
 
-/** The customer app at night: Direction A's warm night. */
+/** The customer app at night. */
 export const customerDarkTheme: AppTheme = {
   ...customerTheme,
-  color: fieldDark,
-  elevation: darkElevation,
+  color: nightColors,
+  elevation: nightElevation,
   name: "citius-dark",
   scheme: "dark",
 };

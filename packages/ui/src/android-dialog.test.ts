@@ -57,9 +57,9 @@ describe('Android dialog colours', () => {
       for (const scheme of ['light', 'dark'] as const) {
         const theme = themes[scheme].color;
         expect(colors[palette][scheme]).toEqual({
-          citius_dialog_action: theme.accent,
-          citius_dialog_body: theme.muted,
-          citius_dialog_surface: scheme === 'dark' ? theme.darkRaised : theme.surface,
+          citius_dialog_action: theme.link,
+          citius_dialog_body: theme.quiet,
+          citius_dialog_surface: scheme === 'dark' ? theme.panelRaised : theme.raised,
           citius_dialog_title: theme.ink,
         });
       }

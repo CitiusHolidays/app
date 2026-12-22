@@ -4,15 +4,16 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-na
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ActionPill, Chip, ChipRow, HoldButton, RoundButton, Segmented, Tag, TextField } from "./controls";
+import { UpNextCard } from "./field";
 import { Icon } from "./icon";
 import { MessageScreen, PageTitle, SectionTitle, Spacer } from "./layout";
 import { Rise } from "./motion-views";
 import { Banner, Button, PressableScale, StatusPill, Surface, Text, ThemeProvider, useAppTheme } from "./primitives";
-import { Avatar, IconTile, ListCard, Row } from "./rows";
+import { Avatar, IconTile, ListCard, ListCardCell, Row } from "./rows";
 import { PlaceholderRows, SkeletonLine, SkeletonParagraph, SkeletonPill, SkeletonPulse } from "./skeleton";
 import { ProblemBanner, QuietState } from "./states";
 import { Ticker, type TickerPreset } from "./ticker";
-import { type AppTheme, motion, palette, type RampStep, space, type ThemePair, themeForScript } from "./tokens";
+import { type AppTheme, colorRoles, motion, palette, type RampStep, space, type ThemePair, themeForScript } from "./tokens";
 import type { TypeScale } from "./typefaces";
 
 /**
@@ -25,7 +26,7 @@ export function Specimen({ hindi, themes }: { hindi?: string; themes: ThemePair 
   const insets = useSafeAreaInsets();
   return (
     <ThemeProvider theme={themes.light}>
-      <ScrollView contentContainerStyle={styles.page} style={{ backgroundColor: themes.light.color.ground }}>
+      <ScrollView contentContainerStyle={styles.page} style={{ backgroundColor: themes.light.color.paper }}>
         <Block>
           <PageTitle kicker={themes.light.name} meta="Ramps, colours, type, motion and every shared component." title="Specimen" />
         </Block>
@@ -70,7 +71,7 @@ function Ramps() {
             {STEPS.map((step) => (
               <View key={step} style={styles.rampStep}>
                 <View style={[styles.rampSwatch, { backgroundColor: palette[name][step] }]} />
-                <Text style={styles.stepLabel} tone="muted" variant="meta">
+                <Text style={styles.stepLabel} tone="quiet" variant="meta">
                   {step}
                 </Text>
               </View>
@@ -96,19 +97,18 @@ function SemanticColours({ themes }: { themes: ThemePair }) {
 }
 
 function ColourColumn({ theme }: { theme: AppTheme }) {
-  const keys = Object.keys(theme.color).sort() as (keyof AppTheme["color"])[];
   return (
     <ThemeProvider theme={theme}>
-      <View style={[styles.column, { backgroundColor: theme.color.ground, borderColor: theme.color.border, borderRadius: theme.radius.inset }]}>
+      <View style={[styles.column, { backgroundColor: theme.color.paper, borderColor: theme.color.line, borderRadius: theme.radius.inner }]}>
         <Text variant="bodyStrong">{theme.scheme === "dark" ? "Dark" : "Light"}</Text>
-        {keys.map((key) => (
+        {colorRoles.map((key) => (
           <View key={key} style={styles.colour}>
-            <View style={[styles.colourDot, { backgroundColor: theme.color[key], borderColor: theme.color.border }]} />
+            <View style={[styles.colourDot, { backgroundColor: theme.color[key], borderColor: theme.color.line }]} />
             <View style={styles.colourText}>
               <Text numberOfLines={1} variant="label">
                 {key}
               </Text>
-              <Text numberOfLines={1} tone="muted" variant="meta">
+              <Text numberOfLines={1} tone="quiet" variant="meta">
                 {theme.color[key]}
               </Text>
             </View>
@@ -133,15 +133,15 @@ function TypeRoles({ hindi }: { hindi?: string }) {
     <>
       <SectionTitle>Type</SectionTitle>
       {ROLES.map((role) => (
-        <View key={role} style={[styles.role, { borderBottomColor: theme.color.rule }]}>
-          <Text tone="muted" variant="mono">
+        <View key={role} style={[styles.role, { borderBottomColor: theme.color.line }]}>
+          <Text tone="quiet" variant="meta">
             {`${role} · ${theme.type[role].fontSize}/${theme.type[role].lineHeight}`}
           </Text>
           <Text variant={role}>Bus 07:30 · 9 of 14 here</Text>
           {theme.type[role].fontFamily === "display" ? <Text variant={role}>{TITLE_SAMPLE}</Text> : null}
           {hindi ? (
             <ThemeProvider theme={indic}>
-              <Text tone="muted" variant="meta">
+              <Text tone="quiet" variant="meta">
                 {`${role} · ${indic.type[role].fontSize}/${indic.type[role].lineHeight}`}
               </Text>
               <Text variant={role}>{hindi}</Text>
@@ -165,10 +165,10 @@ function MotionDemos() {
   return (
     <>
       <SectionTitle>Motion</SectionTitle>
-      <Text tone="muted" variant="secondary">
+      <Text tone="quiet" variant="secondary">
         {`Press ${motion.pressIn}ms in, ${motion.pressRelease}ms out, scale ${motion.pressScale}. Colour ${motion.colorChange}, quick ${motion.quick}, state ${motion.stateChange}, insert ${motion.contentInsert}, fast ${motion.fast}, morph ${motion.morph}, emphasis ${motion.emphasis}ms. Nothing shows for a wait under ${motion.showAfter}ms.`}
       </Text>
-      <PressableScale accessibilityRole="button" style={[styles.pressDemo, { backgroundColor: theme.color.card, borderColor: theme.color.border, borderRadius: theme.radius.surface }]}>
+      <PressableScale accessibilityRole="button" style={[styles.pressDemo, { backgroundColor: theme.color.raised, borderColor: theme.color.line, borderRadius: theme.radius.card }]}>
         <Text variant="bodyStrong">Press and hold</Text>
       </PressableScale>
       {SPRINGS.map((name) => (
@@ -202,7 +202,7 @@ function TickerDemo({ preset }: { preset: TickerPreset }) {
   return (
     <View style={styles.ticker}>
       <View style={styles.tickerValue}>
-        <Text tone="muted" variant="label">{`${preset} · ${timing.enter}ms in, ${timing.exit}ms out`}</Text>
+        <Text tone="quiet" variant="label">{`${preset} · ${timing.enter}ms in, ${timing.exit}ms out`}</Text>
         <Ticker preset={preset} value={value} variant={preset === "frequent" ? "answer" : "bodyStrong"} />
       </View>
       <RoundButton accessibilityLabel={`Lower the ${preset} ticker`} icon={{ ios: "minus", md: "remove" }} onPress={() => setCount((now) => Math.max(1, now - 1))} />
@@ -231,12 +231,18 @@ function SpringDemo({ name }: { name: keyof typeof motion.spring }) {
       style={styles.spring}
     >
       <Text variant="label">{`${name} · ${spring.duration}ms, damping ${spring.dampingRatio}`}</Text>
-      <View onLayout={(event) => track.set(event.nativeEvent.layout.width)} style={[styles.track, { backgroundColor: theme.color.track }]}>
-        <Animated.View style={[styles.dot, { backgroundColor: theme.color.accent }, dot]} />
+      <View onLayout={(event) => track.set(event.nativeEvent.layout.width)} style={[styles.track, { backgroundColor: theme.color.fill }]}>
+        <Animated.View style={[styles.dot, { backgroundColor: theme.color.link }, dot]} />
       </View>
     </PressableScale>
   );
 }
+
+const DEPTHS = [
+  { corner: "small", shadow: "touch" },
+  { corner: "inner", shadow: "rest" },
+  { corner: "card", shadow: "float" },
+] as const;
 
 const SEGMENTS = [
   { label: "Today", value: "today" },
@@ -250,7 +256,7 @@ function Kit({ theme }: { theme: AppTheme }) {
   const [chip, setChip] = useState("INR");
   return (
     <ThemeProvider theme={theme}>
-      <View style={[styles.kit, { backgroundColor: theme.color.ground, paddingHorizontal: theme.frame }]}>
+      <View style={[styles.kit, { backgroundColor: theme.color.paper, paddingHorizontal: theme.frame }]}>
         <PageTitle kicker={theme.name} meta="Every shared component in its states." title={`Kit · ${theme.scheme}`} />
         <SectionTitle>Buttons</SectionTitle>
         <Button label="Primary" />
@@ -265,11 +271,31 @@ function Kit({ theme }: { theme: AppTheme }) {
           <RoundButton accessibilityLabel="Disabled" disabled icon={{ ios: "xmark", md: "close" }} />
           <ActionPill icon={{ ios: "doc.text", md: "description" }} label="View" onPress={() => undefined} />
         </View>
-        <OnDark>
-          <RoundButton accessibilityLabel="Back" glass icon={{ ios: "chevron.left", md: "arrow_back" }} />
-          <Avatar name="Asha Example" tone="dark" />
-          <Tag label="Tour manager" tone="dark" />
-        </OnDark>
+        <SectionTitle>Navy panel</SectionTitle>
+        <Surface style={styles.panel} variant="panel">
+          <Text tone="onNavy" variant="bodyStrong">
+            29 still to mark
+          </Text>
+          <Text tone="onNavyQuiet" variant="secondary">
+            97 of 126 here
+          </Text>
+          <View style={styles.wrap}>
+            <Avatar name="Asha Example" tone="dark" />
+            <Tag label="Tour manager" tone="dark" />
+            <RoundButton accessibilityLabel="Back" glass icon={{ ios: "chevron.left", md: "arrow_back" }} />
+          </View>
+          <Button label="Take headcount" onPanel />
+          <Button label="Announce" onPanel variant="secondary" />
+        </Surface>
+        <SectionTitle>Depth and corners</SectionTitle>
+        <View style={styles.depth}>
+          {DEPTHS.map(({ corner, shadow }) => (
+            <View key={shadow} style={[styles.depthCard, { backgroundColor: theme.color.raised, borderRadius: theme.radius[corner], boxShadow: theme.elevation[shadow] }]}>
+              <Text variant="label">{shadow}</Text>
+              <Text tone="quiet" variant="meta">{`${corner} ${theme.radius[corner]}`}</Text>
+            </View>
+          ))}
+        </View>
         <SectionTitle>Status</SectionTitle>
         <View style={styles.wrap}>
           <StatusPill kind="good" label="Here" />
@@ -298,14 +324,44 @@ function Kit({ theme }: { theme: AppTheme }) {
         </ChipRow>
         <SectionTitle>Fields</SectionTitle>
         <TextField label="Description" placeholder="Taxi from the airport" />
+        <TextField invalid label="Amount" placeholder="0.00" />
         <TextField hint="As written on the passport." icon={{ ios: "person", md: "person" }} label="Full name" placeholder="Asha Example" />
         <SectionTitle action={{ label: "See all", onPress: () => undefined }}>Rows</SectionTitle>
         <ListCard>
           <Row chevron leading={<Avatar checked name="Asha Example" />} onPress={() => undefined} subtitle="Bus 1 · Seat 12" title="Asha Example" />
           <Row detail={<StatusPill kind="attention" label="No response" />} leading={<Avatar checked={false} name="Ravi Kumar" />} subtitle="Bus 2" title="Ravi Kumar" />
-          <Row leading={<IconTile icon={{ ios: "car", md: "directions_car" }} />} subtitle="₹ 640 · Today" title="Taxi" trailing={<Icon color={theme.color.muted} ios="clock" md="schedule" size={16} />} />
+          <Row leading={<IconTile icon={{ ios: "car", md: "directions_car" }} />} subtitle="₹ 640 · Today" title="Taxi" trailing={<Icon color={theme.color.quiet} ios="clock" md="schedule" size={16} />} />
           <Row last subtitle="A long explanation that shows in full, line after line, without being cut." subtitleLines={0} title="Settings row" />
         </ListCard>
+        <SectionTitle>Cards</SectionTitle>
+        <UpNextCard
+          action={{ icon: { ios: "calendar", md: "calendar_month" }, label: "See the day", onPress: () => undefined }}
+          figure="10:15"
+          figureNote="in 34 min"
+          label="Up next"
+          live
+          meta="Bus 2"
+          people={{ names: ["Asha Example", "Ravi Kumar"] }}
+          title="Cable car to the top station"
+        />
+        <Surface variant="inset">
+          <Text variant="secondary">Meet at the hotel lobby at 08:15 each morning.</Text>
+        </Surface>
+        <View>
+          <ListCardCell first last={false}>
+            <Row subtitle="First slice of a long list" title="Meera Shah" />
+          </ListCardCell>
+          <ListCardCell first={false} last>
+            <Row last subtitle="Last slice" title="Kabir Sethi" />
+          </ListCardCell>
+        </View>
+        <SectionTitle>Sheet</SectionTitle>
+        <Surface style={styles.sheet} variant="sheet">
+          <Text variant="section">New stop</Text>
+          <TextField label="Name" placeholder="For example: Temple car park" />
+          <Button label="Start new stop" />
+          <Button label="Cancel" variant="secondary" />
+        </Surface>
         <SectionTitle>States</SectionTitle>
         <Surface>
           <QuietState text="No announcements yet." />
@@ -321,7 +377,7 @@ function Kit({ theme }: { theme: AppTheme }) {
           </Surface>
         </SkeletonPulse>
         <SectionTitle>Message screen</SectionTitle>
-        <View style={[styles.message, { borderColor: theme.color.border, borderRadius: theme.radius.surface }]}>
+        <View style={[styles.message, { borderColor: theme.color.line, borderRadius: theme.radius.card }]}>
           <MessageScreen
             actions={<Button label="Try again" />}
             detail="If it keeps happening, call the office."
@@ -336,29 +392,26 @@ function Kit({ theme }: { theme: AppTheme }) {
   );
 }
 
-/** A strip of the dark layer, for components made to sit on it. */
-function OnDark({ children }: { children: ReactNode }) {
-  const theme = useAppTheme();
-  return <View style={[styles.onDark, { backgroundColor: theme.color.dark, borderRadius: theme.radius.surface }]}>{children}</View>;
-}
-
 const styles = StyleSheet.create({
   colour: { alignItems: "center", flexDirection: "row", gap: space.sm },
   colourDot: { borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, height: 20, width: 20 },
   colourText: { flex: 1 },
   column: { borderWidth: StyleSheet.hairlineWidth, flex: 1, gap: space.sm, padding: space.sm },
   columns: { flexDirection: "row", gap: space.sm },
+  depth: { flexDirection: "row", gap: space.lg, paddingBottom: space.lg },
+  depthCard: { alignItems: "center", flex: 1, gap: 2, padding: space.md },
   dot: { borderRadius: DOT / 2, height: DOT, width: DOT },
   kit: { gap: space.md, paddingVertical: space.xl },
   message: { borderWidth: StyleSheet.hairlineWidth, height: 520, overflow: "hidden" },
-  onDark: { alignItems: "center", flexDirection: "row", gap: space.md, padding: space.md },
   page: { gap: space.xxl, paddingBottom: space.xxl, paddingTop: space.lg },
+  panel: { gap: space.md },
   pressDemo: { alignItems: "center", borderWidth: StyleSheet.hairlineWidth, padding: space.xl },
   ramp: { gap: space.xs },
   rampRow: { flexDirection: "row", gap: 2 },
   rampStep: { alignItems: "center", flex: 1, gap: 2 },
   rampSwatch: { alignSelf: "stretch", borderRadius: 4, height: 32 },
   role: { borderBottomWidth: StyleSheet.hairlineWidth, gap: space.xs, paddingBottom: space.md },
+  sheet: { gap: space.md, paddingBottom: space.xl },
   skeleton: { gap: space.sm },
   spring: { gap: space.xs },
   stagger: { gap: space.sm },
