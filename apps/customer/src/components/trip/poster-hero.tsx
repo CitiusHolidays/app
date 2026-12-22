@@ -27,7 +27,7 @@ interface PosterHeroProps {
   trip: TripSummary;
 }
 
-/** The longest destination set at the hero size (64 pt); a longer name takes the poster size. */
+/** The longest destination set at the hero size; a longer name takes the poster size. */
 const HERO_NAME = 8;
 
 /**

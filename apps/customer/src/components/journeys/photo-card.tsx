@@ -156,7 +156,7 @@ function markLeadCoverSharp() {
   perfMark('customer', 'lead-cover-sharp');
 }
 
-/** The longest destination set at the poster size (46 pt); a longer name takes the display size (38 pt). */
+/** The longest destination set at the poster size; a longer name takes the display size. */
 const POSTER_NAME = 20;
 
 /**
