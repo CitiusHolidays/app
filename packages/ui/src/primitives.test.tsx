@@ -4,7 +4,8 @@ import { Platform, StyleSheet } from 'react-native';
 import { createGestureController, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 
 import { Button, faceStyle, PressableScale, StatusPill, Text, ThemeProvider } from './primitives';
-import { type AppTheme, customerTheme, faces, staffTheme, themeForScript } from './tokens';
+import { type AppTheme, customerTheme, staffTheme, themeForScript } from './tokens';
+import { faces, typeSet } from './typefaces';
 
 type Shared = { get: () => number };
 const reanimated = jest.requireMock<{ useSharedValue: (initial: number) => Shared }>('react-native-reanimated');
@@ -102,11 +103,11 @@ describe('ui primitives', () => {
         <Text>Body</Text>
       </>
     );
-    expect(styleOf('Bali').fontFamily).toBe('Halant-Regular');
-    expect(styleOf('Body').fontFamily).toBe('Allo-Regular');
+    expect(styleOf('Bali').fontFamily).toBe(typeSet.latin.display.postScriptName);
+    expect(styleOf('Body').fontFamily).toBe(typeSet.latin.regular.postScriptName);
   });
 
-  it('keeps figures in Allo with tabular numbers when the script is Indic', async () => {
+  it('keeps figures in their own face with tabular numbers when the script is Indic', async () => {
     await themed(
       <>
         <Text tabular variant="bodyStrong">
@@ -116,7 +117,7 @@ describe('ui primitives', () => {
       </>,
       themeForScript(customerTheme, 'indic')
     );
-    expect(styleOf('3/5')).toMatchObject({ fontFamily: 'Allo-SemiBold', fontVariant: ['tabular-nums'] });
+    expect(styleOf('3/5')).toMatchObject({ fontFamily: typeSet.figures.semibold.postScriptName, fontVariant: ['tabular-nums'] });
     expect(styleOf('दस्तावेज़').fontFamily).toBe('NotoSansDevanagari-SemiBold');
   });
 

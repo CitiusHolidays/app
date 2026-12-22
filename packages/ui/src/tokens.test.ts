@@ -1,4 +1,5 @@
-import { type AppTheme, customerDarkTheme, customerTheme, faces, palette, staffDarkTheme, staffTheme, themeForScript, type TypeScale } from './tokens';
+import { type AppTheme, customerDarkTheme, customerTheme, palette, staffDarkTheme, staffTheme, themeForScript } from './tokens';
+import { type TypeScale, typeSet } from './typefaces';
 
 /** WCAG 2 contrast ratio of two #rrggbb colours. */
 function contrast(a: string, b: string) {
@@ -114,56 +115,50 @@ const SANS = ['regular', 'medium', 'semibold'] as const;
 describe.each(THEMES)('$name type roles', (theme) => {
   const roles = Object.entries(theme.type) as [keyof TypeScale, TypeScale[keyof TypeScale]][];
 
-  it('draws the interface in Allo, titles in Halant and codes in JetBrains Mono', () => {
-    expect(SANS.map((role) => theme.font[role].family)).toEqual(['Allo', 'Allo', 'Allo']);
-    expect(theme.font.display).toBe(faces.halantRegular);
-    expect(theme.font.mono).toBe(faces.monoMedium);
+  it('draws in the faces of the type set in use', () => {
+    expect(theme.font).toBe(typeSet.latin);
+    expect(theme.figures).toBe(typeSet.figures);
   });
 
   it('names a weight that matches its face', () => {
     for (const [, role] of roles) expect(role.fontWeight).toBe(theme.font[role.fontFamily!].weight);
   });
 
-  it('caps Dynamic Type only for the display figures, serif titles and section headings', () => {
+  it('caps Dynamic Type only for the large figure, titles and section headings', () => {
     const capped = roles.filter(([, role]) => role.maxFontSizeMultiplier !== undefined).map(([name]) => name);
-    expect(capped.sort()).toEqual(['answer', 'display', 'hero', 'poster', 'section', 'title']);
+    expect(capped.sort()).toEqual(['answer', 'dayTitle', 'display', 'figure', 'hero', 'poster', 'section', 'title']);
   });
 
-  it('keeps a section heading within twice its size, so one long word fits the screen at AX5', () => {
+  it('keeps a section heading’s largest size at 52 points, so one long word fits the screen at AX5', () => {
     // "Announcements" broke as "Announc/ements" at AX5 (3.1x). iOS's own 20 pt Title 3 grows less
-    // than body text; at 2x the heading still reads as the largest text in its section.
-    expect(theme.type.section.maxFontSizeMultiplier).toBe(2);
+    // than body text. "Announcements" in Halant is 6.7 ems wide: 348 points at 52, on a 350-point column.
+    const { fontSize, maxFontSizeMultiplier } = theme.type.section;
+    expect(fontSize * maxFontSizeMultiplier!).toBeLessThanOrEqual(52);
+    expect(maxFontSizeMultiplier).toBeGreaterThanOrEqual(1.8);
   });
 
   it('keeps a serif title within twice its size, as iOS grows its own 28 pt title', () => {
     expect(theme.type.title.maxFontSizeMultiplier).toBeLessThanOrEqual(2);
   });
 
-  it('tightens Halant by 1-2% from 28pt up', () => {
-    for (const [, role] of roles.filter(([, role]) => role.fontFamily === 'display' && role.fontSize >= 28)) {
-      const tracking = -(role.letterSpacing ?? 0) / role.fontSize;
-      expect(tracking).toBeGreaterThanOrEqual(0.01);
-      expect(tracking).toBeLessThanOrEqual(0.02);
+  it('tightens every title by its set’s own tracking', () => {
+    for (const [, role] of roles.filter(([, role]) => role.fontFamily === 'display')) {
+      expect((role.letterSpacing ?? 0) / role.fontSize).toBeCloseTo(typeSet.tracking.title, 3);
     }
-  });
-
-  it('leaves room under and over every line', () => {
-    for (const [, role] of roles) expect(role.lineHeight).toBeGreaterThanOrEqual(role.fontSize * 1.08);
   });
 });
 
 describe.each(THEMES)('$name in an Indic script', (theme) => {
   const indic = themeForScript(theme, 'indic');
 
-  it('swaps the interface roles to Noto Sans Devanagari and keeps Halant for titles', () => {
-    expect(SANS.map((role) => indic.font[role])).toEqual([faces.notoRegular, faces.notoMedium, faces.notoSemiBold]);
-    expect(indic.font.display).toBe(faces.halantRegular);
+  it('swaps the interface roles to Noto Sans Devanagari and keeps the title face', () => {
+    expect(SANS.map((role) => indic.font[role].postScriptName)).toEqual(['NotoSansDevanagari-Regular', 'NotoSansDevanagari-Medium', 'NotoSansDevanagari-SemiBold']);
+    expect(indic.font.display).toBe(theme.font.display);
     expect(indic.font.mono).toBe(theme.font.mono);
   });
 
-  it('keeps figures in Allo', () => {
-    expect(indic.figures).toEqual(theme.figures);
-    expect(SANS.map((role) => indic.figures[role].family)).toEqual(['Allo', 'Allo', 'Allo']);
+  it('keeps the figure faces', () => {
+    expect(indic.figures).toBe(theme.figures);
   });
 
   it('raises every line to at least 1.5 times the size, and never lowers one', () => {

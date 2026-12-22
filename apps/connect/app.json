@@ -151,7 +151,7 @@
               "../../packages/ui/fonts/allo/Allo-Regular.otf",
               "../../packages/ui/fonts/allo/Allo-Medium.otf",
               "../../packages/ui/fonts/allo/Allo-SemiBold.otf",
-              "../../node_modules/@expo-google-fonts/halant/400Regular/Halant_400Regular.ttf",
+              "../../packages/ui/fonts/halant/Halant-Regular.ttf",
               "../../node_modules/@expo-google-fonts/jetbrains-mono/500Medium/JetBrainsMono_500Medium.ttf"
             ]
           },
@@ -178,7 +178,7 @@
                 "fontFamily": "Halant",
                 "fontDefinitions": [
                   {
-                    "path": "../../node_modules/@expo-google-fonts/halant/400Regular/Halant_400Regular.ttf",
+                    "path": "../../packages/ui/fonts/halant/Halant-Regular.ttf",
                     "weight": 400
                   }
                 ]

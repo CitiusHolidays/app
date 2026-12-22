@@ -17,7 +17,8 @@ import { Text, useAppTheme } from "./primitives";
 import { useReducedMotion } from "./reduced-motion";
 import { ListCard, useRowStyle } from "./rows";
 import { useShowAfter } from "./show-after";
-import { motion, type TypeScale } from "./tokens";
+import { motion } from "./tokens";
+import type { TypeScale } from "./typefaces";
 
 /**
  * Loading states drawn as the screen they stand in for, so nothing moves when the data lands.

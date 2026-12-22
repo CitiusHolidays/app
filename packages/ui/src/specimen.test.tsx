@@ -28,6 +28,6 @@ describe("specimen", () => {
         <Specimen hindi="बस 07:30" themes={customerThemes} />
       </SafeAreaProvider>,
     );
-    expect(screen.getAllByText("बस 07:30")).toHaveLength(12);
+    expect(screen.getAllByText("बस 07:30")).toHaveLength(14);
   });
 });

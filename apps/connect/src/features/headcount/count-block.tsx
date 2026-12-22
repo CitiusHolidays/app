@@ -1,4 +1,4 @@
-import { baselineDrop, face, Icon, space, Text, textScale, Ticker, useAppTheme } from '@citius/ui';
+import { baselineDrop, face, Icon, space, Text, textScale, Ticker, typeSteps, useAppTheme } from '@citius/ui';
 import { type ReactNode, useState } from 'react';
 import { type LayoutChangeEvent, type StyleProp, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
@@ -8,9 +8,6 @@ import { captionsFit, layoutTicks } from '@/features/headcount/tick-layout';
 import { useLargeText } from '@/lib/large-text';
 
 import { answerRoom, type BusTally, metaLine, metaRoom } from './roster-groups';
-
-/** The band's figure in the serif (mockup A: "14" in Halant 48 over the poster), tall enough that no digit is clipped. */
-const SERIF_FIGURE = { fontSize: 48, letterSpacing: -0.5, lineHeight: 60 } as const;
 
 /** The card's label row: what is counted where, and the group glyph. At large text the label wraps. */
 export function CountLabel({ night = false, text }: { night?: boolean; text: string }) {
@@ -116,8 +113,8 @@ function MetaText({ night = false, style, testID, text }: { night?: boolean; sty
 
 /**
  * The large number, its words, and the seal once everyone is here. `stacked` puts the words and the
- * seal on a line of their own under the number. `serif` sets the number in Halant, as on mockup A's
- * band: only where the count is read, not tapped, since Halant's figures are not all one width.
+ * seal on a line of their own under the number. `serif` sets the number in the title face, as on
+ * mockup A's band: only where the count is read, not tapped, since its figures are not all one width.
  * The words sit on the number's baseline: both are laid out bottom to bottom and the words are
  * raised by the difference in their baselines (Yoga's own baseline does not reach through the
  * ticker's rolling views).
@@ -139,7 +136,7 @@ function AnswerParts({
 }) {
   const theme = useAppTheme();
   const { fontScale } = useWindowDimensions();
-  const figure = serif ? { ...theme.type.answer, ...SERIF_FIGURE } : theme.type.answer;
+  const figure = serif ? { ...theme.type.answer, ...typeSteps.bandCount } : theme.type.answer;
   const words = theme.type.body;
   const figureScale = textScale(fontScale, theme.type.answer.maxFontSizeMultiplier);
   const wordsScale = textScale(fontScale, words.maxFontSizeMultiplier);
@@ -148,7 +145,7 @@ function AnswerParts({
     : Math.max(
         0,
         Math.round(
-          baselineDrop(serif ? 'display' : 'sans', figure.fontSize * figureScale, figure.lineHeight * figureScale) -
+          baselineDrop(serif ? 'display' : 'figure', figure.fontSize * figureScale, figure.lineHeight * figureScale) -
             baselineDrop('sans', words.fontSize * wordsScale, words.lineHeight * wordsScale)
         )
       );
@@ -163,7 +160,7 @@ function AnswerParts({
       <Ticker
         accessible={false}
         preset="frequent"
-        style={[serif ? [face(theme, 'display'), SERIF_FIGURE] : null, night ? { color: theme.color.onGlass } : null]}
+        style={[serif ? [face(theme, 'display'), typeSteps.bandCount] : null, night ? { color: theme.color.onGlass } : null]}
         value={everyone ? 'All' : String(present)}
         variant="answer"
       />

@@ -199,7 +199,7 @@
               "../../packages/ui/fonts/allo/Allo-Regular.otf",
               "../../packages/ui/fonts/allo/Allo-Medium.otf",
               "../../packages/ui/fonts/allo/Allo-SemiBold.otf",
-              "../../node_modules/@expo-google-fonts/halant/400Regular/Halant_400Regular.ttf",
+              "../../packages/ui/fonts/halant/Halant-Regular.ttf",
               "../../node_modules/@expo-google-fonts/noto-sans-devanagari/400Regular/NotoSansDevanagari_400Regular.ttf",
               "../../node_modules/@expo-google-fonts/noto-sans-devanagari/500Medium/NotoSansDevanagari_500Medium.ttf",
               "../../node_modules/@expo-google-fonts/noto-sans-devanagari/600SemiBold/NotoSansDevanagari_600SemiBold.ttf",
@@ -229,7 +229,7 @@
                 "fontFamily": "Halant",
                 "fontDefinitions": [
                   {
-                    "path": "../../node_modules/@expo-google-fonts/halant/400Regular/Halant_400Regular.ttf",
+                    "path": "../../packages/ui/fonts/halant/Halant-Regular.ttf",
                     "weight": 400
                   }
                 ]

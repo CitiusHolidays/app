@@ -1,5 +1,7 @@
+import { type FigureSet, type FontSet, type TypeRole, type TypeScale, typeScale, typeSet } from "./typefaces";
+
 /**
- * Shared craft layer: spacing, motion, haptic moments, type roles and the accessibility floor.
+ * Shared craft layer: spacing, motion, haptic moments and the accessibility floor. Type is in `typefaces.ts`.
  * Palettes, radii and density are per app: `staffTheme` for Connect, `customerTheme` for the
  * customer app.
  */
@@ -273,7 +275,7 @@ export interface AppTheme {
   elevation: { float: string; photo: string; raised: string };
   /** The face behind each font role, for the theme's script (see `themeForScript`). */
   font: FontSet;
-  /** Faces for figures (`tabular` text): Allo with tabular numbers in every script. */
+  /** Faces for figures (`tabular` text), the same in every script. */
   figures: FigureSet;
   radius: { chip: number; control: number; hero: number; inset: number; surface: number };
   /** Resting heights in points: a text field and a list row. */
@@ -285,44 +287,6 @@ export interface AppTheme {
   /** Which appearance the colours are for: status bars, native chrome and images follow it. */
   scheme: "light" | "dark";
   type: TypeScale;
-}
-
-export interface TypeRole {
-  fontFamily?: FontRole;
-  fontSize: number;
-  fontWeight: "400" | "500" | "600";
-  letterSpacing?: number;
-  lineHeight: number;
-  /**
-   * Only display figures and headings are capped, as the platform's own large styles grow less
-   * than its small ones (iOS's 28 pt Title 1 reaches 58 pt at AX5, about 2x): past their cap a
-   * single word is wider than the screen and breaks mid-word ("Announc/ements"). Body, row and
-   * label text scales with Dynamic Type all the way.
-   */
-  maxFontSizeMultiplier?: number;
-  uppercase?: boolean;
-}
-
-export interface TypeScale {
-  /** The time or amount as a figure: light weight, large (board picks 23, 39, 20). */
-  answer: TypeRole;
-  body: TypeRole;
-  bodyStrong: TypeRole;
-  /** A code or reference written out (a Job Card number): mono, not forced to capitals. */
-  code: TypeRole;
-  display: TypeRole;
-  /** A destination filling the screen (the trip's photo on open): the largest serif. */
-  hero: TypeRole;
-  label: TypeRole;
-  meta: TypeRole;
-  /** The category line under a title: small mono capitals, never above a title. */
-  mono: TypeRole;
-  /** A destination's name where it is the subject of the view: over a trip's photo. */
-  poster: TypeRole;
-  rowTitle: TypeRole;
-  secondary: TypeRole;
-  section: TypeRole;
-  title: TypeRole;
 }
 
 /**
@@ -367,76 +331,6 @@ export const palette = {
   slate: { 50: "#f8fafc", 100: "#f1f5f9", 200: "#e2e8f0", 300: "#cbd5e1", 400: "#94a3b8", 500: "#64748b", 600: "#475569", 700: "#334155", 800: "#1e293b", 900: "#0f172a", 950: "#020617" },
   stone: { 50: "#fdfbf7", 100: "#f1ece5", 200: "#e1dbd3", 300: "#cdc6bd", 400: "#b3aba1", 500: "#978f85", 600: "#7c756c", 700: "#645e56", 800: "#4d4842", 900: "#3a3631", 950: "#211e19" },
 } as const satisfies Record<string, Ramp>;
-
-/** One embedded face. */
-export interface Face {
-  /**
-   * Android: the family the expo-font plugin registers (object syntax in each app's app.json,
-   * copied to `res/font`); Android picks the face inside the family by `weight`.
-   */
-  family: string;
-  /** iOS and web: the PostScript name stored in the file. */
-  postScriptName: string;
-  weight: "400" | "500" | "600";
-}
-
-/**
- * Every face the apps embed at build time (the expo-font plugin in each app's app.json; the web
- * preview loads the same files in `fonts.web.ts`). All are OFL:
- * - Allo 1.2.4 (Josh Puckett, from Inter): the interface. Static OTFs in `packages/ui/fonts/allo`.
- * - Halant (Indian Type Foundry): titles, Latin and Devanagari in one file.
- * - Noto Sans Devanagari: the interface in Hindi and the other Indic languages.
- * - JetBrains Mono: codes.
- * `fonts.test.ts` checks each one against both apps' plugin config and the files themselves.
- */
-export const faces = {
-  alloMedium: { family: "Allo", postScriptName: "Allo-Medium", weight: "500" },
-  alloRegular: { family: "Allo", postScriptName: "Allo-Regular", weight: "400" },
-  alloSemiBold: { family: "Allo", postScriptName: "Allo-SemiBold", weight: "600" },
-  halantRegular: { family: "Halant", postScriptName: "Halant-Regular", weight: "400" },
-  monoMedium: { family: "JetBrainsMono", postScriptName: "JetBrainsMono-Medium", weight: "500" },
-  notoMedium: { family: "NotoSansDevanagari", postScriptName: "NotoSansDevanagari-Medium", weight: "500" },
-  notoRegular: { family: "NotoSansDevanagari", postScriptName: "NotoSansDevanagari-Regular", weight: "400" },
-  notoSemiBold: { family: "NotoSansDevanagari", postScriptName: "NotoSansDevanagari-SemiBold", weight: "600" },
-} as const satisfies Record<string, Face>;
-
-/** The font roles a type role draws from. */
-export type FontRole = "display" | "mono" | "regular" | "medium" | "semibold";
-export type FontSet = Readonly<Record<FontRole, Face>>;
-/** The sans roles, the ones that change with the script. */
-export type SansRole = "regular" | "medium" | "semibold";
-export type FigureSet = Readonly<Record<SansRole, Face>>;
-
-/**
- * Latin: Allo for the interface, Halant Regular for titles (Direction A: big type is light), JetBrains Mono for codes. The same
- * bundled faces on iOS and Android, so both platforms look like the board.
- */
-export const latinFonts: FontSet = {
-  display: faces.halantRegular,
-  medium: faces.alloMedium,
-  mono: faces.monoMedium,
-  regular: faces.alloRegular,
-  semibold: faces.alloSemiBold,
-};
-
-/**
- * Indic scripts: React Native has no font fallback list, so the interface face is picked per
- * script. Noto Sans Devanagari matches Allo's stems weight for weight; Halant keeps the titles, as
- * it has Devanagari of its own. Other Indic scripts fall back to the phone's own faces.
- */
-export const indicFonts: FontSet = {
-  ...latinFonts,
-  medium: faces.notoMedium,
-  regular: faces.notoRegular,
-  semibold: faces.notoSemiBold,
-};
-
-/** Numbers and prices stay in Allo, with its tabular figures, in every language. */
-export const figureFonts: FigureSet = {
-  medium: faces.alloMedium,
-  regular: faces.alloRegular,
-  semibold: faces.alloSemiBold,
-};
 
 /**
  * Colours on the night layer and over photos. They sit on night or on a picture in either
@@ -593,31 +487,6 @@ const darkElevation = {
 } as const;
 
 /**
- * The type ramp of Direction A: big type is light. Titles are Halant Regular (screen title 38,
- * a destination on its card 46 and on its photo 64, sections 26); the hero figure, a time or an
- * amount, is Allo Regular at 50; small mono capitals sit only under a title. Each app sets its own
- * body size (the customer app a step larger, for older readers).
- */
-function fieldType(body: { body: number; bodyLine: number; labelLine: number; row: number; rowLine: number }): TypeScale {
-  return {
-    answer: { fontFamily: "regular", fontSize: 50, fontWeight: "400", letterSpacing: -1.5, lineHeight: 56, maxFontSizeMultiplier: 1.5 },
-    body: { fontFamily: "regular", fontSize: body.body, fontWeight: "400", lineHeight: body.bodyLine },
-    bodyStrong: { fontFamily: "semibold", fontSize: body.body, fontWeight: "600", lineHeight: body.bodyLine },
-    code: { fontFamily: "mono", fontSize: 13, fontWeight: "500", lineHeight: 18 },
-    display: { fontFamily: "display", fontSize: 38, fontWeight: "400", letterSpacing: -0.5, lineHeight: 42, maxFontSizeMultiplier: 1.6 },
-    hero: { fontFamily: "display", fontSize: 64, fontWeight: "400", letterSpacing: -1.2, lineHeight: 70, maxFontSizeMultiplier: 1.2 },
-    label: { fontFamily: "medium", fontSize: 13, fontWeight: "500", lineHeight: body.labelLine },
-    meta: { fontFamily: "medium", fontSize: 13, fontWeight: "500", lineHeight: 18 },
-    mono: { fontFamily: "mono", fontSize: 11, fontWeight: "500", letterSpacing: 0.9, lineHeight: 15, uppercase: true },
-    poster: { fontFamily: "display", fontSize: 46, fontWeight: "400", letterSpacing: -0.7, lineHeight: 50, maxFontSizeMultiplier: 1.4 },
-    rowTitle: { fontFamily: "semibold", fontSize: body.row, fontWeight: "600", lineHeight: body.rowLine },
-    secondary: { fontFamily: "regular", fontSize: 15, fontWeight: "400", lineHeight: 21 },
-    section: { fontFamily: "display", fontSize: 26, fontWeight: "400", letterSpacing: -0.2, lineHeight: 30, maxFontSizeMultiplier: 2 },
-    title: { fontFamily: "display", fontSize: 28, fontWeight: "400", letterSpacing: -0.4, lineHeight: 32, maxFontSizeMultiplier: 2 },
-  };
-}
-
-/**
  * Citius Connect, light: Direction A's stone and paper, with staff density (58 pt rows, 44 pt
  * targets, 16 pt body).
  */
@@ -625,14 +494,14 @@ export const staffTheme: AppTheme = {
   color: fieldLight,
   density: { field: 52, row: 58 },
   elevation: lightElevation,
-  figures: figureFonts,
-  font: latinFonts,
+  figures: typeSet.figures,
+  font: typeSet.latin,
   frame: 20,
   minTarget: 44,
   name: "citius-connect",
   radius: { chip: 999, control: 14, hero: 24, inset: 14, surface: 24 },
   scheme: "light",
-  type: fieldType({ body: 16, bodyLine: 22, labelLine: 16, row: 16, rowLine: 21 }),
+  type: typeScale(typeSet, { body: [16, 22], labelLine: 16, row: [16, 21] }),
 };
 
 /** Citius Connect at night: Direction A's warm night, light Citius blue for actions. */
@@ -653,14 +522,14 @@ export const customerTheme: AppTheme = {
   color: fieldLight,
   density: { field: 50, row: 60 },
   elevation: lightElevation,
-  figures: figureFonts,
-  font: latinFonts,
+  figures: typeSet.figures,
+  font: typeSet.latin,
   frame: 20,
   minTarget: 48,
   name: "citius",
   radius: { chip: 999, control: 999, hero: 24, inset: 14, surface: 24 },
   scheme: "light",
-  type: fieldType({ body: 17, bodyLine: 24, labelLine: 18, row: 17, rowLine: 23 }),
+  type: typeScale(typeSet, { body: [17, 24], labelLine: 18, row: [17, 23] }),
 };
 
 /** The customer app at night: Direction A's warm night. */
@@ -681,8 +550,8 @@ export const staffThemes: ThemePair = { dark: staffDarkTheme, light: staffTheme 
 export const customerThemes: ThemePair = { dark: customerDarkTheme, light: customerTheme };
 
 /**
- * Indic scripts: the interface roles take Noto Sans Devanagari (`indicFonts`), titles keep Halant,
- * and figures stay in Allo. Lines are at least 1.5 times the size (a quarter taller than Latin,
+ * Indic scripts: the interface roles take Noto Sans Devanagari; titles and `tabular` figures keep
+ * their faces (`typefaces.ts`). Lines are at least 1.5 times the size (a quarter taller than Latin,
  * whichever is more) so matras above and below are not clipped, and nothing is letter-spaced or
  * forced to capitals: both break conjuncts and matras (Android turns ligatures off for spaced text).
  */
@@ -699,14 +568,16 @@ export function themeForScript(theme: AppTheme, script: "latin" | "indic"): AppT
   const { type } = theme;
   return {
     ...theme,
-    font: indicFonts,
+    font: typeSet.indic,
     name: `${theme.name}-indic`,
     type: {
       answer: indic(type.answer),
       body: indic(type.body),
       bodyStrong: indic(type.bodyStrong),
       code: indic(type.code),
+      dayTitle: indic(type.dayTitle),
       display: indic(type.display),
+      figure: indic(type.figure),
       hero: indic(type.hero),
       label: indic(type.label),
       meta: indic(type.meta),

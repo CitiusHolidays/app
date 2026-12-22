@@ -22,7 +22,9 @@ import { useColorSchemeLive } from "./color-scheme";
 import { EASE_OUT } from "./entrances";
 import { MotionPreference, useReducedMotion } from "./reduced-motion";
 import { textScale, useLargeText } from "./text-size";
-import { type AppTheme, type Face, type FontRole, motion, type SansRole, space, type ThemePair, type TypeScale } from "./tokens";
+import { type AppTheme, motion, space, type ThemePair } from "./tokens";
+import { displayRoom } from "./type-metrics";
+import type { Face, FigureRole, FontRole, TypeScale } from "./typefaces";
 
 /**
  * The style that draws one embedded face. Android registers each family with its weights (the
@@ -33,12 +35,12 @@ export function faceStyle(font: Face) {
   return Platform.OS === "android" ? { fontFamily: font.family, fontWeight: font.weight } : { fontFamily: font.postScriptName };
 }
 
-/** The style for one font role, in the theme's script (Allo, or Noto Sans Devanagari for Indic). */
+/** The style for one font role, in the theme's script. */
 export function face(theme: AppTheme, role: FontRole) {
   return faceStyle(theme.font[role]);
 }
 
-const isSans = (role: FontRole): role is SansRole => role === "regular" || role === "medium" || role === "semibold";
+const hasFigures = (role: FontRole): role is FigureRole => role !== "display" && role !== "mono";
 
 const ThemeContext = createContext<AppTheme | null>(null);
 
@@ -86,7 +88,7 @@ export interface TextProps extends RNTextProps {
 
 /**
  * Text with a type role. Dynamic Type stays on; only display figures are capped.
- * - `tabular` text is figures: Allo with tabular numbers, in every script.
+ * - `tabular` text is figures: the set's figure faces with tabular numbers, in every script.
  * - Display-face roles (display, title) take the full width of their column and are aligned with
  *   `textAlign`. Shrink-wrapped, Android measured a serif title narrower than it draws and cut its
  *   last word ("You're all set" drew as "You're all"); a box as wide as its parent leaves nothing
@@ -94,7 +96,7 @@ export interface TextProps extends RNTextProps {
  */
 export function Text(props: TextProps) {
   const theme = useAppTheme();
-  // iOS draws the display face from its descent up, so its first line needs headroom (see below).
+  // iOS cuts off what a title draws outside its line, so it gets room there (`displayRoom`).
   if (Platform.OS === "ios" && theme.type[props.variant ?? "body"].fontFamily === "display") return <DisplayText {...props} />;
   return <RoleText {...props} />;
 }
@@ -111,7 +113,7 @@ function RoleText({ children, style, tabular, tone = "ink", variant = "body", ..
   const fontScale = useContext(FontScaleContext);
   const scale = theme.type[variant];
   const role = scale.fontFamily;
-  const font = role ? (tabular && isSans(role) ? theme.figures[role] : theme.font[role]) : null;
+  const font = tabular && hasFigures(role) ? theme.figures[role] : theme.font[role];
   return (
     <RNText
       key={fontScale}
@@ -125,7 +127,7 @@ function RoleText({ children, style, tabular, tone = "ink", variant = "body", ..
           textTransform: scale.uppercase ? "uppercase" : undefined,
         },
         role === "display" ? styles.fullWidth : null,
-        font ? faceStyle(font) : { fontWeight: scale.fontWeight },
+        faceStyle(font),
         tabular ? styles.tabular : null,
         style,
       ]}
@@ -146,42 +148,30 @@ export function curled(children: ReactNode): ReactNode {
   return children;
 }
 
-/**
- * Halant, the display face: its tallest marks (an accented capital) rise 0.97 em above the
- * baseline, and its descent is 0.486 em (the font's own metrics).
- */
-const DISPLAY_TOP_EM = 0.97;
-const DISPLAY_DESCENT_EM = 0.486;
-
-/**
- * How much room a display line needs above its line box on iOS. A line height shorter than the
- * font's own (Halant's is 1.575 em) is set from the descent up, so the top of a tall letter stands
- * above the line box and the text view cuts it off ("Bali" lost the tops of its B and l at 46 on
- * 50). Scaled with the text, up to the role's cap.
- */
-export function displayHeadroom(fontSize: number, lineHeight: number, scale: number) {
-  return Math.max(0, Math.ceil(((DISPLAY_TOP_EM + DISPLAY_DESCENT_EM) * fontSize - lineHeight) * scale));
-}
-
 /** A margin or padding from a flattened style, when it is a plain number. */
-function edge(style: TextStyle, side: "margin" | "padding") {
-  const value = style[`${side}Top`] ?? style[`${side}Vertical`] ?? style[side];
+function edge(style: TextStyle, kind: "margin" | "padding", side: "Bottom" | "Top") {
+  const value = style[`${kind}${side}`] ?? style[`${kind}Vertical`] ?? style[kind];
   return typeof value === "number" ? value : 0;
 }
 
 /**
- * Display type on iOS: the text box reaches up by the headroom (padding) and is pulled back up by
- * as much (a negative margin), so the tall letters draw inside the box while every line stays
- * exactly where it was laid out.
+ * Display type on iOS: the text box reaches past its line by `displayRoom` (padding) and is pulled
+ * back by as much (a negative margin), so tall letters and low marks draw inside the box while
+ * every line stays exactly where it was laid out.
  */
 function DisplayText(props: TextProps) {
   const theme = useAppTheme();
   const fontScale = useContext(FontScaleContext);
   const scale = theme.type[props.variant ?? "body"];
   const own = StyleSheet.flatten(props.style) ?? {};
-  const room = displayHeadroom(own.fontSize ?? scale.fontSize, own.lineHeight ?? scale.lineHeight, textScale(fontScale, props.maxFontSizeMultiplier ?? scale.maxFontSizeMultiplier));
-  if (!room) return <RoleText {...props} />;
-  return <RoleText {...props} style={[props.style, { marginTop: edge(own, "margin") - room, paddingTop: edge(own, "padding") + room }]} />;
+  const { bottom, top } = displayRoom(own.fontSize ?? scale.fontSize, own.lineHeight ?? scale.lineHeight, textScale(fontScale, props.maxFontSizeMultiplier ?? scale.maxFontSizeMultiplier));
+  const room = {
+    marginBottom: edge(own, "margin", "Bottom") - bottom,
+    marginTop: edge(own, "margin", "Top") - top,
+    paddingBottom: edge(own, "padding", "Bottom") + bottom,
+    paddingTop: edge(own, "padding", "Top") + top,
+  };
+  return <RoleText {...props} style={[props.style, room]} />;
 }
 
 export interface SurfaceProps extends ViewProps {

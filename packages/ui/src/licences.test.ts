@@ -1,25 +1,21 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { APACHE_TEXT, FONT_NOTICES, OFL_TEXT } from './licences';
+import { APACHE_TEXT, FAMILY_NOTICES, FONT_NOTICES, OFL_TEXT } from './licences';
+import { families, type FamilyKey } from './typefaces';
 
 const ROOT = join(__dirname, '../../..');
 const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');
 /** The words alone: line breaks, indents and rules of dashes drop out. */
 const words = (text: string) => text.replace(/^\s*-{5,}\s*$/gm, '').replace(/\s+/g, ' ').trim();
 
-const LICENCE_FILES: Record<string, string> = {
-  Allo: 'packages/ui/fonts/allo/OFL.txt',
-  Halant: 'node_modules/@expo-google-fonts/halant/LICENSE_FONT',
-  'JetBrains Mono': 'node_modules/@expo-google-fonts/jetbrains-mono/LICENSE_FONT',
-};
-
 describe('font notices', () => {
-  it('quotes each copyright line from the font’s own licence file', () => {
-    for (const notice of FONT_NOTICES.filter((entry) => entry.licence === 'OFL-1.1')) {
-      const file = words(read(LICENCE_FILES[notice.name]!));
-      for (const line of notice.copyright) expect(file).toContain(words(line));
-    }
+  it.each(Object.keys(families) as FamilyKey[])('quotes each copyright line of %s from the font’s own licence file, and its name', (family) => {
+    const notice = FAMILY_NOTICES[family];
+    const file = words(read(families[family].licence));
+    expect(notice.copyright.length).toBeGreaterThan(0);
+    for (const line of notice.copyright) expect(file).toContain(words(line));
+    expect(notice.name).toBe(families[family].name);
   });
 
   it('carries the OFL word for word, from the Allo package', () => {
@@ -40,7 +36,7 @@ describe('font notices', () => {
   it('has a notice for every font Connect embeds', () => {
     const appJson = JSON.parse(read('apps/connect/app.json')) as { expo: { plugins: unknown[] } };
     const plugin = appJson.expo.plugins.find((entry) => Array.isArray(entry) && entry[0] === 'expo-font') as [string, { android: { fonts: { fontFamily: string }[] } }];
-    const families = plugin[1].android.fonts.map((font) => font.fontFamily.replace('JetBrainsMono', 'JetBrains Mono'));
-    expect(families.sort()).toEqual(FONT_NOTICES.filter((notice) => notice.licence === 'OFL-1.1').map((notice) => notice.name).sort());
+    const embedded = plugin[1].android.fonts.map((font) => Object.values(families).find((entry) => entry.family === font.fontFamily)!.name);
+    expect(embedded.sort()).toEqual(FONT_NOTICES.filter((notice) => notice.licence === 'OFL-1.1').map((notice) => notice.name).sort());
   });
 });

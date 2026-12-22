@@ -1,3 +1,5 @@
+import { embeddedFamilies, families, typeSet } from '@citius/ui';
+import { FAMILY_NOTICES } from '@citius/ui/src/licences';
 import { screen } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 
@@ -13,8 +15,8 @@ describe('licences screen', () => {
   it('names each bundled font with its copyright and licence, then the OFL in full', async () => {
     Platform.OS = 'ios';
     await renderWithTheme(<Licences />);
-    for (const name of ['Allo', 'Halant', 'JetBrains Mono']) expect(screen.getByText(name)).toBeOnTheScreen();
-    expect(screen.getByText(/Copyright 2026 Josh Puckett/)).toBeOnTheScreen();
+    for (const family of embeddedFamilies('connect')) expect(screen.getByText(families[family].name)).toBeOnTheScreen();
+    expect(screen.getByText(new RegExp(FAMILY_NOTICES[typeSet.latin.regular.from].copyright[0]!.replace(/[()]/g, '\\$&')))).toBeOnTheScreen();
     expect(screen.getByText('SIL Open Font License 1.1')).toBeOnTheScreen();
     expect(screen.getByRole('header', { name: 'PERMISSION AND CONDITIONS' })).toBeOnTheScreen();
     // iOS draws icons with SF Symbols, so no Material Symbols font ships there.

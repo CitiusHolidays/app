@@ -1,5 +1,8 @@
+import { type AppName, embeddedFamilies, type FamilyKey } from './typefaces';
+
 /**
- * The notices for the fonts Connect bundles, shown on its Me → Licences screen. The licence texts
+ * The notices for the fonts the apps bundle, shown on Me → Licences. Which ones an app shows comes
+ * from the type set in use (`typefaces.ts`). The licence texts
  * are the ones in the font packages (`licences.test.ts` checks them word for word), reflowed so
  * they wrap on a phone. Outside the package index, so only the screen that shows them loads them. Each OFL font must ship with its copyright notice and the licence (OFL 1.1, §2);
  * Apache 2.0 asks for a copy of the licence with the work (§4a).
@@ -16,33 +19,58 @@ export interface FontNotice {
   platform?: 'android';
 }
 
-export const FONT_NOTICES: FontNotice[] = [
-  {
+/** Every family in `typefaces.ts`, in either set. */
+export const FAMILY_NOTICES: Record<FamilyKey, FontNotice> = {
+  allo: {
     copyright: ['Copyright 2026 Josh Puckett (https://joshpuckett.me)', 'Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)'],
     licence: 'OFL-1.1',
     name: 'Allo',
     use: 'The interface',
   },
-  {
+  halant: {
     copyright: ['Copyright (c) 2014, Indian Type Foundry (info@indiantypefoundry.com).'],
     licence: 'OFL-1.1',
     name: 'Halant',
     use: 'Titles',
   },
-  {
+  inter: {
+    copyright: ['Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)'],
+    licence: 'OFL-1.1',
+    name: 'Inter',
+    use: 'The interface',
+  },
+  mono: {
     copyright: ['Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)'],
     licence: 'OFL-1.1',
     name: 'JetBrains Mono',
     use: 'Codes and dates',
   },
-  {
-    copyright: ['Copyright 2026 Google LLC. All Rights Reserved.'],
-    licence: 'Apache-2.0',
-    name: 'Material Symbols',
-    platform: 'android',
-    use: 'Icons on Android',
+  noto: {
+    copyright: ['Copyright 2022 The Noto Project Authors (https://github.com/notofonts/devanagari)'],
+    licence: 'OFL-1.1',
+    name: 'Noto Sans Devanagari',
+    use: 'The interface in Hindi',
   },
-];
+  poppins: {
+    copyright: ['Copyright 2020 The Poppins Project Authors (https://github.com/itfoundry/Poppins)'],
+    licence: 'OFL-1.1',
+    name: 'Poppins',
+    use: 'Titles',
+  },
+};
+
+const MATERIAL_SYMBOLS: FontNotice = {
+  copyright: ['Copyright 2026 Google LLC. All Rights Reserved.'],
+  licence: 'Apache-2.0',
+  name: 'Material Symbols',
+  platform: 'android',
+  use: 'Icons on Android',
+};
+
+/** One app's notices: each family it embeds, then the icons'. */
+export const fontNotices = (app: AppName): FontNotice[] => [...embeddedFamilies(app).map((family) => FAMILY_NOTICES[family]), MATERIAL_SYMBOLS];
+
+export const FONT_NOTICES = fontNotices('connect');
 
 export const LICENCE_NAMES: Record<FontNotice['licence'], string> = {
   'Apache-2.0': 'Apache License 2.0',

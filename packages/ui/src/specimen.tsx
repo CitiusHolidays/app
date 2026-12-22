@@ -12,7 +12,8 @@ import { Avatar, IconTile, ListCard, Row } from "./rows";
 import { PlaceholderRows, SkeletonLine, SkeletonParagraph, SkeletonPill, SkeletonPulse } from "./skeleton";
 import { ProblemBanner, QuietState } from "./states";
 import { Ticker, type TickerPreset } from "./ticker";
-import { type AppTheme, motion, palette, type RampStep, space, type ThemePair, themeForScript, type TypeScale } from "./tokens";
+import { type AppTheme, motion, palette, type RampStep, space, type ThemePair, themeForScript } from "./tokens";
+import type { TypeScale } from "./typefaces";
 
 /**
  * The design system on one screen, for review on a device: every ramp, the app's semantic colours
@@ -118,7 +119,11 @@ function ColourColumn({ theme }: { theme: AppTheme }) {
   );
 }
 
-const ROLES: (keyof TypeScale)[] = ["poster", "display", "title", "answer", "section", "rowTitle", "bodyStrong", "body", "secondary", "meta", "label", "mono"];
+const ROLES: (keyof TypeScale)[] = ["hero", "poster", "display", "title", "dayTitle", "figure", "section", "rowTitle", "bodyStrong", "body", "secondary", "meta", "label", "mono"];
+
+/** The longest one-word destination with tall and low letters, and Hindi's tallest and lowest marks: what a title cuts first. */
+const TITLE_SAMPLE = "Ålesund, Thiruvananthapuram";
+const HINDI_TITLE_SAMPLE = "काठमांडू, यात्राएँ";
 
 /** Each type role with its name, size and line height, in Latin and (when given) in Hindi. */
 function TypeRoles({ hindi }: { hindi?: string }) {
@@ -133,12 +138,14 @@ function TypeRoles({ hindi }: { hindi?: string }) {
             {`${role} · ${theme.type[role].fontSize}/${theme.type[role].lineHeight}`}
           </Text>
           <Text variant={role}>Bus 07:30 · 9 of 14 here</Text>
+          {theme.type[role].fontFamily === "display" ? <Text variant={role}>{TITLE_SAMPLE}</Text> : null}
           {hindi ? (
             <ThemeProvider theme={indic}>
               <Text tone="muted" variant="meta">
                 {`${role} · ${indic.type[role].fontSize}/${indic.type[role].lineHeight}`}
               </Text>
               <Text variant={role}>{hindi}</Text>
+              {theme.type[role].fontFamily === "display" ? <Text variant={role}>{HINDI_TITLE_SAMPLE}</Text> : null}
             </ThemeProvider>
           ) : null}
         </View>

@@ -121,7 +121,7 @@ export default function SignIn() {
           <Animated.View accessibilityRole="header" accessible style={[{ gap: space.md }, markIn]}>
             <Image accessibilityIgnoresInvertColors source={mark} style={{ borderRadius: 14, height: 56, width: 56 }} />
             <View style={{ gap: space.xs }}>
-              <Text style={{ color: theme.color.onGlass, fontSize: 40, lineHeight: 44 }} variant="display">
+              <Text style={{ color: theme.color.onGlass }} variant="display">
                 Citius Connect
               </Text>
               <Text style={{ color: theme.color.onDarkMuted }} variant="secondary">
