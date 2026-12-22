@@ -439,7 +439,10 @@ describe('today screen', () => {
       await renderWithTheme(<Today />);
       const title = screen.getByTestId('hero-title');
       // "Example Cement Dealers" is a long name, so a size down from the display's own.
-      expect(StyleSheet.flatten(title.props.style)).toMatchObject({ fontFamily: staffTheme.font.display.postScriptName, fontSize: typeSteps.longName.fontSize, paddingRight: posterPlanesReach(0.5) - (space.lg + 2) });
+      const style = StyleSheet.flatten(title.props.style);
+      expect(style).toMatchObject({ fontFamily: staffTheme.font.display.postScriptName, fontSize: typeSteps.longName.fontSize });
+      // Where the words stop: the title's box also reaches past its line, and back by as much (`displayRoom`).
+      expect(Number(style.paddingRight) + Number(style.marginRight)).toBe(posterPlanesReach(0.5) - (space.lg + 2));
     });
 
     it("shows a long trip name in full, a size down, on as many lines as it needs (round 2: \"Synthetic Pharma Incen…\")", async () => {

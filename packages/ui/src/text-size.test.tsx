@@ -226,18 +226,18 @@ describe('segmented control at large text', () => {
   });
 });
 
-describe('display type on iOS (C-M1)', () => {
+describe('display type (C-M1)', () => {
   const os = Platform.OS;
   afterEach(() => {
     Platform.OS = os;
   });
 
-  it('gives a poster title room above and below on iOS without moving the line', async () => {
+  it('gives a poster title room on every side on iOS without moving the line', async () => {
     Platform.OS = 'ios';
     await textSize(1);
     await render(
       <ThemeProvider theme={customerTheme}>
-        <Text style={{ marginTop: 6, paddingBottom: 4 }} variant="poster">
+        <Text style={{ marginHorizontal: 2, marginTop: 6, paddingBottom: 4 }} variant="poster">
           Bali
         </Text>
       </ThemeProvider>,
@@ -246,23 +246,42 @@ describe('display type on iOS (C-M1)', () => {
     const room = displayRoom(fontSize, lineHeight, 1);
     expect(room.top).toBeGreaterThan(0);
     expect(room.bottom).toBeGreaterThan(0);
+    expect(room.right).toBeGreaterThan(0);
     expect(StyleSheet.flatten(screen.getByText('Bali').props.style)).toMatchObject({
       marginBottom: -room.bottom,
+      marginLeft: 2 - room.left,
+      marginRight: 2 - room.right,
       marginTop: 6 - room.top,
       paddingBottom: 4 + room.bottom,
+      paddingLeft: room.left,
+      paddingRight: room.right,
       paddingTop: room.top,
     });
   });
 
-  it('leaves Android display text and every sans role as they were', async () => {
+  it('draws an Android title past its box, unclipped, and leaves its box as it was', async () => {
+    // React Native's default for a text is "hidden", which cut the ring of "Ålesund" and the last mark of "यात्राएँ".
     Platform.OS = 'android';
     await render(
       <ThemeProvider theme={customerTheme}>
-        <Text variant="poster">Bali</Text>
+        <Text variant="hero">Ålesund</Text>
         <Text variant="body">Day one</Text>
       </ThemeProvider>,
     );
-    expect(StyleSheet.flatten(screen.getByText('Bali').props.style).paddingTop).toBeUndefined();
+    const title = StyleSheet.flatten(screen.getByText('Ålesund').props.style);
+    expect(title.overflow).toBe('visible');
+    expect(title.paddingTop).toBeUndefined();
+    expect(title.marginRight).toBeUndefined();
+    expect(StyleSheet.flatten(screen.getByText('Day one').props.style).overflow).not.toBe('visible');
+  });
+
+  it.each(['ios', 'android'] as const)('leaves every sans role as it was on %s', async (phone) => {
+    Platform.OS = phone;
+    await render(
+      <ThemeProvider theme={customerTheme}>
+        <Text variant="body">Day one</Text>
+      </ThemeProvider>,
+    );
     expect(StyleSheet.flatten(screen.getByText('Day one').props.style).paddingTop).toBeUndefined();
   });
 });

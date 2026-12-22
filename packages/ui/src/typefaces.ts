@@ -22,6 +22,9 @@ export interface FontHeights {
   /** How far its tallest and lowest marks really draw, Hindi syllables included (title faces only). */
   inkBottom?: number;
   inkTop?: number;
+  /** How far its marks draw past the start and the end of a line (the tail of "महाराष्ट्र"). */
+  inkLeft?: number;
+  inkRight?: number;
 }
 
 /**
@@ -41,7 +44,7 @@ export const families = {
   },
   halant: {
     family: "Halant",
-    heights: { ascent: 1, cap: 0.66, descent: 0.34, inkBottom: 0.59, inkTop: 1.03 },
+    heights: { ascent: 1, cap: 0.66, descent: 0.34, inkBottom: 0.59, inkLeft: 0.1, inkRight: 0.24, inkTop: 1.03 },
     licence: "packages/ui/fonts/halant/OFL.txt",
     name: "Halant",
   },
@@ -65,7 +68,7 @@ export const families = {
   },
   poppins: {
     family: "Poppins",
-    heights: { ascent: 1.05, cap: 0.701, descent: 0.35, inkBottom: 0.75, inkTop: 1.1 },
+    heights: { ascent: 1.05, cap: 0.701, descent: 0.35, inkBottom: 0.75, inkLeft: 0.06, inkRight: 0.22, inkTop: 1.1 },
     licence: "node_modules/@expo-google-fonts/poppins/LICENSE_FONT",
     name: "Poppins",
   },

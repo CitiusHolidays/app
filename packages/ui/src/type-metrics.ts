@@ -28,14 +28,20 @@ export function capTop(fontSize: number, lineHeight: number, os: string = Platfo
 }
 
 /**
- * How much room a title needs beyond its line box on iOS, where the text view cuts off whatever
- * draws outside it: above, for tall letters ("Bali" lost the tops of its B and l at 46 on 50), and
- * below, for the marks under a Hindi syllable. Scaled with the text, up to the role's cap. Android
- * draws a title outside its box, so it needs none.
+ * How much room a title needs beyond its line box on iOS, which cuts off whatever a text draws
+ * outside its box: above, for tall letters ("Bali" lost the tops of its B and l at 46 on 50), below,
+ * for the marks under a Hindi syllable, and at the sides, for the marks that reach past a word when
+ * its line fills the width. Scaled with the text, up to the role's cap. Android needs no room: its
+ * titles are drawn unclipped (`Text`).
  */
 export function displayRoom(fontSize: number, lineHeight: number, scale: number) {
-  const { ascent, descent, inkBottom = descent, inkTop = ascent } = heightsOf("display");
+  const { ascent, descent, inkBottom = descent, inkLeft = 0, inkRight = 0, inkTop = ascent } = heightsOf("display");
   const drop = baselineDrop("display", fontSize, lineHeight, "ios");
   const room = (over: number) => Math.max(0, Math.ceil(over * scale));
-  return { bottom: room(inkBottom * fontSize - drop), top: room(drop + inkTop * fontSize - lineHeight) };
+  return {
+    bottom: room(inkBottom * fontSize - drop),
+    left: room(inkLeft * fontSize),
+    right: room(inkRight * fontSize),
+    top: room(drop + inkTop * fontSize - lineHeight),
+  };
 }

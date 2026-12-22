@@ -23,21 +23,23 @@ it('finds the capitals’ top line under the top of a title’s line', () => {
 });
 
 describe('room for a title on iOS (C-M1)', () => {
-  const { inkBottom, inkTop } = heightsOf('display');
+  const { inkBottom, inkLeft, inkRight, inkTop } = heightsOf('display');
   const titles = [customerTheme, staffTheme, themeForScript(customerTheme, 'indic')].flatMap((theme) => Object.values(theme.type).filter((role) => role.fontFamily === 'display'));
 
-  it('holds the tallest letter and the lowest Hindi mark of every title role, at any size it grows to', () => {
+  it('holds the tallest letter and the lowest and widest Hindi marks of every title role, at any size it grows to', () => {
     for (const { fontSize, lineHeight, maxFontSizeMultiplier = 1 } of titles) {
       for (const scale of [1, maxFontSizeMultiplier]) {
-        const { bottom, top } = displayRoom(fontSize, lineHeight, scale);
+        const { bottom, left, right, top } = displayRoom(fontSize, lineHeight, scale);
         const baseline = baselineDrop('display', fontSize, lineHeight, 'ios') * scale;
         expect(lineHeight * scale - baseline + top).toBeGreaterThanOrEqual(inkTop! * fontSize * scale - 0.001);
+        expect(left).toBeGreaterThanOrEqual(inkLeft! * fontSize * scale - 0.001);
+        expect(right).toBeGreaterThanOrEqual(inkRight! * fontSize * scale - 0.001);
         expect(baseline + bottom).toBeGreaterThanOrEqual(inkBottom! * fontSize * scale - 0.001);
       }
     }
   });
 
-  it('asks for none where the line already has it', () => {
-    expect(displayRoom(16, 40, 1)).toEqual({ bottom: 0, top: 0 });
+  it('asks for none above or below where the line already has it', () => {
+    expect(displayRoom(16, 40, 1)).toMatchObject({ bottom: 0, top: 0 });
   });
 });

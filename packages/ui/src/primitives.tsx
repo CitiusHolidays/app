@@ -126,7 +126,7 @@ function RoleText({ children, style, tabular, tone = "ink", variant = "body", ..
           lineHeight: scale.lineHeight,
           textTransform: scale.uppercase ? "uppercase" : undefined,
         },
-        role === "display" ? styles.fullWidth : null,
+        role === "display" ? styles.display : null,
         faceStyle(font),
         tabular ? styles.tabular : null,
         style,
@@ -149,26 +149,31 @@ export function curled(children: ReactNode): ReactNode {
 }
 
 /** A margin or padding from a flattened style, when it is a plain number. */
-function edge(style: TextStyle, kind: "margin" | "padding", side: "Bottom" | "Top") {
-  const value = style[`${kind}${side}`] ?? style[`${kind}Vertical`] ?? style[kind];
+function edge(style: TextStyle, kind: "margin" | "padding", side: "Bottom" | "Left" | "Right" | "Top") {
+  const axis = side === "Left" || side === "Right" ? "Horizontal" : "Vertical";
+  const value = style[`${kind}${side}`] ?? style[`${kind}${axis}`] ?? style[kind];
   return typeof value === "number" ? value : 0;
 }
 
 /**
  * Display type on iOS: the text box reaches past its line by `displayRoom` (padding) and is pulled
- * back by as much (a negative margin), so tall letters and low marks draw inside the box while
- * every line stays exactly where it was laid out.
+ * back by as much (a negative margin), so tall letters, low marks and wide marks draw inside the
+ * box while every line stays exactly where it was laid out, at the same width.
  */
 function DisplayText(props: TextProps) {
   const theme = useAppTheme();
   const fontScale = useContext(FontScaleContext);
   const scale = theme.type[props.variant ?? "body"];
   const own = StyleSheet.flatten(props.style) ?? {};
-  const { bottom, top } = displayRoom(own.fontSize ?? scale.fontSize, own.lineHeight ?? scale.lineHeight, textScale(fontScale, props.maxFontSizeMultiplier ?? scale.maxFontSizeMultiplier));
+  const { bottom, left, right, top } = displayRoom(own.fontSize ?? scale.fontSize, own.lineHeight ?? scale.lineHeight, textScale(fontScale, props.maxFontSizeMultiplier ?? scale.maxFontSizeMultiplier));
   const room = {
     marginBottom: edge(own, "margin", "Bottom") - bottom,
+    marginLeft: edge(own, "margin", "Left") - left,
+    marginRight: edge(own, "margin", "Right") - right,
     marginTop: edge(own, "margin", "Top") - top,
     paddingBottom: edge(own, "padding", "Bottom") + bottom,
+    paddingLeft: edge(own, "padding", "Left") + left,
+    paddingRight: edge(own, "padding", "Right") + right,
     paddingTop: edge(own, "padding", "Top") + top,
   };
   return <RoleText {...props} style={[props.style, room]} />;
@@ -424,7 +429,9 @@ const styles = StyleSheet.create({
   statusText: { flexShrink: 1 },
   // A label that wraps (large text) stays inside the button and centred under itself.
   buttonLabel: { flexShrink: 1, textAlign: "center" },
-  fullWidth: { alignSelf: "stretch" },
+  // React Native hides what a text draws outside its box, and Android's own text view cuts the sides
+  // even inside the padding, so a title shows it: the ring of "Å", the last mark of "यात्राएँ".
+  display: { alignSelf: "stretch", overflow: "visible" },
   // The root and the touch area stand where the Pressable stood: the root takes outerStyle and the
   // touch area fills it. Only then: React Native lays out with Yoga's legacy errata
   // (StretchFlexBasis), under which a growing child of a content-sized column in a scroll view
