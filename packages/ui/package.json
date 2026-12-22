@@ -6,11 +6,13 @@
   "main": "src/index.ts",
   "types": "src/index.ts",
   "dependencies": {
-    "@expo-google-fonts/halant": "0.4.1",
+    "@expo-google-fonts/inter": "0.4.3",
     "@expo-google-fonts/jetbrains-mono": "^0.4.1",
-    "@expo-google-fonts/noto-sans-devanagari": "0.4.2"
+    "@expo-google-fonts/noto-sans-devanagari": "0.4.2",
+    "@expo-google-fonts/poppins": "0.4.1"
   },
   "devDependencies": {
+    "@expo-google-fonts/halant": "0.4.1",
     "@types/node": "^26.6.6"
   },
   "peerDependencies": {
@@ -26,6 +28,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
-    "dialog-colors": "bun plugin/generate-dialog-colors.ts"
+    "dialog-colors": "bun plugin/generate-dialog-colors.ts",
+    "type": "bun plugin/generate-type.ts"
   }
 }

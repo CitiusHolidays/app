@@ -1,7 +1,6 @@
-import { Button, citius, Icon, SkeletonBlock, SkeletonLine, SkeletonReveal, space, Surface, Text, useAppTheme } from '@citius/ui';
+import { Button, citius, Icon, SkeletonBlock, SkeletonLine, SkeletonReveal, space, Surface, Text, typeSteps, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
 import { View } from 'react-native';
-
 
 import { formatMoney, moneyParts } from './format';
 import { SERVER_PAGE_SIZE } from './server-expenses';
@@ -21,8 +20,6 @@ const SEGMENTS = [
   LAST_SEGMENT,
 ];
 const segment = (index: number) => SEGMENTS[index] ?? LAST_SEGMENT;
-/** The paise beside the hero amount: about three fifths of its size (mockup A: 28 beside 46). */
-const FRACTION_SIZE = 30;
 const SPLIT_BAR = { borderRadius: 4, flexDirection: 'row', gap: 2, height: 8, overflow: 'hidden' } as const;
 
 /**
@@ -79,7 +76,7 @@ export function SpendCard({ entries, label, loading, partial }: { entries: Spend
           {/* The amount as the hero with its currency's sign, the paise muted (Direction A). */}
           <Text adjustsFontSizeToFit minimumFontScale={0.6} numberOfLines={1} tabular variant="answer">
             {amount.whole}
-            <Text style={{ color: theme.color.muted, fontSize: FRACTION_SIZE }} tabular variant="answer">
+            <Text style={{ color: theme.color.muted, ...typeSteps.fraction }} tabular variant="answer">
               {amount.fraction}
             </Text>
           </Text>

@@ -3,10 +3,11 @@ import type { ReactElement } from "react";
 import { AccessibilityInfo, Dimensions, Pressable, StyleSheet, Text as RNText, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import { AvatarStack, baselineDrop, capTop, DarkGlass, NightPoster, PlaneSeal, posterPlanesReach, Raised, SignalMeter, StateShape, TitlePlane, UpNextCard, Wordmark } from "./field";
+import { AvatarStack, DarkGlass, NightPoster, PlaneSeal, posterPlanesReach, Raised, SignalMeter, StateShape, TitlePlane, UpNextCard, Wordmark } from "./field";
 import { PageTitle } from "./layout";
 import { StatusPill, ThemeProvider } from "./primitives";
 import { customerTheme, staffTheme, staffDarkTheme } from "./tokens";
+import { capTop } from "./type-metrics";
 
 const metrics = { frame: { height: 844, width: 390, x: 0, y: 0 }, insets: { bottom: 34, left: 0, right: 0, top: 47 } };
 const themed = async (node: ReactElement, theme = staffTheme) =>
@@ -314,18 +315,8 @@ describe("round 1 pieces", () => {
     expect(posterPlanesReach(0)).toBe(0);
   });
 
-  it("sets two sizes of type on one baseline: each line's baseline height over its foot", () => {
-    // iOS: from the descent up (Halant 0.486 em, Allo 0.2412 em). Android: the font's box centred in the line.
-    expect(baselineDrop("display", 48, 60, "ios")).toBeCloseTo(0.486 * 48, 5);
-    expect(baselineDrop("sans", 16, 22, "ios")).toBeCloseTo(0.2412 * 16, 5);
-    expect(baselineDrop("display", 48, 60, "android")).toBeCloseTo((60 - 1.575 * 48) / 2 + 0.486 * 48, 5);
-    expect(baselineDrop("sans", 16, 22, "android")).toBeCloseTo((22 - (0.96875 + 0.2412) * 16) / 2 + 0.2412 * 16, 5);
-  });
-
   it("puts the title plane's top on the capitals' top line, a third of the type's size", async () => {
-    // Halant: capitals 0.66 em; iOS sets a display line from its descent (0.486 em) up, Android centres the 1.575 em box.
-    expect(capTop(46, 50, "ios")).toBeCloseTo(50 - 1.146 * 46, 5);
-    expect(capTop(46, 50, "android")).toBeCloseTo(25 - 0.3585 * 46, 5);
+    const { fontSize, lineHeight } = customerTheme.type.poster;
     const window = Dimensions.get("window");
     await act(async () => Dimensions.set({ screen: { ...window, fontScale: 1 }, window: { ...window, fontScale: 1 } }));
     try {
@@ -337,11 +328,11 @@ describe("round 1 pieces", () => {
       );
       const plane = () => flat(screen.getByTestId("plane").children[0] as Node) as { height: number; marginTop: number };
       const box = plane();
-      expect(box.height).toBe(15);
-      expect(box.marginTop).toBe(Math.round(capTop(46, 50)));
+      expect(box.height).toBe(Math.round(fontSize / 3));
+      expect(box.marginTop).toBe(Math.round(capTop(fontSize, lineHeight)));
       // At twice the size the poster type stops at 1.4 times, and the plane with it.
       await act(async () => Dimensions.set({ screen: { ...window, fontScale: 2 }, window: { ...window, fontScale: 2 } }));
-      expect(plane().height).toBe(Math.round((46 * 1.4) / 3));
+      expect(plane().height).toBe(Math.round((fontSize * 1.4) / 3));
     } finally {
       await act(async () => Dimensions.set({ screen: window, window }));
     }

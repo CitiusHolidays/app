@@ -20,4 +20,6 @@ export * from "./states";
 export * from "./text-size";
 export * from "./ticker";
 export * from "./tokens";
+export * from "./type-metrics";
+export * from "./typefaces";
 export * from "./use-reduced-transparency";

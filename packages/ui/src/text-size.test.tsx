@@ -5,12 +5,13 @@ import { act, render, screen } from '@testing-library/react-native';
 import { Dimensions, Platform, type StyleProp, StyleSheet, Text as RNText, View, type ViewStyle } from 'react-native';
 
 import { Icon, iconSize } from './icon';
-import { Button, displayHeadroom, StatusPill, Text, ThemeProvider } from './primitives';
+import { Button, StatusPill, Text, ThemeProvider } from './primitives';
 import { Segmented, Tag } from './controls';
 import { SectionTitle } from './layout';
 import { Avatar, avatarSize, INITIALS_MAX_SCALE, Row } from './rows';
 import { isLargeText, textScale } from './text-size';
 import { customerTheme, staffTheme } from './tokens';
+import { displayRoom } from './type-metrics';
 
 const ROOT = join(__dirname, '../../..');
 const window = Dimensions.get('window');
@@ -125,14 +126,14 @@ describe('large text', () => {
 });
 
 describe('section headings at large text', () => {
-  it('caps a section heading at twice its size, where "Announcements" still fits the screen', async () => {
+  it('caps a section heading where "Announcements" still fits the screen', async () => {
     await textSize(3.1);
     await render(
       <ThemeProvider theme={staffTheme}>
         <SectionTitle>Announcements</SectionTitle>
       </ThemeProvider>,
     );
-    expect(screen.getByText('Announcements').props.maxFontSizeMultiplier).toBe(2);
+    expect(screen.getByText('Announcements').props.maxFontSizeMultiplier).toBe(1.85);
   });
 });
 
@@ -225,45 +226,62 @@ describe('segmented control at large text', () => {
   });
 });
 
-describe('display type on iOS (C-M1)', () => {
+describe('display type (C-M1)', () => {
   const os = Platform.OS;
   afterEach(() => {
     Platform.OS = os;
   });
 
-  it('needs headroom above a poster line set tighter than the font', () => {
-    // 46 on 50: Halant's tallest marks need 0.97 + 0.486 em = 67pt, so 17pt stands above the box.
-    expect(displayHeadroom(46, 50, 1)).toBe(17);
-    expect(displayHeadroom(46, 50, 1.5)).toBe(26);
-    // A body line (16 on 24) already has room.
-    expect(displayHeadroom(16, 24, 1)).toBe(0);
-  });
-
-  it('gives a poster title its headroom on iOS without moving the line', async () => {
+  it('gives a poster title room on every side on iOS without moving the line', async () => {
     Platform.OS = 'ios';
     await textSize(1);
     await render(
       <ThemeProvider theme={customerTheme}>
-        <Text variant="poster">Bali</Text>
+        <Text style={{ marginHorizontal: 2, marginTop: 6, paddingBottom: 4 }} variant="poster">
+          Bali
+        </Text>
       </ThemeProvider>,
     );
-    const style = StyleSheet.flatten(screen.getByText('Bali').props.style) as { marginTop?: number; paddingTop?: number };
     const { fontSize, lineHeight } = customerTheme.type.poster;
-    const room = displayHeadroom(fontSize, lineHeight, 1);
-    expect(room).toBeGreaterThan(0);
-    expect(style.paddingTop).toBe(room);
-    expect(style.marginTop).toBe(-room);
+    const room = displayRoom(fontSize, lineHeight, 1);
+    expect(room.top).toBeGreaterThan(0);
+    expect(room.bottom).toBeGreaterThan(0);
+    expect(room.right).toBeGreaterThan(0);
+    expect(StyleSheet.flatten(screen.getByText('Bali').props.style)).toMatchObject({
+      marginBottom: -room.bottom,
+      marginLeft: 2 - room.left,
+      marginRight: 2 - room.right,
+      marginTop: 6 - room.top,
+      paddingBottom: 4 + room.bottom,
+      paddingLeft: room.left,
+      paddingRight: room.right,
+      paddingTop: room.top,
+    });
   });
 
-  it('leaves Android display text and every sans role as they were', async () => {
+  it('draws an Android title past its box, unclipped, and leaves its box as it was', async () => {
+    // React Native's default for a text is "hidden", which cut the ring of "Ålesund" and the last mark of "यात्राएँ".
     Platform.OS = 'android';
     await render(
       <ThemeProvider theme={customerTheme}>
-        <Text variant="poster">Bali</Text>
+        <Text variant="hero">Ålesund</Text>
         <Text variant="body">Day one</Text>
       </ThemeProvider>,
     );
-    expect(StyleSheet.flatten(screen.getByText('Bali').props.style).paddingTop).toBeUndefined();
+    const title = StyleSheet.flatten(screen.getByText('Ålesund').props.style);
+    expect(title.overflow).toBe('visible');
+    expect(title.paddingTop).toBeUndefined();
+    expect(title.marginRight).toBeUndefined();
+    expect(StyleSheet.flatten(screen.getByText('Day one').props.style).overflow).not.toBe('visible');
+  });
+
+  it.each(['ios', 'android'] as const)('leaves every sans role as it was on %s', async (phone) => {
+    Platform.OS = phone;
+    await render(
+      <ThemeProvider theme={customerTheme}>
+        <Text variant="body">Day one</Text>
+      </ThemeProvider>,
+    );
     expect(StyleSheet.flatten(screen.getByText('Day one').props.style).paddingTop).toBeUndefined();
   });
 });

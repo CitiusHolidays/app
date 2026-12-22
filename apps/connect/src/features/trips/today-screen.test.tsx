@@ -1,4 +1,4 @@
-import { posterPlanesReach, space } from '@citius/ui';
+import { posterPlanesReach, space, staffTheme, typeSteps } from '@citius/ui';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
 
@@ -438,8 +438,11 @@ describe('today screen', () => {
       await act(async () => Dimensions.set({ screen: { ...window, fontScale: 1 }, window: { ...window, fontScale: 1 } }));
       await renderWithTheme(<Today />);
       const title = screen.getByTestId('hero-title');
-      // "Example Cement Dealers" is a long name, so a size down from the display's 38.
-      expect(StyleSheet.flatten(title.props.style)).toMatchObject({ fontFamily: 'Halant-Regular', fontSize: 32, paddingRight: posterPlanesReach(0.5) - (space.lg + 2) });
+      // "Example Cement Dealers" is a long name, so a size down from the display's own.
+      const style = StyleSheet.flatten(title.props.style);
+      expect(style).toMatchObject({ fontFamily: staffTheme.font.display.postScriptName, fontSize: typeSteps.longName.fontSize });
+      // Where the words stop: the title's box also reaches past its line, and back by as much (`displayRoom`).
+      expect(Number(style.paddingRight) + Number(style.marginRight)).toBe(posterPlanesReach(0.5) - (space.lg + 2));
     });
 
     it("shows a long trip name in full, a size down, on as many lines as it needs (round 2: \"Synthetic Pharma Incen…\")", async () => {
@@ -451,12 +454,12 @@ describe('today screen', () => {
         const title = screen.getByTestId('hero-title');
         expect(title.props.numberOfLines).toBeUndefined();
         expect(title.props.children).toBe(long);
-        expect(StyleSheet.flatten(title.props.style)).toMatchObject({ fontSize: 32, lineHeight: 36 });
+        expect(StyleSheet.flatten(title.props.style)).toMatchObject(typeSteps.longName);
       }
       // A short name keeps the full display size.
       mockTrips = { ...readyTrips(), selected: { ...jobCard, clientName: 'Acme Pharma' } };
       await renderWithTheme(<Today />);
-      expect(StyleSheet.flatten(screen.getByTestId('hero-title').props.style)).toMatchObject({ fontSize: 38 });
+      expect(StyleSheet.flatten(screen.getByTestId('hero-title').props.style)).toMatchObject({ fontSize: staffTheme.type.display.fontSize });
     });
 
     it('keeps the sync pill and live dots round at large text (F8)', async () => {

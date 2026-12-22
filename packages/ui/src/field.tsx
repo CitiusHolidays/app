@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Image, type ImageStyle, Platform, type StyleProp, StyleSheet, useWindowDimensions, View, type ViewProps, type ViewStyle } from "react-native";
+import { Image, type ImageStyle, type StyleProp, StyleSheet, useWindowDimensions, View, type ViewProps, type ViewStyle } from "react-native";
 
 import { ActionPill } from "./controls";
 import { Icon, type IconNames } from "./icon";
@@ -7,6 +7,7 @@ import { Text, useAppTheme } from "./primitives";
 import { Avatar, useAvatarSize } from "./rows";
 import { useLargeText } from "./text-size";
 import { space } from "./tokens";
+import { capTop } from "./type-metrics";
 import { useReducedTransparency } from "./use-reduced-transparency";
 
 /**
@@ -39,33 +40,6 @@ export function Wordmark({ height = 22, tone }: { height?: number; tone?: "ink" 
 
 /** Where the paper plane sits in plane-orange.png (540 px square): its own box, in pixels. */
 const PLANE_GLYPH = { box: 540, height: 146, left: 120, top: 195, width: 201 };
-
-/** Halant, the display face, in ems: its ascent and descent, and its capitals' height. */
-const HALANT = { ascent: 1.089, cap: 0.66, descent: 0.486 };
-
-/** Allo, the interface face, in ems: its ascent and descent. */
-const ALLO = { ascent: 0.96875, descent: 0.2412 };
-
-/**
- * How far above the bottom of its line a line of text sets its baseline, for the display face
- * (Halant) or the interface face (Allo). iOS sets a line from its descent up; Android centres the
- * font's box in the line. Two texts of different sizes laid out bottom to bottom share a baseline
- * when the smaller is raised by the difference.
- */
-export function baselineDrop(face: "display" | "sans", fontSize: number, lineHeight: number, os: string = Platform.OS) {
-  const metrics = face === "display" ? HALANT : ALLO;
-  if (os === "ios") return metrics.descent * fontSize;
-  return (lineHeight - (metrics.ascent + metrics.descent) * fontSize) / 2 + metrics.descent * fontSize;
-}
-
-/**
- * How far below the top of a display line its capitals start. iOS sets a display line from its
- * descent up (see `displayHeadroom`); Android centres the font's box in the line.
- */
-export function capTop(fontSize: number, lineHeight: number, os: string = Platform.OS) {
-  if (os === "ios") return lineHeight - (HALANT.descent + HALANT.cap) * fontSize;
-  return lineHeight / 2 - ((HALANT.ascent + HALANT.descent) / 2 - (HALANT.ascent - HALANT.cap)) * fontSize;
-}
 
 /** The logo's orange paper plane on its own, `height` points tall. */
 export function PlaneGlyph({ height, style }: { height: number; style?: StyleProp<ViewStyle> }) {

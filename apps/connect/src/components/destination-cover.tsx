@@ -1,5 +1,5 @@
 import type { DestinationPhoto } from '@citius/backend';
-import { NightPoster, posterPlanesReach, Text, useAppTheme, useReducedMotion } from '@citius/ui';
+import { NightPoster, posterPlanesReach, Text, typeSteps, useAppTheme, useReducedMotion } from '@citius/ui';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
@@ -27,7 +27,6 @@ export function useCoverInset(photo: DestinationPhoto | null, padding: number, p
  * Incentive" on two lines; at the display size the planes' room left it three lines and cut.
  */
 const LONG_NAME = 18;
-const STEP_DOWN = { fontSize: 32, letterSpacing: -0.4, lineHeight: 36 } as const;
 
 /**
  * A trip's name on its cover, in the display serif, white, clear of the night poster's planes. It is
@@ -38,7 +37,7 @@ export function CoverTitle({ padding, photo, testID, title }: { padding: number;
   const theme = useAppTheme();
   const inset = useCoverInset(photo, padding);
   return (
-    <Text style={[{ color: theme.color.onGlass, paddingRight: inset }, title.length > LONG_NAME ? STEP_DOWN : null]} testID={testID} variant="display">
+    <Text style={[{ color: theme.color.onGlass, paddingRight: inset }, title.length > LONG_NAME ? typeSteps.longName : null]} testID={testID} variant="display">
       {title}
     </Text>
   );

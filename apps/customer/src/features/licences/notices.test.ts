@@ -1,4 +1,5 @@
-import { OFL_TEXT } from '@citius/ui/src/licences';
+import { families } from '@citius/ui';
+import { FAMILY_NOTICES, OFL_TEXT } from '@citius/ui/src/licences';
 
 import { CUSTOMER_FONT_NOTICES, FONT_USE } from './notices';
 
@@ -9,12 +10,7 @@ const read = (path: string) => readFileSync(`${process.cwd()}/../../${path}`, 'u
 const words = (text: string) => text.replace(/^\s*-{5,}\s*$/gm, '').replace(/\s+/g, ' ').trim();
 
 /** Each OFL face's licence file, as shipped in its package. */
-const LICENCE_FILES: Record<string, string> = {
-  Allo: 'packages/ui/fonts/allo/OFL.txt',
-  Halant: 'node_modules/@expo-google-fonts/halant/LICENSE_FONT',
-  'JetBrains Mono': 'node_modules/@expo-google-fonts/jetbrains-mono/LICENSE_FONT',
-  'Noto Sans Devanagari': 'node_modules/@expo-google-fonts/noto-sans-devanagari/LICENSE_FONT',
-};
+const LICENCE_FILES: Record<string, string> = Object.fromEntries(Object.values(families).map(({ licence, name }) => [name, licence]));
 
 const OFL = CUSTOMER_FONT_NOTICES.filter((notice) => notice.licence === 'OFL-1.1');
 
@@ -22,8 +18,8 @@ describe('the customer app’s font notices', () => {
   it('has a notice for every font the app embeds, and no other', () => {
     const appJson = JSON.parse(read('apps/customer/app.json')) as { expo: { plugins: unknown[] } };
     const plugin = appJson.expo.plugins.find((entry) => Array.isArray(entry) && entry[0] === 'expo-font') as [string, { android: { fonts: { fontFamily: string }[] } }];
-    const families = plugin[1].android.fonts.map((font) => font.fontFamily.replace('JetBrainsMono', 'JetBrains Mono').replace('NotoSansDevanagari', 'Noto Sans Devanagari'));
-    expect(families.sort()).toEqual(OFL.map((notice) => notice.name).sort());
+    const embedded = plugin[1].android.fonts.map((font) => Object.values(families).find((entry) => entry.family === font.fontFamily)!.name);
+    expect(embedded.sort()).toEqual(OFL.map((notice) => notice.name).sort());
   });
 
   it('carries Material Symbols on Android, where expo-symbols draws the icons with it', () => {
@@ -48,6 +44,6 @@ describe('the customer app’s font notices', () => {
   });
 
   it('says what every face does, in the traveller’s language', () => {
-    for (const notice of CUSTOMER_FONT_NOTICES) expect(FONT_USE[notice.name]).toBeDefined();
+    for (const notice of [...CUSTOMER_FONT_NOTICES, ...Object.values(FAMILY_NOTICES)]) expect(FONT_USE[notice.name]).toBeDefined();
   });
 });

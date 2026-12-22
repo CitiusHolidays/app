@@ -1,4 +1,4 @@
-import { posterPlanesReach } from '@citius/ui';
+import { posterPlanesReach, staffTheme, typeSteps } from '@citius/ui';
 import { act, screen } from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
 
@@ -33,11 +33,11 @@ describe('TripBand', () => {
       await renderWithTheme(<TripBand cover={null} meta="6–9 Dec" place="Kochi, Kerala · JC-DEVAPP-002" title={long} />);
       const title = screen.getByText(long);
       expect(title.props.numberOfLines).toBeUndefined();
-      expect(StyleSheet.flatten(title.props.style)).toMatchObject({ fontSize: 32, lineHeight: 36 });
+      expect(StyleSheet.flatten(title.props.style)).toMatchObject(typeSteps.longName);
     }
     await textSize(1);
     await renderWithTheme(<TripBand cover={null} meta="6–9 Dec" place="Jaipur" title="Acme Pharma" />);
-    expect(StyleSheet.flatten(screen.getByText('Acme Pharma').props.style)).toMatchObject({ fontSize: 38 });
+    expect(StyleSheet.flatten(screen.getByText('Acme Pharma').props.style)).toMatchObject({ fontSize: staffTheme.type.display.fontSize });
   });
 
   it('sets the job code once, in mono under the title, never as a line above it (F9)', async () => {
@@ -53,7 +53,11 @@ describe('TripBand', () => {
   it("keeps the title clear of the night poster's planes, and takes the full width on a photo (F1)", async () => {
     await textSize(1);
     const view = await renderWithTheme(band);
-    const inset = () => StyleSheet.flatten(screen.getByText('Synthetic Pharma Incentive').props.style).paddingRight;
+    // Where the words stop: the title's box also reaches past its line, and back by as much (`displayRoom`).
+    const inset = () => {
+      const { marginRight, paddingRight } = StyleSheet.flatten(screen.getByText('Synthetic Pharma Incentive').props.style);
+      return Number(paddingRight) + Number(marginRight);
+    };
     expect(inset()).toBe(posterPlanesReach(0.5) - 18);
     await view.rerender(withTheme(<TripBand cover={photo} meta="6–9 Dec" place="Jaipur, Rajasthan · JC-DEVAPP-002" title="Synthetic Pharma Incentive" />));
     expect(inset()).toBe(0);

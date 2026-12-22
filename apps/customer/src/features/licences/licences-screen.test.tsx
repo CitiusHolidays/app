@@ -1,3 +1,4 @@
+import { embeddedFamilies, families } from '@citius/ui';
 import { screen } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 
@@ -20,7 +21,7 @@ describe('licences screen', () => {
   it('names each bundled font with what it does, its copyright and licence, then the OFL in full', async () => {
     Platform.OS = 'ios';
     await renderWithTheme(<Licences />);
-    for (const name of ['Allo', 'Halant', 'JetBrains Mono', 'Noto Sans Devanagari']) expect(screen.getByText(name)).toBeOnTheScreen();
+    for (const family of embeddedFamilies('customer')) expect(screen.getByText(families[family].name)).toBeOnTheScreen();
     expect(screen.getByText(/The interface in Hindi\sCopyright 2022 The Noto Project Authors/)).toBeOnTheScreen();
     expect(screen.getByText('SIL Open Font License 1.1')).toBeOnTheScreen();
     expect(screen.getByRole('header', { name: 'PERMISSION AND CONDITIONS' })).toBeOnTheScreen();
