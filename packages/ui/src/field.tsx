@@ -3,7 +3,7 @@ import { Image, type ImageStyle, type StyleProp, StyleSheet, useWindowDimensions
 
 import { ActionPill } from "./controls";
 import { Icon, type IconNames } from "./icon";
-import { Text, useAppTheme } from "./primitives";
+import { face, Text, useAppTheme } from "./primitives";
 import { Avatar, useAvatarSize } from "./rows";
 import { useLargeText } from "./text-size";
 import { space } from "./tokens";
@@ -11,8 +11,7 @@ import { capTop } from "./type-metrics";
 import { useReducedTransparency } from "./use-reduced-transparency";
 
 /**
- * Direction A, "Field guide": the drawn objects the picked references are made of, shared by
- * both apps. Each one is a static view (no live blur, no animation of its own), so it costs a
+ * The drawn objects shared by both apps. Each one is a static view (no live blur, no animation of its own), so it costs a
  * low-end phone nothing beyond its views.
  */
 
@@ -98,18 +97,18 @@ export function NightPoster({ planes = 1, style }: { planes?: number; style?: St
 }
 
 /** The poster's ground as one view's own background: the sky's gradient and the glow under it. */
-function posterGround(color: { photoBase: string; posterGlow: string; posterGlowClear: string; posterSky: string }): ViewStyle {
+function posterGround(color: { ember: string; emberClear: string; navy: string; navyGlow: string }): ViewStyle {
   return {
-    backgroundColor: color.photoBase,
-    backgroundImage: `radial-gradient(120% 80% at 85% 110%, ${color.posterGlow}, ${color.posterGlowClear} 60%), linear-gradient(160deg, ${color.posterSky} 0%, ${color.photoBase} 70%)`,
+    backgroundColor: color.navy,
+    backgroundImage: `radial-gradient(120% 80% at 85% 110%, ${color.ember}, ${color.emberClear} 60%), linear-gradient(160deg, ${color.navyGlow} 0%, ${color.navy} 70%)`,
   } as ViewStyle;
 }
 
 export type StateShapeKind = "done" | "now" | "todo";
 
 /**
- * State by shape (board pick 19), quiet beside its words: a filled Citius-blue disc with a tick
- * for done, an open ring lit orange on its top right for now, a dashed ring for still to come.
+ * State by shape, quiet beside its words: a filled green disc with a tick for done, an open ring
+ * lit orange on its top right for now, a dashed ring for still to come.
  * The words beside it carry the state for a screen reader, so the shape is a picture.
  */
 export function StateShape({ kind, size = 24 }: { kind: StateShapeKind; size?: number }) {
@@ -117,8 +116,8 @@ export function StateShape({ kind, size = 24 }: { kind: StateShapeKind; size?: n
   const round = { borderRadius: size / 2, height: size, width: size };
   if (kind === "done") {
     return (
-      <View importantForAccessibility="no-hide-descendants" style={[styles.shape, round, { backgroundColor: theme.color.accent }]}>
-        <Icon color={theme.color.ground} ios="checkmark" md="check" size={Math.round(size * 0.6)} weight="bold" />
+      <View importantForAccessibility="no-hide-descendants" style={[styles.shape, round, { backgroundColor: theme.color.success }]}>
+        <Icon color={theme.color.raised} ios="checkmark" md="check" size={Math.round(size * 0.6)} weight="bold" />
       </View>
     );
   }
@@ -128,7 +127,7 @@ export function StateShape({ kind, size = 24 }: { kind: StateShapeKind; size?: n
         importantForAccessibility="no-hide-descendants"
         style={[
           round,
-          { borderColor: theme.color.border, borderRightColor: theme.color.live, borderTopColor: theme.color.live, borderWidth: 2, transform: [{ rotate: "-20deg" }] },
+          { borderColor: theme.color.line, borderRightColor: theme.color.nowMark, borderTopColor: theme.color.nowMark, borderWidth: 2, transform: [{ rotate: "-20deg" }] },
         ]}
       />
     );
@@ -152,43 +151,23 @@ export function SignalMeter({ color, level }: { color: string; level: 0 | 1 | 2 
 }
 
 /**
- * The resting card of Direction A: raised paper with its three-layer shadow, or (`glass`) the
- * framed glass widget borrowed from Direction B (board pick 39): a thick frosted rim around the
- * same paper pane. Under Reduce Transparency the rim is solid.
+ * The resting card. `glass` was a frosted frame round the same card; it is now the plain card with
+ * the frame's width as extra padding, so what it holds stays where it was. It goes with slice 2d.
  */
 export function Raised({ children, material = "raised", padding = space.lg + 4, style, ...rest }: ViewProps & { material?: "raised" | "glass"; padding?: number }) {
   const theme = useAppTheme();
-  const solid = useReducedTransparency();
-  const pane = { backgroundColor: theme.color.card, borderRadius: theme.radius.surface, padding };
-  if (material === "glass") {
-    return (
-      <View
-        style={[
-          styles.rim,
-          {
-            backgroundColor: solid ? theme.color.border : theme.color.glassRim,
-            borderColor: theme.color.glassRimEdge,
-            borderRadius: theme.radius.surface + RIM,
-            // A faint outer line, so the pale rim reads as an object on the pale ground.
-            boxShadow: `0px 0px 0px 0.5px ${theme.color.chromeEdge}, ${theme.elevation.raised}`,
-          },
-          style,
-        ]}
-        {...rest}
-      >
-        <View style={pane}>{children}</View>
-      </View>
-    );
-  }
   return (
-    <View style={[pane, { boxShadow: theme.elevation.raised }, style]} {...rest}>
+    <View
+      style={[{ backgroundColor: theme.color.raised, borderRadius: theme.radius.card, boxShadow: theme.elevation.rest, padding: material === "glass" ? padding + FRAME : padding }, style]}
+      {...rest}
+    >
       {children}
     </View>
   );
 }
 
-/** The frosted rim's width around the up-next pane. */
-const RIM = 6;
+/** The old frosted frame's width and its 1 pt edge. */
+const FRAME = 7;
 
 /** Each face keyed by its name and how many times that name came before it ("Asha Rao#2"), as two travellers can share a name. */
 function faceKeys(names: readonly string[]) {
@@ -202,7 +181,7 @@ function faceKeys(names: readonly string[]) {
 
 /**
  * Faces in a row, each overlapping the last by a quarter (the up-next card's people, a party on a
- * photo), with a quiet count of the rest. `onPhoto` rings each face in the photo's night. The faces
+ * photo), with a quiet count of the rest. `onPhoto` rings each face in the photo's foot. The faces
  * grow with the text (Avatar), so the ring and the overlap grow with them. With a `label` the row
  * is read as one ("3 still to mark"); without one it is decoration beside words that say it.
  */
@@ -214,13 +193,13 @@ export function AvatarStack({ label, more, names, onPhoto, size = 28 }: { label?
     <View style={styles.stack} {...a11y}>
       <View style={styles.faces}>
         {faceKeys(names).map(({ first, key, name }) => (
-          <View key={key} style={{ borderColor: onPhoto ? "rgba(20, 16, 12, 0.6)" : theme.color.card, borderRadius: grown, borderWidth: 2, marginLeft: first ? 0 : -Math.round(grown / 3.5) }}>
+          <View key={key} style={{ borderColor: onPhoto ? theme.color.foot : theme.color.raised, borderRadius: grown, borderWidth: 2, marginLeft: first ? 0 : -Math.round(grown / 3.5) }}>
             <Avatar name={name} size={size} tone={onPhoto ? "dark" : "light"} />
           </View>
         ))}
       </View>
       {more ? (
-        <Text style={[styles.stackMore, onPhoto ? { color: theme.color.onPhotoMuted } : null]} tone="muted" variant="meta">
+        <Text style={[styles.stackMore, onPhoto ? { color: theme.color.onPhotoMuted } : null]} tone="quiet" variant="meta">
           {more}
         </Text>
       ) : null}
@@ -239,7 +218,7 @@ export interface UpNextProps {
   figureNote?: string | null;
   /** The card's label ("Up next", "Today"). */
   label: string;
-  /** A trip under way: the label takes the live dot and the live ink. */
+  /** A trip under way: the label takes the orange dot and the "now" ink. */
   live?: boolean;
   material?: "raised" | "glass";
   meta?: string | null;
@@ -252,7 +231,7 @@ export interface UpNextProps {
 /**
  * Up next (board pick 23): the label and a clock at the top, the time as the light hero figure
  * with its note on the baseline, the title, one muted line, then the people it is for and one pill
- * action. Raised paper by default; `material="glass"` frames it in Direction B's rim.
+ * action.
  */
 export function UpNextCard({ action, children, figure, figureNote, label, live, material = "raised", meta, people, testID, title }: UpNextProps) {
   const theme = useAppTheme();
@@ -261,12 +240,12 @@ export function UpNextCard({ action, children, figure, figureNote, label, live, 
     <Raised material={material} padding={space.lg + 4} testID={testID}>
       <View style={styles.upHead}>
         <View style={styles.upLabel}>
-          {live ? <View style={[styles.liveDot, { backgroundColor: theme.color.live }]} /> : null}
-          <Text accessibilityRole="header" style={styles.upLabelText} tone={live ? "warning" : "muted"} variant="meta">
+          {live ? <View style={[styles.liveDot, { backgroundColor: theme.color.nowMark }]} /> : null}
+          <Text accessibilityRole="header" style={[styles.upLabelText, live ? face(theme, "semibold") : null]} tone={live ? "now" : "quiet"} variant="meta">
             {label}
           </Text>
         </View>
-        <Icon color={theme.color.muted} ios="clock" md="schedule" size={20} />
+        <Icon color={theme.color.quiet} ios="clock" md="schedule" size={20} />
       </View>
       <View accessible style={styles.upWords}>
         <View style={styles.upFigure}>
@@ -274,7 +253,7 @@ export function UpNextCard({ action, children, figure, figureNote, label, live, 
             {figure}
           </Text>
           {figureNote ? (
-            <Text style={styles.upNote} tone="muted" variant="meta">
+            <Text style={styles.upNote} tone="quiet" variant="meta">
               {figureNote}
             </Text>
           ) : null}
@@ -285,7 +264,7 @@ export function UpNextCard({ action, children, figure, figureNote, label, live, 
           </Text>
         ) : null}
         {meta ? (
-          <Text tone="muted" variant="secondary">
+          <Text tone="quiet" variant="secondary">
             {meta}
           </Text>
         ) : null}
@@ -294,7 +273,12 @@ export function UpNextCard({ action, children, figure, figureNote, label, live, 
       {people || action ? (
         <View style={[styles.upFoot, large ? styles.upFootLarge : null]}>
           {people ? <AvatarStack label={people.label} more={people.more} names={people.names} /> : <View />}
-          {action ? <ActionPill icon={action.icon} label={action.label} onPress={action.onPress} /> : null}
+          {/* At the largest text the pill's label wraps inside the card instead of pushing past its edge. */}
+          {action ? (
+            <View style={styles.footAction}>
+              <ActionPill icon={action.icon} label={action.label} onPress={action.onPress} />
+            </View>
+          ) : null}
         </View>
       ) : null}
     </Raised>
@@ -302,8 +286,8 @@ export function UpNextCard({ action, children, figure, figureNote, label, live, 
 }
 
 /**
- * A dark card that carries its own scrim (board pick 17's pager card), for over a photo or the
- * drawn map only: warm night, translucent at its edges. Under Reduce Transparency it is solid.
+ * A navy card for over a photo or the drawn map only: the picture just shows through it. Under
+ * Reduce Transparency it is solid. On the page use `Surface variant="panel"`.
  */
 export function DarkGlass({ children, style, ...rest }: ViewProps) {
   return (
@@ -317,14 +301,15 @@ export function DarkGlass({ children, style, ...rest }: ViewProps) {
 export function useDarkGlass(): StyleProp<ViewStyle> {
   const theme = useAppTheme();
   const solid = useReducedTransparency();
-  return [styles.darkGlass, { backgroundColor: solid ? theme.color.dark : theme.color.darkGlass, borderRadius: theme.radius.surface - 4 }];
+  // The approved corner is `inner` (16); it changes together with the day plan, whose test measures this one.
+  return [styles.darkGlass, { backgroundColor: solid ? theme.color.navy : theme.color.mapCard, borderRadius: theme.radius.card - 4 }];
 }
 
 /** A small round cut-out stand-in: the plane in a ring, the pass card's mark (board pick 14). */
 export function PlaneSeal({ size = 56 }: { size?: number }) {
   const theme = useAppTheme();
   return (
-    <View importantForAccessibility="no-hide-descendants" style={[styles.seal, { borderColor: theme.color.border, borderRadius: size / 2, height: size, width: size }]}>
+    <View importantForAccessibility="no-hide-descendants" style={[styles.seal, { borderColor: theme.color.line, borderRadius: size / 2, height: size, width: size }]}>
       <PlaneGlyph height={Math.round(size * 0.3)} />
     </View>
   );
@@ -333,12 +318,12 @@ export function PlaneSeal({ size = 56 }: { size?: number }) {
 const styles = StyleSheet.create({
   darkGlass: { boxShadow: "inset 0px 0px 0px 1px rgba(255, 255, 255, 0.08)", padding: space.lg },
   faces: { flexDirection: "row" },
+  footAction: { maxWidth: "100%" },
   glyph: { overflow: "hidden" },
   liveDot: { borderRadius: 4, height: 8, width: 8 },
   meter: { alignItems: "flex-end", flexDirection: "row", gap: 2, height: 14 },
   meterBar: { borderRadius: 1.5, width: 4 },
   plane: { opacity: 0.9, position: "absolute" } as ImageStyle,
-  rim: { borderWidth: 1, padding: RIM },
   seal: { alignItems: "center", borderWidth: 1, justifyContent: "center" },
   shape: { alignItems: "center", justifyContent: "center" },
   // Never wider than its row: at large text the count wraps under itself instead of running off the card.

@@ -29,7 +29,7 @@ export function iconSize(size: number, fontScale: number, scaleWithText: boolean
  * size of its box (the Android glyph ignores the phone's font size; see the expo-symbols patch).
  * `scaleWithText` sizes an icon that sits beside a line of text with that text, up to a cap;
  * without it the icon keeps its size, for glyphs that fill a fixed shape (a round button, a ring).
- * Strokes are regular weight by default, the thin outline of Direction A (1.5 pt at 20-22 pt).
+ * Strokes are regular weight by default, a thin outline (1.5 pt at 20-22 pt).
  * Icons are pictures of what their label or row already says, so screen readers skip them: a
  * control's name belongs on the control.
  */

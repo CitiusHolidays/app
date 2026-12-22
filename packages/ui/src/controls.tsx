@@ -7,13 +7,13 @@ import { scheduleOnRN } from "react-native-worklets";
 import { CSS_EASE_OUT, EASE_OUT } from "./entrances";
 import { haptic } from "./haptics";
 import { Icon, type IconNames } from "./icon";
-import { Button, face, PressableScale, type PressableScaleProps, Text, useAppTheme } from "./primitives";
+import { BUTTON_MAX_RADIUS, Button, face, PressableScale, type PressableScaleProps, Text, useAppTheme } from "./primitives";
 import { useReducedMotion } from "./reduced-motion";
 import { useLargeText } from "./text-size";
 import { motion, space } from "./tokens";
 
 /**
- * A read-only outlined pill: trip facts in a header chip row, roles on the dark profile card. A
+ * A read-only pill: trip facts in a header chip row (the pale fill), roles on navy (an outline). A
  * long value ("You: Asha Testguest" at a large text size) wraps inside the pill rather than losing
  * its end, so the pill never runs wider than its row. At large text its corners come in, so a
  * second line is never cut by the pill's curve ("Tour / Manager" lost the corner of its T).
@@ -23,15 +23,20 @@ export function Tag({ label, tone = "light" }: { label: string; tone?: "light" |
   const dark = tone === "dark";
   const large = useLargeText();
   return (
-    <View style={[styles.tag, { borderColor: dark ? theme.color.onDarkMuted : theme.color.border, borderRadius: large ? theme.radius.inset : theme.radius.chip }]}>
-      <Text tone={dark ? "onDarkMuted" : "ink"} variant="label">
+    <View
+      style={[
+        styles.tag,
+        { backgroundColor: dark ? undefined : theme.color.fill, borderColor: dark ? theme.color.onNavyLine : theme.color.fill, borderRadius: large ? theme.radius.inner : theme.radius.pill },
+      ]}
+    >
+      <Text tone={dark ? "onNavy" : "ink"} variant="label">
         {label}
       </Text>
     </View>
   );
 }
 
-/** One choice in a group (audience, currency, category, a filter). */
+/** One choice in a group (audience, currency, category, a filter). Chosen, it takes the pale fill and the chosen ink. */
 export function Chip({ label, onPress, selected }: { label: string; onPress: () => void; selected: boolean }) {
   const theme = useAppTheme();
   return (
@@ -50,9 +55,9 @@ export function Chip({ label, onPress, selected }: { label: string; onPress: () 
       <Animated.View
         style={{
           alignItems: "center",
-          backgroundColor: selected ? theme.color.primary : theme.color.surface,
-          borderColor: selected ? theme.color.primary : theme.color.border,
-          borderRadius: theme.radius.chip,
+          backgroundColor: selected ? theme.color.fill : theme.color.raised,
+          borderColor: selected ? theme.color.fill : theme.color.line,
+          borderRadius: theme.radius.pill,
           borderWidth: 1,
           justifyContent: "center",
           minHeight: theme.minTarget,
@@ -63,7 +68,7 @@ export function Chip({ label, onPress, selected }: { label: string; onPress: () 
           transitionTimingFunction: CSS_EASE_OUT,
         }}
       >
-        <Text variant="label" tone={selected ? "onPrimary" : "ink"}>
+        <Text variant="label" tone={selected ? "chosen" : "ink"}>
           {label}
         </Text>
       </Animated.View>
@@ -163,7 +168,7 @@ export function Segmented<T extends string>({
       accessibilityLabel={label}
       accessibilityRole="tablist"
       onLayout={(event) => setTrackWidth(event.nativeEvent.layout.width)}
-      style={[styles.track, stacked ? styles.trackStacked : null, { backgroundColor: theme.color.track, borderRadius: theme.radius.chip, boxShadow: `0px 0px 0px 1px ${theme.color.border}` }]}
+      style={[styles.track, stacked ? styles.trackStacked : null, { backgroundColor: theme.color.segmentTrack, borderRadius: stacked ? theme.radius.card : theme.radius.pill }]}
     >
       <View
         accessibilityElementsHidden
@@ -183,11 +188,9 @@ export function Segmented<T extends string>({
           pointerEvents="none"
           style={[
             {
-              backgroundColor: theme.color.surface,
-              borderRadius: theme.radius.chip,
-              // The selected tab lifts off the track, on iOS and Android alike: 1pt down, a 6px blur.
-              // React Native draws the blur at half its radius on iOS, so it shows there as 3pt.
-              boxShadow: `0 1px 6px ${theme.color.lift}`,
+              backgroundColor: theme.color.segmentThumb,
+              borderRadius: stacked ? theme.radius.card - 4 : theme.radius.pill,
+              boxShadow: theme.elevation.touch,
               left: 4,
               position: "absolute",
             },
@@ -221,9 +224,9 @@ export function Segmented<T extends string>({
                 haptic("selection");
                 onChange(option.value);
               }}
-              style={[styles.segment, { borderRadius: theme.radius.chip }]}
+              style={[styles.segment, { borderRadius: theme.radius.pill }]}
             >
-              <Text style={styles.segmentLabel} tone={selected ? "ink" : "muted"} variant="label">
+              <Text style={styles.segmentLabel} tone={selected ? "chosen" : "quiet"} variant="label">
                 {option.label}
               </Text>
             </PressableScale>
@@ -239,8 +242,9 @@ const INVALID_HINT = "Invalid entry.";
 
 /**
  * A labelled field. `icon` sits inside the field on the left; `trailing` (a small control, such as
- * a show-password toggle) sits on the right. The border turns Citius blue while the field has focus,
- * and the danger colour while `invalid` (a refused entry, until the person edits it), focused or not.
+ * a show-password toggle) sits on the right. The outline turns the link colour while the field has
+ * focus, and the danger colour while `invalid` (a refused entry, until the person edits it), focused
+ * or not; either way it doubles to 2 pt outward, so nothing inside moves.
  */
 export function TextField({
   accessibilityHint,
@@ -265,6 +269,7 @@ export function TextField({
 }) {
   const theme = useAppTheme();
   const [focused, setFocused] = useState(false);
+  const outline = invalid ? theme.color.danger : focused ? theme.color.link : null;
   // React Native has no invalid state for assistive tech, so a screen reader hears it first in the
   // hint, ahead of the field's own hints (the label stays the field's name, for Voice Control).
   const spokenHint = [invalid ? INVALID_HINT : undefined, hint, accessibilityHint].filter(Boolean).join(" ") || undefined;
@@ -274,10 +279,11 @@ export function TextField({
       <Animated.View
         style={{
           alignItems: rest.multiline ? "flex-start" : "center",
-          backgroundColor: theme.color.surface,
-          borderColor: invalid ? theme.color.danger : focused ? theme.color.accent : theme.color.controlBorder,
-          borderRadius: theme.radius.control,
+          backgroundColor: theme.color.raised,
+          borderColor: outline ?? theme.color.controlBorder,
+          borderRadius: theme.radius.inner,
           borderWidth: 1,
+          boxShadow: outline ? `0px 0px 0px 1px ${outline}` : undefined,
           flexDirection: "row",
           minHeight: theme.density.field,
           paddingLeft: icon ? space.md : 0,
@@ -286,7 +292,7 @@ export function TextField({
           transitionProperty: "borderColor",
         }}
       >
-        {icon ? <Icon color={focused ? theme.color.accent : theme.color.muted} ios={icon.ios} md={icon.md} size={18} /> : null}
+        {icon ? <Icon color={focused ? theme.color.link : theme.color.quiet} ios={icon.ios} md={icon.md} size={18} /> : null}
         <TextInput
           ref={ref}
           accessibilityHint={spokenHint}
@@ -301,7 +307,7 @@ export function TextField({
           }}
           // iOS: the keyboard follows the theme, so a dark screen opens a dark keyboard.
           keyboardAppearance={theme.scheme}
-          placeholderTextColor={theme.color.muted}
+          placeholderTextColor={theme.color.quiet}
           style={[
             {
               color: theme.color.ink,
@@ -320,7 +326,7 @@ export function TextField({
         {trailing}
       </Animated.View>
       {hint ? (
-        <Text variant="secondary" tone="muted">
+        <Text variant="secondary" tone="quiet">
           {hint}
         </Text>
       ) : null}
@@ -329,16 +335,16 @@ export function TextField({
 }
 
 export interface RoundButtonProps extends Omit<PressableScaleProps, "children" | "style"> {
-  /** Frosted, for a button over a photo; otherwise it sits on the card fill with a hairline. */
+  /** Dark, for a button over a photo; otherwise it is white with an outline. */
   glass?: boolean;
   icon: IconNames;
   iconSize?: number;
-  /** The glyph's colour on paper (glass glyphs are always light). */
-  tint?: "ink" | "primary";
+  /** The glyph's colour on paper (over a photo it is always light). `primary` is the old name of `link`. */
+  tint?: "ink" | "link" | "primary";
 }
 
 /** A round icon button the size of the theme's touch target: Call, Back, Close. */
-export function RoundButton({ glass, icon, iconSize = 18, tint = "ink", ...rest }: RoundButtonProps) {
+export function RoundButton({ glass, icon, iconSize = 18, tint = "link", ...rest }: RoundButtonProps) {
   const theme = useAppTheme();
   const size = theme.minTarget;
   return (
@@ -346,8 +352,8 @@ export function RoundButton({ glass, icon, iconSize = 18, tint = "ink", ...rest 
       accessibilityRole="button"
       style={{
         alignItems: "center",
-        backgroundColor: glass ? theme.color.glass : theme.color.surface,
-        borderColor: glass ? theme.color.glassEdge : theme.color.border,
+        backgroundColor: glass ? theme.color.glass : theme.color.raised,
+        borderColor: glass ? theme.color.glassEdge : theme.color.line,
         borderRadius: size / 2,
         borderWidth: 1,
         height: size,
@@ -356,7 +362,7 @@ export function RoundButton({ glass, icon, iconSize = 18, tint = "ink", ...rest 
       }}
       {...rest}
     >
-      <Icon color={glass ? theme.color.onGlass : theme.color[tint]} ios={icon.ios} md={icon.md} size={iconSize} />
+      <Icon color={glass ? theme.color.onGlass : tint === "ink" ? theme.color.ink : theme.color.link} ios={icon.ios} md={icon.md} size={iconSize} />
     </PressableScale>
   );
 }
@@ -382,10 +388,10 @@ export function ActionPill({
       onPress={onPress}
       style={[
         styles.actionPill,
-        { backgroundColor: theme.color.surface, borderColor: theme.color.border, borderRadius: theme.radius.chip, minHeight: theme.minTarget },
+        { backgroundColor: theme.color.raised, borderColor: theme.color.line, borderRadius: BUTTON_MAX_RADIUS, minHeight: theme.minTarget },
       ]}
     >
-      <Icon ios={icon.ios} md={icon.md} scaleWithText size={17} />
+      <Icon color={theme.color.link} ios={icon.ios} md={icon.md} scaleWithText size={17} />
       <Text style={[styles.actionPillLabel, face(theme, "semibold")]} variant="label">
         {label}
       </Text>
@@ -440,6 +446,8 @@ const HOLD_DRAIN = { duration: motion.holdDrain, easing: EASE_OUT, reduceMotion:
 export function HoldButton({ accessibilityHint, busy, hold = true, holdLabel, label, onCommit, testID }: HoldButtonProps) {
   const theme = useAppTheme();
   const reduced = useReducedMotion();
+  // As in `Button`: at large text the label takes most of the side padding.
+  const large = useLargeText();
   const fill = useSharedValue(0);
   const held = useSharedValue(0);
   const committed = useSharedValue(false);
@@ -487,12 +495,12 @@ export function HoldButton({ accessibilityHint, busy, hold = true, holdLabel, la
           accessibilityRole="button"
           accessibilityState={{ busy: Boolean(busy), disabled: Boolean(busy) }}
           onAccessibilityAction={onAccessibilityAction}
-          style={[styles.hold, { backgroundColor: theme.color.primary, borderRadius: theme.radius.chip, minHeight: Math.max(48, theme.minTarget) }, press]}
+          style={[styles.hold, { backgroundColor: theme.color.action, borderRadius: BUTTON_MAX_RADIUS, minHeight: Math.max(48, theme.minTarget) }, large ? styles.holdLarge : null, press]}
           testID={testID}
         >
-          <Animated.View pointerEvents="none" style={[styles.holdFill, { backgroundColor: theme.color.onPrimary }, sweep]} />
-          {busy ? <ActivityIndicator color={theme.color.onPrimary} /> : null}
-          <Text tone="onPrimary" variant="bodyStrong">
+          <Animated.View pointerEvents="none" style={[styles.holdFill, { backgroundColor: theme.color.onAction }, sweep]} />
+          {busy ? <ActivityIndicator color={theme.color.onAction} /> : null}
+          <Text style={styles.holdLabel} tone="onAction" variant="bodyStrong">
             {holdLabel ?? label}
           </Text>
         </Animated.View>
@@ -504,7 +512,7 @@ export function HoldButton({ accessibilityHint, busy, hold = true, holdLabel, la
 const ACTIVATE = [{ name: "activate" }];
 
 const styles = StyleSheet.create({
-  actionPill: { alignItems: "center", borderWidth: 1, flexDirection: "row", gap: space.sm, paddingHorizontal: space.lg },
+  actionPill: { alignItems: "center", borderWidth: 1, flexDirection: "row", gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.xs },
   actionPillLabel: { flexShrink: 1, fontSize: 15, lineHeight: 20 },
   chipRow: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   fieldStack: { gap: space.xs + 2 },
@@ -518,6 +526,8 @@ const styles = StyleSheet.create({
     paddingVertical: space.sm,
   },
   holdFill: { bottom: 0, left: 0, opacity: HOLD_FILL_OPACITY, position: "absolute", right: 0, top: 0, transformOrigin: "left" },
+  holdLabel: { flexShrink: 1, textAlign: "center" },
+  holdLarge: { paddingHorizontal: space.sm },
   segment: { alignItems: "center", flex: 1, justifyContent: "center", minHeight: 40, paddingHorizontal: SEGMENT_PAD, paddingVertical: space.xs },
   segmentLabel: { textAlign: "center" },
   segmentMeasure: { alignItems: "flex-start", left: 0, opacity: 0, position: "absolute", top: 0 },

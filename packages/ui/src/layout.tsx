@@ -21,9 +21,9 @@ export function Spacer({ height }: { height: number }) {
 }
 
 /**
- * The screen's opening (Direction A): the serif title, light and large, with an optional trailing
- * element on its baseline (the wordmark, a sync pill, a reference), then a muted line under it (a
- * date, the trip) and an optional mono category line. Nothing sits above the title. Read as one
+ * The screen's opening: the title, light and large, with an optional trailing element on its
+ * baseline (the wordmark, a sync pill, a reference), then a quiet line under it (a date, the trip)
+ * and an optional small one. Nothing sits above the title. Read as one
  * heading. Stack screens with a native header use it as their first child so the top inset is
  * not added twice.
  */
@@ -36,12 +36,12 @@ export function PageTitle({ kicker, meta, title, trailing }: { kicker?: string; 
         <View accessible accessibilityLabel={[title, kicker, meta].filter(Boolean).join(", ")} accessibilityRole="header" style={large ? styles.titleWordsStacked : styles.titleWords}>
           <Text variant="display">{title}</Text>
           {kicker ? (
-            <Text tone="muted" variant="secondary">
+            <Text tone="quiet" variant="secondary">
               {kicker}
             </Text>
           ) : null}
           {meta ? (
-            <Text tone="muted" variant="mono">
+            <Text tone="quiet" variant="meta">
               {meta}
             </Text>
           ) : null}
@@ -52,7 +52,7 @@ export function PageTitle({ kicker, meta, title, trailing }: { kicker?: string; 
   );
 }
 
-/** A section heading in the serif, with an optional trailing text action ("Full plan", "See all"). */
+/** A section heading in the title face, with an optional trailing text action ("Full plan", "See all"). */
 export function SectionTitle({ action, children }: { action?: { label: string; onPress: () => void }; children: string }) {
   const theme = useAppTheme();
   return (
@@ -62,7 +62,7 @@ export function SectionTitle({ action, children }: { action?: { label: string; o
       </Text>
       {action ? (
         <PressableScale accessibilityRole="button" hitSlop={10} onPress={action.onPress}>
-          <Text style={[styles.sectionAction, face(theme, "semibold")]} tone="accent" variant="label">
+          <Text style={[styles.sectionAction, face(theme, "semibold")]} tone="link" variant="label">
             {action.label}
           </Text>
         </PressableScale>
@@ -72,8 +72,8 @@ export function SectionTitle({ action, children }: { action?: { label: string; o
 }
 
 /**
- * The frame for screens that only say one thing (refusals, the error screen): the stone ground,
- * a mark, an optional mono kicker over a serif title, one sentence, an optional muted detail and
+ * The frame for screens that only say one thing (refusals, the error screen): the paper ground,
+ * a mark, a title with an optional small line under it, one sentence, an optional muted detail and
  * the actions, centred on the screen. The mark fades in (150ms); the words and the way out are
  * there at once, so the next tap is never held back.
  */
@@ -95,14 +95,14 @@ export function MessageScreen({
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   return (
-    <View style={{ backgroundColor: theme.color.ground, flex: 1 }}>
+    <View style={{ backgroundColor: theme.color.paper, flex: 1 }}>
       <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: theme.frame + space.xs }} contentInsetAdjustmentBehavior="never">
         <Spacer height={insets.top + space.xxl} />
         <View style={styles.messageBody}>
           <View style={styles.messageWords}>
             <Animated.View
               entering={FADE_IN}
-              style={[styles.messageMark, { backgroundColor: theme.color.card, borderColor: theme.color.border }]}
+              style={[styles.messageMark, { backgroundColor: theme.color.fill }]}
             >
               <Icon ios={icon.ios} md={icon.md} size={24} />
             </Animated.View>
@@ -111,14 +111,14 @@ export function MessageScreen({
                 {title}
               </Text>
               {kicker ? (
-                <Text tone="muted" variant="mono">
+                <Text tone="quiet" variant="meta">
                   {kicker}
                 </Text>
               ) : null}
             </View>
             <Text style={styles.sentence}>{text}</Text>
             {detail ? (
-              <Text style={styles.sentence} tone="muted" variant="secondary">
+              <Text style={styles.sentence} tone="quiet" variant="secondary">
                 {detail}
               </Text>
             ) : null}
@@ -138,7 +138,6 @@ const styles = StyleSheet.create({
   messageMark: {
     alignItems: "center",
     borderRadius: 28,
-    borderWidth: StyleSheet.hairlineWidth,
     height: 56,
     justifyContent: "center",
     width: 56,

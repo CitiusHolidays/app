@@ -78,7 +78,10 @@ export function useAppTheme(): AppTheme {
   return theme;
 }
 
-type Tone = "ink" | "muted" | "accent" | "primary" | "success" | "warning" | "danger" | "onPrimary" | "onDark" | "onDarkMuted";
+type Tone =
+  | "ink" | "quiet" | "link" | "chosen" | "now" | "success" | "danger" | "action" | "onAction" | "onNavy" | "onNavyQuiet" | "navy" | "nowOnLight"
+  // The names before the Window colours; they go with slice 2d.
+  | "muted" | "accent" | "primary" | "warning" | "onPrimary" | "onDark" | "onDarkMuted";
 
 export interface TextProps extends RNTextProps {
   variant?: keyof TypeScale;
@@ -180,21 +183,34 @@ function DisplayText(props: TextProps) {
 }
 
 export interface SurfaceProps extends ViewProps {
-  /** card: the resting card. hero: the screen's answer block. inset: a panel inside a card. */
-  variant?: "card" | "hero" | "inset";
+  /**
+   * card: the resting card. hero: the screen's answer block. inset: a note sunk in a card.
+   * panel: the navy panel (words in `onNavy`, buttons with `onPanel`). sheet: a sheet's body, its
+   * top corners round.
+   */
+  variant?: "card" | "hero" | "inset" | "panel" | "sheet";
 }
 
 /**
- * Direction A's paper: a card and the hero block are raised paper (the card fill one step lighter
- * than the stone ground, with the theme's three-layer `raised` shadow, no outline); an inset is a
- * panel sunk to the ground's tone inside a card, flat.
+ * A card and the hero block are white on paper, held by the `rest` shadow and its 1 pt edge; an
+ * inset is a flat pale-blue note inside a card. The navy panel is flat too. A sheet is the page's
+ * own paper by day and lifted navy at night, floating over what it covers.
  */
 export function Surface({ style, variant = "card", ...rest }: SurfaceProps) {
   const theme = useAppTheme();
   const look = {
-    card: { backgroundColor: theme.color.card, borderRadius: theme.radius.surface, boxShadow: theme.elevation.raised, padding: space.lg },
-    hero: { backgroundColor: theme.color.card, borderRadius: theme.radius.hero, boxShadow: theme.elevation.raised, padding: space.xl - 4 },
-    inset: { backgroundColor: theme.color.inset, borderRadius: theme.radius.inset, padding: space.md },
+    card: { backgroundColor: theme.color.raised, borderRadius: theme.radius.card, boxShadow: theme.elevation.rest, padding: space.lg },
+    hero: { backgroundColor: theme.color.raised, borderRadius: theme.radius.card, boxShadow: theme.elevation.rest, padding: space.xl - 4 },
+    inset: { backgroundColor: theme.color.fill, borderRadius: theme.radius.inner, padding: space.md },
+    panel: { backgroundColor: theme.color.panel, borderRadius: theme.radius.card, padding: space.lg + 2 },
+    sheet: {
+      backgroundColor: theme.scheme === "dark" ? theme.color.raised : theme.color.paper,
+      borderTopLeftRadius: theme.radius.card,
+      borderTopRightRadius: theme.radius.card,
+      boxShadow: theme.elevation.float,
+      paddingHorizontal: theme.frame,
+      paddingTop: space.xl,
+    },
   }[variant];
   return <View style={[look, style]} {...rest} />;
 }
@@ -298,23 +314,31 @@ export interface ButtonProps extends Omit<PressableScaleProps, "children"> {
   busy?: boolean;
   icon?: ReactNode;
   label: string;
+  /** On a navy panel: the main action is the light pill, any other a raised navy one, day and night. */
+  onPanel?: boolean;
   variant?: "primary" | "secondary" | "danger";
+}
+
+/** A button's fill, outline and words. */
+function buttonLook(color: AppTheme["color"], variant: NonNullable<ButtonProps["variant"]>, onPanel: boolean): { edge: string; fill: string; words: Tone } {
+  if (variant === "danger") return { edge: color.danger, fill: color.danger, words: "onAction" };
+  if (onPanel) return variant === "primary" ? { edge: color.light, fill: color.light, words: "navy" } : { edge: color.panelRaised, fill: color.panelRaised, words: "onNavy" };
+  return variant === "primary" ? { edge: color.action, fill: color.action, words: "onAction" } : { edge: color.line, fill: color.raised, words: "link" };
 }
 
 /**
  * The most a button's corners round: half its one-line height, so a one-line button is a pill and
  * a label that wraps at a large text size makes a rounded rectangle, not a blob that cuts its words.
  */
-const BUTTON_MAX_RADIUS = 24;
+export const BUTTON_MAX_RADIUS = 24;
 
-/** Pill buttons in pairs: filled primary, white secondary with a hairline, red for destruction. */
-export function Button({ busy, disabled, icon, label, variant = "primary", ...rest }: ButtonProps) {
+/** Pill buttons in pairs: filled primary, white secondary with an outline, red for destruction. */
+export function Button({ busy, disabled, icon, label, onPanel = false, variant = "primary", ...rest }: ButtonProps) {
   const theme = useAppTheme();
   // At large text the label takes most of the side padding, so a long word fits on its line
   // ("Take headcount" at AX5 broke as "headcoun / t").
   const large = useLargeText();
-  const primary = variant !== "secondary";
-  const fill = variant === "danger" ? theme.color.danger : theme.color.primary;
+  const look = buttonLook(theme.color, variant, onPanel);
   return (
     <PressableScale
       accessibilityLabel={rest.accessibilityLabel ?? label}
@@ -323,9 +347,9 @@ export function Button({ busy, disabled, icon, label, variant = "primary", ...re
       disabled={disabled || busy}
       style={{
         alignItems: "center",
-        backgroundColor: primary ? fill : theme.color.surface,
-        borderColor: primary ? fill : theme.color.border,
-        borderRadius: Math.min(theme.radius.chip, BUTTON_MAX_RADIUS),
+        backgroundColor: look.fill,
+        borderColor: look.edge,
+        borderRadius: Math.min(theme.radius.pill, BUTTON_MAX_RADIUS),
         borderWidth: 1,
         flexDirection: "row",
         gap: space.sm,
@@ -336,8 +360,8 @@ export function Button({ busy, disabled, icon, label, variant = "primary", ...re
       }}
       {...rest}
     >
-      {busy ? <ActivityIndicator color={primary ? theme.color.onPrimary : theme.color.ink} /> : icon}
-      <Text style={styles.buttonLabel} variant="bodyStrong" tone={primary ? "onPrimary" : "ink"}>
+      {busy ? <ActivityIndicator color={theme.color[look.words]} /> : icon}
+      <Text style={styles.buttonLabel} variant="bodyStrong" tone={look.words}>
         {label}
       </Text>
     </PressableScale>
@@ -353,21 +377,21 @@ export interface StatusPillProps {
 }
 
 /**
- * Status by shape and ink, not a pill (Direction A, board picks 19 and 21): a small mark and the
- * state's word in its own ink, with no fill behind it, so a list of states stays quiet and the
- * names and amounts keep the eye. done: a filled disc with a tick. attention and danger: a filled
- * disc with "!" (danger red, live orange). neutral: a dashed ring. live: the orange dot.
+ * Status by shape and ink, not a pill: a small mark and the state's word in its own ink, with no
+ * fill behind it, so a list of states stays quiet and the names and amounts keep the eye. done: a
+ * filled green disc with a tick. attention and danger: a filled disc with "!" (orange, red).
+ * neutral: a dashed ring. live: the orange dot and the word in the "now" ink.
  */
 export function StatusPill({ kind, label }: StatusPillProps) {
   const theme = useAppTheme();
   const look = {
-    attention: { fg: "warning" as const, fill: theme.color.live, mark: "!" },
+    attention: { fg: "now" as const, fill: theme.color.nowMark, mark: "!" },
     danger: { fg: "danger" as const, fill: theme.color.danger, mark: "!" },
     good: { fg: "success" as const, fill: theme.color.success, mark: "tick" },
-    live: { fg: "ink" as const, fill: theme.color.live, mark: "dot" },
-    neutral: { fg: "muted" as const, fill: "transparent", mark: "ring" },
+    live: { fg: "now" as const, fill: theme.color.nowMark, mark: "dot" },
+    neutral: { fg: "quiet" as const, fill: "transparent", mark: "ring" },
   }[kind];
-  const strong = kind === "danger" || kind === "attention";
+  const strong = kind === "danger" || kind === "attention" || kind === "live";
   return (
     <View accessible accessibilityLabel={label} style={styles.status}>
       {look.mark === "dot" ? (
@@ -378,9 +402,9 @@ export function StatusPill({ kind, label }: StatusPillProps) {
         <View style={[styles.statusMark, { backgroundColor: look.fill }]}>
           {look.mark === "tick" ? (
             // A drawn tick (two borders of a turned box), so this file needs no Icon: icon.tsx reads the theme from here.
-            <View style={[styles.statusTick, { borderColor: theme.color.ground }]} />
+            <View style={[styles.statusTick, { borderColor: theme.color.raised }]} />
           ) : (
-            <RNText allowFontScaling={false} style={[styles.statusBang, { color: kind === "attention" ? theme.color.onLive : theme.color.ground }]}>
+            <RNText allowFontScaling={false} style={[styles.statusBang, { color: kind === "attention" ? theme.color.onNowMark : theme.color.raised }]}>
               !
             </RNText>
           )}
@@ -393,6 +417,7 @@ export function StatusPill({ kind, label }: StatusPillProps) {
   );
 }
 
+/** A note about the screen: the plain fill, or a soft ground in the colour of its kind. */
 export function Banner({ children, tone = "neutral" }: { children: ReactNode; tone?: StatusKind }) {
   const theme = useAppTheme();
   const background =
@@ -402,15 +427,13 @@ export function Banner({ children, tone = "neutral" }: { children: ReactNode; to
         ? theme.color.successSoft
         : tone === "danger"
           ? theme.color.dangerSoft
-          : theme.color.card;
+          : theme.color.fill;
   return (
     <View
       accessibilityRole="summary"
       style={{
         backgroundColor: background,
-        borderColor: tone === "neutral" ? theme.color.border : "transparent",
-        borderRadius: theme.radius.inset,
-        borderWidth: StyleSheet.hairlineWidth,
+        borderRadius: theme.radius.inner,
         gap: space.xs,
         padding: space.md + 2,
       }}
@@ -421,10 +444,10 @@ export function Banner({ children, tone = "neutral" }: { children: ReactNode; to
 }
 
 const styles = StyleSheet.create({
-  status: { alignItems: "center", alignSelf: "flex-start", flexDirection: "row", flexShrink: 0, gap: 5, maxWidth: "100%", minHeight: 20 },
-  statusBang: { fontSize: 10, fontWeight: "800", lineHeight: 13, textAlign: "center" },
-  statusDot: { borderRadius: 4, height: 7, width: 7 },
-  statusMark: { alignItems: "center", borderRadius: 7, height: 14, justifyContent: "center", width: 14 },
+  status: { alignItems: "center", alignSelf: "flex-start", flexDirection: "row", flexShrink: 0, gap: 6, maxWidth: "100%", minHeight: 20 },
+  statusBang: { fontSize: 11, fontWeight: "800", lineHeight: 14, textAlign: "center" },
+  statusDot: { borderRadius: 4, height: 8, width: 8 },
+  statusMark: { alignItems: "center", borderRadius: 8, height: 16, justifyContent: "center", width: 16 },
   statusTick: { borderBottomWidth: 1.8, borderRightWidth: 1.8, height: 7, marginTop: -2, transform: [{ rotate: "45deg" }], width: 4 },
   statusText: { flexShrink: 1 },
   // A label that wraps (large text) stays inside the button and centred under itself.

@@ -57,8 +57,8 @@ describe("status as a shape", () => {
       </>,
     );
     const shape = (id: string) => screen.getByTestId(id).children[0] as Node;
-    expect(flat(shape("done")).backgroundColor).toBe(staffTheme.color.accent);
-    expect(flat(shape("now"))).toMatchObject({ borderTopColor: staffTheme.color.live, borderRightColor: staffTheme.color.live });
+    expect(flat(shape("done")).backgroundColor).toBe(staffTheme.color.success);
+    expect(flat(shape("now"))).toMatchObject({ borderTopColor: staffTheme.color.nowMark, borderRightColor: staffTheme.color.nowMark });
     expect(flat(shape("now")).backgroundColor).toBeUndefined();
     expect(flat(shape("todo"))).toMatchObject({ borderColor: staffTheme.color.pending, borderStyle: "dashed" });
     for (const id of ["done", "now", "todo"]) expect(shape(id).props.importantForAccessibility).toBe("no-hide-descendants");
@@ -105,27 +105,13 @@ describe("the up-next card", () => {
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
-  it("is raised paper by default, and paper inside a frosted rim as glass", async () => {
+  it("is the resting card; the old glass material is the same card with its frame's width as padding", async () => {
     await themed(card());
     const raised = flat(screen.getByTestId("up-next"));
-    expect(raised).toMatchObject({ backgroundColor: staffTheme.color.card, boxShadow: staffTheme.elevation.raised });
+    expect(raised).toMatchObject({ backgroundColor: staffTheme.color.raised, borderRadius: 24, boxShadow: staffTheme.elevation.rest, padding: 20 });
 
     await themed(card("glass"));
-    const rim = screen.getByTestId("up-next");
-    expect(flat(rim)).toMatchObject({ backgroundColor: staffTheme.color.glassRim, borderColor: staffTheme.color.glassRimEdge });
-    expect(flat(rim.children[0] as Node).backgroundColor).toBe(staffTheme.color.card);
-  });
-
-  it("makes the rim solid when the phone asks for Reduce Transparency", async () => {
-    const asked = jest.spyOn(AccessibilityInfo, "isReduceTransparencyEnabled").mockResolvedValue(true);
-    try {
-      await themed(card("glass"));
-      await act(async () => undefined);
-      expect(flat(screen.getByTestId("up-next")).backgroundColor).toBe(staffTheme.color.border);
-    } finally {
-      // The next screen asks again and hears the glass is back.
-      asked.mockResolvedValue(false);
-    }
+    expect(flat(screen.getByTestId("up-next"))).toEqual({ ...raised, padding: 27 });
   });
 
   it("stacks its people over its action at a large text size, so neither is squeezed", async () => {
@@ -180,10 +166,10 @@ describe("the avatar stack", () => {
 });
 
 describe("the field pieces", () => {
-  it("gives Raised the theme's three-layer shadow and no outline", async () => {
+  it("gives Raised the resting shadow and no outline", async () => {
     await themed(<Raised testID="raised" />, customerTheme);
     const style = flat(screen.getByTestId("raised"));
-    expect(style.boxShadow).toBe(customerTheme.elevation.raised);
+    expect(style.boxShadow).toBe(customerTheme.elevation.rest);
     expect(style.borderWidth).toBeUndefined();
   });
 
@@ -247,12 +233,12 @@ describe("round 1 pieces", () => {
     expect(screen.getByLabelText("Citius Holidays").props.source).not.toBe(light);
   });
 
-  it("makes the dark glass card solid under Reduce Transparency", async () => {
+  it("makes the navy map card solid under Reduce Transparency", async () => {
     const asked = jest.spyOn(AccessibilityInfo, "isReduceTransparencyEnabled").mockResolvedValue(true);
     try {
       await themed(<DarkGlass testID="glass" />);
       await act(async () => undefined);
-      expect(flat(screen.getByTestId("glass")).backgroundColor).toBe(staffTheme.color.dark);
+      expect(flat(screen.getByTestId("glass")).backgroundColor).toBe(staffTheme.color.navy);
     } finally {
       asked.mockResolvedValue(false);
     }
@@ -281,10 +267,10 @@ describe("round 1 pieces", () => {
     }
   });
 
-  it("draws the attention mark's \"!\" in the live orange's dark ink, which reads on it", async () => {
+  it("draws the attention mark's \"!\" in navy on the orange, which reads on it", async () => {
     for (const theme of [staffTheme, staffDarkTheme]) {
       await themed(<StatusPill kind="attention" label="Check" />, theme);
-      expect(flat(screen.getByText("!") as never).color).toBe(theme.color.onLive);
+      expect(flat(screen.getByText("!") as never).color).toBe(theme.color.onNowMark);
     }
   });
 

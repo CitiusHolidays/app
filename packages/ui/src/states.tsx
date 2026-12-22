@@ -42,10 +42,10 @@ export function QuietState({ good, text }: { good?: boolean; text: string }) {
   const theme = useAppTheme();
   return (
     <View accessible accessibilityLabel={text} style={styles.quiet}>
-      <View style={[styles.mark, { backgroundColor: good ? theme.color.successSoft : theme.color.inset }]}>
-        <Icon color={good ? theme.color.success : theme.color.muted} ios={good ? "checkmark" : "minus"} md={good ? "check" : "remove"} size={15} />
+      <View style={[styles.mark, { backgroundColor: good ? theme.color.successSoft : theme.color.fill }]}>
+        <Icon color={good ? theme.color.success : theme.color.quiet} ios={good ? "checkmark" : "minus"} md={good ? "check" : "remove"} size={15} />
       </View>
-      <Text style={styles.sentence} tone="muted" variant="secondary">
+      <Text style={styles.sentence} tone="quiet" variant="secondary">
         {text}
       </Text>
     </View>

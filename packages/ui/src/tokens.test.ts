@@ -1,4 +1,4 @@
-import { type AppTheme, customerDarkTheme, customerTheme, palette, staffDarkTheme, staffTheme, themeForScript } from './tokens';
+import { type AppTheme, type ColorRoles, colorRoles, customerDarkTheme, customerTheme, palette, staffDarkTheme, staffTheme, themeForScript } from './tokens';
 import { type TypeScale, typeSet } from './typefaces';
 
 /** WCAG 2 contrast ratio of two #rrggbb colours. */
@@ -26,35 +26,128 @@ function over(top: string, base: string) {
   return `#${hex.join('')}`;
 }
 
-type Key = keyof AppTheme['color'];
-/** Text on its backgrounds: WCAG AA, 4.5:1. */
-const TEXT: [Key, Key][] = [
-  ['ink', 'ground'], ['ink', 'card'], ['ink', 'inset'],
-  ['muted', 'ground'], ['muted', 'card'], ['muted', 'inset'],
-  ['accent', 'ground'], ['accent', 'card'], ['accent', 'accentSoft'],
-  ['onPrimary', 'primary'],
-  ['success', 'card'], ['success', 'successSoft'],
-  ['warning', 'card'], ['warning', 'warningSoft'],
-  ['danger', 'card'], ['danger', 'dangerSoft'],
-  ['onDark', 'dark'], ['onDarkMuted', 'dark'], ['onDark', 'darkRaised'], ['onDarkMuted', 'darkRaised'],
-  ['onDarkAccent', 'dark'], ['onDarkSuccess', 'dark'], ['onDarkWarning', 'dark'],
-  ['onDarkAccent', 'darkRaised'], ['onDarkSuccess', 'darkRaised'], ['onDarkWarning', 'darkRaised'],
-  // A status's word in its own ink on the page (StatusPill), and the "!" on the live orange.
-  ['success', 'ground'], ['warning', 'ground'], ['danger', 'ground'], ['onLive', 'live'],
-];
-/** Marks and outlines a person must see (control edges, pending rings, filled ticks): 3:1. */
-const MARKS: [Key, Key][] = [['controlBorder', 'card'], ['pending', 'card'], ['accent', 'tickOff'], ['primary', 'ground']];
+type Role = keyof ColorRoles;
+type Pair = readonly [words: Role | 'onDarkWarning', ground: Role];
+const THEMES = [staffTheme, staffDarkTheme, customerTheme, customerDarkTheme];
 
-describe.each([staffTheme, staffDarkTheme, customerTheme, customerDarkTheme])('$name colours', (theme) => {
-  it.each(TEXT)('%s on %s reads at 4.5:1 or more', (fg, bg) => {
-    expect(contrast(theme.color[fg], theme.color[bg])).toBeGreaterThanOrEqual(4.5);
+const cross = (words: Role[], grounds: Role[]): Pair[] => words.flatMap((word) => grounds.map((ground) => [word, ground] as const));
+
+/** Every ink on every ground of the page: WCAG AA, 4.5:1. A new ink or ground joins its list and is measured on all the others. */
+const PAGE_INKS: Role[] = ['ink', 'quiet', 'link', 'chosen', 'now', 'success', 'danger'];
+const PAGE_GROUNDS: Role[] = ['paper', 'raised', 'fill', 'bar', 'segmentTrack', 'segmentThumb', 'successSoft', 'warningSoft', 'dangerSoft'];
+/** Every ink of the navy layer on every navy ground. */
+const NAVY_INKS: Role[] = ['onNavy', 'onNavyQuiet', 'onNavyLink', 'onNavySuccess'];
+const NAVY_GROUNDS: Role[] = ['navy', 'navyRaised', 'navyGlow', 'panel', 'panelRaised', 'foot'];
+
+const TEXT: Pair[] = [
+  ...cross(PAGE_INKS, PAGE_GROUNDS),
+  ...cross(NAVY_INKS, NAVY_GROUNDS),
+  // The words for now on a navy panel, by the old name the apps have for them.
+  ['onDarkWarning', 'panel'], ['onDarkWarning', 'panelRaised'],
+  // Words and marks on a filled button, disc or pill.
+  ['onAction', 'action'], ['onAction', 'danger'], ['navy', 'light'], ['nowOnLight', 'light'], ['navy', 'onNavy'], ['onNowMark', 'nowMark'],
+  // The "!" and the tick inside a status disc.
+  ['raised', 'danger'], ['raised', 'success'],
+];
+/**
+ * The one pair of colours under 4.5: Citius orange on the lifted navy of the night (`fill`,
+ * `segmentThumb`, `panelRaised`) is 4.39. Small orange words never sit there (`now` and `nowMark`
+ * in tokens.ts say so), so the pair is held at 3:1, enough for a mark or large type.
+ */
+const NEVER_SMALL_AT_NIGHT: Pair[] = [['now', 'fill'], ['now', 'segmentThumb'], ['onDarkWarning', 'panelRaised']];
+const isException = (theme: AppTheme, [words, ground]: Pair) => theme.scheme === 'dark' && NEVER_SMALL_AT_NIGHT.some((pair) => pair[0] === words && pair[1] === ground);
+
+/** Marks and outlines a person must see (control edges, pending rings, lit ticks beside unlit ones): 3:1. */
+const MARKS: Pair[] = [
+  ['controlBorder', 'raised'], ['controlBorder', 'paper'], ['pending', 'raised'], ['pending', 'paper'], ['link', 'tickOff'], ['success', 'tickOff'],
+  ['action', 'paper'], ['action', 'raised'], ['nowMark', 'navy'], ['nowMark', 'panel'],
+];
+
+describe.each(THEMES)('$name colours', (theme) => {
+  it.each(TEXT.filter((pair) => !isException(theme, pair)))('%s on %s reads at 4.5:1 or more', (words, ground) => {
+    expect(contrast(theme.color[words], theme.color[ground])).toBeGreaterThanOrEqual(4.5);
   });
-  it.each(MARKS)('%s against %s shows at 3:1 or more', (fg, bg) => {
-    expect(contrast(theme.color[fg], theme.color[bg])).toBeGreaterThanOrEqual(3);
+  it.each(MARKS)('%s against %s shows at 3:1 or more', (mark, ground) => {
+    expect(contrast(theme.color[mark], theme.color[ground])).toBeGreaterThanOrEqual(3);
   });
 });
 
-describe.each([staffTheme, staffDarkTheme, customerTheme, customerDarkTheme])('$name over a photo', (theme) => {
+describe('the words for now', () => {
+  it('are a step darker by day than the drawn #c04100, which does not read on the fill', () => {
+    expect(contrast('#c04100', staffTheme.color.fill)).toBeLessThan(4.5);
+    expect(staffTheme.color.now).toBe('#ba3e00');
+    expect(contrast(staffTheme.color.now, staffTheme.color.fill)).toBeGreaterThanOrEqual(4.5);
+  });
+  it('have one exception, on the lifted navy of the night, which still shows at 3:1', () => {
+    const under = THEMES.flatMap((theme) => TEXT.filter(([words, ground]) => contrast(theme.color[words], theme.color[ground]) < 4.5).map((pair) => `${theme.scheme} ${pair.join(' on ')}`));
+    expect([...new Set(under)]).toEqual(['dark now on fill', 'dark now on segmentThumb', 'dark onDarkWarning on panelRaised']);
+    for (const [words, ground] of NEVER_SMALL_AT_NIGHT) expect(contrast(staffDarkTheme.color[words], staffDarkTheme.color[ground])).toBeGreaterThanOrEqual(3);
+  });
+});
+
+/**
+ * The faintest loading bar in the approved pictures is the pale fill on paper, 1.136:1 (R5-states,
+ * Journeys loading). No bar may be fainter than that on anything it can lie on.
+ */
+const FAINTEST_BAR = 1.13;
+
+describe.each(THEMES)('$name loading bars', (theme) => {
+  const c = theme.color;
+  it('are the approved pale fill on a card', () => {
+    expect(over(c.placeholder, c.raised)).toBe(c.fill);
+  });
+  it.each<Role>([...PAGE_GROUNDS, 'navy', 'panel', 'panelRaised'])('show on %s', (ground) => {
+    expect(contrast(over(c.placeholder, c[ground]), c[ground])).toBeGreaterThanOrEqual(FAINTEST_BAR);
+  });
+  it.each<Role>(NAVY_GROUNDS)('show on %s when marked dark', (ground) => {
+    expect(contrast(over(c.placeholderOnDark, c[ground]), c[ground])).toBeGreaterThanOrEqual(FAINTEST_BAR);
+  });
+});
+
+/** The approved colours (R4 `tokens.css`), so a change to one is a decision and never a slip. */
+describe('the approved colours', () => {
+  const picked = (theme: AppTheme) => {
+    const { action, bar, fill, ink, line, link, now, nowMark, onAction, panel, panelRaised, paper, quiet, raised, segmentThumb, segmentTrack, success } = theme.color;
+    return { action, bar, fill, ink, line, link, now, nowMark, onAction, panel, panelRaised, paper, quiet, raised, segmentThumb, segmentTrack, success };
+  };
+  it('are these by day', () => {
+    expect(picked(staffTheme)).toEqual({
+      action: '#102a83', bar: '#ffffff', fill: '#e8edf7', ink: '#0b1026', line: 'rgba(11, 16, 38, 0.13)', link: '#102a83', now: '#ba3e00', nowMark: '#f58220', onAction: '#ffffff',
+      panel: '#0b1026', panelRaised: '#1c2647', paper: '#fdfbf7', quiet: '#4a546c', raised: '#ffffff', segmentThumb: '#ffffff', segmentTrack: '#e8edf7', success: '#3a750a',
+    });
+  });
+  it('are these at night', () => {
+    expect(picked(staffDarkTheme)).toEqual({
+      action: '#ffffff', bar: '#1c2647', fill: '#2a3768', ink: '#f4f6fc', line: 'rgba(185, 197, 222, 0.18)', link: '#a9c1ff', now: '#f58220', nowMark: '#f58220', onAction: '#0b1026',
+      panel: '#161e3e', panelRaised: '#2a3768', paper: '#0b1026', quiet: '#b9c5de', raised: '#161e3e', segmentThumb: '#2a3768', segmentTrack: '#161e3e', success: '#8dc63f',
+    });
+  });
+  it('are the same in both apps, with the same corners and shadows', () => {
+    for (const [staff, customer] of [[staffTheme, customerTheme], [staffDarkTheme, customerDarkTheme]] as const) {
+      expect(customer.color).toEqual(staff.color);
+      expect(customer.elevation).toEqual(staff.elevation);
+      expect(customer.radius).toEqual(staff.radius);
+    }
+    expect(staffTheme.radius).toMatchObject({ card: 24, inner: 16, small: 10 });
+  });
+  it('give every old name the value of one of the roles', () => {
+    for (const { color } of THEMES) {
+      const roles = new Set(colorRoles.map((role) => color[role]));
+      const strays = Object.keys(color).filter((name) => !roles.has(color[name as keyof typeof color]));
+      // A shadow's tint, for the shadows the apps still write by hand.
+      expect(strays).toEqual(['lift']);
+    }
+  });
+});
+
+describe('depth', () => {
+  it.each(THEMES)('starts every shadow of $name with a 1 pt edge, so a card shows where a shadow is weak', (theme) => {
+    for (const shadow of [theme.elevation.touch, theme.elevation.rest, theme.elevation.float]) expect(shadow).toMatch(/^0px 0px 0px 1px rgba\(/);
+    expect(theme.elevation.rest).toContain(theme.color.edge);
+  });
+});
+
+describe.each(THEMES)('$name over a photo', (theme) => {
   const c = theme.color;
   // The worst photo for white type is a white one; the foot's scrim is what makes it read.
   const footOnWhite = over(c.scrimFoot, '#ffffff');
@@ -73,25 +166,29 @@ describe.each([staffTheme, staffDarkTheme, customerTheme, customerDarkTheme])('$
   });
 
   it('keeps the bright timing pill readable over a dark picture', () => {
-    expect(contrast(c.onGlassLight, over(c.glassLight, c.photoBase))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(c.nowOnLight, over(c.light, c.navy))).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('shows the live dot and the progress fill at 3:1 on the night layer', () => {
-    expect(contrast(c.live, c.photoBase)).toBeGreaterThanOrEqual(3);
-    expect(contrast(c.progressOnPhoto, over(c.progressTrackOnPhoto, footOnWhite))).toBeGreaterThanOrEqual(3);
+  it("shows the orange dot and the days gone at 3:1 on navy and over a photo's foot", () => {
+    expect(contrast(c.nowMark, c.navy)).toBeGreaterThanOrEqual(3);
+    expect(contrast(c.onNavy, over(c.onNavyOff, footOnWhite))).toBeGreaterThanOrEqual(3);
   });
 });
 
-describe.each([staffTheme, staffDarkTheme, customerTheme, customerDarkTheme])('$name on the day map', (theme) => {
+describe.each(THEMES)('$name on the day map', (theme) => {
   const c = theme.color;
   it("rings the pager's current stop in ink at 3:1 on the map's ground and its roads", () => {
     expect(contrast(c.ink, c.mapGround)).toBeGreaterThanOrEqual(3);
     expect(contrast(c.ink, c.mapRoad)).toBeGreaterThanOrEqual(3);
   });
+  it("reads the day numbers at 4.5:1: gone on a block, still to come on paper", () => {
+    expect(contrast(c.quiet, c.mapBlock)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(c.ink, c.mapBlock)).toBeGreaterThanOrEqual(4.5);
+  });
   it('keeps type on the dark glass card at 4.5:1 where it lies over a road', () => {
-    const glass = over(c.darkGlass, c.mapRoad);
-    expect(contrast(c.onDark, glass)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(c.onDarkMuted, glass)).toBeGreaterThanOrEqual(4.5);
+    const glass = over(c.mapCard, c.mapRoad);
+    expect(contrast(c.onNavy, glass)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(c.onNavyQuiet, glass)).toBeGreaterThanOrEqual(4.5);
   });
 });
 
@@ -109,7 +206,6 @@ describe('palette', () => {
   });
 });
 
-const THEMES = [staffTheme, staffDarkTheme, customerTheme, customerDarkTheme];
 const SANS = ['regular', 'medium', 'semibold'] as const;
 
 describe.each(THEMES)('$name type roles', (theme) => {
