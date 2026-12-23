@@ -1,14 +1,13 @@
 import { CSS_EASE_OUT, Icon, motion, useAppTheme } from '@citius/ui';
+import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import type { Meter as MeterValue } from '@/features/headcount/roster-groups';
-import { TICK_CORNER } from '@/features/headcount/tick-layout';
 import { round } from '@/lib/round';
 
 /**
  * State by shape, not by colour alone (board pick 19): a filled check for done, a dashed ring for
- * not yet, and a three-segment meter (pick 22) for a group.
+ * not yet, and a traveller's seat, lit or unlit.
  */
 
 /** The marked and not-marked fade, where marking is occasional: quick, on the UI thread, nothing moves. */
@@ -37,23 +36,23 @@ export function MarkShape({ animate = false, here, size = 28 }: { animate?: bool
   );
 }
 
+const SEAT_OFF = require('@/assets/images/coach/seat-off.webp'); // 120 x 165, one seat of the coach picture
+const SEAT_ON = require('@/assets/images/coach/seat-on.webp'); // 120 x 165
+/** A seat is longer than it is wide, as in the coach picture. */
+const SEAT_LENGTH = 1.38;
+
 /**
- * A group's three-segment meter: none lit, some, most, all. Lit segments take the link colour, and all
- * three turn success when everyone is here; the count beside it says the same in words.
+ * Here or not, as one seat of the coach picture, lit or unlit: a traveller's row beside the coach.
+ * Both pictures stay mounted, as in `MarkShape`, and the swap is instant. It says nothing by itself:
+ * the row is the checkbox.
  */
-export function Meter({ meter, size = 'regular' }: { meter: MeterValue; size?: 'regular' | 'small' }) {
+export function SeatMark({ here, size = 29 }: { here: boolean; size?: number }) {
   const theme = useAppTheme();
-  const height = size === 'small' ? 10 : 13;
-  const width = size === 'small' ? 4 : 5;
-  const lit = meter.tone === 'all' ? theme.color.success : theme.color.link;
+  const box = { height: size * SEAT_LENGTH, width: size };
   return (
-    <View importantForAccessibility="no-hide-descendants" style={styles.meter}>
-      {[0, 1, 2].map((index) => (
-        <View
-          key={index}
-          style={{ backgroundColor: index < meter.lit ? lit : theme.color.tickOff, borderRadius: TICK_CORNER, height, width }}
-        />
-      ))}
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.seat, box, { borderRadius: theme.radius.small }]}>
+      <Image contentFit="fill" source={SEAT_OFF} style={box} />
+      <Image contentFit="fill" source={SEAT_ON} style={[styles.fill, { opacity: here ? 1 : 0 }]} testID="seat-lit" />
     </View>
   );
 }
@@ -61,5 +60,5 @@ export function Meter({ meter, size = 'regular' }: { meter: MeterValue; size?: '
 const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center' },
   fill: { bottom: 0, left: 0, position: 'absolute', right: 0, top: 0 },
-  meter: { alignItems: 'flex-end', flexDirection: 'row', gap: 2, height: 13 },
+  seat: { overflow: 'hidden' },
 });

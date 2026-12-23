@@ -228,6 +228,8 @@ export interface ColorRoles {
   /** An outline on navy, and an unlit track. */
   onNavyLine: string;
   onNavyOff: string;
+  /** A lit seat in the coach picture, and the bars that stand in for seats. Nothing else. */
+  lamp: string;
   /** The main action on navy or over a photo: a white pill, its words in `navy` or `nowOnLight`. */
   light: string;
   nowOnLight: string;
@@ -358,6 +360,7 @@ const both = {
   glass: "rgba(10, 48, 100, 0.62)",
   glassEdge: "rgba(244, 246, 252, 0.4)",
   lake: "#05588d",
+  lamp: "#f7e6c6",
   light: "#ffffff",
   mapCard: "rgba(11, 16, 38, 0.92)",
   navy: citius.night,
