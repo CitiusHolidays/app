@@ -1,4 +1,4 @@
-import { EASE_OUT, Icon, type IconNames, motion, PressableScale, space, TAB_BAR_CLEARANCE, Text, useAppTheme, useReducedMotion } from '@citius/ui';
+import { EASE_OUT, Icon, type IconNames, motion, PressableScale, space, TAB_BAR_CLEARANCE, Text, useAppTheme, useReducedMotion, WrappingTitle } from '@citius/ui';
 import { createContext, type ReactNode, use, useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, type LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
@@ -7,7 +7,6 @@ import Animated, { cancelAnimation, ReduceMotion, useAnimatedStyle, useSharedVal
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
-import { WrappingTitle } from '@/components/wrapping-title';
 import { TICK_CORNER } from '@/features/headcount/tick-layout';
 import { useDockedClearance } from '@/lib/bottom-chrome';
 import { round } from '@/lib/round';

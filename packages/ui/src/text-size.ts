@@ -29,3 +29,19 @@ export function useLargeText() {
 export function textScale(fontScale: number, maxFontSizeMultiplier?: number) {
   return maxFontSizeMultiplier ? Math.min(fontScale, maxFontSizeMultiplier) : fontScale;
 }
+
+/**
+ * The most room a word of a button's label can take, in ems: its letters counted at the widest of
+ * their kind in either type set's semibold, and anything else (another script) as a capital.
+ */
+function wordWidth(word: string) {
+  return Array.from(word).reduce((sum, letter) => sum + (/[fijlrtI]/.test(letter) ? 0.4 : /[mwMW%]/.test(letter) ? 1.02 : /[a-z]/.test(letter) ? 0.63 : 0.78), 0);
+}
+
+/**
+ * The largest text size at which every word of `label` still fits one line `room` points wide, never
+ * under the text's own size. Past it the phone breaks inside a word ("Take headcoun / t").
+ */
+export function wholeWordScale(label: string, room: number, fontSize: number) {
+  return Math.max(1, room / (Math.max(...label.split(/\s+/).map(wordWidth)) * fontSize));
+}

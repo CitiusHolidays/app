@@ -15,7 +15,6 @@ const WEB_FACES = {
   "NotoSansDevanagari-Regular": require("@expo-google-fonts/noto-sans-devanagari/400Regular/NotoSansDevanagari_400Regular.ttf"),
   "NotoSansDevanagari-Medium": require("@expo-google-fonts/noto-sans-devanagari/500Medium/NotoSansDevanagari_500Medium.ttf"),
   "NotoSansDevanagari-SemiBold": require("@expo-google-fonts/noto-sans-devanagari/600SemiBold/NotoSansDevanagari_600SemiBold.ttf"),
-  "JetBrainsMono-Medium": require("@expo-google-fonts/jetbrains-mono/500Medium/JetBrainsMono_500Medium.ttf"),
 };
 
 export function useAppFonts() {

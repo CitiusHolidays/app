@@ -1,4 +1,4 @@
-import { ThemeProvider } from '@citius/ui';
+import { staffThemes, ThemeProvider } from '@citius/ui';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -9,7 +9,6 @@ import TripPackScreen, { CallingSignal } from '@/app/(app)/trip';
 import { batches, commandCenter, jobCard, tourManagers, travellers } from '@/features/trip-pack/fixtures';
 import { buildTripPack } from '@/features/trip-pack/trip-pack';
 import { darkTheme, faintWords, lightColoursDrawn, renderWithTheme } from '@/test/render';
-import { connectThemes } from '@/lib/theme';
 
 const mockPack = buildTripPack({ batches, commandCenter, complete: true, savedAt: Date.now(), tourManagers, travellers });
 const mockParams: { view?: string } = {};
@@ -81,7 +80,7 @@ jest.mock('@/features/gate/session', () => ({
 /** The screen as `renderWithTheme` draws it, for a rerender. */
 const trip = () => (
   <SafeAreaProvider initialMetrics={metrics}>
-    <ThemeProvider theme={connectThemes.light}>
+    <ThemeProvider theme={staffThemes.light}>
       <TripPackScreen />
     </ThemeProvider>
   </SafeAreaProvider>
@@ -150,7 +149,7 @@ describe('trip screen', () => {
     expect(screen.getByRole('header', { name: 'Bus 1 · 2 travellers · all here, Travels 5 Nov – 10 Nov' })).toBeOnTheScreen();
     // One line, in success once everyone is here.
     const line = screen.getByText('Bus 1 · 2 travellers · all here');
-    expect(StyleSheet.flatten(line.props.style).color).toBe(connectThemes.light.color.success);
+    expect(StyleSheet.flatten(line.props.style).color).toBe(staffThemes.light.color.success);
   });
 
   it("says how many travel, with no meter, until today's headcount is read, so it never shows a false 0", async () => {
@@ -167,7 +166,7 @@ describe('trip screen', () => {
     mockParams.view = 'schedule';
     await view.rerender(
       <SafeAreaProvider initialMetrics={metrics}>
-        <ThemeProvider theme={connectThemes.light}>
+        <ThemeProvider theme={staffThemes.light}>
           <TripPackScreen key="trip" />
         </ThemeProvider>
       </SafeAreaProvider>
@@ -412,16 +411,16 @@ describe('trip screen', () => {
 
     it('draws each calling state as a level and an ink: called full and green, no response one bar, any other none (F10)', async () => {
       for (const [status, word, lit, ink] of [
-        ['Done', 'Called', 3, connectThemes.light.color.success],
-        ['No response', 'No response', 1, connectThemes.light.color.now],
-        ['Pending', 'To call', 0, connectThemes.light.color.quiet],
-        ['Left message', 'Left message', 0, connectThemes.light.color.quiet],
+        ['Done', 'Called', 3, staffThemes.light.color.success],
+        ['No response', 'No response', 1, staffThemes.light.color.now],
+        ['Pending', 'To call', 0, staffThemes.light.color.quiet],
+        ['Left message', 'Left message', 0, staffThemes.light.color.quiet],
       ] as const) {
         const view = await renderWithTheme(<CallingSignal status={status} />);
         expect(StyleSheet.flatten(screen.getByText(word).props.style).color).toBe(ink);
         const bars = nodesOf(view.toJSON()).filter((node) => node.type === 'View' && typeof StyleSheet.flatten(node.props.style as never)?.height === 'number' && !node.children?.length);
         expect(bars).toHaveLength(3);
-        expect(bars.filter((bar) => StyleSheet.flatten(bar.props.style as never)?.backgroundColor === connectThemes.light.color.tickOff)).toHaveLength(3 - lit);
+        expect(bars.filter((bar) => StyleSheet.flatten(bar.props.style as never)?.backgroundColor === staffThemes.light.color.tickOff)).toHaveLength(3 - lit);
         await view.unmount();
       }
     });

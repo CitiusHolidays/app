@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Icon, type IconNames } from "./icon";
 import { FADE_IN } from "./entrances";
-import { face, PressableScale, Text, useAppTheme } from "./primitives";
+import { face, PressableScale, Text, useAppTheme, useOneLine } from "./primitives";
 import { useLargeText } from "./text-size";
 import { space } from "./tokens";
 
@@ -55,14 +55,17 @@ export function PageTitle({ kicker, meta, title, trailing }: { kicker?: string; 
 /** A section heading in the title face, with an optional trailing text action ("Full plan", "See all"). */
 export function SectionTitle({ action, children }: { action?: { label: string; onPress: () => void }; children: string }) {
   const theme = useAppTheme();
+  const oneLine = useOneLine("body");
+  // The words are one line tall; the touch area reaches past them to a full target, moving nothing.
+  const reach = Math.ceil((theme.minTarget - (oneLine ?? theme.type.secondary).lineHeight) / 2);
   return (
     <View style={styles.sectionTitle}>
       <Text accessibilityRole="header" style={styles.sectionText} variant="section">
         {children}
       </Text>
       {action ? (
-        <PressableScale accessibilityRole="button" hitSlop={10} onPress={action.onPress}>
-          <Text style={[styles.sectionAction, face(theme, "semibold")]} tone="link" variant="label">
+        <PressableScale accessibilityRole="button" hitSlop={{ bottom: reach, left: 10, right: 10, top: reach }} onPress={action.onPress}>
+          <Text style={[oneLine, face(theme, "semibold")]} tone="link" variant="secondary">
             {action.label}
           </Text>
         </PressableScale>
@@ -146,7 +149,6 @@ const styles = StyleSheet.create({
   // At a large text size the action wraps under the title rather than running off the edge.
   sectionTitle: { alignItems: "baseline", columnGap: space.md, flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" },
   sentence: { maxWidth: 340, textAlign: "center" },
-  sectionAction: { fontSize: 15, lineHeight: 20 },
   sectionText: { flexShrink: 1 },
   titleBlock: { gap: space.xs + 2 },
   // The trailing piece's foot on the title's first baseline (Yoga takes a column's baseline from its first line).

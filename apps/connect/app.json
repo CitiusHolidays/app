@@ -151,8 +151,7 @@
               "../../packages/ui/fonts/allo/Allo-Regular.otf",
               "../../packages/ui/fonts/allo/Allo-Medium.otf",
               "../../packages/ui/fonts/allo/Allo-SemiBold.otf",
-              "../../packages/ui/fonts/halant/Halant-Regular.ttf",
-              "../../node_modules/@expo-google-fonts/jetbrains-mono/500Medium/JetBrainsMono_500Medium.ttf"
+              "../../packages/ui/fonts/halant/Halant-Regular.ttf"
             ]
           },
           "android": {
@@ -180,15 +179,6 @@
                   {
                     "path": "../../packages/ui/fonts/halant/Halant-Regular.ttf",
                     "weight": 400
-                  }
-                ]
-              },
-              {
-                "fontFamily": "JetBrainsMono",
-                "fontDefinitions": [
-                  {
-                    "path": "../../node_modules/@expo-google-fonts/jetbrains-mono/500Medium/JetBrainsMono_500Medium.ttf",
-                    "weight": 500
                   }
                 ]
               }

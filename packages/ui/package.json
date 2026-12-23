@@ -7,7 +7,6 @@
   "types": "src/index.ts",
   "dependencies": {
     "@expo-google-fonts/inter": "0.4.3",
-    "@expo-google-fonts/jetbrains-mono": "^0.4.1",
     "@expo-google-fonts/noto-sans-devanagari": "0.4.2",
     "@expo-google-fonts/poppins": "0.4.1"
   },

@@ -1,5 +1,5 @@
 import type { DestinationPhoto } from '@citius/backend/customer';
-import { Icon, NightPoster, PlaneGlyph, PressableScale, space, SwapText, useAppTheme } from '@citius/ui';
+import { face, Icon, NightPoster, PlaneGlyph, PressableScale, space, SwapText, useAppTheme, useOneLine } from '@citius/ui';
 import { Image } from 'expo-image';
 import { NativeTabs } from 'expo-router/native-tabs';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -30,6 +30,8 @@ export interface AccessoryTrip {
  */
 export function TodayAccessory({ cover, heading, inline: oneLine, label, line, live, onPress }: AccessoryTrip) {
   const theme = useAppTheme();
+  const lead = useOneLine('lead');
+  const body = useOneLine('body');
   const placement = NativeTabs.BottomAccessory.usePlacement();
   const { fontScale } = useWindowDimensions();
   // The accessory is the system bar's height, which does not grow: past `TWO_LINE_MAX_SCALE` its
@@ -43,16 +45,16 @@ export function TodayAccessory({ cover, heading, inline: oneLine, label, line, l
         <Thumbnail cover={cover} />
       )}
       {inline ? (
-        <SwapText maxFontSizeMultiplier={ACCESSORY_MAX_SCALE} numberOfLines={1} style={styles.text} variant="label">
+        <SwapText maxFontSizeMultiplier={ACCESSORY_MAX_SCALE} numberOfLines={1} style={styles.text} textStyle={[body, face(theme, 'medium')]} variant="secondary">
           {oneLine}
         </SwapText>
       ) : (
         <View style={styles.text}>
-          <SwapText maxFontSizeMultiplier={ACCESSORY_MAX_SCALE} numberOfLines={1} variant="bodyStrong">
+          <SwapText maxFontSizeMultiplier={ACCESSORY_MAX_SCALE} numberOfLines={1} textStyle={lead} variant="bodyStrong">
             {heading}
           </SwapText>
           {/* Full ink, not quiet: the bar is glass, and over a photo quiet words fall to about 2:1. */}
-          <SwapText maxFontSizeMultiplier={ACCESSORY_MAX_SCALE} numberOfLines={1} variant="label">
+          <SwapText maxFontSizeMultiplier={ACCESSORY_MAX_SCALE} numberOfLines={1} textStyle={body} variant="secondary">
             {line}
           </SwapText>
         </View>

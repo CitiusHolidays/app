@@ -1,8 +1,6 @@
-import { EASE_OUT, EASE_SLIDE, motion, space } from '@citius/ui';
+import { EASE_OUT, EASE_SLIDE, motion, space, staffThemes } from '@citius/ui';
 import { StyleSheet } from 'react-native';
 import { type EntryAnimationsValues, ReduceMotion, type SharedValue, withTiming } from 'react-native-reanimated';
-
-import { connectThemes } from '@/lib/theme';
 
 /**
  * The island's arrival and the room it takes at the top of a screen, as UI-thread
@@ -42,7 +40,7 @@ export interface RoomValues {
  * the same light and dark.
  */
 export function compactRoom(fontScale: number) {
-  const label = connectThemes.light.type.label;
+  const label = staffThemes.light.type.label;
   const scale = Math.min(fontScale, label.maxFontSizeMultiplier ?? fontScale);
   return Math.round(Math.max(COMPACT_HEIGHT, label.lineHeight * scale) + 2 * StyleSheet.hairlineWidth + ROOM_GAP);
 }

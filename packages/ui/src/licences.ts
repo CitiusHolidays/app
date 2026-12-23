@@ -39,12 +39,6 @@ export const FAMILY_NOTICES: Record<FamilyKey, FontNotice> = {
     name: 'Inter',
     use: 'The interface',
   },
-  mono: {
-    copyright: ['Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)'],
-    licence: 'OFL-1.1',
-    name: 'JetBrains Mono',
-    use: 'Codes and dates',
-  },
   noto: {
     copyright: ['Copyright 2022 The Noto Project Authors (https://github.com/notofonts/devanagari)'],
     licence: 'OFL-1.1',

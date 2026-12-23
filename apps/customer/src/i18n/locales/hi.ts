@@ -217,7 +217,6 @@ export const hi: Messages = {
 
   'licences.intro': 'Citius इन टाइपफ़ेस में लिखा गया है। हर टाइपफ़ेस मुफ़्त सॉफ़्टवेयर है, जिसे उसके लाइसेंस के तहत इस्तेमाल किया और ऐप के साथ दिया गया है।',
   'licences.title': 'लाइसेंस',
-  'licences.useCodes': 'कोड और तारीख़ें',
   'licences.useHindi': 'हिंदी में इंटरफ़ेस',
   'licences.useIcons': 'Android पर आइकन',
   'licences.useInterface': 'इंटरफ़ेस',

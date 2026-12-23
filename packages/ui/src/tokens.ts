@@ -146,7 +146,8 @@ export function staggerDelay(index: number): number | null {
 /**
  * The colours screens read, by job ("Window", approved 2026-12-22). One navy family by day and by
  * night: ink on warm paper, white cards, a pale blue fill; at night navy ground and lifted navy.
- * Orange is only ever "now", and never carries a meaning alone: a word always says it too.
+ * Orange marks what is on now or next, today's pin and the map's route, update messages, and what is
+ * overdue or needs a look. It is never decoration, and never the only sign: a word always says it too.
  */
 export interface ColorRoles {
   // Grounds, from the page up.
@@ -266,17 +267,6 @@ export interface ColorRoles {
 }
 
 /**
- * The names from before the Window colours, each now a role above (`withOldNames`), so both apps
- * keep building while their screens move over. Use the role; these go with slice 2d.
- */
-export type OldColorName =
-  | "accent" | "accentSoft" | "border" | "card" | "chrome" | "chromeEdge" | "dark" | "darkEdge" | "darkGlass" | "darkRaised"
-  | "glassLight" | "glassRim" | "glassRimEdge" | "ground" | "inset" | "lift" | "live" | "mapCasing" | "muted"
-  | "onDark" | "onDarkAccent" | "onDarkMuted" | "onDarkSuccess" | "onDarkTrack" | "onDarkWarning" | "onGlassLight" | "onLive" | "onPrimary"
-  | "photoBase" | "photoGround" | "photoGroundRaised" | "photoOutline" | "posterGlow" | "posterGlowClear" | "posterSky" | "primary"
-  | "progressOnPhoto" | "progressTrackOnPhoto" | "rule" | "surface" | "track" | "warning";
-
-/**
  * Depth, as React Native `boxShadow` strings in one navy tint. `touch`: a thumb in its track.
  * `rest`: a card lying on the page. `float`: a bar over the page. Each starts with a 1 pt edge, so
  * a white card still shows on paper where a phone draws the soft part weakly.
@@ -285,10 +275,6 @@ export interface Elevation {
   float: string;
   rest: string;
   touch: string;
-  /** @deprecated `rest`; goes with slice 2d. */
-  photo: string;
-  /** @deprecated `rest`; goes with slice 2d. */
-  raised: string;
 }
 
 export interface Radius {
@@ -300,21 +286,11 @@ export interface Radius {
   small: number;
   /** Buttons, chips, bars. */
   pill: number;
-  /** @deprecated `pill`; goes with slice 2d. */
-  chip: number;
-  /** @deprecated `inner`; goes with slice 2d. */
-  control: number;
-  /** @deprecated `card`; goes with slice 2d. */
-  hero: number;
-  /** @deprecated `inner`; goes with slice 2d. */
-  inset: number;
-  /** @deprecated `card`; goes with slice 2d. */
-  surface: number;
 }
 
 export interface AppTheme {
   name: string;
-  color: ColorRoles & Readonly<Record<OldColorName, string>>;
+  color: ColorRoles;
   elevation: Elevation;
   /** The face behind each font role, for the theme's script (see `themeForScript`). */
   font: FontSet;
@@ -335,7 +311,7 @@ export interface AppTheme {
 /**
  * The Citius brand colours (website `src/app/globals.css`). Every ramp below is built around them,
  * and each one sits in its ramp exactly: blue at blue-900, orange at amber-400, green at sage-400,
- * lime at lime-300, night at night-950, paper at stone-50.
+ * lime at lime-300, night at night-950.
  */
 export const citius = {
   blue: "#102a83",
@@ -358,8 +334,8 @@ export type Ramp = Readonly<Record<RampStep, string>>;
 /**
  * Colour ramps, 50 (lightest) to 950, made in OKLCH so each step is an even perceptual step, with
  * the Citius colours pinned in place (board pick 45: named ramps). Slate is the website's own
- * (Tailwind slate). Stone is the warm neutral the apps used before the Window colours, night the
- * navy neutral, amber the Citius orange, sage the Citius green, coral the error red
+ * (Tailwind slate). Night is the navy neutral, amber the Citius orange, sage the Citius green, coral
+ * the error red
  * (#b42318 at 700, as on the website). On white, step 600 and darker pass 4.5:1 for text (amber
  * from 600, sage from 700), and 500 passes 3:1 for marks and outlines.
  * Screens use the semantic colours in `AppTheme`, never a ramp step directly.
@@ -372,7 +348,6 @@ export const palette = {
   night: { 50: "#f4f7fe", 100: "#e8edf8", 200: "#d7dcea", 300: "#c1c7d6", 400: "#a6acbc", 500: "#8990a2", 600: "#6e7688", 700: "#575f72", 800: "#41495c", 900: "#2e364a", 950: "#0b1026" },
   sage: { 50: "#ebffd8", 100: "#d4fcaf", 200: "#baf08a", 300: "#9edd67", 400: "#8dc63f", 500: "#64a52f", 600: "#4f8725", 700: "#4e7242", 800: "#39512f", 900: "#2a3d22", 950: "#11240a" },
   slate: { 50: "#f8fafc", 100: "#f1f5f9", 200: "#e2e8f0", 300: "#cbd5e1", 400: "#94a3b8", 500: "#64748b", 600: "#475569", 700: "#334155", 800: "#1e293b", 900: "#0f172a", 950: "#020617" },
-  stone: { 50: "#fdfbf7", 100: "#f1ece5", 200: "#e1dbd3", 300: "#cdc6bd", 400: "#b3aba1", 500: "#978f85", 600: "#7c756c", 700: "#645e56", 800: "#4d4842", 900: "#3a3631", 950: "#211e19" },
 } as const satisfies Record<string, Ramp>;
 
 /** The same by day and by night: the navy layer, what lies over a photo, and the marks for now. */
@@ -488,66 +463,10 @@ const night: ColorRoles = {
   warningSoft: "#352a3e",
 };
 
-/** The roles' names, without the old ones. */
+/** The roles' names. */
 export const colorRoles = Object.keys(day) as (keyof ColorRoles)[];
 
-/** Every old colour name, read from the role that replaces it. */
-function withOldNames(roles: ColorRoles, lift: string): AppTheme["color"] {
-  return {
-    ...roles,
-    accent: roles.link,
-    accentSoft: roles.fill,
-    border: roles.line,
-    card: roles.raised,
-    chrome: roles.paper,
-    chromeEdge: roles.line,
-    dark: roles.panel,
-    darkEdge: roles.onNavyOff,
-    darkGlass: roles.mapCard,
-    darkRaised: roles.panelRaised,
-    glassLight: roles.light,
-    glassRim: roles.raised,
-    glassRimEdge: roles.line,
-    ground: roles.paper,
-    inset: roles.fill,
-    // A shadow's tint, for the few shadows the apps still write by hand; `elevation.float` replaces them.
-    lift,
-    live: roles.nowMark,
-    mapCasing: roles.mapBlock,
-    muted: roles.quiet,
-    onDark: roles.onNavy,
-    onDarkAccent: roles.onNavyLink,
-    onDarkMuted: roles.onNavyQuiet,
-    onDarkSuccess: roles.onNavySuccess,
-    onDarkTrack: roles.onNavyOff,
-    onDarkWarning: roles.nowMark,
-    onGlassLight: roles.nowOnLight,
-    onLive: roles.onNowMark,
-    onPrimary: roles.onAction,
-    photoBase: roles.navy,
-    photoGround: roles.navy,
-    photoGroundRaised: roles.navyRaised,
-    photoOutline: roles.onNavyLine,
-    posterGlow: roles.ember,
-    posterGlowClear: roles.emberClear,
-    posterSky: roles.navyGlow,
-    primary: roles.action,
-    progressOnPhoto: roles.onNavy,
-    progressTrackOnPhoto: roles.onNavyOff,
-    rule: roles.line,
-    surface: roles.raised,
-    track: roles.fill,
-    warning: roles.now,
-  };
-}
-
-const dayColors = withOldNames(day, "rgba(11, 16, 38, 0.2)");
-const nightColors = withOldNames(night, "rgba(0, 0, 0, 0.55)");
-
-const elevation = (touch: string, soft: string, float: string): Elevation => {
-  const rest = `${touch}, ${soft}`;
-  return { float, photo: rest, raised: rest, rest, touch };
-};
+const elevation = (touch: string, soft: string, float: string): Elevation => ({ float, rest: `${touch}, ${soft}`, touch });
 
 const dayElevation = elevation(
   "0px 0px 0px 1px rgba(11, 16, 38, 0.07), 0px 1px 2px 0px rgba(11, 16, 38, 0.05)",
@@ -561,12 +480,15 @@ const nightElevation = elevation(
 );
 
 /** Corners, the same in both apps: 24, 16, 10 and pill. */
-const corners = { card: 24, inner: 16, pill: 999, small: 10 } as const;
-const radius: Radius = { ...corners, chip: corners.pill, control: corners.inner, hero: corners.card, inset: corners.inner, surface: corners.card };
+const radius: Radius = { card: 24, inner: 16, pill: 999, small: 10 };
 
-/** Citius Connect by day, with staff density (58 pt rows, 44 pt targets, 16 pt body). */
+/**
+ * Citius Connect by day, with staff density (58 pt rows, 44 pt targets) and its approved text sizes:
+ * lead 17/24 (`body`: a message, a value), a name in a row or a bar 17/21 (`rowTitle`), body 15/21
+ * (`secondary`, and `bodyStrong` for what can be pressed), small 13/18 (`label`, `meta`).
+ */
 export const staffTheme: AppTheme = {
-  color: dayColors,
+  color: day,
   density: { field: 52, row: 58 },
   elevation: dayElevation,
   figures: typeSet.figures,
@@ -576,24 +498,25 @@ export const staffTheme: AppTheme = {
   name: "citius-connect",
   radius,
   scheme: "light",
-  type: typeScale(typeSet, { body: [16, 22], labelLine: 16, row: [16, 21] }),
+  type: typeScale(typeSet, { body: [17, 24], labelLine: 18, row: [17, 21], strong: [15, 21] }),
 };
 
 /** Citius Connect at night. */
 export const staffDarkTheme: AppTheme = {
   ...staffTheme,
-  color: nightColors,
+  color: night,
   elevation: nightElevation,
   name: "citius-connect-dark",
   scheme: "dark",
 };
 
 /**
- * The Citius customer app by day, in the traveller's sizes: 48 pt targets and a body a step larger
- * than the staff app's, because travellers include older readers.
+ * The Citius customer app by day, in the traveller's sizes, because travellers include older readers:
+ * 48 pt targets, and 17/24 for names and for what can be pressed as well as for messages. Body is
+ * 15/21 and small 13/18, as in Connect.
  */
 export const customerTheme: AppTheme = {
-  color: dayColors,
+  color: day,
   density: { field: 50, row: 60 },
   elevation: dayElevation,
   figures: typeSet.figures,
@@ -603,13 +526,13 @@ export const customerTheme: AppTheme = {
   name: "citius",
   radius,
   scheme: "light",
-  type: typeScale(typeSet, { body: [17, 24], labelLine: 18, row: [17, 23] }),
+  type: typeScale(typeSet, { body: [17, 24], labelLine: 18, row: [17, 24] }),
 };
 
 /** The customer app at night. */
 export const customerDarkTheme: AppTheme = {
   ...customerTheme,
-  color: nightColors,
+  color: night,
   elevation: nightElevation,
   name: "citius-dark",
   scheme: "dark",
@@ -626,8 +549,8 @@ export const customerThemes: ThemePair = { dark: customerDarkTheme, light: custo
 /**
  * Indic scripts: the interface roles take Noto Sans Devanagari; titles and `tabular` figures keep
  * their faces (`typefaces.ts`). Lines are at least 1.5 times the size (a quarter taller than Latin,
- * whichever is more) so matras above and below are not clipped, and nothing is letter-spaced or
- * forced to capitals: both break conjuncts and matras (Android turns ligatures off for spaced text).
+ * whichever is more) so matras above and below are not clipped, and nothing is letter-spaced, which
+ * breaks conjuncts and matras (Android turns ligatures off for spaced text).
  */
 export function themeForScript(theme: AppTheme, script: "latin" | "indic"): AppTheme {
   if (script === "latin") {
@@ -637,7 +560,6 @@ export function themeForScript(theme: AppTheme, script: "latin" | "indic"): AppT
     ...role,
     letterSpacing: 0,
     lineHeight: Math.max(Math.round(role.lineHeight * 1.25), Math.ceil(role.fontSize * 1.5)),
-    uppercase: false,
   });
   const { type } = theme;
   return {
@@ -645,18 +567,14 @@ export function themeForScript(theme: AppTheme, script: "latin" | "indic"): AppT
     font: typeSet.indic,
     name: `${theme.name}-indic`,
     type: {
-      answer: indic(type.answer),
       body: indic(type.body),
       bodyStrong: indic(type.bodyStrong),
-      code: indic(type.code),
       dayTitle: indic(type.dayTitle),
       display: indic(type.display),
       figure: indic(type.figure),
       hero: indic(type.hero),
       label: indic(type.label),
       meta: indic(type.meta),
-      mono: indic(type.mono),
-      poster: indic(type.poster),
       rowTitle: indic(type.rowTitle),
       secondary: indic(type.secondary),
       section: indic(type.section),

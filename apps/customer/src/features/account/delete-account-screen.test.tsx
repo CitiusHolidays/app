@@ -1,3 +1,5 @@
+import { customerTheme } from '@citius/ui';
+import { contrast } from '@citius/ui/src/contrast-for-tests';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 
 import DeleteAccount from '@/app/delete-account';
@@ -76,6 +78,23 @@ describe('delete account screen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Email me a link' }));
     expect(screen.getByText(SENT)).toBeOnTheScreen();
     expect(screen.getByText('Could not reach Citius Holidays. Check your connection and try again.')).toBeOnTheScreen();
+  });
+
+  it('shows the bin at 3:1 on the card while the button is off, and in the button’s own ink once it is on, day and night', async () => {
+    mockState.convex = answering('ready');
+    for (const theme of [customerTheme, darkTheme]) {
+      const view = await renderWithTheme(<DeleteAccount />, theme);
+      await screen.findByRole('button', { name: 'Delete my account' });
+      const button = () => screen.getByRole('button', { name: 'Delete my account' });
+      const bin = () => String(button().queryAll((node) => node.props.tintColor !== undefined)[0]?.props.tintColor);
+      expect(button()).toBeDisabled();
+      expect(contrast(bin(), theme.color.raised)).toBeGreaterThanOrEqual(3);
+
+      await fireEvent.changeText(screen.getByLabelText(/DELETE/), 'DELETE');
+      expect(button()).toBeEnabled();
+      expect(bin()).toBe(theme.color.onAction);
+      await view.unmount();
+    }
   });
 
   it('draws from the dark tokens alone in the dark, on both steps', async () => {

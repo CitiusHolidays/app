@@ -119,7 +119,7 @@ function ColourColumn({ theme }: { theme: AppTheme }) {
   );
 }
 
-const ROLES: (keyof TypeScale)[] = ["hero", "poster", "display", "title", "dayTitle", "figure", "section", "rowTitle", "bodyStrong", "body", "secondary", "meta", "label", "mono"];
+const ROLES: (keyof TypeScale)[] = ["hero", "display", "title", "dayTitle", "figure", "section", "rowTitle", "bodyStrong", "body", "secondary", "meta", "label"];
 
 /** The longest one-word destination with tall and low letters, and Hindi's tallest and lowest marks: what a title cuts first. */
 const TITLE_SAMPLE = "Ålesund, Thiruvananthapuram";
@@ -203,7 +203,7 @@ function TickerDemo({ preset }: { preset: TickerPreset }) {
     <View style={styles.ticker}>
       <View style={styles.tickerValue}>
         <Text tone="quiet" variant="label">{`${preset} · ${timing.enter}ms in, ${timing.exit}ms out`}</Text>
-        <Ticker preset={preset} value={value} variant={preset === "frequent" ? "answer" : "bodyStrong"} />
+        <Ticker preset={preset} value={value} variant={preset === "frequent" ? "figure" : "bodyStrong"} />
       </View>
       <RoundButton accessibilityLabel={`Lower the ${preset} ticker`} icon={{ ios: "minus", md: "remove" }} onPress={() => setCount((now) => Math.max(1, now - 1))} />
       <RoundButton accessibilityLabel={`Raise the ${preset} ticker`} icon={{ ios: "plus", md: "add" }} onPress={() => setCount((now) => Math.min(preset === "frequent" ? 120 : 12, now + 1))} />
@@ -264,9 +264,10 @@ function Kit({ theme }: { theme: AppTheme }) {
         <Button label="Danger" variant="danger" />
         <Button busy label="Busy" />
         <Button disabled label="Disabled" />
+        <Button disabled label="Disabled, secondary" variant="secondary" />
         <HoldButton holdLabel="Hold to save" label="Hold to confirm" onCommit={() => undefined} />
         <View style={styles.wrap}>
-          <RoundButton accessibilityLabel="Call" icon={{ ios: "phone.fill", md: "call" }} tint="primary" />
+          <RoundButton accessibilityLabel="Call" icon={{ ios: "phone.fill", md: "call" }} />
           <RoundButton accessibilityLabel="Close" icon={{ ios: "xmark", md: "close" }} />
           <RoundButton accessibilityLabel="Disabled" disabled icon={{ ios: "xmark", md: "close" }} />
           <ActionPill icon={{ ios: "doc.text", md: "description" }} label="View" onPress={() => undefined} />
@@ -286,6 +287,7 @@ function Kit({ theme }: { theme: AppTheme }) {
           </View>
           <Button label="Take headcount" onPanel />
           <Button label="Announce" onPanel variant="secondary" />
+          <Button disabled label="Disabled" onPanel />
         </Surface>
         <SectionTitle>Depth and corners</SectionTitle>
         <View style={styles.depth}>
@@ -344,8 +346,12 @@ function Kit({ theme }: { theme: AppTheme }) {
           people={{ names: ["Asha Example", "Ravi Kumar"] }}
           title="Cable car to the top station"
         />
-        <Surface variant="inset">
-          <Text variant="secondary">Meet at the hotel lobby at 08:15 each morning.</Text>
+        <UpNextCard figure="Day 6" figureNote="Mon, 7 Dec" label="Up next" live meta="In 12 days" title="Cable car to the top station" />
+        <Surface style={styles.note} variant="inset">
+          <Avatar name="Asha Example" tone="onFill" />
+          <Text style={styles.noteWords} variant="secondary">
+            Meet at the hotel lobby at 08:15 each morning.
+          </Text>
         </Surface>
         <View>
           <ListCardCell first last={false}>
@@ -403,6 +409,8 @@ const styles = StyleSheet.create({
   dot: { borderRadius: DOT / 2, height: DOT, width: DOT },
   kit: { gap: space.md, paddingVertical: space.xl },
   message: { borderWidth: StyleSheet.hairlineWidth, height: 520, overflow: "hidden" },
+  note: { alignItems: "center", flexDirection: "row", gap: space.md },
+  noteWords: { flex: 1 },
   page: { gap: space.xxl, paddingBottom: space.xxl, paddingTop: space.lg },
   panel: { gap: space.md },
   pressDemo: { alignItems: "center", borderWidth: StyleSheet.hairlineWidth, padding: space.xl },

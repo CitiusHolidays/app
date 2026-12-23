@@ -35,6 +35,15 @@ describe('the today accessory', () => {
     expect(screen.getByText('Gulmarg gondola')).toBeOnTheScreen();
   });
 
+  it('sets the destination 17/21 and the stop 15/19', async () => {
+    await renderWithTheme(<TodayAccessory cover={null} {...props} />);
+    const size = (words: string) => {
+      const { fontSize, lineHeight } = StyleSheet.flatten(screen.getByText(words).props.style);
+      return `${fontSize}/${lineHeight}`;
+    };
+    expect([size('Kashmir · Today'), size('Gulmarg gondola')]).toEqual(['17/21', '15/19']);
+  });
+
   it('draws its 34 pt thumbnail from the 96 px preview Journeys keeps, not a full photo', async () => {
     await renderWithTheme(<TodayAccessory cover={photo} {...props} />);
     const source = screen.getByTestId('accessory-photo', { includeHiddenElements: true }).props.source as { uri: string } | { uri: string }[];

@@ -3,6 +3,7 @@ import { Profiler } from 'react';
 import { Platform, StyleSheet } from 'react-native';
 import { createGestureController, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 
+import { contrast } from './contrast-for-tests';
 import { Button, faceStyle, PressableScale, StatusPill, Text, ThemeProvider } from './primitives';
 import { type AppTheme, customerTheme, staffDarkTheme, staffTheme, themeForScript } from './tokens';
 import { faces, typeSet } from './typefaces';
@@ -60,6 +61,91 @@ describe('ui primitives', () => {
     }
   });
 
+  it('says a disabled button is off by its colours, day and night, and keeps its words at 4.5:1', async () => {
+    const variants = ['primary', 'secondary', 'danger'] as const;
+    for (const theme of [staffTheme, staffDarkTheme]) {
+      for (const onPanel of [false, true]) {
+        const ground = onPanel ? theme.color.panel : theme.color.paper;
+        const look = async (variant: (typeof variants)[number], state: object) => {
+          await themed(<Button label="Send again in 26 s" onPanel={onPanel} variant={variant} {...state} />, theme);
+          const box = screen.getByRole('button').children[0] as unknown as { props: { style: object } };
+          const { backgroundColor, opacity } = StyleSheet.flatten(box.props.style) as { backgroundColor: string; opacity: number };
+          return { backgroundColor, color: String(styleOf('Send again in 26 s').color), opacity };
+        };
+        for (const variant of variants) {
+          const on = await look(variant, {});
+          const off = await look(variant, { disabled: true });
+          expect(off.opacity).toBe(1);
+          expect([off.backgroundColor, off.color]).not.toEqual([on.backgroundColor, on.color]);
+          expect(off.color).not.toBe(on.color);
+          expect(off.backgroundColor).toBe('transparent');
+          for (const under of onPanel ? [ground] : [ground, theme.color.raised, theme.color.warningSoft]) expect(contrast(off.color, under)).toBeGreaterThanOrEqual(4.5);
+          // Busy is not off: it keeps its colours, and its spinner says why it waits.
+          expect(await look(variant, { busy: true, disabled: true })).toEqual(on);
+        }
+      }
+    }
+  });
+
+  it('never lets a disabled button stand out more than an enabled one, on any ground, day and night', async () => {
+    const louder: string[] = [];
+    for (const theme of [staffTheme, staffDarkTheme]) {
+      const { color } = theme;
+      const grounds = { page: [color.paper, color.raised, color.warningSoft, color.fill], panel: [color.panel, color.navy] };
+      for (const onPanel of [false, true]) {
+        for (const variant of ['primary', 'secondary', 'danger'] as const) {
+          const look = async (disabled: boolean) => {
+            await themed(<Button disabled={disabled} label="Send" onPanel={onPanel} variant={variant} />, theme);
+            const box = screen.getByRole('button').children[0] as unknown as { props: { style: object } };
+            return StyleSheet.flatten(box.props.style) as { backgroundColor: string; borderColor: string };
+          };
+          const on = await look(false);
+          const off = await look(true);
+          for (const ground of onPanel ? grounds.panel : grounds.page) {
+            const stands = ({ backgroundColor }: { backgroundColor: string }) => (backgroundColor === 'transparent' ? 1 : contrast(backgroundColor, ground));
+            if (stands(off) > stands(on)) louder.push(`${theme.scheme} ${variant}${onPanel ? ' on navy' : ''} on ${ground}`);
+          }
+        }
+      }
+    }
+    expect(louder).toEqual([]);
+  });
+
+  it('sets the words of a disabled button in the regular weight on the same line, and keeps a busy one semibold', async () => {
+    for (const theme of [staffTheme, staffDarkTheme, customerTheme, themeForScript(customerTheme, 'indic')]) {
+      for (const onPanel of [false, true]) {
+        for (const variant of ['primary', 'secondary', 'danger'] as const) {
+          const draw = async (state: object) => {
+            await themed(<Button label="Send" onPanel={onPanel} variant={variant} {...state} />, theme);
+            const box = screen.getByRole('button').children[0] as unknown as { props: { style: object } };
+            const { borderWidth, minHeight, paddingHorizontal, paddingVertical } = StyleSheet.flatten(box.props.style) as Record<string, unknown>;
+            const { fontFamily, fontSize, lineHeight } = styleOf('Send');
+            return { fontFamily, size: { borderWidth, fontSize, lineHeight, minHeight, paddingHorizontal, paddingVertical } };
+          };
+          const on = await draw({});
+          const off = await draw({ disabled: true });
+          expect(on.fontFamily).toBe(theme.font.semibold.postScriptName);
+          expect(off.fontFamily).toBe(theme.font.regular.postScriptName);
+          // Nothing that makes the button's height changes.
+          expect(off.size).toEqual(on.size);
+          expect((await draw({ busy: true, disabled: true })).fontFamily).toBe(on.fontFamily);
+        }
+      }
+    }
+  });
+
+  it('leaves what a disabled pressable holds at full strength, so its words are never faded', async () => {
+    await themed(
+      <PressableScale accessibilityLabel="Phone" accessibilityRole="radio" disabled>
+        <Text tone="quiet" variant="label">
+          Coming soon
+        </Text>
+      </PressableScale>,
+    );
+    const box = screen.getByRole('radio').children[0] as unknown as { props: { style: object } };
+    expect(StyleSheet.flatten(box.props.style)).toMatchObject({ opacity: 1 });
+  });
+
   it('presses an enabled button', async () => {
     const onPress = jest.fn();
     await themed(<Button label="Sign in" onPress={onPress} />);
@@ -85,10 +171,10 @@ describe('ui primitives', () => {
     expect(screen.getByText("'Quoted'")).toBeOnTheScreen();
   });
 
-  it('caps only the answer figure for Dynamic Type', async () => {
+  it('caps only the large figure for Dynamic Type', async () => {
     await themed(
       <>
-        <Text variant="answer">12 of 14 here</Text>
+        <Text variant="figure">12 of 14 here</Text>
         <Text>Body</Text>
       </>
     );

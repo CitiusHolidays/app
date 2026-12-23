@@ -1,4 +1,4 @@
-import { posterPlanesReach, space, typeSteps } from '@citius/ui';
+import { posterPlanesReach, space, staffThemes, typeSteps } from '@citius/ui';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
 
@@ -8,7 +8,6 @@ import { batches, commandCenter, jobCard, tourManagers, travellers } from '@/fea
 import { buildTripPack } from '@/features/trip-pack/trip-pack';
 import { darkTheme, faintWords, lightColoursDrawn, renderWithTheme, withTheme } from '@/test/render';
 import { contrast, hex, laidOver } from '@/test/contrast';
-import { connectThemes } from '@/lib/theme';
 
 const mockPack = buildTripPack({ batches, commandCenter, complete: true, savedAt: Date.now(), tourManagers, travellers });
 const mockEmptyPack = buildTripPack({ batches, commandCenter, complete: true, savedAt: Date.now(), tourManagers, travellers: [] });
@@ -442,7 +441,7 @@ describe('today screen', () => {
       const title = screen.getByTestId('hero-title');
       // "Example Cement Dealers" is a long name, so a size down from the display's own.
       const style = StyleSheet.flatten(title.props.style);
-      expect(style).toMatchObject({ fontFamily: connectThemes.light.font.display.postScriptName, fontSize: typeSteps.longName.fontSize });
+      expect(style).toMatchObject({ fontFamily: staffThemes.light.font.display.postScriptName, fontSize: typeSteps.longName.fontSize });
       // Where the words stop: the title's box also reaches past its line, and back by as much (`displayRoom`).
       expect(Number(style.paddingRight) + Number(style.marginRight)).toBe(posterPlanesReach(0.5) - (space.lg + 2));
     });
@@ -461,7 +460,7 @@ describe('today screen', () => {
       // A short name keeps the full display size.
       mockTrips = { ...readyTrips(), selected: { ...jobCard, clientName: 'Acme Pharma' } };
       await renderWithTheme(<Today />);
-      expect(StyleSheet.flatten(screen.getByTestId('hero-title').props.style)).toMatchObject({ fontSize: connectThemes.light.type.display.fontSize });
+      expect(StyleSheet.flatten(screen.getByTestId('hero-title').props.style)).toMatchObject({ fontSize: staffThemes.light.type.display.fontSize });
     });
 
     it("keeps the trip's name readable over a white photo: the card's words start near its top", async () => {
@@ -496,7 +495,7 @@ describe('today screen', () => {
   });
 });
 
-describe.each([connectThemes.light, connectThemes.dark])('the faces still to mark, $name', (theme) => {
+describe.each([staffThemes.light, staffThemes.dark])('the faces still to mark, $name', (theme) => {
   it('stand out from the panel they lie on', async () => {
     mockTrips = readyTrips();
     await renderWithTheme(<Today />, theme);

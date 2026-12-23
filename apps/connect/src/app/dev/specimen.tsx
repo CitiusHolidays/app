@@ -1,4 +1,4 @@
-import { Button, Chip, ChipRow, Segmented, space, Surface, Text } from '@citius/ui';
+import { Button, Chip, ChipRow, Segmented, space, staffThemes, Surface, Text } from '@citius/ui';
 // Outside the package index, so only this route pulls it in.
 import { Specimen } from '@citius/ui/src/specimen';
 import { Redirect, router } from 'expo-router';
@@ -8,7 +8,6 @@ import { StyleSheet, View } from 'react-native';
 import { Screen } from '@/components/kit';
 import { type Fake, FAKES, REAL, setFakes, useFakes } from '@/features/specimens/fakes';
 import { SPECIMEN } from '@/lib/specimen';
-import { connectThemes } from '@/lib/theme';
 
 type Page = 'fakes' | 'system';
 const PAGES: { label: string; value: Page }[] = [
@@ -60,7 +59,7 @@ export default function SpecimenScreen() {
     return (
       <View style={styles.fill}>
         <View style={styles.switcher}>{switcher}</View>
-        <Specimen themes={connectThemes} />
+        <Specimen themes={staffThemes} />
       </View>
     );
   }

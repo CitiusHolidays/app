@@ -1,10 +1,8 @@
-import { Icon, PressableScale, space, Text, useAppTheme, useRowStyle } from '@citius/ui';
+import { Icon, PressableScale, space, Text, useAppTheme, useRowStyle, WrappingTitle } from '@citius/ui';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useLargeText } from '@/lib/large-text';
-
-import { WrappingTitle } from './wrapping-title';
 
 /**
  * Connect's list row: the kit's `Row` (same frame, type and rule), with two things the field app

@@ -54,12 +54,6 @@ export const families = {
     licence: "node_modules/@expo-google-fonts/inter/LICENSE_FONT",
     name: "Inter",
   },
-  mono: {
-    family: "JetBrainsMono",
-    heights: { ascent: 1.02, cap: 0.73, descent: 0.3 },
-    licence: "node_modules/@expo-google-fonts/jetbrains-mono/LICENSE_FONT",
-    name: "JetBrains Mono",
-  },
   noto: {
     family: "NotoSansDevanagari",
     heights: { ascent: 0.896, cap: 0.622, descent: 0.408 },
@@ -110,11 +104,10 @@ export const faces = {
   notoRegular: face("noto", "NotoSansDevanagari-Regular", "400", `${google}/noto-sans-devanagari/400Regular/NotoSansDevanagari_400Regular.ttf`),
   notoMedium: face("noto", "NotoSansDevanagari-Medium", "500", `${google}/noto-sans-devanagari/500Medium/NotoSansDevanagari_500Medium.ttf`),
   notoSemiBold: face("noto", "NotoSansDevanagari-SemiBold", "600", `${google}/noto-sans-devanagari/600SemiBold/NotoSansDevanagari_600SemiBold.ttf`),
-  monoMedium: face("mono", "JetBrainsMono-Medium", "500", `${google}/jetbrains-mono/500Medium/JetBrainsMono_500Medium.ttf`),
 } satisfies Record<string, Face>;
 
 /** The font roles a type role draws from. `figure` is the one big time or count. */
-export type FontRole = "display" | "figure" | "mono" | "regular" | "medium" | "semibold";
+export type FontRole = "display" | "figure" | "regular" | "medium" | "semibold";
 export type FontSet = Readonly<Record<FontRole, Face>>;
 /** The roles that have a face for `tabular` text. */
 export type FigureRole = "figure" | "regular" | "medium" | "semibold";
@@ -133,16 +126,11 @@ export interface TypeRole {
    * label text scales with Dynamic Type all the way.
    */
   maxFontSizeMultiplier?: number;
-  uppercase?: boolean;
 }
 
 export interface TypeScale {
-  /** @deprecated The same as `figure`; goes with slice 2d. */
-  answer: TypeRole;
   body: TypeRole;
   bodyStrong: TypeRole;
-  /** A code or reference written out (a Job Card number): mono, not forced to capitals. */
-  code: TypeRole;
   /** "Day 3", on one line: the title face at the figure's size. */
   dayTitle: TypeRole;
   /** The screen's title. */
@@ -153,10 +141,6 @@ export interface TypeScale {
   hero: TypeRole;
   label: TypeRole;
   meta: TypeRole;
-  /** @deprecated The category line under a title in small mono capitals; goes with slice 2d. */
-  mono: TypeRole;
-  /** @deprecated A destination's name over its photo; goes with slice 2d. */
-  poster: TypeRole;
   rowTitle: TypeRole;
   secondary: TypeRole;
   /** A section's heading. */
@@ -179,7 +163,7 @@ interface TypeSet {
    * fall back to the phone's own faces.
    */
   indic: FontSet;
-  steps: Record<"dayTitle" | "display" | "figure" | "head" | "hero" | "poster", Step>;
+  steps: Record<"dayTitle" | "display" | "figure" | "head" | "hero", Step>;
   /** Sizes one screen sets for itself over a role (see `typeSteps`). */
   overrides: { bandCount: Step; fraction: number; longName: Step; passName: Step };
   /** Letter-spacing in ems, by face: small type is spaced by the font itself. */
@@ -193,17 +177,17 @@ const INTER = { medium: faces.interMedium, regular: faces.interRegular, semibold
 export const typeSets: Record<TypeSetName, TypeSet> = {
   A: {
     figures: { ...ALLO, figure: faces.alloRegular },
-    indic: { ...NOTO, display: faces.halantRegular, figure: faces.notoRegular, mono: faces.monoMedium },
-    latin: { ...ALLO, display: faces.halantRegular, figure: faces.alloRegular, mono: faces.monoMedium },
-    steps: { dayTitle: [50, 50], display: [40, 44], figure: [50, 56], head: [28, 32], hero: [64, 64], poster: [46, 50] },
+    indic: { ...NOTO, display: faces.halantRegular, figure: faces.notoRegular },
+    latin: { ...ALLO, display: faces.halantRegular, figure: faces.alloRegular },
+    steps: { dayTitle: [50, 50], display: [40, 44], figure: [50, 56], head: [28, 32], hero: [64, 64] },
     overrides: { bandCount: [48, 60], fraction: 30, longName: [32, 36], passName: [42, 46] },
     tracking: { figure: -0.03, text: 0, title: -0.012 },
   },
   B: {
     figures: { ...INTER, figure: faces.poppinsSemiBold },
-    indic: { ...NOTO, display: faces.poppinsSemiBold, figure: faces.poppinsSemiBold, mono: faces.monoMedium },
-    latin: { ...INTER, display: faces.poppinsSemiBold, figure: faces.poppinsSemiBold, mono: faces.monoMedium },
-    steps: { dayTitle: [44, 44], display: [34, 44], figure: [44, 50], head: [23, 29], hero: [56, 64], poster: [40, 46] },
+    indic: { ...NOTO, display: faces.poppinsSemiBold, figure: faces.poppinsSemiBold },
+    latin: { ...INTER, display: faces.poppinsSemiBold, figure: faces.poppinsSemiBold },
+    steps: { dayTitle: [44, 44], display: [34, 44], figure: [44, 50], head: [23, 29], hero: [56, 64] },
     overrides: { bandCount: [41, 53], fraction: 26, longName: [27, 35], passName: [36, 46] },
     tracking: { figure: -0.015, text: -0.014, title: -0.03 },
   },
@@ -214,7 +198,6 @@ export const typeSet = typeSets[TYPE_SET];
 
 const tracked = ([fontSize, lineHeight]: Step) => ({ fontSize, letterSpacing: Math.round(typeSet.tracking.title * fontSize * 100) / 100, lineHeight });
 const [passSize, passLine] = typeSet.overrides.passName;
-const [photoSize, photoLine] = typeSet.steps.poster;
 
 /** Text styles for the few places that set a size over their role's own. */
 export const typeSteps = {
@@ -226,8 +209,6 @@ export const typeSteps = {
   longName: tracked(typeSet.overrides.longName),
   /** Customer: the destination on a pass. No tracking of its own: spaced letters break Hindi. */
   passName: { fontSize: passSize, lineHeight: passLine },
-  /** Customer: the destination over a trip's photo, as its loading bars size it. */
-  photoName: { fontSize: photoSize, lineHeight: photoLine },
 };
 
 /** The sizes each app sets for itself: the customer app reads a step larger, for older readers. */
@@ -236,6 +217,8 @@ export interface BodySizes {
   /** The line of a label, 13 points in both apps. */
   labelLine: number;
   row: Step;
+  /** What can be pressed (`bodyStrong`), when it is not the body's own size. */
+  strong?: Step;
 }
 
 /** Every type role of one set, at one app's body size. */
@@ -251,20 +234,15 @@ export function typeScale(set: TypeSet, sizes: BodySizes): TypeScale {
   const { steps, tracking } = set;
   const title = (step: Step, cap: number) => role("display", step, tracking.title, cap);
   const text = (font: "medium" | "regular" | "semibold", step: Step) => role(font, step, tracking.text);
-  const figure = role("figure", steps.figure, tracking.figure, 1.5);
   return {
-    answer: figure,
     body: text("regular", sizes.body),
-    bodyStrong: text("semibold", sizes.body),
-    code: role("mono", [13, 18], 0),
+    bodyStrong: text("semibold", sizes.strong ?? sizes.body),
     dayTitle: title(steps.dayTitle, 1.5),
     display: title(steps.display, 1.5),
-    figure,
+    figure: role("figure", steps.figure, tracking.figure, 1.5),
     hero: title(steps.hero, 1.2),
     label: text("medium", [13, sizes.labelLine]),
     meta: text("medium", [13, 18]),
-    mono: { ...role("mono", [11, 15], 0), letterSpacing: 0.9, uppercase: true },
-    poster: title(steps.poster, 1.4),
     rowTitle: text("semibold", sizes.row),
     secondary: text("regular", [15, 21]),
     // At 1.85 times, "Announcements" still fits one line of a 390-point phone; at 2 it broke in two.

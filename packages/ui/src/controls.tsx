@@ -339,20 +339,22 @@ export interface RoundButtonProps extends Omit<PressableScaleProps, "children" |
   glass?: boolean;
   icon: IconNames;
   iconSize?: number;
-  /** The glyph's colour on paper (over a photo it is always light). `primary` is the old name of `link`. */
-  tint?: "ink" | "link" | "primary";
+  /** The glyph's colour on paper (over a photo it is always light). */
+  tint?: "ink" | "link";
 }
 
 /** A round icon button the size of the theme's touch target: Call, Back, Close. */
-export function RoundButton({ glass, icon, iconSize = 18, tint = "link", ...rest }: RoundButtonProps) {
+export function RoundButton({ disabled, glass, icon, iconSize = 18, tint = "link", ...rest }: RoundButtonProps) {
   const theme = useAppTheme();
+  const glyph = glass ? (disabled ? "onGlassMuted" : "onGlass") : disabled ? "quiet" : tint === "ink" ? "ink" : "link";
   const size = theme.minTarget;
   return (
     <PressableScale
       accessibilityRole="button"
+      disabled={disabled}
       style={{
         alignItems: "center",
-        backgroundColor: glass ? theme.color.glass : theme.color.raised,
+        backgroundColor: glass ? theme.color.glass : disabled ? "transparent" : theme.color.raised,
         borderColor: glass ? theme.color.glassEdge : theme.color.line,
         borderRadius: size / 2,
         borderWidth: 1,
@@ -362,7 +364,7 @@ export function RoundButton({ glass, icon, iconSize = 18, tint = "link", ...rest
       }}
       {...rest}
     >
-      <Icon color={glass ? theme.color.onGlass : tint === "ink" ? theme.color.ink : theme.color.link} ios={icon.ios} md={icon.md} size={iconSize} />
+      <Icon color={theme.color[glyph]} ios={icon.ios} md={icon.md} size={iconSize} />
     </PressableScale>
   );
 }
@@ -392,7 +394,7 @@ export function ActionPill({
       ]}
     >
       <Icon color={theme.color.link} ios={icon.ios} md={icon.md} scaleWithText size={17} />
-      <Text style={[styles.actionPillLabel, face(theme, "semibold")]} variant="label">
+      <Text style={[styles.actionPillLabel, face(theme, "semibold")]} variant="secondary">
         {label}
       </Text>
     </PressableScale>
@@ -513,7 +515,7 @@ const ACTIVATE = [{ name: "activate" }];
 
 const styles = StyleSheet.create({
   actionPill: { alignItems: "center", borderWidth: 1, flexDirection: "row", gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.xs },
-  actionPillLabel: { flexShrink: 1, fontSize: 15, lineHeight: 20 },
+  actionPillLabel: { flexShrink: 1 },
   chipRow: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   fieldStack: { gap: space.xs + 2 },
   hold: {

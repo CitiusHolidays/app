@@ -73,7 +73,7 @@ describe('Android dialog colours', () => {
     // Android dims the screen behind a dialog with black at 60% (the theme's backgroundDimAmount).
     const dim = (hex: string) =>
       `#${[1, 3, 5].map((at) => Math.round(Number.parseInt(hex.slice(at, at + 2), 16) * 0.4).toString(16).padStart(2, '0')).join('')}`;
-    const behind = dim(themes.dark.color.ground);
+    const behind = dim(themes.dark.color.paper);
     const surface = androidDialogColors()[palette].dark.citius_dialog_surface;
     expect(contrast(surface, behind)).toBeGreaterThanOrEqual(1.4);
   });

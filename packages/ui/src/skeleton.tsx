@@ -149,7 +149,8 @@ function PlaceholderRow({ last }: { last: boolean }) {
   return (
     <View style={rowStyle}>
       <View style={styles.rowText}>
-        <PlaceholderBar role="rowTitle" width="55%" />
+        {/* The title's line in a `Row`: a name's words at the lead's line height (`WrappingTitle`). */}
+        <PlaceholderBar role="body" width="55%" />
         <PlaceholderBar role="secondary" width="85%" />
       </View>
     </View>

@@ -1,6 +1,5 @@
-import { Banner, Button, Text } from '@citius/ui';
+import { Banner, Button, Text, WrappingTitle } from '@citius/ui';
 
-import { WrappingTitle } from '@/components/wrapping-title';
 import { useTrips } from '@/features/trips/trips-context';
 
 import type { PackStatus } from './pack-status';

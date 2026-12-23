@@ -157,7 +157,6 @@
       "version": "0.0.0",
       "dependencies": {
         "@expo-google-fonts/inter": "0.4.3",
-        "@expo-google-fonts/jetbrains-mono": "^0.4.1",
         "@expo-google-fonts/noto-sans-devanagari": "0.4.2",
         "@expo-google-fonts/poppins": "0.4.1",
       },
@@ -484,8 +483,6 @@
     "@expo-google-fonts/halant": ["@expo-google-fonts/halant@0.4.1", "", {}, "sha512-ntFUOTtJsAzWmZuXItkeOxf/HFR0nbbH/3hZTXuHvgGZfdfVRe6Kw5ZideGv/7aKF7U5sjy4vBT2F7+Uj71nMA=="],
 
     "@expo-google-fonts/inter": ["@expo-google-fonts/inter@0.4.3", "", {}, "sha512-wXmsU0xo/mE4B6MblYXLa0QAXbSnkHXqqaX31sXVbI2ZH9A+dMX7zukR+a0UeU3s46GdUt9ehZtsqKsJoDoptw=="],
-
-    "@expo-google-fonts/jetbrains-mono": ["@expo-google-fonts/jetbrains-mono@0.4.1", "", {}, "sha512-CslACrtMOcRwoWXCO7OMEI+9w3fukWSoBtvNz46OqPoogEuuoY0tkDY1O8sFumk8t0pC6Cx0Xr95O0TOQhpkug=="],
 
     "@expo-google-fonts/material-symbols": ["@expo-google-fonts/material-symbols@0.4.53", "", {}, "sha512-SgCSm8rUYvwy+5ABvwlV/h7xbJkWAsenChSKlUwMLVyEw/QoUon055QixCOtGCjrSRWqFGDvR0ghVa5nA2OkIg=="],
 

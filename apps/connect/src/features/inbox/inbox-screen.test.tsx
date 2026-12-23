@@ -1,5 +1,5 @@
 import { type NotificationRow, staffApi } from '@citius/backend';
-import { ThemeProvider } from '@citius/ui';
+import { staffThemes, ThemeProvider } from '@citius/ui';
 import { render, screen, within } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -7,7 +7,6 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import Inbox from '@/app/(app)/inbox';
 import NotificationDetail from '@/app/notification/[id]';
 import { darkTheme, faintWords, lightColoursDrawn, renderWithTheme } from '@/test/render';
-import { connectThemes } from '@/lib/theme';
 
 import { inboxState } from './use-inbox';
 
@@ -72,7 +71,7 @@ const metrics = { frame: { height: 844, width: 390, x: 0, y: 0 }, insets: { bott
 /** The same providers as renderWithTheme, so a rerender keeps them. */
 const themed = (element: ReactElement) => (
   <SafeAreaProvider initialMetrics={metrics}>
-    <ThemeProvider theme={connectThemes.light}>{element}</ThemeProvider>
+    <ThemeProvider theme={staffThemes.light}>{element}</ThemeProvider>
   </SafeAreaProvider>
 );
 

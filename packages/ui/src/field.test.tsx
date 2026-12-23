@@ -5,8 +5,8 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { AvatarStack, DarkGlass, NightPoster, PlaneSeal, posterPlanesReach, Raised, SignalMeter, StateShape, TitlePlane, UpNextCard, Wordmark } from "./field";
 import { PageTitle } from "./layout";
-import { StatusPill, ThemeProvider } from "./primitives";
-import { customerTheme, staffTheme, staffDarkTheme } from "./tokens";
+import { faceStyle, StatusPill, ThemeProvider } from "./primitives";
+import { customerTheme, staffTheme, staffDarkTheme, themeForScript } from "./tokens";
 import { capTop } from "./type-metrics";
 
 const metrics = { frame: { height: 844, width: 390, x: 0, y: 0 }, insets: { bottom: 34, left: 0, right: 0, top: 47 } };
@@ -76,15 +76,15 @@ describe("status as a shape", () => {
 });
 
 describe("the up-next card", () => {
-  const card = (material?: "raised" | "glass") => (
+  const card = (padding?: number) => (
     <UpNextCard
       action={{ icon: { ios: "map", md: "map" }, label: "Directions", onPress: jest.fn() }}
       figure="15:30"
       figureNote="in 40 min"
       label="Up next"
       live
-      material={material}
       meta="Day 3 · Fri, 11 Dec"
+      padding={padding}
       people={{ more: "+297", names: ["Asha Example", "Kiran Example"] }}
       testID="up-next"
       title="Coach to Gulmarg"
@@ -105,13 +105,39 @@ describe("the up-next card", () => {
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
-  it("is the resting card; the old glass material is the same card with its frame's width as padding", async () => {
+  it("is the resting card, 20 round its words unless it is given more room", async () => {
     await themed(card());
     const raised = flat(screen.getByTestId("up-next"));
     expect(raised).toMatchObject({ backgroundColor: staffTheme.color.raised, borderRadius: 24, boxShadow: staffTheme.elevation.rest, padding: 20 });
 
-    await themed(card("glass"));
+    await themed(card(27));
     expect(flat(screen.getByTestId("up-next"))).toEqual({ ...raised, padding: 27 });
+  });
+
+  it("sets its words in the approved sizes: the title 17/24, the label and the note 15/19, the action 15/21", async () => {
+    const size = (words: string) => {
+      const { fontSize, lineHeight } = flat(screen.getByText(words) as never);
+      return `${fontSize}/${lineHeight}`;
+    };
+    for (const theme of [staffTheme, customerTheme]) {
+      await themed(card(), theme);
+      expect(["Coach to Gulmarg", "Up next", "in 40 min", "Directions"].map(size)).toEqual(["17/24", "15/19", "15/19", "15/21"]);
+    }
+    // Hindi keeps its taller lines, so the marks above and below a word are not cut.
+    await themed(card(), themeForScript(customerTheme, "indic"));
+    expect(["Coach to Gulmarg", "Up next", "in 40 min", "Directions"].map(size)).toEqual(["17/30", "15/26", "15/26", "15/26"]);
+  });
+
+  it("sets a time in the figure face and a day in the title face, on the note's baseline", async () => {
+    await themed(card());
+    const { figure } = staffTheme.type;
+    expect(flat(screen.getByText("15:30"))).toMatchObject({ ...faceStyle(staffTheme.figures.figure), fontSize: figure.fontSize, lineHeight: figure.lineHeight });
+
+    const { dayTitle } = staffTheme.type;
+    for (const day of ["Day 6", "दिन 6"]) {
+      await themed(<UpNextCard figure={day} figureNote="Mon, 7 Dec" label="Up next" />);
+      expect(flat(screen.getByText(day))).toMatchObject({ ...faceStyle(staffTheme.font.display), alignSelf: "baseline", fontSize: dayTitle.fontSize, lineHeight: dayTitle.lineHeight });
+    }
   });
 
   it("stacks its people over its action at a large text size, so neither is squeezed", async () => {
@@ -302,13 +328,13 @@ describe("round 1 pieces", () => {
   });
 
   it("puts the title plane's top on the capitals' top line, a third of the type's size", async () => {
-    const { fontSize, lineHeight } = customerTheme.type.poster;
+    const { fontSize, lineHeight } = customerTheme.type.display;
     const window = Dimensions.get("window");
     await act(async () => Dimensions.set({ screen: { ...window, fontScale: 1 }, window: { ...window, fontScale: 1 } }));
     try {
       await themed(
         <View testID="plane">
-          <TitlePlane variant="poster" />
+          <TitlePlane variant="display" />
         </View>,
         customerTheme,
       );
@@ -316,9 +342,9 @@ describe("round 1 pieces", () => {
       const box = plane();
       expect(box.height).toBe(Math.round(fontSize / 3));
       expect(box.marginTop).toBe(Math.round(capTop(fontSize, lineHeight)));
-      // At twice the size the poster type stops at 1.4 times, and the plane with it.
+      // At twice the size the title stops at 1.5 times, and the plane with it.
       await act(async () => Dimensions.set({ screen: { ...window, fontScale: 2 }, window: { ...window, fontScale: 2 } }));
-      expect(plane().height).toBe(Math.round((fontSize * 1.4) / 3));
+      expect(plane().height).toBe(Math.round((fontSize * 1.5) / 3));
     } finally {
       await act(async () => Dimensions.set({ screen: window, window }));
     }
