@@ -7,7 +7,10 @@ import Animated, { cancelAnimation, ReduceMotion, useAnimatedStyle, useSharedVal
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
+import { WrappingTitle } from '@/components/wrapping-title';
+import { TICK_CORNER } from '@/features/headcount/tick-layout';
 import { useDockedClearance } from '@/lib/bottom-chrome';
+import { round } from '@/lib/round';
 
 import { dragFromPosition, dragPosition, shouldDismiss } from './dismiss-pan';
 import {
@@ -79,7 +82,7 @@ function Steps({ stalled, step, steps }: { stalled?: boolean; step: number; step
                 styles.dot,
                 done
                   ? { backgroundColor: theme.color.success, borderColor: theme.color.success }
-                  : { borderColor: current ? (stalled ? theme.color.warning : theme.color.accent) : theme.color.pending, borderStyle: current && !stalled ? 'solid' : 'dashed' },
+                  : { borderColor: current ? (stalled ? theme.color.nowMark : theme.color.link) : theme.color.pending, borderStyle: current && !stalled ? 'solid' : 'dashed' },
               ]}
             />
           </View>
@@ -102,8 +105,8 @@ function Lead({ toast }: { toast: Toast }) {
   const done = toast.tone === 'done';
   const icon = TONE_ICONS[toast.tone];
   return (
-    <View style={[styles.badge, { backgroundColor: done ? theme.color.successSoft : theme.color.inset }]}>
-      <Icon color={done ? theme.color.success : theme.color.muted} ios={icon.ios} md={icon.md} size={16} />
+    <View style={[styles.badge, { backgroundColor: done ? theme.color.successSoft : theme.color.fill }]}>
+      <Icon color={done ? theme.color.success : theme.color.quiet} ios={icon.ios} md={icon.md} size={16} />
     </View>
   );
 }
@@ -257,10 +260,9 @@ function ToastCard({
           // A toast on its way out keeps its place while the next one takes the slot.
           leaving ? styles.leaving : null,
           {
-            backgroundColor: theme.color.card,
-            borderColor: theme.color.border,
-            borderRadius: theme.radius.surface,
-            boxShadow: `0 6px 20px ${theme.color.lift}`,
+            backgroundColor: theme.color.bar,
+            borderRadius: theme.radius.card,
+            boxShadow: theme.elevation.float,
           },
           look,
         ]}
@@ -268,16 +270,16 @@ function ToastCard({
       >
         <Lead toast={toast} />
         <View style={styles.words}>
-          <Text variant="bodyStrong">{toast.text}</Text>
+          <WrappingTitle>{toast.text}</WrappingTitle>
           {toast.detail ? (
-            <Text tabular tone="muted" variant="secondary">
+            <Text tabular tone="quiet" variant="secondary">
               {toast.detail}
             </Text>
           ) : null}
         </View>
         {toast.action ? (
           <PressableScale accessibilityLabel={toast.action.label} accessibilityRole="button" hitSlop={8} onPress={act} style={[styles.action, { minHeight: theme.minTarget }]}>
-            <Text style={{ color: theme.color.accent }} variant="bodyStrong">
+            <Text style={{ color: theme.color.link }} variant="bodyStrong">
               {toast.action.label}
             </Text>
           </PressableScale>
@@ -448,9 +450,9 @@ export function useToastRoom() {
 
 const styles = StyleSheet.create({
   action: { alignItems: 'center', justifyContent: 'center', marginRight: -space.sm, paddingHorizontal: space.sm },
-  badge: { alignItems: 'center', borderRadius: 16, height: 32, justifyContent: 'center', width: 32 },
-  cell: { borderRadius: 2, height: 7, width: 7 },
-  dot: { borderRadius: 5, borderWidth: 1.5, height: 10, width: 10 },
+  badge: { ...round(32), alignItems: 'center', justifyContent: 'center' },
+  cell: { borderRadius: TICK_CORNER, height: 7, width: 7 },
+  dot: { ...round(10), borderWidth: 1.5 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 2 },
   layer: { position: 'absolute' },
   leaving: { bottom: 0, position: 'absolute' },
@@ -465,7 +467,6 @@ const styles = StyleSheet.create({
   toast: {
     alignItems: 'center',
     alignSelf: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     gap: space.md,
     // A share of the stack, never a fixed width: with a fixed maxWidth wider than the stack, a

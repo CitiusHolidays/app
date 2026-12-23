@@ -4,7 +4,6 @@ import { Observe, ObserveRoot } from 'expo-observe';
 import {
   DelayedSpinner,
   stackMotion,
-  staffThemes,
   Text,
   ThemeProvider,
   useAppFonts,
@@ -35,6 +34,7 @@ import { publicConfig } from '@/lib/env';
 import { headerOptions } from '@/lib/header-options';
 import { composeOptions, passportOptions } from '@/lib/sheet-options';
 import { SPECIMEN } from '@/lib/specimen';
+import { connectThemes } from '@/lib/theme';
 import { ToastProvider } from '@/lib/toast';
 
 // A known React Native dev-only warning from native scroll animations; it has no effect in release.
@@ -47,8 +47,7 @@ perfMark('connect', 'root-module');
 // so they are stripped from exported navigation metrics.
 Observe.configure({ integrations: { 'expo-router': { filteredParams: ['token', 'id', 'code'] } } });
 
-/** The native splash, drawn in React: the same navy (app.json) with the same mark, 160 pt wide. */
-const LAUNCH_NAVY = '#0B1026';
+/** The native splash's mark, 160 pt wide; drawn in React on the same navy (app.json). */
 const splashMark = require('@/assets/images/splash-icon.png');
 
 /**
@@ -57,12 +56,13 @@ const splashMark = require('@/assets/images/splash-icon.png');
  * A long wait adds a spinner under the mark after 300 ms.
  */
 function Waiting() {
+  const theme = useAppTheme();
   return (
-    <View accessibilityLabel="Loading Citius Connect" style={styles.launch}>
+    <View accessibilityLabel="Loading Citius Connect" style={[styles.launch, { backgroundColor: theme.color.navy }]}>
       <StatusBar style="light" />
       <Image accessible={false} contentFit="contain" source={splashMark} style={styles.launchMark} />
       <View style={styles.launchSpinner}>
-        <DelayedSpinner color="#ffffff" />
+        <DelayedSpinner color={theme.color.light} />
       </View>
     </View>
   );
@@ -72,11 +72,11 @@ function MissingConfiguration() {
   const theme = useAppTheme();
   useEffect(revealApp, []);
   return (
-    <View style={{ backgroundColor: theme.color.ground, flex: 1, gap: 12, justifyContent: 'center', padding: 24 }}>
+    <View style={{ backgroundColor: theme.color.paper, flex: 1, gap: 12, justifyContent: 'center', padding: 24 }}>
       <Text accessibilityRole="header" variant="title">
         Citius Connect is not configured
       </Text>
-      <Text>
+      <Text variant="secondary">
         This build has no backend address. Set {publicConfig.ok ? '' : publicConfig.missing.join(' and ')} in .env.local and
         restart the bundler.
       </Text>
@@ -135,7 +135,7 @@ function Shell() {
     <StaffData enabled={staff}>
       <Stack
         screenOptions={{
-          contentStyle: { backgroundColor: theme.color.ground },
+          contentStyle: { backgroundColor: theme.color.paper },
           headerBackButtonDisplayMode: 'minimal',
           ...headerOptions(theme),
           ...stackMotion(reduced),
@@ -193,7 +193,7 @@ function ConvexAuth({ children, clients: app }: { children: ReactNode; clients: 
 function RootLayout() {
   // Native builds carry their faces from the first frame; only the web preview loads them.
   const fontsReady = useAppFonts();
-  const theme = useSchemeTheme(staffThemes);
+  const theme = useSchemeTheme(connectThemes);
   // The window behind every screen takes the scheme's ground, so a transition, a sheet or the
   // keyboard never flashes white in the dark (or night in the light). Only once the splash has
   // gone: on iOS the call waits for the main thread, which is busy drawing the first screen, and
@@ -204,8 +204,8 @@ function RootLayout() {
   const launchGone = useLaunchGone();
   useEffect(() => {
     if (!launchGone) return;
-    SystemUI.setBackgroundColorAsync(theme.color.ground).catch(() => undefined);
-  }, [launchGone, theme.color.ground]);
+    SystemUI.setBackgroundColorAsync(theme.color.paper).catch(() => undefined);
+  }, [launchGone, theme.color.paper]);
   if (!fontsReady) {
     return null;
   }
@@ -234,7 +234,7 @@ function RootLayout() {
 }
 
 const styles = StyleSheet.create({
-  launch: { alignItems: 'center', backgroundColor: LAUNCH_NAVY, flex: 1, justifyContent: 'center' },
+  launch: { alignItems: 'center', flex: 1, justifyContent: 'center' },
   launchMark: { height: 160, width: 160 },
   launchSpinner: { left: 0, position: 'absolute', right: 0, top: '50%', transform: [{ translateY: 112 }] },
 });

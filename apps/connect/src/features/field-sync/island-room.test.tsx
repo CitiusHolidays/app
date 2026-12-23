@@ -106,7 +106,7 @@ describe.each(['android', 'ios'] as const)('a kept island room on %s', (os) => {
   it('makes room for text the reader has made larger', () => {
     // Up to about twice the size the 36pt capsule holds the label; past that the line sets it.
     expect(compactRoom(1)).toBe(compactRoom(2));
-    expect(compactRoom(3)).toBe(Math.round(16 * 3 + 2 * StyleSheet.hairlineWidth + 12));
+    expect(compactRoom(3)).toBe(Math.round(18 * 3 + 2 * StyleSheet.hairlineWidth + 12));
   });
 
   it('follows the reader making text larger while the screen is open, at once and with no slide', async () => {

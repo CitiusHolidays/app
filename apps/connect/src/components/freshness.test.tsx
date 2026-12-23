@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { staffTheme, ThemeProvider } from '@citius/ui';
+import { ThemeProvider } from '@citius/ui';
 import { StyleSheet } from 'react-native';
+
+import { connectThemes } from '@/lib/theme';
 
 import { FreshnessStamp } from './freshness';
 
@@ -16,7 +18,7 @@ function measured(node: ReturnType<typeof screen.getByText>) {
 }
 
 const stamp = () => (
-  <ThemeProvider theme={staffTheme}>
+  <ThemeProvider theme={connectThemes.light}>
     <FreshnessStamp gap={16} savedAt={Date.now()} />
   </ThemeProvider>
 );

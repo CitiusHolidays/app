@@ -12,10 +12,12 @@ import { type CropShare, cropShare, dragCorner, fitRect, type Grab, grabAt, move
 import type { PickedImage } from './receipt-files';
 
 const NO_RECT: Rect = { height: 0, width: 0, x: 0, y: 0 };
-/** The dimming over the photo outside the frame: the crop canvas is always dark, in either theme. */
-const OUTSIDE = 'rgba(0, 0, 0, 0.6)';
 /** Long enough to cover the stage past the frame on any phone; the stage clips it. */
 const OUTSIDE_SPREAD = 2000;
+/** The dimming over the photo outside the frame, drawn as the frame's own spread: a mask, not a shadow. */
+const outside = (dim: string) => `0 0 0 ${OUTSIDE_SPREAD}px ${dim}`;
+/** The bar's three words share one line, so they stop growing here, as a native bar's do. */
+const BAR_TEXT_CAP = 1.6;
 const HANDLE = 26;
 const HANDLE_LINE = 3;
 /** The dark rim round each handle, so a white corner still shows on a white receipt. */
@@ -255,18 +257,18 @@ function CropCanvas({ image, onCancel, onDone }: { image: PickedImage; onCancel:
   };
 
   return (
-    <GestureHandlerRootView style={[styles.canvas, { backgroundColor: theme.color.photoGround, paddingBottom: insets.bottom + space.lg, paddingTop: insets.top }]}>
+    <GestureHandlerRootView style={[styles.canvas, { backgroundColor: theme.color.navy, paddingBottom: insets.bottom + space.lg, paddingTop: insets.top }]}>
       <View style={[styles.bar, { paddingHorizontal: theme.frame }]}>
         <PressableScale accessibilityRole="button" disabled={saving} hitSlop={8} onPress={onCancel} style={styles.barButton}>
-          <Text tone="onDark" variant="bodyStrong">
+          <Text maxFontSizeMultiplier={BAR_TEXT_CAP} tone="onNavy" variant="bodyStrong">
             Cancel
           </Text>
         </PressableScale>
-        <Text accessibilityRole="header" tone="onDark" variant="bodyStrong">
+        <Text accessibilityRole="header" maxFontSizeMultiplier={BAR_TEXT_CAP} tone="onNavy" variant="rowTitle">
           Crop receipt
         </Text>
         <PressableScale accessibilityRole="button" disabled={saving} hitSlop={8} onPress={reset} style={styles.barButton}>
-          <Text tone="onDark" variant="bodyStrong">
+          <Text maxFontSizeMultiplier={BAR_TEXT_CAP} tone="onNavy" variant="bodyStrong">
             Reset
           </Text>
         </PressableScale>
@@ -283,19 +285,19 @@ function CropCanvas({ image, onCancel, onDone }: { image: PickedImage; onCancel:
             style={StyleSheet.absoluteFill}
           />
           {ready ? (
-            <Animated.View pointerEvents="none" style={[styles.frame, { borderColor: theme.color.onDark }, frameStyle]}>
+            <Animated.View pointerEvents="none" style={[styles.frame, { borderColor: theme.color.onNavy, boxShadow: outside(theme.color.scrimTitle) }, frameStyle]}>
               {CORNERS.map((corner) => (
-                <Handle color={theme.color.onDark} corner={corner} key={corner} />
+                <Handle color={theme.color.onNavy} corner={corner} key={corner} rim={theme.color.scrimTitle} />
               ))}
             </Animated.View>
           ) : null}
         </View>
       </GestureDetector>
       <View style={[styles.foot, { paddingHorizontal: theme.frame }]}>
-        <Text style={styles.centred} tone="onDarkMuted" variant="secondary">
+        <Text style={styles.centred} tone="onNavyQuiet" variant="secondary">
           Drag the corners to the edges of the receipt.
         </Text>
-        <Button busy={saving} label="Use photo" onPress={keep} />
+        <Button busy={saving} label="Use photo" onPanel onPress={keep} />
       </View>
     </GestureHandlerRootView>
   );
@@ -303,8 +305,8 @@ function CropCanvas({ image, onCancel, onDone }: { image: PickedImage; onCancel:
 
 const CORNERS = ['topLeft', 'topRight', 'bottomLeft', 'bottomRight'] as const;
 
-/** One corner's L, white on a dark rim (OUTSIDE) so it reads on a white receipt as well as a dark table. */
-function Handle({ color, corner }: { color: string; corner: (typeof CORNERS)[number] }) {
+/** One corner's L, white on a dark `rim` so it reads on a white receipt as well as a dark table. */
+function Handle({ color, corner, rim }: { color: string; corner: (typeof CORNERS)[number]; rim: string }) {
   const top = corner === 'topLeft' || corner === 'topRight';
   const left = corner === 'topLeft' || corner === 'bottomLeft';
   // The L sits just outside the frame's corner; its rim is the same L grown by HANDLE_RIM all round.
@@ -318,7 +320,7 @@ function Handle({ color, corner }: { color: string; corner: (typeof CORNERS)[num
   });
   return (
     <>
-      <View style={[styles.handle, { borderColor: OUTSIDE }, place(HANDLE_RIM)]} />
+      <View style={[styles.handle, { borderColor: rim }, place(HANDLE_RIM)]} />
       <View style={[styles.handle, { borderColor: color }, place(0)]} />
     </>
   );
@@ -332,7 +334,6 @@ const styles = StyleSheet.create({
   foot: { gap: space.md, paddingTop: space.lg },
   frame: {
     borderWidth: StyleSheet.hairlineWidth * 2,
-    boxShadow: `0 0 0 ${OUTSIDE_SPREAD}px ${OUTSIDE}`,
     left: 0,
     position: 'absolute',
     top: 0,

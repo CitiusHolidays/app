@@ -7,7 +7,7 @@ import { motion } from '@citius/ui';
 
 import NewExpense from '@/app/expense-new';
 import { SCREEN_GAP } from '@/components/kit';
-import { darkTheme, lightColoursDrawn, renderWithTheme } from '@/test/render';
+import { darkTheme, faintWords, lightColoursDrawn, renderWithTheme } from '@/test/render';
 
 const tripA = { clientName: 'Client A', destination: 'Bali', id: 'jc_a', jobCode: 'JC-A', status: 'Confirmed', travelBatchCount: 1, travelEndDate: '2026-11-10', travelStartDate: '2026-11-04' };
 const tripB = { ...tripA, clientName: 'Client B', id: 'jc_b', jobCode: 'JC-B' };
@@ -340,5 +340,6 @@ describe('new expense screen', () => {
   it('draws from the dark tokens alone in the dark', async () => {
     await renderWithTheme(<NewExpense />, darkTheme);
     expect(lightColoursDrawn()).toEqual([]);
+    expect(faintWords(darkTheme)).toEqual([]);
   });
 });

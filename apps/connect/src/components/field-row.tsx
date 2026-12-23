@@ -4,6 +4,8 @@ import { StyleSheet, View } from 'react-native';
 
 import { useLargeText } from '@/lib/large-text';
 
+import { WrappingTitle } from './wrapping-title';
+
 /**
  * Connect's list row: the kit's `Row` (same frame, type and rule), with two things the field app
  * needs.
@@ -43,11 +45,9 @@ interface FieldRowProps {
 function Words({ large, subtitle, subtitleLines = 2, title }: Pick<FieldRowProps, 'subtitle' | 'subtitleLines' | 'title'> & { large: boolean }) {
   return (
     <>
-      <Text numberOfLines={large ? undefined : 2} variant="rowTitle">
-        {title}
-      </Text>
+      <WrappingTitle numberOfLines={large ? undefined : 2}>{title}</WrappingTitle>
       {subtitle ? (
-        <Text numberOfLines={large ? undefined : subtitleLines || undefined} tone="muted" variant="secondary">
+        <Text numberOfLines={large ? undefined : subtitleLines || undefined} tone="quiet" variant="secondary">
           {subtitle}
         </Text>
       ) : null}
@@ -61,7 +61,7 @@ function End({ chevron, large, trailing }: { chevron?: boolean; large: boolean; 
   return (
     <>
       {large ? null : trailing}
-      {chevron ? <Icon color={theme.color.muted} ios="chevron.right" md="chevron_right" size={14} /> : null}
+      {chevron ? <Icon color={theme.color.quiet} ios="chevron.right" md="chevron_right" size={14} /> : null}
     </>
   );
 }

@@ -1,4 +1,4 @@
-import { Button, Chip, ChipRow, Segmented, space, staffThemes, Surface, Text } from '@citius/ui';
+import { Button, Chip, ChipRow, Segmented, space, Surface, Text } from '@citius/ui';
 // Outside the package index, so only this route pulls it in.
 import { Specimen } from '@citius/ui/src/specimen';
 import { Redirect, router } from 'expo-router';
@@ -8,6 +8,7 @@ import { StyleSheet, View } from 'react-native';
 import { Screen } from '@/components/kit';
 import { type Fake, FAKES, REAL, setFakes, useFakes } from '@/features/specimens/fakes';
 import { SPECIMEN } from '@/lib/specimen';
+import { connectThemes } from '@/lib/theme';
 
 type Page = 'fakes' | 'system';
 const PAGES: { label: string; value: Page }[] = [
@@ -20,7 +21,6 @@ const FAKE_WORDS: Record<string, string> = {
   connecting: 'Connecting',
   half: 'Half here',
   offline: 'Offline',
-  raised: 'Raised only (no glass rim)',
   real: 'Real',
   refused: 'Refused by the office',
   sending: 'Sending',
@@ -60,7 +60,7 @@ export default function SpecimenScreen() {
     return (
       <View style={styles.fill}>
         <View style={styles.switcher}>{switcher}</View>
-        <Specimen themes={staffThemes} />
+        <Specimen themes={connectThemes} />
       </View>
     );
   }
@@ -69,7 +69,7 @@ export default function SpecimenScreen() {
       {switcher}
       <Surface style={styles.card}>
         <Text variant="section">Fake a state</Text>
-        <Text tone="muted" variant="secondary">
+        <Text tone="quiet" variant="secondary">
           Shown on this phone only, for screenshots. Nothing faked is saved to the trip or sent to the office.
         </Text>
         {(Object.keys(FAKES) as Fake[]).map((fake) => (

@@ -42,6 +42,8 @@ const MAX_TICKS = 30;
 const MIN_PITCH = 8;
 /** Ticks are about this share of their pitch: 5 pt with 5–6 pt between at trip scale. */
 const TICK_SHARE = 0.47;
+/** A tick's corner, under the theme's smallest: at 10 a tick this thin would be a dot. */
+export const TICK_CORNER = 2;
 const MIN_TICK = 3;
 const MAX_TICK = 8;
 /** A small group's ticks never spread wider apart than this: the bar reads from the left like a ruler. */

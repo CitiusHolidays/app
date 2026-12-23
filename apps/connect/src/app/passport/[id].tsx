@@ -55,8 +55,8 @@ function ScanImage({
         source={{ uri: view.uri }}
         style={{
           aspectRatio: view.aspect ?? imageAspect,
-          backgroundColor: theme.color.inset,
-          borderRadius: theme.radius.inset,
+          backgroundColor: theme.color.fill,
+          borderRadius: theme.radius.inner,
           width: '100%',
         }}
         transition={180}
@@ -65,13 +65,13 @@ function ScanImage({
           first (no preview) and matches the skeleton's line. */}
       {view.quality === 'previewOnly' ? (
         <View style={{ gap: space.sm, marginTop: space.sm }}>
-          <Text accessibilityLiveRegion="polite" tone="muted" variant="secondary">
+          <Text accessibilityLiveRegion="polite" tone="quiet" variant="secondary">
             Showing a lower-quality copy. The full scan could not be loaded.
           </Text>
           <Button label="Try full quality" onPress={onRetry} variant="secondary" />
         </View>
       ) : (
-        <Text accessibilityLiveRegion="polite" style={{ marginTop: space.sm }} tone="muted" variant="secondary">
+        <Text accessibilityLiveRegion="polite" style={{ marginTop: space.sm }} tone="quiet" variant="secondary">
           {view.quality === 'preview' ? 'Loading full quality…' : 'Shown in full quality.'}
         </Text>
       )}
@@ -109,7 +109,7 @@ function ScanAnswer({
   if (offline && view.kind !== 'image' && view.kind !== 'pdf') {
     return (
       <Banner tone="attention">
-        <Text variant="bodyStrong">You are offline</Text>
+        <Text variant="rowTitle">You are offline</Text>
         <Text variant="secondary">Passports open only online, and are never saved on this phone.</Text>
       </Banner>
     );
@@ -210,11 +210,11 @@ export default function PassportViewer() {
   return (
     <GestureHandlerRootView style={styles.fill}>
       {PULL_TO_CLOSE ? (
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: theme.color.photoBase }, pull.veil]} />
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: theme.color.navy }, pull.veil]} />
       ) : null}
-      <Animated.View style={[styles.fill, { backgroundColor: theme.color.ground }, pull.page]}>
+      <Animated.View style={[styles.fill, { backgroundColor: theme.color.paper }, pull.page]}>
         {/* Below the page, so a pull up past where it rests shows more page, not the screen under it. */}
-        {PULL_TO_CLOSE ? <View style={[styles.overhang, { backgroundColor: theme.color.ground }]} /> : null}
+        {PULL_TO_CLOSE ? <View style={[styles.overhang, { backgroundColor: theme.color.paper }]} /> : null}
         {view.kind === 'pdf' ? (
           <>
             {pullable(header)}

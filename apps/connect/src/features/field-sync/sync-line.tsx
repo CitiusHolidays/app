@@ -64,7 +64,7 @@ export function SyncLine({
       });
     return (
       <Banner tone="danger">
-        <Text variant="bodyStrong">Not synced to the office</Text>
+        <Text variant="rowTitle">Not synced to the office</Text>
         <Text accessibilityLiveRegion="polite" variant="secondary">
           {summary.problem}
         </Text>
@@ -86,12 +86,12 @@ export function SyncLine({
         </Animated.View>
       </LayoutAnimationConfig>
       {!waiting && summary.newerOnServer ? (
-        <Text tone="muted" variant="secondary">
+        <Text tone="quiet" variant="secondary">
           The office already had a later update from another phone, so it kept that one.
         </Text>
       ) : null}
       {!waiting && summary.ignored > 0 ? (
-        <Text tone="warning" variant="secondary">
+        <Text tone="now" variant="secondary">
           {ignoredNote(summary.ignored)}
         </Text>
       ) : null}

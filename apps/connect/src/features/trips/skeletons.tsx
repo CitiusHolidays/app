@@ -1,20 +1,14 @@
-import { PageTitle, space, Surface, useAppTheme, useShowAfter } from '@citius/ui';
+import { BUTTON_MAX_RADIUS, PageTitle, PlaceholderBar, SkeletonBlock, SkeletonCircle, space, Surface, useAppTheme } from '@citius/ui';
 import type { ReactNode } from 'react';
-import { type DimensionValue, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import type { TripView } from './trip-view';
 
 /**
- * Static stand-ins sized to the blocks they hold the place of, built from the same theme numbers
- * (line heights, padding, row heights), so nothing moves when the real content arrives. No shimmer.
+ * Static stand-ins sized to the blocks they hold the place of: the kit's own loading bars, one text
+ * line tall at the phone's text size, in the same padding and row heights, so nothing moves when
+ * the real content arrives. No shimmer.
  */
-
-function Bar({ height, radius = 6, width = '100%' }: { height: number; radius?: number; width?: DimensionValue }) {
-  const theme = useAppTheme();
-  // Holds its place but draws nothing for the first 300 ms, so a quick load never flashes it.
-  const shown = useShowAfter(true);
-  return <View style={{ backgroundColor: theme.color.tickOff, borderRadius: radius, height, opacity: shown ? 0.6 : 0, width }} />;
-}
 
 function Loading({ children, gap }: { children: ReactNode; gap?: number }) {
   return (
@@ -37,8 +31,8 @@ export function TripHeroSkeleton() {
       <Loading>
         <View
           style={{
-            backgroundColor: theme.color.inset,
-            borderRadius: theme.radius.hero,
+            backgroundColor: theme.color.fill,
+            borderRadius: theme.radius.card,
             gap: space.md - 2,
             justifyContent: 'flex-end',
             minHeight: 150,
@@ -47,12 +41,12 @@ export function TripHeroSkeleton() {
           testID="hero-skeleton-band"
         >
           <View style={{ gap: space.xs + 2 }}>
-            <Bar height={theme.type.display.lineHeight} width="60%" />
-            <Bar height={theme.type.mono.lineHeight} width="45%" />
+            <PlaceholderBar role="display" width="60%" />
+            <PlaceholderBar role="secondary" width="45%" />
           </View>
           <View style={{ flexDirection: 'row', gap: space.xs + 2 }}>
-            <Bar height={28} radius={14} width={88} />
-            <Bar height={28} radius={14} width={72} />
+            <SkeletonBlock style={{ borderRadius: theme.radius.pill, height: 28, width: 88 }} />
+            <SkeletonBlock style={{ borderRadius: theme.radius.pill, height: 28, width: 72 }} />
           </View>
         </View>
       </Loading>
@@ -67,30 +61,30 @@ export function HeadcountSkeleton() {
   return (
     <Loading>
       <Surface style={{ gap: space.lg }} variant="hero">
-        <View style={{ height: 18, justifyContent: 'center' }}>
-          <Bar height={theme.type.label.lineHeight} width="45%" />
+        <View style={{ justifyContent: 'center', minHeight: 18 }}>
+          <PlaceholderBar role="label" width="45%" />
         </View>
         <View style={{ gap: space.md }}>
-          <Bar height={theme.type.answer.lineHeight} width="40%" />
-          <Bar height={34} radius={2} />
+          <PlaceholderBar role="figure" width="40%" />
+          <SkeletonBlock style={{ height: 24 }} />
         </View>
-        <Surface style={{ gap: space.md }} variant="inset">
-          <Bar height={theme.type.label.lineHeight} width="35%" />
+        <Surface style={[styles.faces, { backgroundColor: theme.color.raised, borderColor: theme.color.line }]} variant="inset">
+          <PlaceholderBar role="label" width="35%" />
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             {Array.from({ length: 5 }, (_, index) => (
               <View key={index} style={{ alignItems: 'center', gap: 6, width: 46 }}>
-                <Bar height={40} radius={20} width={40} />
-                <Bar height={theme.type.label.lineHeight} width={36} />
+                <SkeletonCircle size={40} />
+                <PlaceholderBar role="label" width={36} />
               </View>
             ))}
           </View>
         </Surface>
         <View style={{ flexDirection: 'row', gap: space.sm }}>
           <View style={{ flex: 1.3 }}>
-            <Bar height={button} radius={button / 2} />
+            <SkeletonBlock style={{ borderRadius: BUTTON_MAX_RADIUS, height: button }} />
           </View>
           <View style={{ flex: 1 }}>
-            <Bar height={button} radius={button / 2} />
+            <SkeletonBlock style={{ borderRadius: BUTTON_MAX_RADIUS, height: button }} />
           </View>
         </View>
       </Surface>
@@ -105,7 +99,7 @@ function RowSkeleton({ last }: { last: boolean }) {
     <View
       style={{
         alignItems: 'center',
-        borderBottomColor: theme.color.rule,
+        borderBottomColor: theme.color.line,
         borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth,
         flexDirection: 'row',
         gap: space.md,
@@ -113,10 +107,10 @@ function RowSkeleton({ last }: { last: boolean }) {
         paddingVertical: space.md,
       }}
     >
-      <Bar height={40} radius={20} width={40} />
+      <SkeletonCircle size={40} />
       <View style={{ flex: 1, gap: 2 }}>
-        <Bar height={theme.type.rowTitle.lineHeight} width="60%" />
-        <Bar height={theme.type.secondary.lineHeight} width="40%" />
+        <PlaceholderBar role="body" width="60%" />
+        <PlaceholderBar role="secondary" width="40%" />
       </View>
     </View>
   );
@@ -139,14 +133,13 @@ const ROSTER_GROUPS = [
 
 /** The roster: its count line, then batches of a header over a card of rows. */
 function RosterSkeleton() {
-  const theme = useAppTheme();
   return (
     <Loading gap={space.lg}>
-      <Bar height={theme.type.secondary.lineHeight} width="65%" />
+      <PlaceholderBar role="secondary" width="65%" />
       {ROSTER_GROUPS.map(({ id, rows }) => (
         <View key={id} style={{ gap: space.sm }}>
           <View style={{ paddingHorizontal: space.xs }}>
-            <Bar height={theme.type.bodyStrong.lineHeight} width="30%" />
+            <PlaceholderBar role="label" width="30%" />
           </View>
           <ListSkeleton rows={rows} />
         </View>
@@ -157,17 +150,16 @@ function RosterSkeleton() {
 
 /** The schedule card: a summary, then a few days on the timeline. */
 function ScheduleSkeleton() {
-  const theme = useAppTheme();
   return (
     <Loading>
       <Surface style={{ gap: space.lg }}>
-        <Bar height={theme.type.section.lineHeight} width="50%" />
+        <PlaceholderBar role="section" width="50%" />
         {Array.from({ length: 4 }, (_, index) => (
           <View key={index} style={{ flexDirection: 'row', gap: space.md }}>
-            <Bar height={22} radius={11} width={22} />
+            <SkeletonCircle size={22} />
             <View style={{ flex: 1, gap: 2, paddingTop: 2 }}>
-              <Bar height={theme.type.label.lineHeight} width="35%" />
-              <Bar height={theme.type.body.lineHeight} width="80%" />
+              <PlaceholderBar role="label" width="35%" />
+              <PlaceholderBar role="secondary" width="80%" />
             </View>
           </View>
         ))}
@@ -186,3 +178,8 @@ export function TripSectionSkeleton({ section }: { section: TripView }) {
     </Loading>
   );
 }
+
+const styles = StyleSheet.create({
+  // The outlined panel of `StillToMark`.
+  faces: { borderWidth: 1, gap: space.md },
+});

@@ -1,4 +1,4 @@
-import { motion, staffDarkTheme, staffTheme } from '@citius/ui';
+import { motion } from '@citius/ui';
 import { act, screen } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -10,7 +10,9 @@ import { SpendCard } from '@/features/expenses/spend-card';
 import { HeroSkeleton, RowsSkeleton } from '@/features/headcount/headcount-skeleton';
 import { PassportSkeleton } from '@/features/passports/passport-skeleton';
 import { HeadcountSkeleton, TripHeroSkeleton, TripSectionSkeleton } from '@/features/trips/skeletons';
+import { connectThemes } from '@/lib/theme';
 
+import { contrast, hex, laidOver } from './contrast';
 import { renderWithTheme } from './render';
 
 /** The inbox is still loading, but for the one notification whose record is. */
@@ -59,23 +61,6 @@ const { readdirSync, readFileSync } = jest.requireActual<{
 const SRC = `${process.cwd()}/src`;
 const DRAWS_A_BAR = /\b(Skeleton(Block|Button|Circle|Line|Paragraph|Pill|Section)|Placeholder(Bar|Rows))\b|useShowAfter\(true\)/;
 
-/** WCAG contrast of two opaque colours, each [red, green, blue]. */
-function contrast(a: number[], b: number[]) {
-  const light = (rgb: number[]) => {
-    const [r, g, b] = rgb.map((value) => (value / 255 <= 0.04045 ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4)) as [number, number, number];
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
-  };
-  return Math.max(light(a), light(b)) / Math.min(light(a), light(b));
-}
-
-/** `colour` (#rrggbb or rgba()) drawn at `opacity` over an opaque ground. */
-function laidOver(colour: string, opacity: number, ground: number[]) {
-  const hex = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(colour);
-  const [r, g, b, a] = hex ? [...hex.slice(1).map((pair) => Number.parseInt(pair, 16)), 1] : (colour.match(/[\d.]+/g) ?? []).map(Number);
-  if (a === undefined) throw new Error(`Not a colour this test reads: ${colour}`);
-  return [r!, g!, b!].map((value, index) => Math.round(value * a * opacity + ground[index]! * (1 - a * opacity)));
-}
-
 interface Drawn {
   children: (Drawn | string)[] | null;
   props: Record<string, unknown>;
@@ -119,8 +104,6 @@ async function loadingBars() {
   return shown.filter((_patch, index) => waiting[index]!.opacity === 0);
 }
 
-const hex = (rgb: number[]) => `#${rgb.map((value) => value.toString(16).padStart(2, '0')).join('')}`;
-
 /** Every source file that draws a loading bar. */
 function filesWithBars(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -142,7 +125,7 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-describe.each([staffTheme, staffDarkTheme])('loading bars, $name', (theme) => {
+describe.each([connectThemes.light, connectThemes.dark])('loading bars, $name', (theme) => {
   it.each(SCREENS)('show on what they lie on: $screen', async ({ draw }) => {
     await renderWithTheme(<View style={{ backgroundColor: theme.color.paper }}>{draw()}</View>, theme);
     const bars = await loadingBars();

@@ -1,5 +1,5 @@
 import type { ExpenseRow } from '@citius/backend';
-import { ActionPill, Arrive, Button, CLOSE_UP, EASE_OUT, FADE_IN, type IconNames, IconTile, ListCard, motion, NOTICE_IN, NOTICE_OUT, NoticeRoom, QuietState, ROW_OUT, SectionTitle, SkeletonBlock, SkeletonLine, space, StatusPill, type StatusPillProps, Surface, Text, useAppTheme, useReducedMotion } from '@citius/ui';
+import { ActionPill, Arrive, Button, CLOSE_UP, EASE_OUT, FADE_IN, type IconNames, IconTile, ListCard, ListCardCell, motion, NOTICE_IN, NOTICE_OUT, NoticeRoom, QuietState, ROW_OUT, SectionTitle, SkeletonBlock, SkeletonLine, space, StatusPill, type StatusPillProps, Surface, Text, useAppTheme, useReducedMotion } from '@citius/ui';
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInUp, LayoutAnimationConfig } from 'react-native-reanimated';
@@ -60,7 +60,7 @@ function deletedDetail(item: OutboxItem) {
 
 function Amount({ amount, currency }: { amount: number; currency: string }) {
   return (
-    <Text style={{ textAlign: 'right' }} tabular variant="bodyStrong">
+    <Text style={{ textAlign: 'right' }} tabular variant="rowTitle">
       {formatMoney(amount, currency)}
     </Text>
   );
@@ -133,7 +133,7 @@ function OutboxRow({
           </View>
         </Surface>
       ) : null}
-      {attention && !last ? <View style={{ backgroundColor: theme.color.rule, height: 1, marginTop: space.md }} /> : null}
+      {attention && !last ? <View style={{ backgroundColor: theme.color.line, height: 1, marginTop: space.md }} /> : null}
     </View>
   );
 }
@@ -177,7 +177,7 @@ export function OnThisPhone({
   // Each row is drawn on the card's own colour, so a row sliding over a leaving one covers it
   // instead of mixing their words. Reduced motion has no slide: the gap jumps shut at once and the
   // leaving row's fade has to show over the row now in its place, so the rows stay clear.
-  const rowGround = reduced ? undefined : { backgroundColor: theme.color.card };
+  const rowGround = reduced ? undefined : { backgroundColor: theme.color.raised };
   // A new expense rises 8 pt into the list when it lands after saving; reduced motion fades it.
   const rowIn = reduced ? FADE_IN : ROW_IN;
   const remove = (item: OutboxItem) => {
@@ -194,7 +194,8 @@ export function OnThisPhone({
           <SectionTitle>On this phone</SectionTitle>
           {/* One entrance for the section: the rows it arrives with are already in place. */}
           <LayoutAnimationConfig skipEntering>
-            <ListCard>
+            {/* The room clips at its sides, so this card draws its line inside itself, with no shadow. */}
+            <ListCardCell first last>
               {shown.map((entry, index) => (
                 // CH9: a deleted or sent row fades out (120 ms) while the rows below close the gap
                 // (200 ms), together; a row brought back by Undo fades in (150 ms) as the gap opens.
@@ -209,7 +210,7 @@ export function OnThisPhone({
                   />
                 </Animated.View>
               ))}
-            </ListCard>
+            </ListCardCell>
           </LayoutAnimationConfig>
         </Animated.View>
       ) : null}
@@ -221,7 +222,7 @@ export function OnThisPhone({
 export function ExpenseDayCaption({ day }: { day: string }) {
   return (
     <View accessibilityRole="header" accessible style={styles.dayCaption}>
-      <Text tabular tone="muted" variant="label">
+      <Text tabular tone="quiet" variant="label">
         {formatDateRange(day, day)}
       </Text>
     </View>
@@ -229,7 +230,7 @@ export function ExpenseDayCaption({ day }: { day: string }) {
 }
 
 /**
- * An expense the server holds, on the stone ground under its day (mockup A): two lines, what it was
+ * An expense the server holds, on the page's paper under its day (mockup A): two lines, what it was
  * and where it is in approval, its icon at the edge and the amount at the end. The category and date
  * are heard, not drawn: the caption above already says the day.
  */
@@ -252,7 +253,7 @@ export const SubmittedCell = memo(function SubmittedCell({ last, row }: { last: 
 
 const SKELETON_ROWS = 3;
 /** StatusPill's own minimum height. */
-const PILL_HEIGHT = 26;
+const PILL_HEIGHT = 20;
 
 /**
  * Three submitted rows while the list loads, built on the Row's own frame: icon tile, title,
@@ -268,18 +269,18 @@ function SubmittedSkeleton() {
             key={index}
             style={[
               styles.skeletonRow,
-              { borderBottomColor: theme.color.rule, borderBottomWidth: index === SKELETON_ROWS - 1 ? 0 : StyleSheet.hairlineWidth },
+              { borderBottomColor: theme.color.line, borderBottomWidth: index === SKELETON_ROWS - 1 ? 0 : StyleSheet.hairlineWidth },
             ]}
           >
-            <SkeletonBlock style={{ borderRadius: 11, height: 36, width: 36 }} />
+            <SkeletonBlock style={{ height: 40, width: 40 }} />
             <View style={styles.skeletonText}>
-              <SkeletonLine variant="rowTitle" width="70%" />
+              <SkeletonLine variant="body" width="70%" />
               <SkeletonLine variant="secondary" width="45%" />
               <View style={{ paddingTop: space.xs }}>
-                <SkeletonBlock style={{ borderRadius: theme.radius.chip, height: PILL_HEIGHT, width: 84 }} />
+                <SkeletonBlock style={{ borderRadius: theme.radius.pill, height: PILL_HEIGHT, width: 84 }} />
               </View>
             </View>
-            <SkeletonLine variant="bodyStrong" width={72} />
+            <SkeletonLine variant="rowTitle" width={72} />
           </View>
         ))}
       </ListCard>
@@ -325,7 +326,7 @@ export function SubmittedList({ hasLocal, server, submitted }: { hasLocal: boole
 /** Under a list the server cut short. */
 export function PartialServerList() {
   return (
-    <Text tone="muted" variant="secondary">
+    <Text tone="quiet" variant="secondary">
       More expenses for this trip are on the server than are shown here. Check the full list on the Citius portal.
     </Text>
   );

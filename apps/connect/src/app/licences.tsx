@@ -17,7 +17,7 @@ function LicenceText({ paragraphs, title }: { paragraphs: readonly string[]; tit
         {/* Every paragraph of a licence is different (licences.test.ts), so the text is its key. */}
         {paragraphs.map((paragraph) =>
           isHeading(paragraph) ? (
-            <Text accessibilityRole="header" key={paragraph} tone="muted" variant="label">
+            <Text accessibilityRole="header" key={paragraph} tone="quiet" variant="label">
               {paragraph}
             </Text>
           ) : (
@@ -45,7 +45,7 @@ export default function Licences() {
   const apache = notices.some((notice) => notice.licence === 'Apache-2.0');
   return (
     <Screen tabBar={false}>
-      <Text tone="muted" variant="secondary">
+      <Text tone="quiet" variant="secondary">
         Citius Connect is set in these typefaces. Each is free software, used and shipped under its licence.
       </Text>
       <ListCard>

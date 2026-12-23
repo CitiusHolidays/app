@@ -21,7 +21,7 @@ function NobodyToCount({ pack }: { pack: TripPack }) {
       <CountLabel text="Headcount" />
       <QuietState text={NOBODY_TRAVELLING} />
       {pack.complete ? null : (
-        <Text tone="warning" variant="secondary">
+        <Text tone="now" variant="secondary">
           {PARTIAL_ROSTER_NOTICE}
         </Text>
       )}

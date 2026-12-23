@@ -15,10 +15,10 @@ export function CountLabel({ night = false, text }: { night?: boolean; text: str
   const large = useLargeText();
   return (
     <View style={styles.label}>
-      <Text numberOfLines={large ? undefined : 1} style={[styles.shrink, night ? { color: theme.color.onGlassMuted } : null]} tone="muted" variant="label">
+      <Text numberOfLines={large ? undefined : 1} style={[styles.shrink, night ? { color: theme.color.onGlassMuted } : null]} tone="quiet" variant="label">
         {text}
       </Text>
-      <Icon color={night ? theme.color.onGlassMuted : theme.color.muted} ios="person.3" md="groups" size={18} />
+      <Icon color={night ? theme.color.onGlassMuted : theme.color.quiet} ios="person.3" md="groups" size={18} />
     </View>
   );
 }
@@ -44,7 +44,7 @@ export function CountBlock({
    */
   holdRoom?: boolean;
   live?: boolean;
-  /** On the night poster or a photo (Direction A): white words, lime ticks. */
+  /** On the night poster or a photo (Direction A): white words, white ticks. */
   night?: boolean;
   tallies: readonly BusTally[];
   /** When the stop last changed, shown at the end of the bus line once someone is marked. */
@@ -105,9 +105,30 @@ function Unseen({ children, style, testID }: { children: ReactNode; style?: Styl
 function MetaText({ night = false, style, testID, text }: { night?: boolean; style?: object; testID?: string; text: string }) {
   const theme = useAppTheme();
   return (
-    <Text numberOfLines={2} style={[style, night ? { color: theme.color.onGlassMuted } : null]} tabular testID={testID} tone="muted" variant="meta">
+    <Text numberOfLines={2} style={[style, night ? { color: theme.color.onGlassMuted } : null]} tabular testID={testID} tone="quiet" variant="meta">
       {text}
     </Text>
+  );
+}
+
+/**
+ * How far words beside the large number go up to sit on its baseline: both are laid out bottom to
+ * bottom and the words are raised by the difference in their baselines (Yoga's own baseline does
+ * not reach through the ticker's rolling views).
+ */
+export function useWordsRaise(serif = false) {
+  const theme = useAppTheme();
+  const { fontScale } = useWindowDimensions();
+  const figure = serif ? { ...theme.type.figure, ...typeSteps.bandCount } : theme.type.figure;
+  const words = theme.type.secondary;
+  const figureScale = textScale(fontScale, theme.type.figure.maxFontSizeMultiplier);
+  const wordsScale = textScale(fontScale, words.maxFontSizeMultiplier);
+  return Math.max(
+    0,
+    Math.round(
+      baselineDrop(serif ? 'display' : 'figure', figure.fontSize * figureScale, figure.lineHeight * figureScale) -
+        baselineDrop('sans', words.fontSize * wordsScale, words.lineHeight * wordsScale)
+    )
   );
 }
 
@@ -115,9 +136,7 @@ function MetaText({ night = false, style, testID, text }: { night?: boolean; sty
  * The large number, its words, and the seal once everyone is here. `stacked` puts the words and the
  * seal on a line of their own under the number. `serif` sets the number in the title face, as on
  * mockup A's band: only where the count is read, not tapped, since its figures are not all one width.
- * The words sit on the number's baseline: both are laid out bottom to bottom and the words are
- * raised by the difference in their baselines (Yoga's own baseline does not reach through the
- * ticker's rolling views).
+ * The words sit on the number's baseline (`useWordsRaise`).
  */
 function AnswerParts({
   everyone,
@@ -135,20 +154,8 @@ function AnswerParts({
   stacked?: boolean;
 }) {
   const theme = useAppTheme();
-  const { fontScale } = useWindowDimensions();
-  const figure = serif ? { ...theme.type.answer, ...typeSteps.bandCount } : theme.type.answer;
-  const words = theme.type.body;
-  const figureScale = textScale(fontScale, theme.type.answer.maxFontSizeMultiplier);
-  const wordsScale = textScale(fontScale, words.maxFontSizeMultiplier);
-  const raise = stacked
-    ? 0
-    : Math.max(
-        0,
-        Math.round(
-          baselineDrop(serif ? 'display' : 'figure', figure.fontSize * figureScale, figure.lineHeight * figureScale) -
-            baselineDrop('sans', words.fontSize * wordsScale, words.lineHeight * wordsScale)
-        )
-      );
+  const lift = useWordsRaise(serif);
+  const raise = stacked ? 0 : lift;
   const rest = (
     <>
       <AnswerWords night={night} raise={raise} text={everyone ? `${expected} here` : `of ${expected} here`} />
@@ -162,18 +169,18 @@ function AnswerParts({
         preset="frequent"
         style={[serif ? [face(theme, 'display'), typeSteps.bandCount] : null, night ? { color: theme.color.onGlass } : null]}
         value={everyone ? 'All' : String(present)}
-        variant="answer"
+        variant="figure"
       />
       {stacked ? <View style={styles.answer}>{rest}</View> : rest}
     </>
   );
 }
 
-/** "of 300 here" beside the number, in the body face (mockup A), `raise` above the row's foot. */
-function AnswerWords({ night = false, onLayout, raise = 0, text }: { night?: boolean; onLayout?: (event: LayoutChangeEvent) => void; raise?: number; text: string }) {
+/** "of 300 here" beside the number, in body text (mockup A), `raise` above the row's foot. */
+export function AnswerWords({ night = false, onLayout, raise = 0, text }: { night?: boolean; onLayout?: (event: LayoutChangeEvent) => void; raise?: number; text: string }) {
   const theme = useAppTheme();
   return (
-    <Text onLayout={onLayout} style={[{ paddingBottom: raise }, night ? { color: theme.color.onGlassMuted } : null]} tabular testID="count-words" tone="muted" variant="body">
+    <Text onLayout={onLayout} style={[{ paddingBottom: raise }, night ? { color: theme.color.onGlassMuted } : null]} tabular testID="count-words" tone="quiet" variant="secondary">
       {text}
     </Text>
   );
@@ -226,7 +233,7 @@ function AnswerRoom({
 }) {
   return (
     <View style={[styles.answer, styles.room]}>
-      <Ticker accessible={false} onLayout={(event: LayoutChangeEvent) => onFigures(event.nativeEvent.layout.height)} preset="frequent" value={figures} variant="answer" />
+      <Ticker accessible={false} onLayout={(event: LayoutChangeEvent) => onFigures(event.nativeEvent.layout.height)} preset="frequent" value={figures} variant="figure" />
       <AnswerWords onLayout={(event: LayoutChangeEvent) => onWords(event.nativeEvent.layout.y)} text={words} />
       {seal ? <View style={styles.sealRoom} /> : null}
     </View>

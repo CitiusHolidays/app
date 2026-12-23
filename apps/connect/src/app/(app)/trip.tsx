@@ -41,6 +41,7 @@ import { type TodayCount, useTodayCount } from '@/features/trips/use-today-count
 import { nobodyTravelling } from '@/features/headcount/headcount';
 import { useToast } from '@/lib/toast';
 import { formatDateRange, WEEKDAY_DATE } from '@/lib/dates';
+import { round } from '@/lib/round';
 
 /** In mockup A's order; the roster is still the view the tab opens on. */
 const VIEWS: { label: string; value: TripView }[] = [
@@ -61,14 +62,14 @@ function RosterIntro({ groups, online, pack, passportNotes }: { groups: readonly
       {online && passportNotes.length > 0 ? (
         <View style={styles.notes}>
           {passportNotes.map((note) => (
-            <Text key={note} tabular tone="muted" variant="meta">
+            <Text key={note} tabular tone="quiet" variant="meta">
               {note}
             </Text>
           ))}
         </View>
       ) : null}
       {online ? null : (
-        <Text tone="muted" variant="secondary">
+        <Text tone="quiet" variant="secondary">
           Passports open here only when you are online.
         </Text>
       )}
@@ -96,7 +97,7 @@ function RosterMark({ here }: { here: boolean | null }) {
   if (here !== null) return <MarkShape animate here={here} size={MARK_SIZE} />;
   return (
     <View importantForAccessibility="no-hide-descendants" style={styles.mark}>
-      <Icon color={theme.color.muted} ios="minus" md="remove" size={16} />
+      <Icon color={theme.color.quiet} ios="minus" md="remove" size={16} />
     </View>
   );
 }
@@ -113,7 +114,7 @@ export function CallingSignal({ status }: { status: string }) {
   const theme = useAppTheme();
   const pill = callingPill(status);
   const kind = pill.kind === 'good' || pill.kind === 'attention' ? pill.kind : 'neutral';
-  const ink = kind === 'good' ? theme.color.success : kind === 'attention' ? theme.color.warning : theme.color.muted;
+  const ink = kind === 'good' ? theme.color.success : kind === 'attention' ? theme.color.now : theme.color.quiet;
   return (
     <View style={styles.signal}>
       <SignalMeter color={ink} level={CALLING_LEVEL[kind]} />
@@ -125,7 +126,7 @@ export function CallingSignal({ status }: { status: string }) {
 }
 
 /**
- * One traveller on the stone ground (mockup A, about 58 pt): their mark and face, name and documents,
+ * One traveller on the page's paper: their mark and face, name and documents,
  * and their calling signal at the right edge, with a Call button after it when there is a number. Memoized: a re-render of the list skips it, and a new mark
  * redraws only that traveller's row.
  */
@@ -163,7 +164,7 @@ const RosterCell = memo(function RosterCell({
               />
             ) : (
               // Opening it would be an audited read of a file nobody could see here.
-              <Text accessibilityLabel={`Passport for ${entry.name} can't be opened in the app`} tone="muted" variant="label">
+              <Text accessibilityLabel={`Passport for ${entry.name} can't be opened in the app`} tone="quiet" variant="label">
                 {"Passport can't be opened in the app"}
               </Text>
             )
@@ -212,7 +213,7 @@ function Step({ last, step }: { last: boolean; step: ScheduleStep }) {
     ) : (
       <View style={styles.node}>
         {step.state === 'current' ? (
-          <Icon color={theme.color.accent} ios="smallcircle.filled.circle" md="radio_button_checked" size={NODE} />
+          <Icon color={theme.color.nowMark} ios="smallcircle.filled.circle" md="radio_button_checked" size={NODE} />
         ) : (
           <View style={[styles.dot, { backgroundColor: theme.color.controlBorder }]} />
         )}
@@ -222,23 +223,23 @@ function Step({ last, step }: { last: boolean; step: ScheduleStep }) {
     <View accessible accessibilityLabel={[heading, STATE_WORDS[step.state], step.text].filter(Boolean).join(', ')} style={styles.step}>
       <View style={styles.rail}>
         {node}
-        {last ? null : <View style={[styles.railRule, { backgroundColor: theme.color.rule }]} />}
+        {last ? null : <View style={[styles.railRule, { backgroundColor: theme.color.line }]} />}
       </View>
       <View style={last ? styles.stepText : styles.stepTextGap}>
         {heading ? (
           <View style={styles.stepHeading}>
-            <Text style={styles.stepDay} tabular tone="muted" variant="label">
+            <Text style={styles.stepDay} tabular tone="quiet" variant="label">
               {heading}
             </Text>
             {step.state === 'current' ? (
-              <Text tone="accent" variant="label">
+              <Text tone="now" variant="label">
                 Today
               </Text>
             ) : null}
           </View>
         ) : null}
         {step.text ? (
-          <Text selectable tone={step.state === 'done' ? 'muted' : 'ink'}>
+          <Text selectable tone={step.state === 'done' ? 'quiet' : 'ink'} variant="secondary">
             {step.text}
           </Text>
         ) : null}
@@ -254,7 +255,7 @@ function Schedule({ now, pack }: { now: number; pack: TripPack }) {
       {summary ? (
         <View style={styles.summary}>
           <Text variant="section">{summary}</Text>
-          <Text tone="muted" variant="secondary">
+          <Text tone="quiet" variant="secondary">
             The day-by-day plan is on the proposal. These are the days of the trip.
           </Text>
         </View>
@@ -270,10 +271,10 @@ function Schedule({ now, pack }: { now: number; pack: TripPack }) {
       )}
       {pack.schedule.proposalCode ? (
         <Surface style={styles.proposal} variant="inset">
-          <Text tone="muted" variant="label">
+          <Text tone="quiet" variant="label">
             From proposal
           </Text>
-          <Text variant="mono">{pack.schedule.proposalCode}</Text>
+          <Text tabular variant="label">{pack.schedule.proposalCode}</Text>
         </Surface>
       ) : null}
     </Surface>
@@ -300,7 +301,7 @@ function Contacts({ pack }: { pack: TripPack }) {
           title={contact.name}
           trailing={
             contact.name.trim().toLowerCase() === me ? (
-              <Text tone="muted" variant="label">
+              <Text tone="quiet" variant="label">
                 You
               </Text>
             ) : contact.phone ? (
@@ -415,7 +416,7 @@ export default function TripPackScreen() {
     );
   }
 
-  // The job code once, in mono under the title, as on Today.
+  // The job code once, under the title, as on Today.
   const place = [selected.destination || 'Destination not set', selected.jobCode].join(' · ');
   return (
     <TripPackList
@@ -438,14 +439,14 @@ export default function TripPackScreen() {
 
 /**
  * Today's count on the trip's photo or the night poster (Direction A): the stop, the count large,
- * the tick bar split by bus in lime, each bus's count under its run. One tap opens Headcount. No
+ * the tick bar split by bus in white, each bus's count under its run. One tap opens Headcount. No
  * planes on this poster: the count fills its right side (mockup A). Memoized, so the list's other
  * changes never redraw its ticks.
  */
 const CountBand = memo(function CountBand({ count, cover }: { count: TodayCount; cover: TripPack['cover'] }) {
   const theme = useAppTheme();
   return (
-    <PressableScale accessibilityHint="Opens Headcount" accessibilityLabel={`${count.stopLabel}. ${count.answer}`} accessibilityRole="button" onPress={() => router.push('/headcount')} style={[styles.band, { borderRadius: theme.radius.hero }]}>
+    <PressableScale accessibilityHint="Opens Headcount" accessibilityLabel={`${count.stopLabel}. ${count.answer}`} accessibilityRole="button" onPress={() => router.push('/headcount')} style={[styles.band, { borderRadius: theme.radius.card }]}>
       <DestinationCover photo={cover ?? null} planes={0} veil />
       <View style={styles.bandWords}>
         <CountLabel night text={count.stopLabel} />
@@ -542,7 +543,7 @@ const styles = StyleSheet.create({
   header: { gap: space.lg },
   leading: { alignItems: 'center', flexDirection: 'row', gap: space.sm },
   signal: { alignItems: 'flex-end', flexShrink: 0, gap: 3 },
-  dot: { borderRadius: 4, height: 8, width: 8 },
+  dot: round(8),
   intro: { gap: space.lg },
   notes: { gap: 2 },
   mark: { alignItems: 'center', height: MARK_SIZE, justifyContent: 'center', width: MARK_SIZE },

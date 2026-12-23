@@ -198,7 +198,7 @@ export default function NewExpense() {
           onCommit={save}
           testID="save-expense"
         />
-        <Text style={styles.centred} tone="muted" variant="secondary">
+        <Text style={styles.centred} tone="quiet" variant="secondary">
           {/* A no-break space keeps "is." from a line of its own. */}
           Saved on this phone first. It is sent for approval as soon as you are online, and the photo is kept until it{'\u00a0'}is.
         </Text>

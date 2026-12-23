@@ -1,6 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react-native';
 
-import { darkTheme, lightColoursDrawn, renderWithTheme } from '@/test/render';
+import { darkTheme, faintWords, lightColoursDrawn, renderWithTheme } from '@/test/render';
 
 import { StillConnecting } from './still-connecting';
 
@@ -21,6 +21,7 @@ describe('still connecting', () => {
   it('draws from the dark tokens alone in the dark', async () => {
     await renderWithTheme(<StillConnecting />, darkTheme);
     expect(lightColoursDrawn()).toEqual([]);
+    expect(faintWords(darkTheme)).toEqual([]);
   });
 
   it('is caught by the dark check when drawn from the light tokens, so the check can fail', async () => {

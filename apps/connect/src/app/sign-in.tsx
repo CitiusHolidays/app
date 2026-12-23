@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { canSignIn, signInWithEmail } from '@/features/gate/sign-in';
 import { revealApp, useLaunchGone } from '@/lib/launch';
 import { OPEN_TIMEOUT_MS, type SignInState } from '@/features/gate/sign-in-state';
+import { useLargeText } from '@/lib/large-text';
 import { useAnnounce } from '@/lib/use-announce';
 
 /** The website's sign-in artwork (Udaipur), bundled so the screen opens complete with no network. */
@@ -40,6 +41,7 @@ export default function SignIn() {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
+  const large = useLargeText();
   const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -90,7 +92,7 @@ export default function SignIn() {
 
   const photoHeight = Math.round(height * 0.56);
   return (
-    <View style={{ backgroundColor: theme.color.photoGround, flex: 1 }}>
+    <View style={{ backgroundColor: theme.color.navy, flex: 1 }}>
       {/* White status bar over the photo. Mounting pushes it and leaving pops it, so the app's dark
           bar comes back on the next screen. */}
       <StatusBar style="light" />
@@ -103,7 +105,8 @@ export default function SignIn() {
             once if the photo cannot be drawn). */}
         <Image contentFit="cover" onDisplay={revealApp} onError={revealApp} source={artwork} style={StyleSheet.absoluteFill} />
         <LinearGradient
-          colors={[theme.color.scrimTop, theme.color.scrimClear, theme.color.scrimTitle, theme.color.photoGround]}
+          // Large text pushes the words up onto the bright buildings, so the shade starts above them.
+          colors={large ? [theme.color.scrimTop, theme.color.scrimTitle, theme.color.scrimFoot, theme.color.navy] : [theme.color.scrimTop, theme.color.scrimClear, theme.color.scrimTitle, theme.color.navy]}
           locations={[0, 0.3, 0.72, 1]}
           style={StyleSheet.absoluteFill}
         />
@@ -119,12 +122,12 @@ export default function SignIn() {
       >
         <View style={{ minHeight: photoHeight - 64, justifyContent: 'flex-end', paddingBottom: space.xl, paddingHorizontal: theme.frame + space.xs, paddingTop: insets.top + space.xl }}>
           <Animated.View accessibilityRole="header" accessible style={[{ gap: space.md }, markIn]}>
-            <Image accessibilityIgnoresInvertColors source={mark} style={{ borderRadius: 14, height: 56, width: 56 }} />
+            <Image accessibilityIgnoresInvertColors source={mark} style={{ borderRadius: theme.radius.inner, height: 56, width: 56 }} />
             <View style={{ gap: space.xs }}>
               <Text style={{ color: theme.color.onGlass }} variant="display">
                 Citius Connect
               </Text>
-              <Text style={{ color: theme.color.onDarkMuted }} variant="secondary">
+              <Text style={{ color: theme.color.onNavyQuiet }} variant="secondary">
                 For Citius Holidays tour managers, on the road with a group.
               </Text>
             </View>
@@ -133,9 +136,9 @@ export default function SignIn() {
         <Animated.View
           style={[
             {
-              backgroundColor: theme.color.ground,
-              borderTopLeftRadius: 32,
-              borderTopRightRadius: 32,
+              backgroundColor: theme.color.paper,
+              borderTopLeftRadius: theme.radius.card,
+              borderTopRightRadius: theme.radius.card,
               gap: space.lg,
               paddingBottom: insets.bottom + space.xl,
               paddingHorizontal: theme.frame + space.xs,
@@ -146,7 +149,7 @@ export default function SignIn() {
         >
           <View style={{ gap: space.xs }}>
             <Text variant="display">Welcome back</Text>
-            <Text tone="muted" variant="secondary">
+            <Text tone="quiet" variant="secondary">
               Sign in with your Citius staff account.
             </Text>
           </View>
@@ -194,7 +197,7 @@ export default function SignIn() {
                   onPress={() => setReveal((value) => !value)}
                   style={{ alignItems: 'center', height: 44, justifyContent: 'center', width: 44 }}
                 >
-                  <Icon color={theme.color.muted} ios={reveal ? 'eye.slash' : 'eye'} md={reveal ? 'visibility_off' : 'visibility'} size={19} />
+                  <Icon color={theme.color.quiet} ios={reveal ? 'eye.slash' : 'eye'} md={reveal ? 'visibility_off' : 'visibility'} size={19} />
                 </PressableScale>
               }
               value={password}
@@ -213,8 +216,8 @@ export default function SignIn() {
             onPress={() => void submit()}
             style={{
               alignItems: 'center',
-              backgroundColor: theme.color.primary,
-              borderRadius: theme.radius.chip,
+              backgroundColor: theme.color.action,
+              borderRadius: theme.radius.pill,
               flexDirection: 'row',
               gap: space.sm,
               justifyContent: 'center',
@@ -222,17 +225,17 @@ export default function SignIn() {
             }}
           >
             {busy ? (
-              <ActivityIndicator color={theme.color.onPrimary} />
+              <ActivityIndicator color={theme.color.onAction} />
             ) : (
               <>
-                <Text tone="onPrimary" variant="bodyStrong">
+                <Text tone="onAction" variant="bodyStrong">
                   Sign in
                 </Text>
-                <Icon color={theme.color.onPrimary} ios="arrow.right" md="arrow_forward" size={17} />
+                <Icon color={theme.color.onAction} ios="arrow.right" md="arrow_forward" size={17} />
               </>
             )}
           </PressableScale>
-          <Text style={{ textAlign: 'center' }} tone="muted" variant="secondary">
+          <Text style={{ textAlign: 'center' }} tone="quiet" variant="secondary">
             Citius Holidays sets up staff accounts. If you cannot sign in, contact HR or your manager.
           </Text>
         </Animated.View>

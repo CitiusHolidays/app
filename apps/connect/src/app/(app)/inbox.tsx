@@ -11,6 +11,7 @@ import { SCREEN_GAP, ScreenList } from '@/components/kit';
 import { notificationHref } from '@/features/inbox/notification-href';
 import { fullTime, relativeTime } from '@/features/inbox/relative-time';
 import { useInbox } from '@/features/inbox/use-inbox';
+import { round } from '@/lib/round';
 import { sentences } from '@/lib/spoken';
 
 /** Space between the inbox's sections (New, Earlier, the footer). */
@@ -23,8 +24,8 @@ const SECTION_GAP = space.lg + 4;
 function UnreadDot({ unread }: { unread: boolean }) {
   const theme = useAppTheme();
   return (
-    <View style={{ alignSelf: 'flex-start', height: 22, justifyContent: 'center', width: 8 }}>
-      {unread ? <View style={{ backgroundColor: theme.color.accent, borderRadius: 4, height: 8, width: 8 }} /> : null}
+    <View style={{ alignSelf: 'flex-start', height: theme.type.body.lineHeight, justifyContent: 'center', width: 8 }}>
+      {unread ? <View style={{ ...round(8), backgroundColor: theme.color.link }} /> : null}
     </View>
   );
 }
@@ -52,7 +53,7 @@ const NotificationCell = memo(function NotificationCell({
         subtitle={row.body}
         title={row.title}
         trailing={
-          <Text style={{ alignSelf: 'flex-start', paddingTop: 3 }} tabular tone="muted" variant="label">
+          <Text style={{ alignSelf: 'flex-start', paddingTop: 3 }} tabular tone="quiet" variant="label">
             {relativeTime(row.createdAt, now)}
           </Text>
         }
@@ -105,7 +106,7 @@ export default function Inbox() {
       data={items}
       footer={
         rows ? (
-          <Text tone="muted" variant="secondary">
+          <Text tone="quiet" variant="secondary">
             Push alerts are not switched on yet. New notifications appear here when the app is open.
           </Text>
         ) : null

@@ -21,6 +21,7 @@ import { type FakeOf, useFake } from '@/features/specimens/fakes';
 import { useTrips } from '@/features/trips/trips-context';
 import { useDockedHeight } from '@/lib/bottom-chrome';
 import { APP_LOCALE, CLOCK_OPTIONS } from '@/lib/dates';
+import { round } from '@/lib/round';
 
 import { type FieldStatus, fieldStatus, type IslandState, islandState, orbState } from './field-status';
 import { useFieldSync } from './field-sync-context';
@@ -36,8 +37,6 @@ import { useTransientSynced } from './transient-synced';
  */
 
 const CLOCK = new Intl.DateTimeFormat(APP_LOCALE, CLOCK_OPTIONS);
-/** One corner for the compact capsule and the upload card, so the morph has no radius to jump (I11). */
-const ISLAND_RADIUS = 22;
 /** The island leaving mirrors its arrival: it fades and shrinks to 0.96 into the top centre, quicker. */
 const OUT_TIMING = { duration: motion.stateChange, easing: EASE_OUT };
 const ISLAND_OUT = () => {
@@ -100,10 +99,10 @@ export function Orb({ kind, size = 18 }: { kind: 'offline' | 'connecting' | 'bus
   const turning = kind !== 'offline' && !reduced;
   return (
     <View importantForAccessibility="no-hide-descendants" style={{ height: size, width: size }}>
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.color.darkRaised, borderColor: theme.color.onDarkTrack, borderRadius: size / 2, borderWidth: 1 }]} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.color.panelRaised, borderColor: theme.color.onNavyOff, borderRadius: size / 2, borderWidth: 1 }]} />
       <View
         style={{
-          backgroundColor: kind === 'offline' ? theme.color.onDarkMuted : theme.color.onDarkAccent,
+          backgroundColor: kind === 'offline' ? theme.color.onNavyQuiet : theme.color.onNavyLink,
           borderRadius: size / 4,
           height: size / 2,
           left: size / 4,
@@ -124,7 +123,7 @@ export function Orb({ kind, size = 18 }: { kind: 'offline' | 'connecting' | 'bus
               animationPlayState: turning ? 'running' : 'paused',
               animationTimingFunction: 'linear',
               borderBottomColor: 'transparent',
-              borderColor: theme.color.onDarkAccent,
+              borderColor: theme.color.onNavyLink,
               borderLeftColor: 'transparent',
               borderRadius: size / 2,
               borderWidth: 1.5,
@@ -157,15 +156,15 @@ function StepDots({ step, steps }: { step: number; steps: number }) {
       {Array.from({ length: steps }, (_, index) => (
         <View key={index} style={styles.dotPair}>
           {index > 0 ? (
-            <Animated.View style={[styles.link, COLOR_FADE, { backgroundColor: index <= step ? theme.color.onDarkSuccess : theme.color.onDarkTrack }]} />
+            <Animated.View style={[styles.link, COLOR_FADE, { backgroundColor: index <= step ? theme.color.onNavySuccess : theme.color.onNavyOff }]} />
           ) : null}
           <Animated.View
             style={[
               styles.dot,
               COLOR_FADE,
               index < step
-                ? { backgroundColor: theme.color.onDarkSuccess, borderColor: theme.color.onDarkSuccess }
-                : { backgroundColor: 'transparent', borderColor: index === step ? theme.color.onDarkAccent : theme.color.onDarkTrack },
+                ? { backgroundColor: theme.color.onNavySuccess, borderColor: theme.color.onNavySuccess }
+                : { backgroundColor: 'transparent', borderColor: index === step ? theme.color.onNavyLink : theme.color.onNavyOff },
             ]}
           />
         </View>
@@ -185,8 +184,8 @@ function IslandContent({ island }: { island: IslandState }) {
     case 'synced':
       return (
         <View style={styles.compact}>
-          <Icon color={theme.color.onDarkSuccess} ios="checkmark.circle.fill" md="check_circle" size={16} />
-          <Text numberOfLines={1} style={styles.shrink} tabular tone="onDark" variant="label">
+          <Icon color={theme.color.onNavySuccess} ios="checkmark.circle.fill" md="check_circle" size={16} />
+          <Text numberOfLines={1} style={styles.shrink} tabular tone="onNavy" variant="label">
             Synced {CLOCK.format(island.at)}
           </Text>
         </View>
@@ -195,7 +194,7 @@ function IslandContent({ island }: { island: IslandState }) {
       return (
         <View style={styles.compact}>
           <Orb kind="busy" size={14} />
-          <Text numberOfLines={1} style={styles.shrink} tone="onDark" variant="label">
+          <Text numberOfLines={1} style={styles.shrink} tone="onNavy" variant="label">
             {island.label}
           </Text>
         </View>
@@ -204,10 +203,10 @@ function IslandContent({ island }: { island: IslandState }) {
       return (
         <View style={styles.expanded}>
           <View style={styles.words}>
-            <Text tone="onDark" variant="bodyStrong">
+            <Text tone="onNavy" variant="rowTitle">
               {island.label}
             </Text>
-            <Text tabular style={{ color: theme.color.onDarkAccent }} variant="meta">
+            <Text tabular style={{ color: theme.color.onNavyLink }} variant="meta">
               Step {Math.min(island.step + 1, island.steps)} of {island.steps}
             </Text>
           </View>
@@ -250,7 +249,8 @@ function Island({ island, room, top }: { island: IslandState | null; room?: Isla
           entering={entering}
           exiting={reduced ? ISLAND_OUT_REDUCED : ISLAND_OUT}
           layout={reduced ? undefined : MORPH}
-          style={[styles.island, { backgroundColor: theme.color.dark, borderColor: theme.color.darkEdge }]}
+          // One corner for the compact capsule and the upload card, so the morph has none to jump (I11).
+          style={[styles.island, { backgroundColor: theme.color.panel, borderColor: theme.color.onNavyOff, borderRadius: theme.radius.card }]}
         >
           <Animated.View entering={CONTENT_IN} exiting={CONTENT_OUT} key={island.kind}>
             <IslandContent island={island} />
@@ -290,10 +290,10 @@ function OrbPill({ afterIsland, bottom, orb }: { afterIsland: boolean; bottom: n
           entering={afterIsland ? PILL_IN_AFTER_ISLAND : PILL_IN}
           exiting={PILL_OUT}
           layout={reduced ? undefined : MORPH}
-          style={[styles.pill, { backgroundColor: theme.color.dark, borderColor: theme.color.darkEdge, borderRadius: theme.radius.chip, boxShadow: `0 6px 18px ${theme.color.lift}` }]}
+          style={[styles.pill, { backgroundColor: theme.color.panel, borderColor: theme.color.onNavyOff, borderRadius: theme.radius.pill, boxShadow: theme.elevation.float }]}
         >
           <Orb kind={orb.kind} />
-          <Text numberOfLines={1} style={styles.shrink} tone="onDark" variant="label">
+          <Text numberOfLines={1} style={styles.shrink} tone="onNavy" variant="label">
             {orb.label}
           </Text>
         </Animated.View>
@@ -409,12 +409,12 @@ export function IslandRoom({ room }: { room: IslandRoomState }) {
 const styles = StyleSheet.create({
   bottom: { alignItems: 'center', left: 0, paddingHorizontal: space.lg, position: 'absolute', right: 0 },
   compact: { alignItems: 'center', flexDirection: 'row', gap: space.sm, minHeight: COMPACT_HEIGHT, paddingHorizontal: space.lg },
-  dot: { borderRadius: 5, borderWidth: 1.5, height: 10, width: 10 },
+  dot: { ...round(10), borderWidth: 1.5 },
   dotPair: { alignItems: 'center', flexDirection: 'row' },
   dots: { alignItems: 'center', flexDirection: 'row' },
   expanded: { alignItems: 'center', flexDirection: 'row', gap: space.md, minHeight: 60, minWidth: 300, paddingHorizontal: space.lg },
   lane: { alignItems: 'center', alignSelf: 'stretch' },
-  island: { borderRadius: ISLAND_RADIUS, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden', transformOrigin: 'top' },
+  island: { borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden', transformOrigin: 'top' },
   link: { height: 1.5, width: 10 },
   pill: { alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, flexDirection: 'row', gap: space.sm, maxWidth: 340, minHeight: PILL_HEIGHT, paddingHorizontal: space.lg },
   // A label that outgrows the capsule's lane shrinks to it and ends in "…", rather than running

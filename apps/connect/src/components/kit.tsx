@@ -8,6 +8,7 @@ import Animated, { LayoutAnimationConfig, type SharedValue, useAnimatedStyle, us
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { clearOf } from '@/lib/clear';
+import { round } from '@/lib/round';
 import { logEvent } from '@/lib/safe-log';
 import { guessBarTop } from '@/features/trips/accessory-metrics';
 import { useToastRoom } from '@/lib/toast';
@@ -52,12 +53,12 @@ export function StatusBarBackdrop() {
     <View
       importantForAccessibility="no-hide-descendants"
       pointerEvents="none"
-      style={[styles.backdrop, { height }, solid ? { backgroundColor: theme.color.ground } : null]}
+      style={[styles.backdrop, { height }, solid ? { backgroundColor: theme.color.paper } : null]}
       testID="status-bar-backdrop"
     >
       {solid ? null : (
         <LinearGradient
-          colors={[theme.color.ground, theme.color.ground, clearOf(theme.color.ground)]}
+          colors={[theme.color.paper, theme.color.paper, clearOf(theme.color.paper)]}
           locations={[0, insets.top / height, 1]}
           style={StyleSheet.absoluteFill}
         />
@@ -76,7 +77,7 @@ function Shifted({ children, shift }: { children: ReactNode; shift: SharedValue<
   const theme = useAppTheme();
   const slide = useAnimatedStyle(() => ({ transform: [{ translateY: shift.get() }] }));
   return (
-    <View style={[styles.clip, { backgroundColor: theme.color.ground }]}>
+    <View style={[styles.clip, { backgroundColor: theme.color.paper }]}>
       <Animated.View style={[styles.fill, slide]}>{children}</Animated.View>
     </View>
   );
@@ -137,18 +138,18 @@ function useScreenChrome({ dockRoom = 0, header, kicker, onRefresh, refreshing, 
     refreshControl: onRefresh ? (
       <RefreshControl
         // The spinner in the scheme's colours: Android draws it on a disc that is white by default.
-        colors={[theme.color.primary]}
+        colors={[theme.color.link]}
         onRefresh={() => {
           // A light tap as the pull commits, on the same frame the spinner starts.
           haptic('pull');
           onRefresh();
         }}
-        progressBackgroundColor={theme.color.card}
+        progressBackgroundColor={theme.color.raised}
         refreshing={Boolean(refreshing)}
-        tintColor={theme.color.muted}
+        tintColor={theme.color.quiet}
       />
     ) : undefined,
-    style: { backgroundColor: theme.color.ground },
+    style: { backgroundColor: theme.color.paper },
   } satisfies ScrollViewProps;
   // iOS tab screens: the system insets the content for the tab bar and its native accessory
   // ('automatic'), so the content already ends where the bar starts; below it there is a gap, and
@@ -190,8 +191,8 @@ function BottomRoom({ height }: { height: number }) {
 export type ScreenScroll = ComponentRef<typeof KeyboardAwareScrollView>;
 
 /**
- * A scrolling screen on the stone ground. A titled screen opens with an optional mono kicker
- * (date line, Job Card code) over a serif title; `header` replaces both for custom openings.
+ * A scrolling screen on the page's paper. A titled screen opens with a serif title over an optional
+ * quiet line (date line, Job Card code); `header` replaces both for custom openings.
  * `ref` reaches the scroll view.
  */
 export function Screen({
@@ -354,5 +355,5 @@ const styles = StyleSheet.create({
   backdrop: { left: 0, position: 'absolute', right: 0, top: 0 },
   clip: { flex: 1, overflow: 'hidden' },
   fill: { flex: 1 },
-  seal: { alignItems: 'center', alignSelf: 'center', borderRadius: 16, height: 32, justifyContent: 'center', width: 32 },
+  seal: { ...round(32), alignItems: 'center', alignSelf: 'center', justifyContent: 'center' },
 });

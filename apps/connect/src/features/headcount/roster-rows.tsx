@@ -3,6 +3,7 @@ import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { MarkShape } from '@/components/shapes';
+import { WrappingTitle } from '@/components/wrapping-title';
 import { useLargeText } from '@/lib/large-text';
 import type { RosterEntry } from '@/features/trip-pack/trip-pack';
 
@@ -56,15 +57,15 @@ export const BusCaption = memo(function BusCaption({
       style={first ? styles.captionFirst : styles.caption}
     >
       <View style={large ? styles.captionStack : styles.captionTop}>
-        <Text numberOfLines={large ? undefined : 1} style={styles.shrink} tabular tone="muted" variant="label">
+        <Text numberOfLines={large ? undefined : 1} style={styles.shrink} tabular tone="quiet" variant="label">
           {tally.label}
-          <Text tabular tone={meter?.tone === 'all' ? 'success' : 'muted'} variant="label">
+          <Text tabular tone={meter?.tone === 'all' ? 'success' : 'quiet'} variant="label">
             {` · ${count}`}
           </Text>
         </Text>
       </View>
       {window || note ? (
-        <Text tabular tone="muted" variant="meta">
+        <Text tabular tone="quiet" variant="meta">
           {[window, note].filter(Boolean).join(' · ')}
         </Text>
       ) : null}
@@ -78,7 +79,7 @@ function RosterCaption({ first, meter, note, tally, window }: { first: boolean; 
   const line = rosterCaption(tally, meter);
   return (
     <View accessibilityLabel={[line, window, note].filter(Boolean).join(', ')} accessibilityRole="header" accessible style={first ? styles.captionFirst : styles.caption}>
-      <Text numberOfLines={large ? undefined : 1} tabular tone={meter?.tone === 'all' ? 'success' : 'muted'} variant="label">
+      <Text numberOfLines={large ? undefined : 1} tabular tone={meter?.tone === 'all' ? 'success' : 'quiet'} variant="label">
         {line}
       </Text>
     </View>
@@ -108,13 +109,11 @@ export function MarkRow({
 }) {
   const theme = useAppTheme();
   const large = useLargeText();
-  const edge = { borderBottomColor: theme.color.rule, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth };
+  const edge = { borderBottomColor: theme.color.line, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth };
   const words = (
     <View style={large ? styles.textStacked : styles.text}>
-      <Text numberOfLines={large ? undefined : 2} variant="rowTitle">
-        {name}
-      </Text>
-      <Text numberOfLines={large ? undefined : 1} tone={here ? 'success' : 'muted'} variant="secondary">
+      <WrappingTitle numberOfLines={large ? undefined : 2}>{name}</WrappingTitle>
+      <Text numberOfLines={large ? undefined : 1} tone={here ? 'success' : 'quiet'} variant="secondary">
         {status}
       </Text>
     </View>
