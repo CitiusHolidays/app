@@ -1,11 +1,9 @@
 import { useToday } from '@citius/core/clock';
-import { Banner, NOTICE_IN, NOTICE_OUT, NoticeRoom, StatusPill, Text } from '@citius/ui';
+import { Banner, NOTICE_IN, NOTICE_OUT, NoticeRoom, StatusPill, Text, WrappingTitle } from '@citius/ui';
 import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { useCanReachServer } from '@/features/gate/reach';
 import { freshnessLabel } from '@/features/trip-pack/trip-pack';
-
-import { WrappingTitle } from './wrapping-title';
 
 /** The offline or problem notice, in words: the tour manager must not mistake a saved copy for live data. */
 function Notice({ offline, problem, savedAt, today }: { offline: boolean; problem?: string | null; savedAt: number | null; today: number }) {

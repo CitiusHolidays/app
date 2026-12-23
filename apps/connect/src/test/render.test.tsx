@@ -1,10 +1,9 @@
+import { staffThemes } from '@citius/ui';
 import { Text, TextInput, View } from 'react-native';
-
-import { connectThemes } from '@/lib/theme';
 
 import { faintWords, renderWithTheme } from './render';
 
-const theme = connectThemes.dark;
+const theme = staffThemes.dark;
 const { ink } = theme.color;
 
 describe('faintWords', () => {

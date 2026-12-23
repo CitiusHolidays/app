@@ -3,9 +3,10 @@ import * as Haptics from "expo-haptics";
 import { createGestureController, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
 import type { ReactElement } from "react";
 import * as Reanimated from "react-native-reanimated";
-import { StyleSheet, Text } from "react-native";
+import { Dimensions, StyleSheet, Text } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { contrast } from "./contrast-for-tests";
 import { Chip, ChipRow, HoldButton, RoundButton, Segmented, TextField } from "./controls";
 import { MessageScreen } from "./layout";
 import { ThemeProvider } from "./primitives";
@@ -13,7 +14,7 @@ import { initials } from "./initials";
 import { Avatar, ListCardCell, Row } from "./rows";
 import { PlaceholderRows } from "./skeleton";
 import { QuietState } from "./states";
-import { customerTheme, staffDarkTheme, staffTheme } from "./tokens";
+import { customerTheme, staffDarkTheme, staffTheme, themeForScript } from "./tokens";
 
 const metrics = { frame: { height: 844, width: 390, x: 0, y: 0 }, insets: { bottom: 34, left: 0, right: 0, top: 47 } };
 const themed = async (node: ReactElement, theme = staffTheme) =>
@@ -56,12 +57,63 @@ describe("Row", () => {
   });
 });
 
+describe("a row's title", () => {
+  const NAME = "Expense rejected by the regional manager";
+  const window = Dimensions.get("window");
+  const textSize = (fontScale: number) => act(async () => Dimensions.set({ screen: { ...window, fontScale }, window: { ...window, fontScale } }));
+  afterEach(() => textSize(window.fontScale));
+
+  it.each([staffTheme, customerTheme])("takes the 24-point line, as it can wrap (17/24), in $name", async (theme) => {
+    await themed(<Row title={NAME} />, theme);
+    expect(StyleSheet.flatten(screen.getByText(NAME).props.style)).toMatchObject({ fontSize: 17, lineHeight: 24 });
+  });
+
+  it.each([
+    [staffTheme, 1], [staffTheme, 1.3], [staffTheme, 3.571], [customerTheme, 1], [customerTheme, 1.3], [themeForScript(customerTheme, "indic"), 1],
+  ] as const)("stands on a loading row's bar of the same height, so the list lands in place (%#)", async (theme, fontScale) => {
+    await textSize(fontScale);
+    await themed(<Row subtitle="Bus 1" title={NAME} />, theme);
+    const line = (words: string) => Number(StyleSheet.flatten(screen.getByText(words).props.style).lineHeight) * fontScale;
+    const real = [line(NAME), line("Bus 1")];
+
+    await themed(<PlaceholderRows rows={1} />, theme);
+    const bars: number[] = [];
+    const visit = (node: Node) => {
+      const { backgroundColor, height } = StyleSheet.flatten(node.props.style) ?? {};
+      if (backgroundColor === theme.color.placeholder) bars.push(Number(height));
+      for (const child of node.children) if (typeof child !== "string") visit(child as Node);
+    };
+    visit(screen.getByLabelText("Loading"));
+    expect(bars).toHaveLength(2);
+    // A bar is a whole number of points.
+    bars.forEach((height, index) => expect(Math.abs(height - real[index]!)).toBeLessThanOrEqual(0.5));
+  });
+});
+
 describe("RoundButton", () => {
   it("is as large as the theme's touch target", async () => {
     await themed(<RoundButton accessibilityLabel="Back" icon={{ ios: "chevron.left", md: "arrow_back" }} />, customerTheme);
     const button = screen.getByRole("button", { name: "Back" });
     const inner = button.children[0] as Node;
     expect(inner.props.style).toEqual(expect.arrayContaining([expect.objectContaining({ height: 48, width: 48 })]));
+  });
+});
+
+describe("a disabled round button", () => {
+  it("has no ground and a quiet glyph, day and night, where an enabled one is raised with a link", async () => {
+    const look = () => {
+      const inner = screen.getByRole("button").children[0] as Node;
+      const icon = inner.children[0] as Node;
+      const { backgroundColor, opacity } = StyleSheet.flatten(inner.props.style);
+      return { backgroundColor, glyph: icon.props.tintColor, opacity };
+    };
+    for (const theme of [staffTheme, staffDarkTheme]) {
+      const { color } = theme;
+      await themed(<RoundButton accessibilityLabel="Close" icon={{ ios: "xmark", md: "close" }} />, theme);
+      expect(look()).toEqual({ backgroundColor: color.raised, glyph: color.link, opacity: 1 });
+      await themed(<RoundButton accessibilityLabel="Close" disabled icon={{ ios: "xmark", md: "close" }} />, theme);
+      expect(look()).toEqual({ backgroundColor: "transparent", glyph: color.quiet, opacity: 1 });
+    }
   });
 });
 
@@ -289,6 +341,20 @@ describe("people and states", () => {
       await themed(<Avatar name="Asha Example" tone="dark" />, theme);
       expect(StyleSheet.flatten(letters().props.style).color).toBe(theme.color.navy);
       expect(letters().parent?.props.style.backgroundColor).toBe(theme.color.onNavy);
+    }
+  });
+
+  it("shows a face on a pale fill, day and night, where the usual disc is the fill's own colour", async () => {
+    const letters = () => screen.getByText("AE", { includeHiddenElements: true });
+    for (const theme of [staffTheme, staffDarkTheme]) {
+      const { fill, ink, paper, raised } = theme.color;
+      await themed(<Avatar name="Asha Example" tone="onFill" />, theme);
+      const disc = String(letters().parent?.props.style.backgroundColor);
+      expect(disc).toBe(raised);
+      expect(StyleSheet.flatten(letters().props.style).color).toBe(ink);
+      expect(contrast(ink, disc)).toBeGreaterThanOrEqual(4.5);
+      // It stands off the fill at least as well as the usual disc stands off the page.
+      expect(contrast(disc, fill)).toBeGreaterThanOrEqual(Math.min(contrast(fill, paper), contrast(fill, raised)) - 0.001);
     }
   });
 

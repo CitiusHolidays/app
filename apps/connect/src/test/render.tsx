@@ -1,17 +1,15 @@
-import { type AppTheme, ThemeProvider } from '@citius/ui';
+import { type AppTheme, staffThemes, ThemeProvider } from '@citius/ui';
 import { render, screen } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-
-import { connectThemes } from '@/lib/theme';
 
 import { contrast, hex, laidOver } from './contrast';
 
 const metrics = { frame: { height: 844, width: 390, x: 0, y: 0 }, insets: { bottom: 34, left: 0, right: 0, top: 47 } };
 
 /** The element inside the providers every screen needs; also for `rerender`. */
-export function withTheme(element: ReactElement, theme: AppTheme = connectThemes.light) {
+export function withTheme(element: ReactElement, theme: AppTheme = staffThemes.light) {
   return (
     <SafeAreaProvider initialMetrics={metrics}>
       <ThemeProvider theme={theme}>{element}</ThemeProvider>
@@ -25,9 +23,9 @@ export async function renderWithTheme(element: ReactElement, theme?: AppTheme) {
 
 /** The light theme's colours that the dark one does not share: none of them belongs on a dark screen. */
 const LIGHT_ONLY = new Set(
-  Object.values(connectThemes.light.color)
+  Object.values(staffThemes.light.color)
     .map((colour) => colour.toLowerCase())
-    .filter((colour) => !Object.values(connectThemes.dark.color).some((dark) => dark.toLowerCase() === colour))
+    .filter((colour) => !Object.values(staffThemes.dark.color).some((dark) => dark.toLowerCase() === colour))
 );
 
 interface Drawn {
@@ -72,7 +70,7 @@ export function lightColoursDrawn(): string[] {
   return found;
 }
 
-export const darkTheme = connectThemes.dark;
+export const darkTheme = staffThemes.dark;
 
 interface Look {
   backgroundColor?: string;

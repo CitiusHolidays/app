@@ -1,3 +1,4 @@
+import { staffThemes } from '@citius/ui';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { AccessibilityInfo, Dimensions, Platform, StyleSheet } from 'react-native';
 
@@ -5,7 +6,6 @@ import SignIn from '@/app/sign-in';
 import { resetLaunchForTests } from '@/lib/launch';
 import { contrast, laidOver } from '@/test/contrast';
 import { darkTheme, faintWords, lightColoursDrawn, renderWithTheme } from '@/test/render';
-import { connectThemes } from '@/lib/theme';
 
 const mockSignInEmail = jest.fn();
 jest.mock('@/lib/clients', () => ({
@@ -123,14 +123,14 @@ describe('sign-in screen', () => {
     await renderWithTheme(<SignIn />);
     await fireEvent.changeText(screen.getByLabelText('Work email'), 'tm.one@example.test');
     await fireEvent.changeText(screen.getByLabelText('Password'), 'wrong');
-    expect(borderOf('Password')).not.toBe(connectThemes.light.color.danger);
+    expect(borderOf('Password')).not.toBe(staffThemes.light.color.danger);
     await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
     await screen.findByText('That email and password do not match a Citius account.');
-    expect(borderOf('Work email')).toBe(connectThemes.light.color.danger);
-    expect(borderOf('Password')).toBe(connectThemes.light.color.danger);
+    expect(borderOf('Work email')).toBe(staffThemes.light.color.danger);
+    expect(borderOf('Password')).toBe(staffThemes.light.color.danger);
     await fireEvent.changeText(screen.getByLabelText('Password'), 'wrong2');
-    expect(borderOf('Password')).not.toBe(connectThemes.light.color.danger);
-    expect(borderOf('Work email')).toBe(connectThemes.light.color.danger);
+    expect(borderOf('Password')).not.toBe(staffThemes.light.color.danger);
+    expect(borderOf('Work email')).toBe(staffThemes.light.color.danger);
   });
 
   it('starts each try with no field flagged: after a refusal, a resend that fails to connect leaves both fields plain (I21)', async () => {
@@ -142,23 +142,23 @@ describe('sign-in screen', () => {
     await screen.findByText('That email and password do not match a Citius account.');
     // Only the password is corrected; the email keeps its flag until the person sends again.
     await fireEvent.changeText(screen.getByLabelText('Password'), 'synthetic-password');
-    expect(borderOf('Work email')).toBe(connectThemes.light.color.danger);
+    expect(borderOf('Work email')).toBe(staffThemes.light.color.danger);
     let answer: (value: unknown) => void = () => undefined;
     mockSignInEmail.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
     await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
     // While it is sent, neither field is marked wrong.
-    expect(borderOf('Work email')).not.toBe(connectThemes.light.color.danger);
-    expect(borderOf('Password')).not.toBe(connectThemes.light.color.danger);
+    expect(borderOf('Work email')).not.toBe(staffThemes.light.color.danger);
+    expect(borderOf('Password')).not.toBe(staffThemes.light.color.danger);
     await act(async () => answer(Promise.reject(new TypeError('Network request failed'))));
     expect(await screen.findByText('Could not reach Citius. Check your connection and try again.')).toBeOnTheScreen();
-    expect(borderOf('Work email')).not.toBe(connectThemes.light.color.danger);
-    expect(borderOf('Password')).not.toBe(connectThemes.light.color.danger);
+    expect(borderOf('Work email')).not.toBe(staffThemes.light.color.danger);
+    expect(borderOf('Password')).not.toBe(staffThemes.light.color.danger);
     // A new refusal flags them again.
     mockSignInEmail.mockResolvedValueOnce({ error: { status: 401 } });
     await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
     await screen.findByText('That email and password do not match a Citius account.');
-    expect(borderOf('Work email')).toBe(connectThemes.light.color.danger);
-    expect(borderOf('Password')).toBe(connectThemes.light.color.danger);
+    expect(borderOf('Work email')).toBe(staffThemes.light.color.danger);
+    expect(borderOf('Password')).toBe(staffThemes.light.color.danger);
   });
 
   it('tells a screen reader which fields were refused', async () => {
@@ -180,8 +180,8 @@ describe('sign-in screen', () => {
     await fireEvent.changeText(screen.getByLabelText('Work email'), 'tm.one@example.test');
     await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
     await screen.findByText('Enter your work email and password.');
-    expect(borderOf('Password')).toBe(connectThemes.light.color.danger);
-    expect(borderOf('Work email')).not.toBe(connectThemes.light.color.danger);
+    expect(borderOf('Password')).toBe(staffThemes.light.color.danger);
+    expect(borderOf('Work email')).not.toBe(staffThemes.light.color.danger);
   });
 
   it('reads the error out to VoiceOver on iOS, where live regions do not exist', async () => {
@@ -228,7 +228,7 @@ describe('sign-in screen', () => {
       const white = [255, 255, 255];
       const [, name, line] = (shade!.props.colors as string[]).map((colour) => laidOver(colour, 1, white));
       expect(contrast(name!, white)).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(line!, laidOver(connectThemes.light.color.onNavyQuiet, 1, white))).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(line!, laidOver(staffThemes.light.color.onNavyQuiet, 1, white))).toBeGreaterThanOrEqual(4.5);
     } finally {
       await act(async () => Dimensions.set({ screen: window, window }));
     }

@@ -1,4 +1,6 @@
+import { customerTheme, faceStyle } from '@citius/ui';
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import SignIn from '@/app/sign-in';
 import { darkTheme, lightColoursDrawn, renderWithTheme } from '@/test/render';
@@ -70,6 +72,17 @@ describe('sign-in screen', () => {
     expect(requestEmailLink).toHaveBeenLastCalledWith('asha@example.com', null);
     expect(screen.getByText('Could not reach Citius Holidays. Check your connection and try again.')).toBeOnTheScreen();
     expect(screen.getByText('Check your email')).toBeOnTheScreen();
+  });
+
+  it('draws a method that is coming soon as the kit draws a button that is off, day and night', async () => {
+    for (const theme of [customerTheme, darkTheme]) {
+      await renderWithTheme(<SignIn />, theme);
+      const pill = screen.getByRole('radio', { name: /Coming soon/ });
+      expect(StyleSheet.flatten(pill.props.style)).toMatchObject({ backgroundColor: 'transparent', borderColor: theme.color.line });
+      const words = pill.queryAll((node) => node.type === 'Text');
+      expect(words).toHaveLength(2);
+      for (const node of words) expect(StyleSheet.flatten(node.props.style)).toMatchObject({ ...faceStyle(theme.font.regular), color: theme.color.quiet });
+    }
   });
 
   it('refuses a mistyped address with the error haptic and says why, without sending it', async () => {

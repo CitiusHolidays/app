@@ -260,7 +260,7 @@ function CropCanvas({ image, onCancel, onDone }: { image: PickedImage; onCancel:
     <GestureHandlerRootView style={[styles.canvas, { backgroundColor: theme.color.navy, paddingBottom: insets.bottom + space.lg, paddingTop: insets.top }]}>
       <View style={[styles.bar, { paddingHorizontal: theme.frame }]}>
         <PressableScale accessibilityRole="button" disabled={saving} hitSlop={8} onPress={onCancel} style={styles.barButton}>
-          <Text maxFontSizeMultiplier={BAR_TEXT_CAP} tone="onNavy" variant="bodyStrong">
+          <Text maxFontSizeMultiplier={BAR_TEXT_CAP} tone={saving ? 'onNavyQuiet' : 'onNavy'} variant="bodyStrong">
             Cancel
           </Text>
         </PressableScale>
@@ -268,7 +268,7 @@ function CropCanvas({ image, onCancel, onDone }: { image: PickedImage; onCancel:
           Crop receipt
         </Text>
         <PressableScale accessibilityRole="button" disabled={saving} hitSlop={8} onPress={reset} style={styles.barButton}>
-          <Text maxFontSizeMultiplier={BAR_TEXT_CAP} tone="onNavy" variant="bodyStrong">
+          <Text maxFontSizeMultiplier={BAR_TEXT_CAP} tone={saving ? 'onNavyQuiet' : 'onNavy'} variant="bodyStrong">
             Reset
           </Text>
         </PressableScale>

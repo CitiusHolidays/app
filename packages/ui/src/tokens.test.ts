@@ -1,33 +1,9 @@
+import { contrast, over } from './contrast-for-tests';
 import { type AppTheme, type ColorRoles, colorRoles, customerDarkTheme, customerTheme, palette, staffDarkTheme, staffTheme, themeForScript } from './tokens';
-import { type TypeScale, typeSet } from './typefaces';
-
-/** WCAG 2 contrast ratio of two #rrggbb colours. */
-function contrast(a: string, b: string) {
-  const channel = (value: number) => {
-    const c = value / 255;
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  };
-  const luminance = (hex: string) => {
-    const n = Number.parseInt(hex.slice(1), 16);
-    return 0.2126 * channel((n >> 16) & 255) + 0.7152 * channel((n >> 8) & 255) + 0.0722 * channel(n & 255);
-  };
-  const [x, y] = [luminance(a), luminance(b)];
-  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
-}
-
-/** An rgba() colour laid over an opaque #rrggbb one, as #rrggbb. */
-function over(top: string, base: string) {
-  const match = /rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)/.exec(top);
-  if (!match) return top;
-  const [r, g, b, a] = match.slice(1).map(Number) as [number, number, number, number];
-  const n = Number.parseInt(base.slice(1), 16);
-  const mix = (front: number, back: number) => Math.round(front * a + back * (1 - a));
-  const hex = [mix(r, (n >> 16) & 255), mix(g, (n >> 8) & 255), mix(b, n & 255)].map((c) => c.toString(16).padStart(2, '0'));
-  return `#${hex.join('')}`;
-}
+import { type TypeRole, type TypeScale, typeSet } from './typefaces';
 
 type Role = keyof ColorRoles;
-type Pair = readonly [words: Role | 'onDarkWarning', ground: Role];
+type Pair = readonly [words: Role, ground: Role];
 const THEMES = [staffTheme, staffDarkTheme, customerTheme, customerDarkTheme];
 
 const cross = (words: Role[], grounds: Role[]): Pair[] => words.flatMap((word) => grounds.map((ground) => [word, ground] as const));
@@ -42,8 +18,8 @@ const NAVY_GROUNDS: Role[] = ['navy', 'navyRaised', 'navyGlow', 'panel', 'panelR
 const TEXT: Pair[] = [
   ...cross(PAGE_INKS, PAGE_GROUNDS),
   ...cross(NAVY_INKS, NAVY_GROUNDS),
-  // The words for now on a navy panel, by the old name the apps have for them.
-  ['onDarkWarning', 'panel'], ['onDarkWarning', 'panelRaised'],
+  // The words for now on a navy panel.
+  ['nowMark', 'panel'], ['nowMark', 'panelRaised'],
   // Words and marks on a filled button, disc or pill.
   ['onAction', 'action'], ['onAction', 'danger'], ['navy', 'light'], ['nowOnLight', 'light'], ['navy', 'onNavy'], ['onNowMark', 'nowMark'],
   // The "!" and the tick inside a status disc.
@@ -54,7 +30,7 @@ const TEXT: Pair[] = [
  * `segmentThumb`, `panelRaised`) is 4.39. Small orange words never sit there (`now` and `nowMark`
  * in tokens.ts say so), so the pair is held at 3:1, enough for a mark or large type.
  */
-const NEVER_SMALL_AT_NIGHT: Pair[] = [['now', 'fill'], ['now', 'segmentThumb'], ['onDarkWarning', 'panelRaised']];
+const NEVER_SMALL_AT_NIGHT: Pair[] = [['now', 'fill'], ['now', 'segmentThumb'], ['nowMark', 'panelRaised']];
 const isException = (theme: AppTheme, [words, ground]: Pair) => theme.scheme === 'dark' && NEVER_SMALL_AT_NIGHT.some((pair) => pair[0] === words && pair[1] === ground);
 
 /** Marks and outlines a person must see (control edges, pending rings, lit ticks beside unlit ones): 3:1. */
@@ -80,7 +56,7 @@ describe('the words for now', () => {
   });
   it('have one exception, on the lifted navy of the night, which still shows at 3:1', () => {
     const under = THEMES.flatMap((theme) => TEXT.filter(([words, ground]) => contrast(theme.color[words], theme.color[ground]) < 4.5).map((pair) => `${theme.scheme} ${pair.join(' on ')}`));
-    expect([...new Set(under)]).toEqual(['dark now on fill', 'dark now on segmentThumb', 'dark onDarkWarning on panelRaised']);
+    expect([...new Set(under)]).toEqual(['dark now on fill', 'dark now on segmentThumb', 'dark nowMark on panelRaised']);
     for (const [words, ground] of NEVER_SMALL_AT_NIGHT) expect(contrast(staffDarkTheme.color[words], staffDarkTheme.color[ground])).toBeGreaterThanOrEqual(3);
   });
 });
@@ -130,12 +106,12 @@ describe('the approved colours', () => {
     }
     expect(staffTheme.radius).toMatchObject({ card: 24, inner: 16, small: 10 });
   });
-  it('give every old name the value of one of the roles', () => {
-    for (const { color } of THEMES) {
-      const roles = new Set(colorRoles.map((role) => color[role]));
-      const strays = Object.keys(color).filter((name) => !roles.has(color[name as keyof typeof color]));
-      // A shadow's tint, for the shadows the apps still write by hand.
-      expect(strays).toEqual(['lift']);
+  it('go by one name each: no second name for a colour, a corner, a shadow or a text size', () => {
+    for (const { color, elevation, radius, type } of THEMES) {
+      expect(Object.keys(color).sort()).toEqual([...colorRoles].sort());
+      expect(Object.keys(radius).sort()).toEqual(['card', 'inner', 'pill', 'small']);
+      expect(Object.keys(elevation).sort()).toEqual(['float', 'rest', 'touch']);
+      expect(Object.keys(type).sort()).toEqual(['body', 'bodyStrong', 'dayTitle', 'display', 'figure', 'hero', 'label', 'meta', 'rowTitle', 'secondary', 'section', 'title']);
     }
   });
 });
@@ -194,8 +170,8 @@ describe.each(THEMES)('$name on the day map', (theme) => {
 
 describe('palette', () => {
   it('keeps the Citius colours exactly, in their ramps', () => {
-    expect([palette.blue[900], palette.amber[400], palette.sage[400], palette.lime[300], palette.night[950], palette.stone[50]]).toEqual([
-      '#102a83', '#f58220', '#8dc63f', '#b5d439', '#0b1026', '#fdfbf7',
+    expect([palette.blue[900], palette.amber[400], palette.sage[400], palette.lime[300], palette.night[950]]).toEqual([
+      '#102a83', '#f58220', '#8dc63f', '#b5d439', '#0b1026',
     ]);
   });
   it('steps darker from 50 to 950 in every ramp', () => {
@@ -222,7 +198,7 @@ describe.each(THEMES)('$name type roles', (theme) => {
 
   it('caps Dynamic Type only for the large figure, titles and section headings', () => {
     const capped = roles.filter(([, role]) => role.maxFontSizeMultiplier !== undefined).map(([name]) => name);
-    expect(capped.sort()).toEqual(['answer', 'dayTitle', 'display', 'figure', 'hero', 'poster', 'section', 'title']);
+    expect(capped.sort()).toEqual(['dayTitle', 'display', 'figure', 'hero', 'section', 'title']);
   });
 
   it('keeps a section heading’s largest size at 52 points, so one long word fits the screen at AX5', () => {
@@ -244,13 +220,24 @@ describe.each(THEMES)('$name type roles', (theme) => {
   });
 });
 
+const size = ({ fontSize, lineHeight }: TypeRole) => `${fontSize}/${lineHeight}`;
+const sizes = ({ type }: AppTheme) => ({ body: size(type.secondary), button: size(type.bodyStrong), lead: size(type.body), name: size(type.rowTitle), small: [size(type.label), size(type.meta)] });
+
+describe('the approved text sizes', () => {
+  it.each([staffTheme, staffDarkTheme])('in $name', (theme) => {
+    expect(sizes(theme)).toEqual({ body: '15/21', button: '15/21', lead: '17/24', name: '17/21', small: ['13/18', '13/18'] });
+  });
+  it.each([customerTheme, customerDarkTheme])('in $name', (theme) => {
+    expect(sizes(theme)).toEqual({ body: '15/21', button: '17/24', lead: '17/24', name: '17/24', small: ['13/18', '13/18'] });
+  });
+});
+
 describe.each(THEMES)('$name in an Indic script', (theme) => {
   const indic = themeForScript(theme, 'indic');
 
   it('swaps the interface roles to Noto Sans Devanagari and keeps the title face', () => {
     expect(SANS.map((role) => indic.font[role].postScriptName)).toEqual(['NotoSansDevanagari-Regular', 'NotoSansDevanagari-Medium', 'NotoSansDevanagari-SemiBold']);
     expect(indic.font.display).toBe(theme.font.display);
-    expect(indic.font.mono).toBe(theme.font.mono);
   });
 
   it('keeps the figure faces', () => {
@@ -264,11 +251,8 @@ describe.each(THEMES)('$name in an Indic script', (theme) => {
     }
   });
 
-  it('drops letter-spacing and forced capitals, which break conjuncts', () => {
-    for (const role of Object.values(indic.type)) {
-      expect(role.letterSpacing).toBe(0);
-      expect(role.uppercase).toBe(false);
-    }
+  it('drops letter-spacing, which breaks conjuncts', () => {
+    for (const role of Object.values(indic.type)) expect(role.letterSpacing).toBe(0);
   });
 
   it('leaves Latin themes as they are', () => {

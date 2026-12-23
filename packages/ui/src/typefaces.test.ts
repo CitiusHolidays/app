@@ -81,18 +81,14 @@ const APPROVED: Record<TypeSetName, Approved> = {
     figures: { figure: 'Allo-Regular', medium: 'Allo-Medium', regular: 'Allo-Regular', semibold: 'Allo-SemiBold' },
     overrides: { bandCount: [48, 60], fraction: 30, longName: [32, 36], passName: [42, 46] },
     roles: {
-      answer: ['Allo-Regular', 'NotoSansDevanagari-Regular', '400', 50, 56, -1.5, 1.5],
       body: ['Allo-Regular', 'NotoSansDevanagari-Regular', '400', 17, 24, 0, null],
       bodyStrong: ['Allo-SemiBold', 'NotoSansDevanagari-SemiBold', '600', 17, 24, 0, null],
-      code: ['JetBrainsMono-Medium', 'JetBrainsMono-Medium', '500', 13, 18, 0, null],
       dayTitle: ['Halant-Regular', 'Halant-Regular', '400', 50, 50, -0.6, 1.5],
       display: ['Halant-Regular', 'Halant-Regular', '400', 40, 44, -0.48, 1.5],
       figure: ['Allo-Regular', 'NotoSansDevanagari-Regular', '400', 50, 56, -1.5, 1.5],
       hero: ['Halant-Regular', 'Halant-Regular', '400', 64, 64, -0.77, 1.2],
       label: ['Allo-Medium', 'NotoSansDevanagari-Medium', '500', 13, 18, 0, null],
       meta: ['Allo-Medium', 'NotoSansDevanagari-Medium', '500', 13, 18, 0, null],
-      mono: ['JetBrainsMono-Medium', 'JetBrainsMono-Medium', '500', 11, 15, 0.9, null],
-      poster: ['Halant-Regular', 'Halant-Regular', '400', 46, 50, -0.55, 1.4],
       rowTitle: ['Allo-SemiBold', 'NotoSansDevanagari-SemiBold', '600', 17, 24, 0, null],
       secondary: ['Allo-Regular', 'NotoSansDevanagari-Regular', '400', 15, 21, 0, null],
       section: ['Halant-Regular', 'Halant-Regular', '400', 28, 32, -0.34, 1.85],
@@ -104,25 +100,20 @@ const APPROVED: Record<TypeSetName, Approved> = {
       fraction: { fontSize: 30 },
       longName: { fontSize: 32, letterSpacing: -0.38, lineHeight: 36 },
       passName: { fontSize: 42, lineHeight: 46 },
-      photoName: { fontSize: 46, lineHeight: 50 },
     },
   },
   B: {
     figures: { figure: 'Poppins-SemiBold', medium: 'Inter-Medium', regular: 'Inter-Regular', semibold: 'Inter-SemiBold' },
     overrides: { bandCount: [41, 53], fraction: 26, longName: [27, 35], passName: [36, 46] },
     roles: {
-      answer: ['Poppins-SemiBold', 'Poppins-SemiBold', '600', 44, 50, -0.66, 1.5],
       body: ['Inter-Regular', 'NotoSansDevanagari-Regular', '400', 17, 24, -0.24, null],
       bodyStrong: ['Inter-SemiBold', 'NotoSansDevanagari-SemiBold', '600', 17, 24, -0.24, null],
-      code: ['JetBrainsMono-Medium', 'JetBrainsMono-Medium', '500', 13, 18, 0, null],
       dayTitle: ['Poppins-SemiBold', 'Poppins-SemiBold', '600', 44, 44, -1.32, 1.5],
       display: ['Poppins-SemiBold', 'Poppins-SemiBold', '600', 34, 44, -1.02, 1.5],
       figure: ['Poppins-SemiBold', 'Poppins-SemiBold', '600', 44, 50, -0.66, 1.5],
       hero: ['Poppins-SemiBold', 'Poppins-SemiBold', '600', 56, 64, -1.68, 1.2],
       label: ['Inter-Medium', 'NotoSansDevanagari-Medium', '500', 13, 18, -0.18, null],
       meta: ['Inter-Medium', 'NotoSansDevanagari-Medium', '500', 13, 18, -0.18, null],
-      mono: ['JetBrainsMono-Medium', 'JetBrainsMono-Medium', '500', 11, 15, 0.9, null],
-      poster: ['Poppins-SemiBold', 'Poppins-SemiBold', '600', 40, 46, -1.2, 1.4],
       rowTitle: ['Inter-SemiBold', 'NotoSansDevanagari-SemiBold', '600', 17, 24, -0.24, null],
       secondary: ['Inter-Regular', 'NotoSansDevanagari-Regular', '400', 15, 21, -0.21, null],
       section: ['Poppins-SemiBold', 'Poppins-SemiBold', '600', 23, 29, -0.69, 1.85],
@@ -134,7 +125,6 @@ const APPROVED: Record<TypeSetName, Approved> = {
       fraction: { fontSize: 26 },
       longName: { fontSize: 27, letterSpacing: -0.81, lineHeight: 35 },
       passName: { fontSize: 36, lineHeight: 46 },
-      photoName: { fontSize: 40, lineHeight: 46 },
     },
   },
 };
@@ -160,7 +150,7 @@ it.each(SETS)('type set %s holds the approved faces, sizes, line heights and tra
 
 describe.each(SETS)('type set %s', (name) => {
   const set = typeSets[name];
-  const scale = typeScale(set, { body: [17, 24], labelLine: 18, row: [17, 23] });
+  const scale = typeScale(set, { body: [17, 24], labelLine: 18, row: [17, 24] });
   const roles = Object.entries(scale) as [keyof typeof scale, TypeRole][];
 
   it.each(APPS)('%s embeds every face the set draws there, and none of the other set', (app) => {
@@ -190,10 +180,6 @@ describe.each(SETS)('type set %s', (name) => {
   it('leaves room under and over every line; only a title that stands on one line may be as tight as its size', () => {
     const oneLine = ['dayTitle', 'hero'];
     for (const [key, role] of roles) expect(role.lineHeight).toBeGreaterThanOrEqual(role.fontSize * (oneLine.includes(key) ? 1 : 1.08));
-  });
-
-  it('keeps answer the same as figure until it goes', () => {
-    expect(scale.answer).toEqual(scale.figure);
   });
 });
 

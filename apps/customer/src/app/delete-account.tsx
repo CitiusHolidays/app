@@ -93,6 +93,7 @@ function StepBody({ step, ...props }: StepProps) {
 function TypeToConfirm({ busy, onConfirm, onType, typed }: Pick<StepProps, 'busy' | 'onConfirm' | 'onType' | 'typed'>) {
   const theme = useAppTheme();
   const { t } = useI18n();
+  const off = typed.trim() !== ACCOUNT_DELETION_CONFIRMATION;
   return (
     <View style={{ gap: space.md }}>
       <TextField
@@ -105,8 +106,8 @@ function TypeToConfirm({ busy, onConfirm, onType, typed }: Pick<StepProps, 'busy
       <Button
         accessibilityLabel={t('delete.confirm')}
         busy={busy}
-        disabled={typed.trim() !== ACCOUNT_DELETION_CONFIRMATION}
-        icon={<Icon color={theme.color.onAction} ios="trash" md="delete" size={16} />}
+        disabled={off}
+        icon={<Icon color={off && !busy ? theme.color.quiet : theme.color.onAction} ios="trash" md="delete" size={16} />}
         label={t('delete.confirm')}
         onPress={onConfirm}
         variant="danger"

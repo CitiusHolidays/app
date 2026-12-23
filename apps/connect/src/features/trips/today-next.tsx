@@ -1,9 +1,8 @@
 import { useClock, useToday } from '@citius/core/clock';
-import { face, Icon, Raised, space, StateShape, type StateShapeKind, Text, UpNextCard, useAppTheme } from '@citius/ui';
+import { face, Icon, Raised, space, StateShape, type StateShapeKind, Text, UpNextCard, useAppTheme, WrappingTitle } from '@citius/ui';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { WrappingTitle } from '@/components/wrapping-title';
 import type { TripPack } from '@/features/trip-pack/trip-pack';
 import { useLargeText } from '@/lib/large-text';
 

@@ -9,8 +9,8 @@ import { Button, StatusPill, Text, ThemeProvider } from './primitives';
 import { Segmented, Tag } from './controls';
 import { SectionTitle } from './layout';
 import { Avatar, avatarSize, INITIALS_MAX_SCALE, Row } from './rows';
-import { isLargeText, textScale } from './text-size';
-import { customerTheme, staffTheme } from './tokens';
+import { isLargeText, textScale, wholeWordScale } from './text-size';
+import { customerTheme, staffTheme, themeForScript } from './tokens';
 import { displayRoom } from './type-metrics';
 
 const ROOT = join(__dirname, '../../..');
@@ -137,6 +137,39 @@ describe('section headings at large text', () => {
   });
 });
 
+describe('a section’s action', () => {
+  it('is body text on one line, 15/19', async () => {
+    await render(
+      <ThemeProvider theme={staffTheme}>
+        <SectionTitle action={{ label: 'See all', onPress: jest.fn() }}>Updates</SectionTitle>
+      </ThemeProvider>,
+    );
+    expect(StyleSheet.flatten(screen.getByText('See all').props.style)).toMatchObject({ fontSize: 15, lineHeight: 19 });
+  });
+});
+
+describe('the touch area of a section’s action', () => {
+  it.each([
+    ['Connect', staffTheme, 44],
+    ['Citius', customerTheme, 48],
+    ['Citius in Hindi', themeForScript(customerTheme, 'indic'), 48],
+  ] as const)('is a full target tall in %s, by reach alone: the words keep their place', async (_app, theme, target) => {
+    await render(
+      <ThemeProvider theme={theme}>
+        <SectionTitle action={{ label: 'See all', onPress: jest.fn() }}>Updates</SectionTitle>
+      </ThemeProvider>,
+    );
+    const button = screen.getByRole('button', { name: 'See all' });
+    const { bottom, top } = button.props.hitSlop as { bottom: number; top: number };
+    const words = StyleSheet.flatten(screen.getByText('See all').props.style) as { lineHeight: number };
+    expect(top + words.lineHeight + bottom).toBeGreaterThanOrEqual(target);
+    for (const node of [button, screen.getByText('See all')]) {
+      const { margin, minHeight, padding, paddingVertical } = StyleSheet.flatten(node.props.style) ?? {};
+      expect([margin, minHeight, padding, paddingVertical]).toEqual([undefined, undefined, undefined, undefined]);
+    }
+  });
+});
+
 describe('tags at large text', () => {
   it('wraps a long tag inside its row rather than cutting the name ("You: Asha Te…")', async () => {
     await textSize(3.1);
@@ -166,9 +199,9 @@ describe('tags at large text', () => {
         <Tag label="Tour Manager" tone="dark" />
       </ThemeProvider>,
     );
-    expect(pill()?.borderRadius).toBe(staffTheme.radius.chip);
+    expect(pill()?.borderRadius).toBe(staffTheme.radius.pill);
     await textSize(3.571);
-    expect(pill()?.borderRadius).toBe(staffTheme.radius.inset);
+    expect(pill()?.borderRadius).toBe(staffTheme.radius.inner);
   });
 });
 
@@ -232,17 +265,17 @@ describe('display type (C-M1)', () => {
     Platform.OS = os;
   });
 
-  it('gives a poster title room on every side on iOS without moving the line', async () => {
+  it('gives a title room on every side on iOS without moving the line', async () => {
     Platform.OS = 'ios';
     await textSize(1);
     await render(
       <ThemeProvider theme={customerTheme}>
-        <Text style={{ marginHorizontal: 2, marginTop: 6, paddingBottom: 4 }} variant="poster">
+        <Text style={{ marginHorizontal: 2, marginTop: 6, paddingBottom: 4 }} variant="display">
           Bali
         </Text>
       </ThemeProvider>,
     );
-    const { fontSize, lineHeight } = customerTheme.type.poster;
+    const { fontSize, lineHeight } = customerTheme.type.display;
     const room = displayRoom(fontSize, lineHeight, 1);
     expect(room.top).toBeGreaterThan(0);
     expect(room.bottom).toBeGreaterThan(0);
@@ -300,6 +333,52 @@ describe('buttons at large text (C-M7)', () => {
       .filter((radius): radius is number => typeof radius === 'number');
     expect(radii.length).toBeGreaterThan(0);
     expect(Math.max(...radii)).toBeLessThanOrEqual(24);
+  });
+
+  describe('with the label kept to whole words', () => {
+    /** "headcount" in Allo SemiBold, in ems: the sum of its letters' widths in the font file. */
+    const HEADCOUNT = 5.104;
+    /** Connect's Today card: the screen's margin and the card's padding. */
+    const INSET = 40;
+    const LARGEST_IOS = 3.571;
+    const cap = () => Number(screen.getByText('Take headcount').props.maxFontSizeMultiplier);
+    const draw = (extra: object = {}) =>
+      render(
+        <ThemeProvider theme={staffTheme}>
+          <Button label="Take headcount" labelInset={INSET} {...extra} />
+        </ThemeProvider>,
+      );
+
+    it.each([320, 360, 375, 390, 402, 440])('keeps "headcount" on one line at the largest iPhone text, %i points wide', async (width) => {
+      await textSize(LARGEST_IOS, width);
+      await draw();
+      const drawn = HEADCOUNT * staffTheme.type.bodyStrong.fontSize * Math.min(cap(), LARGEST_IOS);
+      expect(drawn).toBeLessThanOrEqual(width - INSET * 2 - 18);
+      // It still grows well past the default size.
+      expect(cap()).toBeGreaterThan(2);
+    });
+
+    it('leaves the text at its own size, however small the phone', async () => {
+      await textSize(1, 120);
+      await draw();
+      expect(cap()).toBe(1);
+    });
+
+    it('leaves room for an icon, and puts no limit on a label that asks for none', async () => {
+      await textSize(LARGEST_IOS, 320);
+      await draw();
+      const plain = cap();
+      await draw({ icon: <View /> });
+      expect(cap()).toBeLessThan(plain);
+      await draw({ labelInset: undefined });
+      expect(screen.getByText('Take headcount').props.maxFontSizeMultiplier).toBeUndefined();
+    });
+
+    it('counts a wide word at its real width: six letters of "common" need more than six of "little"', () => {
+      // "common" is 4.21 ems in Inter SemiBold, the widest for its length of the apps' own words.
+      expect(wholeWordScale('common', 200, 15) * 4.21 * 15).toBeLessThanOrEqual(200);
+      expect(wholeWordScale('little', 200, 15)).toBeGreaterThan(wholeWordScale('common', 200, 15));
+    });
   });
 
   it('gives a long word the side padding at large text, so "Take headcount" never breaks as "headcoun / t"', async () => {

@@ -80,8 +80,8 @@ describe('Ticker', () => {
   });
 
   it("caps its glyphs where a fixed bar asks, else at its role's own cap", async () => {
-    const { rerender } = await render(<Ticker value="12" variant="answer" />);
-    expect(screen.getAllByText('1', { includeHiddenElements: true })[0]!.props.maxFontSizeMultiplier).toBe(staffTheme.type.answer.maxFontSizeMultiplier);
+    const { rerender } = await render(<Ticker value="12" variant="figure" />);
+    expect(screen.getAllByText('1', { includeHiddenElements: true })[0]!.props.maxFontSizeMultiplier).toBe(staffTheme.type.figure.maxFontSizeMultiplier);
     await rerender(<Ticker maxFontSizeMultiplier={1.3} value="12" variant="meta" />);
     expect(screen.getAllByText('1', { includeHiddenElements: true })[0]!.props.maxFontSizeMultiplier).toBe(1.3);
   });

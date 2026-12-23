@@ -1,12 +1,15 @@
 import { act, render, renderHook, screen } from '@testing-library/react-native';
 
 import * as Haptics from 'expo-haptics';
+import { StyleSheet } from 'react-native';
 
 import { useHeldEntrance, usePop, useSurfaceIn } from './entrances';
+import { SwapText } from './motion-views';
+import { ThemeProvider } from './primitives';
 import { useShake } from './shake';
 import { useShowAfter } from './show-after';
 import { DelayedSpinner } from './states';
-import { motion, staggerDelay } from './tokens';
+import { motion, staffTheme, staggerDelay } from './tokens';
 
 describe('staggerDelay', () => {
   it('spaces the first five items unevenly and lands the group under 300 ms', () => {
@@ -70,6 +73,22 @@ describe('DelayedSpinner', () => {
     expect(screen.queryByTestId('delayed-spinner')).toBeNull();
     await act(() => jest.advanceTimersByTime(motion.showAfter));
     expect(screen.getByTestId('delayed-spinner')).toBeOnTheScreen();
+  });
+});
+
+describe('SwapText', () => {
+  it('puts `style` on its box and `textStyle` on its words', async () => {
+    await render(
+      <ThemeProvider theme={staffTheme}>
+        <SwapText style={{ flexShrink: 1 }} textStyle={{ lineHeight: 19 }} variant="secondary">
+          Bus 07:30
+        </SwapText>
+      </ThemeProvider>,
+    );
+    const words = screen.getByText('Bus 07:30');
+    expect(StyleSheet.flatten(words.props.style)).toMatchObject({ fontSize: 15, lineHeight: 19 });
+    expect(StyleSheet.flatten(words.props.style).flexShrink).toBeUndefined();
+    expect(StyleSheet.flatten(words.parent?.props.style)).toMatchObject({ flexShrink: 1 });
   });
 });
 

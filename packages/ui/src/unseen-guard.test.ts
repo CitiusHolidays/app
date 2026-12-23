@@ -40,7 +40,7 @@ describe('unseen guard', () => {
     expect(clearTextColours("backgroundColor: 'transparent',")).toEqual([]);
     expect(clearTextColours("borderBottomColor: 'transparent',")).toEqual([]);
     expect(clearTextColours('unseen: { opacity: 0 },')).toEqual([]);
-    expect(clearTextColours("color: theme.color.muted,")).toEqual([]);
+    expect(clearTextColours("color: theme.color.quiet,")).toEqual([]);
   });
 
   it('finds none in either app or the shared kit', () => {

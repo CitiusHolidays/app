@@ -202,8 +202,7 @@
               "../../packages/ui/fonts/halant/Halant-Regular.ttf",
               "../../node_modules/@expo-google-fonts/noto-sans-devanagari/400Regular/NotoSansDevanagari_400Regular.ttf",
               "../../node_modules/@expo-google-fonts/noto-sans-devanagari/500Medium/NotoSansDevanagari_500Medium.ttf",
-              "../../node_modules/@expo-google-fonts/noto-sans-devanagari/600SemiBold/NotoSansDevanagari_600SemiBold.ttf",
-              "../../node_modules/@expo-google-fonts/jetbrains-mono/500Medium/JetBrainsMono_500Medium.ttf"
+              "../../node_modules/@expo-google-fonts/noto-sans-devanagari/600SemiBold/NotoSansDevanagari_600SemiBold.ttf"
             ]
           },
           "android": {
@@ -248,15 +247,6 @@
                   {
                     "path": "../../node_modules/@expo-google-fonts/noto-sans-devanagari/600SemiBold/NotoSansDevanagari_600SemiBold.ttf",
                     "weight": 600
-                  }
-                ]
-              },
-              {
-                "fontFamily": "JetBrainsMono",
-                "fontDefinitions": [
-                  {
-                    "path": "../../node_modules/@expo-google-fonts/jetbrains-mono/500Medium/JetBrainsMono_500Medium.ttf",
-                    "weight": 500
                   }
                 ]
               }

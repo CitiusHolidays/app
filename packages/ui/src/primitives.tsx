@@ -21,10 +21,10 @@ import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } fro
 import { useColorSchemeLive } from "./color-scheme";
 import { EASE_OUT } from "./entrances";
 import { MotionPreference, useReducedMotion } from "./reduced-motion";
-import { textScale, useLargeText } from "./text-size";
+import { textScale, useLargeText, wholeWordScale } from "./text-size";
 import { type AppTheme, motion, space, type ThemePair } from "./tokens";
 import { displayRoom } from "./type-metrics";
-import type { Face, FigureRole, FontRole, TypeScale } from "./typefaces";
+import { type Face, type FigureRole, type FontRole, type TypeScale, typeSet } from "./typefaces";
 
 /**
  * The style that draws one embedded face. Android registers each family with its weights (the
@@ -40,7 +40,7 @@ export function face(theme: AppTheme, role: FontRole) {
   return faceStyle(theme.font[role]);
 }
 
-const hasFigures = (role: FontRole): role is FigureRole => role !== "display" && role !== "mono";
+const hasFigures = (role: FontRole): role is FigureRole => role !== "display";
 
 const ThemeContext = createContext<AppTheme | null>(null);
 
@@ -79,9 +79,7 @@ export function useAppTheme(): AppTheme {
 }
 
 type Tone =
-  | "ink" | "quiet" | "link" | "chosen" | "now" | "success" | "danger" | "action" | "onAction" | "onNavy" | "onNavyQuiet" | "navy" | "nowOnLight"
-  // The names before the Window colours; they go with slice 2d.
-  | "muted" | "accent" | "primary" | "warning" | "onPrimary" | "onDark" | "onDarkMuted";
+  | "ink" | "quiet" | "link" | "chosen" | "now" | "success" | "danger" | "action" | "onAction" | "onNavy" | "onNavyQuiet" | "navy" | "nowOnLight";
 
 export interface TextProps extends RNTextProps {
   variant?: keyof TypeScale;
@@ -102,6 +100,17 @@ export function Text(props: TextProps) {
   // iOS cuts off what a title draws outside its line, so it gets room there (`displayRoom`).
   if (Platform.OS === "ios" && theme.type[props.variant ?? "body"].fontFamily === "display") return <DisplayText {...props} />;
   return <RoleText {...props} />;
+}
+
+/** The tighter lines for text that only ever takes one line: a lead at 17/21, body at 15/19. */
+const ONE_LINE = { body: 19, lead: 21 } as const;
+
+/**
+ * The line height for a lead (17) or body (15) text held to one line, in a bar or beside something.
+ * In an Indic script it keeps the role's own taller line, so the marks above and below are not cut.
+ */
+export function useOneLine(kind: keyof typeof ONE_LINE) {
+  return useAppTheme().font === typeSet.indic ? undefined : { lineHeight: ONE_LINE[kind] };
 }
 
 /**
@@ -127,7 +136,6 @@ function RoleText({ children, style, tabular, tone = "ink", variant = "body", ..
           fontSize: scale.fontSize,
           letterSpacing: scale.letterSpacing,
           lineHeight: scale.lineHeight,
-          textTransform: scale.uppercase ? "uppercase" : undefined,
         },
         role === "display" ? styles.display : null,
         faceStyle(font),
@@ -149,6 +157,15 @@ export function curled(children: ReactNode): ReactNode {
   if (typeof children === "string") return children.replace(/(\p{L})'(?=\p{L})/gu, "$1\u2019");
   if (Array.isArray(children)) return children.map((child: ReactNode) => (typeof child === "string" ? curled(child) : child));
   return children;
+}
+
+/**
+ * A name or title that may take two lines: `rowTitle` at the lead's line height (17/24), the
+ * approved size for a name that wraps. A title held to one line stays `rowTitle`.
+ */
+export function WrappingTitle({ style, ...rest }: Omit<TextProps, "variant">) {
+  const theme = useAppTheme();
+  return <Text {...rest} style={[{ lineHeight: theme.type.body.lineHeight }, style]} variant="rowTitle" />;
 }
 
 /** A margin or padding from a flattened style, when it is a plain number. */
@@ -252,6 +269,10 @@ export interface PressableScaleProps extends Omit<PressableProps, "style"> {
  * press retention and cancelling when a list scrolls. Moving past about one touch slop (a scroll)
  * lets the look go.
  *
+ * A disabled one takes no touches and is drawn as it is given: what it holds draws its own disabled
+ * look, in colours that still read (`Button`, `RoundButton`). Fading the whole of it to half took its
+ * words under 4.5:1 ("Coming soon").
+ *
  * The component brings its own GestureHandlerRootView; under an app-level root it does nothing.
  */
 export function PressableScale({
@@ -288,7 +309,7 @@ export function PressableScale({
     const down = pressed.get() === 1;
     const timing = { duration: down ? motion.pressIn : motion.pressRelease, easing: EASE_OUT };
     return {
-      opacity: withTiming(disabled ? 0.5 : reduced && down ? 0.7 : 1, timing),
+      opacity: withTiming(reduced && down ? 0.7 : 1, timing),
       transform: [{ scale: withTiming(!reduced && down ? motion.pressScale : 1, timing) }],
     };
   });
@@ -314,13 +335,20 @@ export interface ButtonProps extends Omit<PressableScaleProps, "children"> {
   busy?: boolean;
   icon?: ReactNode;
   label: string;
+  /**
+   * For a label with a long word: the room from the screen's edge to the button, one side, in
+   * points. The label then grows with the phone's text only until its longest word fills the
+   * button, so it never breaks inside a word.
+   */
+  labelInset?: number;
   /** On a navy panel: the main action is the light pill, any other a raised navy one, day and night. */
   onPanel?: boolean;
   variant?: "primary" | "secondary" | "danger";
 }
 
-/** A button's fill, outline and words. */
-function buttonLook(color: AppTheme["color"], variant: NonNullable<ButtonProps["variant"]>, onPanel: boolean): { edge: string; fill: string; words: Tone } {
+/** A button's fill, outline and words. Disabled, whatever it was: no ground of its own, a thin outline, its words quiet but readable. */
+function buttonLook(color: AppTheme["color"], variant: NonNullable<ButtonProps["variant"]>, onPanel: boolean, off: boolean): { edge: string; fill: string; words: Tone } {
+  if (off) return onPanel ? { edge: color.onNavyLine, fill: "transparent", words: "onNavyQuiet" } : { edge: color.line, fill: "transparent", words: "quiet" };
   if (variant === "danger") return { edge: color.danger, fill: color.danger, words: "onAction" };
   if (onPanel) return variant === "primary" ? { edge: color.light, fill: color.light, words: "navy" } : { edge: color.panelRaised, fill: color.panelRaised, words: "onNavy" };
   return variant === "primary" ? { edge: color.action, fill: color.action, words: "onAction" } : { edge: color.line, fill: color.raised, words: "link" };
@@ -332,13 +360,27 @@ function buttonLook(color: AppTheme["color"], variant: NonNullable<ButtonProps["
  */
 export const BUTTON_MAX_RADIUS = 24;
 
-/** Pill buttons in pairs: filled primary, white secondary with an outline, red for destruction. */
-export function Button({ busy, disabled, icon, label, onPanel = false, variant = "primary", ...rest }: ButtonProps) {
+/** A button's side padding, and at large text, where the label takes most of it. */
+const BUTTON_PAD = { large: space.sm, regular: space.lg + 4 };
+/** What an icon or the spinner takes beside the label, with its gap. */
+const BUTTON_MARK = 20 + space.sm;
+
+/**
+ * Pill buttons in pairs: filled primary, white secondary with an outline, red for destruction. A
+ * busy one keeps its colours: its spinner says why it does not answer. A disabled one's words are in
+ * the regular weight: on a card at night its colours alone are too close to an enabled one's.
+ */
+export function Button({ busy, disabled, icon, label, labelInset, onPanel = false, variant = "primary", ...rest }: ButtonProps) {
   const theme = useAppTheme();
   // At large text the label takes most of the side padding, so a long word fits on its line
   // ("Take headcount" at AX5 broke as "headcoun / t").
   const large = useLargeText();
-  const look = buttonLook(theme.color, variant, onPanel);
+  const { width } = useWindowDimensions();
+  const padding = large ? BUTTON_PAD.large : BUTTON_PAD.regular;
+  const room = width - ((labelInset ?? 0) + padding + 1) * 2 - (busy || icon ? BUTTON_MARK : 0);
+  const labelCap = labelInset === undefined ? undefined : wholeWordScale(label, room, theme.type.bodyStrong.fontSize);
+  const off = Boolean(disabled) && !busy;
+  const look = buttonLook(theme.color, variant, onPanel, off);
   return (
     <PressableScale
       accessibilityLabel={rest.accessibilityLabel ?? label}
@@ -355,13 +397,13 @@ export function Button({ busy, disabled, icon, label, onPanel = false, variant =
         gap: space.sm,
         justifyContent: "center",
         minHeight: Math.max(48, theme.minTarget),
-        paddingHorizontal: large ? space.sm : space.lg + 4,
+        paddingHorizontal: padding,
         paddingVertical: space.sm,
       }}
       {...rest}
     >
       {busy ? <ActivityIndicator color={theme.color[look.words]} /> : icon}
-      <Text style={styles.buttonLabel} variant="bodyStrong" tone={look.words}>
+      <Text maxFontSizeMultiplier={labelCap} style={[styles.buttonLabel, off ? face(theme, "regular") : null]} variant="bodyStrong" tone={look.words}>
         {label}
       </Text>
     </PressableScale>

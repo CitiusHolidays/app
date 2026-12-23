@@ -1,7 +1,6 @@
 import { useClock, useToday } from '@citius/core/clock';
-import { EASE_OUT, Icon, motion, NightPoster, PressableScale, space, SwapText, Text, ThemeProvider, Ticker, useAppTheme } from '@citius/ui';
+import { EASE_OUT, Icon, motion, NightPoster, PressableScale, space, SwapText, Text, Ticker, useAppTheme, useOneLine } from '@citius/ui';
 import { router } from 'expo-router';
-import { useMemo } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated';
 
@@ -9,7 +8,6 @@ import { Orb, useFieldStatus } from '@/features/field-sync/status-layer';
 import { nobodyTravelling } from '@/features/headcount/headcount';
 import { useDockedHeight } from '@/lib/bottom-chrome';
 import { round } from '@/lib/round';
-import { barTheme } from '@/lib/theme';
 
 import { ACCESSORY_HEIGHT, accessoryLines, ACCESSORY_TEXT_CAP } from './accessory-metrics';
 import { dayPlan, upcomingTime } from './day-plan';
@@ -63,7 +61,8 @@ export function useAccessoryWords(): AccessoryWords | null {
  * one line at its full width: the stop or the connection beside it is cut short first.
  */
 function Figure({ words }: { words: AccessoryWords }) {
-  return <Ticker accessible={false} maxFontSizeMultiplier={ACCESSORY_TEXT_CAP} preset="frequent" tone="quiet" value={words.figure} variant="secondary" wrap={false} />;
+  const oneLine = useOneLine('body');
+  return <Ticker accessible={false} maxFontSizeMultiplier={ACCESSORY_TEXT_CAP} preset="frequent" style={oneLine} tone="quiet" value={words.figure} variant="secondary" wrap={false} />;
 }
 
 /**
@@ -72,14 +71,15 @@ function Figure({ words }: { words: AccessoryWords }) {
  * the capsule reads the line.
  */
 function Subtitle({ words }: { words: AccessoryWords }) {
+  const oneLine = useOneLine('body');
   const figure = <Figure words={words} />;
   const note = words.note ? (
-    <SwapText numberOfLines={1} style={styles.note} tabular tone="quiet" variant="secondary">
+    <SwapText numberOfLines={1} style={styles.note} tabular textStyle={oneLine} tone="quiet" variant="secondary">
       {words.note.text}
     </SwapText>
   ) : null;
   const dot = (
-    <Text tone="quiet" variant="secondary">
+    <Text style={oneLine} tone="quiet" variant="secondary">
       {' · '}
     </Text>
   );
@@ -94,9 +94,10 @@ function Subtitle({ words }: { words: AccessoryWords }) {
 
 /** The figure (or the connection) at the end of the one-line capsule, capped like its title. */
 function EndWords({ words }: { words: AccessoryWords }) {
+  const oneLine = useOneLine('body');
   if (words.note?.before) {
     return (
-      <SwapText maxFontSizeMultiplier={ACCESSORY_TEXT_CAP} numberOfLines={1} style={styles.end} tabular tone="quiet" variant="secondary">
+      <SwapText maxFontSizeMultiplier={ACCESSORY_TEXT_CAP} numberOfLines={1} style={styles.end} tabular textStyle={oneLine} tone="quiet" variant="secondary">
         {words.note.text}
       </SwapText>
     );
@@ -114,37 +115,34 @@ export function AccessoryContent({ compact, words }: { compact: boolean; words: 
   const theme = useAppTheme();
   const { fontScale } = useWindowDimensions();
   const oneLine = compact || accessoryLines(fontScale) === 1;
-  const bar = useMemo(() => barTheme(theme), [theme]);
   return (
-    <ThemeProvider theme={bar}>
-      <PressableScale
-        accessibilityHint="Opens Headcount"
-        accessibilityLabel={`${words.title}. ${words.subtitle}`}
-        accessibilityRole="button"
-        onPress={() => router.push('/headcount')}
-        style={styles.content}
-      >
-        {/* The trip's night poster as a thumbnail (Direction A), with the bus, or the orb while offline. */}
-        <View style={[styles.glyph, { backgroundColor: theme.color.panel, borderRadius: theme.radius.small }]}>
-          {words.orb ? <Orb kind={words.orb} size={18} /> : <NightPoster planes={0} />}
-          {words.orb ? null : <Icon color={theme.color.onGlass} ios="bus.fill" md="directions_bus" size={17} />}
+    <PressableScale
+      accessibilityHint="Opens Headcount"
+      accessibilityLabel={`${words.title}. ${words.subtitle}`}
+      accessibilityRole="button"
+      onPress={() => router.push('/headcount')}
+      style={styles.content}
+    >
+      {/* The trip's night poster as a thumbnail (Direction A), with the bus, or the orb while offline. */}
+      <View style={[styles.glyph, { backgroundColor: theme.color.panel, borderRadius: theme.radius.small }]}>
+        {words.orb ? <Orb kind={words.orb} size={18} /> : <NightPoster planes={0} />}
+        {words.orb ? null : <Icon color={theme.color.onGlass} ios="bus.fill" md="directions_bus" size={17} />}
+      </View>
+      <View style={styles.words}>
+        <SwapText maxFontSizeMultiplier={ACCESSORY_TEXT_CAP} numberOfLines={1} tabular variant="rowTitle">
+          {words.title}
+        </SwapText>
+        {oneLine ? null : <Subtitle words={words} />}
+      </View>
+      {oneLine ? (
+        <EndWords words={words} />
+      ) : (
+        // Where the capsule goes: Headcount's people, as a round button in the main action's colour.
+        <View style={[styles.go, { backgroundColor: theme.color.action }]}>
+          <Icon color={theme.color.onAction} ios="person.2.fill" md="group" size={17} />
         </View>
-        <View style={styles.words}>
-          <SwapText maxFontSizeMultiplier={ACCESSORY_TEXT_CAP} numberOfLines={1} tabular variant="rowTitle">
-            {words.title}
-          </SwapText>
-          {oneLine ? null : <Subtitle words={words} />}
-        </View>
-        {oneLine ? (
-          <EndWords words={words} />
-        ) : (
-          // Where the capsule goes: Headcount's people, as a round button in the main action's colour.
-          <View style={[styles.go, { backgroundColor: theme.color.action }]}>
-            <Icon color={theme.color.onAction} ios="person.2.fill" md="group" size={17} />
-          </View>
-        )}
-      </PressableScale>
-    </ThemeProvider>
+      )}
+    </PressableScale>
   );
 }
 

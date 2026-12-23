@@ -3,7 +3,7 @@ import { Image, type ImageStyle, type StyleProp, StyleSheet, useWindowDimensions
 
 import { ActionPill } from "./controls";
 import { Icon, type IconNames } from "./icon";
-import { face, Text, useAppTheme } from "./primitives";
+import { face, Text, useAppTheme, useOneLine, WrappingTitle } from "./primitives";
 import { Avatar, useAvatarSize } from "./rows";
 import { useLargeText } from "./text-size";
 import { space } from "./tokens";
@@ -59,7 +59,7 @@ export function PlaneGlyph({ height, style }: { height: number; style?: StylePro
  * line and its height a third of the type's, growing with the text size as the type does (up to
  * the role's cap, or the title's own `maxScale` when it stops growing sooner).
  */
-export function TitlePlane({ maxScale, variant }: { maxScale?: number; variant: "display" | "hero" | "poster" }) {
+export function TitlePlane({ maxScale, variant }: { maxScale?: number; variant: "display" | "hero" }) {
   const theme = useAppTheme();
   const { fontScale } = useWindowDimensions();
   const role = theme.type[variant];
@@ -150,24 +150,18 @@ export function SignalMeter({ color, level }: { color: string; level: 0 | 1 | 2 
   );
 }
 
-/**
- * The resting card. `glass` was a frosted frame round the same card; it is now the plain card with
- * the frame's width as extra padding, so what it holds stays where it was. It goes with slice 2d.
- */
-export function Raised({ children, material = "raised", padding = space.lg + 4, style, ...rest }: ViewProps & { material?: "raised" | "glass"; padding?: number }) {
+/** The resting card. */
+export function Raised({ children, padding = space.lg + 4, style, ...rest }: ViewProps & { padding?: number }) {
   const theme = useAppTheme();
   return (
     <View
-      style={[{ backgroundColor: theme.color.raised, borderRadius: theme.radius.card, boxShadow: theme.elevation.rest, padding: material === "glass" ? padding + FRAME : padding }, style]}
+      style={[{ backgroundColor: theme.color.raised, borderRadius: theme.radius.card, boxShadow: theme.elevation.rest, padding }, style]}
       {...rest}
     >
       {children}
     </View>
   );
 }
-
-/** The old frosted frame's width and its 1 pt edge. */
-const FRAME = 7;
 
 /** Each face keyed by its name and how many times that name came before it ("Asha Rao#2"), as two travellers can share a name. */
 function faceKeys(names: readonly string[]) {
@@ -212,56 +206,74 @@ export interface UpNextProps {
   action?: { icon: IconNames; label: string; onPress: () => void };
   /** Lines under the meta (the rest of the day, the day after). */
   children?: ReactNode;
-  /** The hero: a time ("15:30") or a day ("Day 6"), light and large. */
+  /** The hero: a time ("15:30") in the figure face, or a day ("Day 6") in the title face. */
   figure: string;
   /** Beside the figure, on its baseline ("in 40 min", "today"). */
   figureNote?: string | null;
   /** The card's label ("Up next", "Today"). */
   label: string;
-  /** A trip under way: the label takes the orange dot and the "now" ink. */
+  /** What is on now or next (Citius's card always is): the label takes the orange dot and the "now" ink. */
   live?: boolean;
-  material?: "raised" | "glass";
   meta?: string | null;
+  /** Around the words, when the card has more room than the usual 20. */
+  padding?: number;
   /** Who it is for, as faces, and the count of the rest ("+297"); `label` reads the row as one. */
   people?: { label?: string; more?: string; names: readonly string[] };
   testID?: string;
   title?: string | null;
 }
 
+/** Whether the hero is a time ("15:30"), read as a figure; a day ("Day 6") is a name, set as a title. */
+const isTime = (figure: string) => /^\d/.test(figure);
+
+/** The hero and its note, on one baseline. */
+function UpNextFigure({ figure, note }: { figure: string; note?: string | null }) {
+  const theme = useAppTheme();
+  const oneLine = useOneLine("body");
+  return (
+    <View style={styles.upFigure}>
+      {isTime(figure) ? (
+        <Text tabular variant="figure">
+          {figure}
+        </Text>
+      ) : (
+        <Text style={styles.upDay} variant="dayTitle">
+          {figure}
+        </Text>
+      )}
+      {note ? (
+        <Text style={[oneLine, face(theme, "medium")]} tone="quiet" variant="secondary">
+          {note}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
 /**
- * Up next (board pick 23): the label and a clock at the top, the time as the light hero figure
- * with its note on the baseline, the title, one muted line, then the people it is for and one pill
+ * Up next (board pick 23): the label and a clock at the top, the time as the light hero figure (a
+ * day in the title face) with its note on the baseline, the title, one muted line, then the people it is for and one pill
  * action.
  */
-export function UpNextCard({ action, children, figure, figureNote, label, live, material = "raised", meta, people, testID, title }: UpNextProps) {
+export function UpNextCard({ action, children, figure, figureNote, label, live, meta, padding, people, testID, title }: UpNextProps) {
   const theme = useAppTheme();
   const large = useLargeText();
+  const oneLine = useOneLine("body");
   return (
-    <Raised material={material} padding={space.lg + 4} testID={testID}>
+    <Raised padding={padding} testID={testID}>
       <View style={styles.upHead}>
         <View style={styles.upLabel}>
           {live ? <View style={[styles.liveDot, { backgroundColor: theme.color.nowMark }]} /> : null}
-          <Text accessibilityRole="header" style={[styles.upLabelText, live ? face(theme, "semibold") : null]} tone={live ? "now" : "quiet"} variant="meta">
+          <Text accessibilityRole="header" style={[oneLine, face(theme, live ? "semibold" : "medium")]} tone={live ? "now" : "quiet"} variant="secondary">
             {label}
           </Text>
         </View>
         <Icon color={theme.color.quiet} ios="clock" md="schedule" size={20} />
       </View>
       <View accessible style={styles.upWords}>
-        <View style={styles.upFigure}>
-          <Text tabular variant="answer">
-            {figure}
-          </Text>
-          {figureNote ? (
-            <Text style={styles.upNote} tone="quiet" variant="meta">
-              {figureNote}
-            </Text>
-          ) : null}
-        </View>
+        <UpNextFigure figure={figure} note={figureNote} />
         {title ? (
-          <Text style={styles.upTitle} variant="rowTitle">
-            {title}
-          </Text>
+          <WrappingTitle style={styles.upTitle}>{title}</WrappingTitle>
         ) : null}
         {meta ? (
           <Text tone="quiet" variant="secondary">
@@ -328,14 +340,14 @@ const styles = StyleSheet.create({
   // Never wider than its row: at large text the count wraps under itself instead of running off the card.
   stack: { alignItems: "center", flexDirection: "row", gap: space.sm, maxWidth: "100%" },
   stackMore: { flexShrink: 1 },
+  // Its own width, on the note's baseline: a title is as wide as its column unless told otherwise.
+  upDay: { alignSelf: "baseline", flexShrink: 1 },
   upFigure: { alignItems: "baseline", columnGap: space.sm, flexDirection: "row", flexWrap: "wrap" },
   upFoot: { alignItems: "center", flexDirection: "row", gap: space.md, justifyContent: "space-between", paddingTop: space.md + 2 },
   upFootLarge: { alignItems: "flex-start", flexDirection: "column" },
   upHead: { alignItems: "center", flexDirection: "row", justifyContent: "space-between" },
   upLabel: { alignItems: "center", flexDirection: "row", gap: space.sm },
-  upLabelText: { fontSize: 15, lineHeight: 20 },
   upMore: { gap: 2, paddingTop: 2 },
-  upNote: { fontSize: 15, lineHeight: 20 },
-  upTitle: { fontSize: 18, lineHeight: 24, paddingTop: space.xs },
+  upTitle: { paddingTop: space.xs },
   upWords: { gap: 2, paddingTop: space.xs },
 });

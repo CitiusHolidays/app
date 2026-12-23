@@ -1,4 +1,4 @@
-import { motion } from '@citius/ui';
+import { motion, staffThemes } from '@citius/ui';
 import { act, screen } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -10,7 +10,6 @@ import { SpendCard } from '@/features/expenses/spend-card';
 import { HeroSkeleton, RowsSkeleton } from '@/features/headcount/headcount-skeleton';
 import { PassportSkeleton } from '@/features/passports/passport-skeleton';
 import { HeadcountSkeleton, TripHeroSkeleton, TripSectionSkeleton } from '@/features/trips/skeletons';
-import { connectThemes } from '@/lib/theme';
 
 import { contrast, hex, laidOver } from './contrast';
 import { renderWithTheme } from './render';
@@ -125,7 +124,7 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-describe.each([connectThemes.light, connectThemes.dark])('loading bars, $name', (theme) => {
+describe.each([staffThemes.light, staffThemes.dark])('loading bars, $name', (theme) => {
   it.each(SCREENS)('show on what they lie on: $screen', async ({ draw }) => {
     await renderWithTheme(<View style={{ backgroundColor: theme.color.paper }}>{draw()}</View>, theme);
     const bars = await loadingBars();

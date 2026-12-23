@@ -4,7 +4,6 @@ import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { MarkShape } from '@/components/shapes';
-import { WholeWordButton } from '@/components/whole-word-button';
 import { CountBlock, CountLabel } from '@/features/headcount/count-block';
 import { PARTIAL_ROSTER_NOTICE } from '@/features/headcount/headcount';
 import { useLargeText } from '@/lib/large-text';
@@ -109,7 +108,7 @@ function Actions({ started }: { started: boolean }) {
   return (
     <View style={styles.actions}>
       <View style={styles.primaryAction}>
-        <WholeWordButton inset={theme.frame + CARD_PADDING} label="Take headcount" onPress={() => router.push('/headcount')} accessibilityHint={started ? 'Carries on with this stop' : undefined} />
+        <Button label="Take headcount" labelInset={theme.frame + CARD_PADDING} onPress={() => router.push('/headcount')} accessibilityHint={started ? 'Carries on with this stop' : undefined} />
       </View>
       <View style={styles.secondaryAction}>
         <Button label="Announce" onPress={() => router.push('/announce')} variant="secondary" />

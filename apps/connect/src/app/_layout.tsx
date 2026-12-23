@@ -4,6 +4,7 @@ import { Observe, ObserveRoot } from 'expo-observe';
 import {
   DelayedSpinner,
   stackMotion,
+  staffThemes,
   Text,
   ThemeProvider,
   useAppFonts,
@@ -34,7 +35,6 @@ import { publicConfig } from '@/lib/env';
 import { headerOptions } from '@/lib/header-options';
 import { composeOptions, passportOptions } from '@/lib/sheet-options';
 import { SPECIMEN } from '@/lib/specimen';
-import { connectThemes } from '@/lib/theme';
 import { ToastProvider } from '@/lib/toast';
 
 // A known React Native dev-only warning from native scroll animations; it has no effect in release.
@@ -193,7 +193,7 @@ function ConvexAuth({ children, clients: app }: { children: ReactNode; clients: 
 function RootLayout() {
   // Native builds carry their faces from the first frame; only the web preview loads them.
   const fontsReady = useAppFonts();
-  const theme = useSchemeTheme(connectThemes);
+  const theme = useSchemeTheme(staffThemes);
   // The window behind every screen takes the scheme's ground, so a transition, a sheet or the
   // keyboard never flashes white in the dark (or night in the light). Only once the splash has
   // gone: on iOS the call waits for the main thread, which is busy drawing the first screen, and

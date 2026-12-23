@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { StyleProp, ViewStyle } from "react-native";
+import type { StyleProp, TextStyle, ViewStyle } from "react-native";
 import Animated, { FadeIn, FadeOut, LayoutAnimationConfig, ReduceMotion } from "react-native-reanimated";
 
 import { ARRIVE, EASE_OUT, TEXT_SWAP_IN, TEXT_SWAP_OUT, usePop, useRiseIn, useSurfaceIn } from "./entrances";
@@ -66,14 +66,22 @@ const SWAP_FADE_OUT = FadeOut.duration(motion.colorChange).easing(EASE_OUT).redu
  * A line of words that swaps in place when they change (F4: "Bus 07:30" becoming "Bus 09:00", a
  * stop's name): the new words rise 4 pt as they fade in (150 ms) while the old leave up 4 pt (100
  * ms). The first words are simply there, and nothing plays as the line goes. Reduced motion: a
- * 120 ms cross-fade, no rise. `style` goes on the line's box (`{ flexShrink: 1 }` in a row).
+ * 120 ms cross-fade, no rise. `style` goes on the line's box (`{ flexShrink: 1 }` in a row), and
+ * `textStyle` on the words (`useOneLine`, in a bar).
  */
-export function SwapText({ children, style, ...text }: Omit<TextProps, "children" | "style"> & { children: string; style?: StyleProp<ViewStyle> }) {
+export function SwapText({
+  children,
+  style,
+  textStyle,
+  ...text
+}: Omit<TextProps, "children" | "style"> & { children: string; style?: StyleProp<ViewStyle>; textStyle?: StyleProp<TextStyle> }) {
   const reduced = useReducedMotion();
   return (
     <LayoutAnimationConfig skipEntering skipExiting>
       <Animated.View entering={reduced ? SWAP_FADE_IN : TEXT_SWAP_IN} exiting={reduced ? SWAP_FADE_OUT : TEXT_SWAP_OUT} key={children} style={style}>
-        <Text {...text}>{children}</Text>
+        <Text {...text} style={textStyle}>
+          {children}
+        </Text>
       </Animated.View>
     </LayoutAnimationConfig>
   );

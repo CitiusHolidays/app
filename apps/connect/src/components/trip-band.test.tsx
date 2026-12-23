@@ -1,9 +1,8 @@
-import { posterPlanesReach, typeSteps } from '@citius/ui';
+import { posterPlanesReach, staffThemes, typeSteps } from '@citius/ui';
 import { act, screen } from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
 
 import { renderWithTheme, withTheme } from '@/test/render';
-import { connectThemes } from '@/lib/theme';
 
 import { TripBand } from './trip-band';
 
@@ -45,7 +44,7 @@ describe('TripBand', () => {
     }
     await textSize(1);
     await renderWithTheme(<TripBand cover={null} meta="6–9 Dec" place="Jaipur" title="Acme Pharma" />);
-    expect(StyleSheet.flatten(screen.getByText('Acme Pharma').props.style)).toMatchObject({ fontSize: connectThemes.light.type.display.fontSize });
+    expect(StyleSheet.flatten(screen.getByText('Acme Pharma').props.style)).toMatchObject({ fontSize: staffThemes.light.type.display.fontSize });
   });
 
   it('sets the job code once, under the title, never as a line above it (F9)', async () => {

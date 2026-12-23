@@ -216,7 +216,6 @@ export const en = {
 
   'licences.intro': 'Citius is set in these typefaces. Each is free software, used and shipped under its licence.',
   'licences.title': 'Licences',
-  'licences.useCodes': 'Codes and dates',
   'licences.useHindi': 'The interface in Hindi',
   'licences.useIcons': 'Icons on Android',
   'licences.useInterface': 'The interface',

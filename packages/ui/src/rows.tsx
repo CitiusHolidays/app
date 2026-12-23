@@ -4,7 +4,7 @@ import Animated from "react-native-reanimated";
 
 import { Icon, type IconNames } from "./icon";
 import { initials } from "./initials";
-import { face, PressableScale, Surface, Text, useAppTheme } from "./primitives";
+import { face, PressableScale, Surface, Text, useAppTheme, WrappingTitle } from "./primitives";
 import { textScale, useLargeText } from "./text-size";
 import { space } from "./tokens";
 
@@ -136,9 +136,7 @@ function RowWords({ detail, large, subtitle, subtitleLines, title }: { detail?: 
   const subtitleLimit = large || !subtitleLines ? undefined : subtitleLines;
   return (
     <>
-      <Text numberOfLines={large ? undefined : 2} variant="rowTitle">
-        {title}
-      </Text>
+      <WrappingTitle numberOfLines={large ? undefined : 2}>{title}</WrappingTitle>
       {subtitle ? (
         <Text numberOfLines={subtitleLimit} variant="secondary" tone="quiet">
           {subtitle}
@@ -187,13 +185,15 @@ export function useAvatarSize(size: number) {
 }
 
 /**
- * A person: ink initials on the pale fill, or navy ones on a light disc over navy or a photo
+ * A person: ink initials on the pale fill, on the card's own colour where they lie on a pale fill
+ * themselves (`tone="onFill"`), or navy ones on a light disc over navy or a photo
  * (`tone="dark"`), so colour stays free for states and the name tells people apart. A check badge
  * shows once they are marked. `size` is the diameter at the default text size; at a larger one the circle
  * grows with its initials (`avatarSize`).
  */
-export function Avatar({ checked, name, size = 40, tone = "light" }: { checked?: boolean; name: string; size?: number; tone?: "light" | "dark" }) {
+export function Avatar({ checked, name, size = 40, tone = "light" }: { checked?: boolean; name: string; size?: number; tone?: "light" | "dark" | "onFill" }) {
   const theme = useAppTheme();
+  const disc = { dark: theme.color.onNavy, light: theme.color.fill, onFill: theme.color.raised }[tone];
   const onNavy = tone === "dark";
   const diameter = useAvatarSize(size);
   return (
@@ -201,7 +201,7 @@ export function Avatar({ checked, name, size = 40, tone = "light" }: { checked?:
       <View
         style={{
           alignItems: "center",
-          backgroundColor: onNavy ? theme.color.onNavy : theme.color.fill,
+          backgroundColor: disc,
           borderRadius: diameter / 2,
           height: diameter,
           justifyContent: "center",

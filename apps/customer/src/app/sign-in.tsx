@@ -1,6 +1,6 @@
 import { useClock } from '@citius/core/clock';
 import { usePerfMark } from '@citius/core/perf';
-import { Banner, Button, EASE_OUT, haptic, Icon, type IconNames, motion, PressableScale, space, Surface, Text, TextField, useAppTheme, useLargeText, useProblemIn, useShake } from '@citius/ui';
+import { Banner, Button, EASE_OUT, face, haptic, Icon, type IconNames, motion, PressableScale, space, Surface, Text, TextField, useAppTheme, useLargeText, useProblemIn, useShake } from '@citius/ui';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, ScrollView, View } from 'react-native';
@@ -48,10 +48,12 @@ function MethodPill({
   const theme = useAppTheme();
   const large = useLargeText();
   const ink = selected ? theme.color.onAction : soon ? theme.color.quiet : theme.color.ink;
+  // Not on offer yet: the off look of the kit's own buttons, no ground, a thin edge, quiet words in the regular weight.
+  const weight = soon ? face(theme, 'regular') : null;
   const look = {
     alignItems: 'center',
     backgroundColor: selected ? theme.color.action : 'transparent',
-    borderColor: selected ? theme.color.action : theme.color.controlBorder,
+    borderColor: selected ? theme.color.action : soon ? theme.color.line : theme.color.controlBorder,
     // At large text the words wrap inside the screen, in a block instead of a pill (as the kit's button does).
     borderRadius: large ? theme.radius.inner : theme.radius.pill,
     borderWidth: 1,
@@ -67,12 +69,12 @@ function MethodPill({
     <>
       <View style={{ alignItems: 'center', flexDirection: 'row', flexShrink: 1, gap: space.sm }}>
         <Icon color={ink} ios={icon.ios} md={icon.md} size={17} />
-        <Text style={{ color: ink, flexShrink: 1 }} variant="bodyStrong">
+        <Text style={[{ color: ink, flexShrink: 1 }, weight]} variant="bodyStrong">
           {label}
         </Text>
       </View>
       {soon ? (
-        <Text tone="quiet" variant="label">
+        <Text style={weight} tone="quiet" variant="label">
           {soon}
         </Text>
       ) : null}
@@ -84,7 +86,7 @@ function MethodPill({
     accessibilityRole: 'radio',
     accessibilityState: { checked: selected, disabled: Boolean(soon) },
   } as const;
-  // Not a button yet, so not a faded one: a disabled press is drawn at half strength, too faint to read.
+  // Not a button yet, so it takes no press.
   if (soon) {
     return (
       <View accessible {...spoken} style={look}>

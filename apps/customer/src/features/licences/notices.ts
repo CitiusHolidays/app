@@ -15,7 +15,6 @@ export const FONT_USE: Record<string, MessageKey> = {
   Allo: 'licences.useInterface',
   Halant: 'licences.useTitles',
   Inter: 'licences.useInterface',
-  'JetBrains Mono': 'licences.useCodes',
   'Material Symbols': 'licences.useIcons',
   'Noto Sans Devanagari': 'licences.useHindi',
   Poppins: 'licences.useTitles',

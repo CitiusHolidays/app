@@ -1,9 +1,8 @@
-import { Avatar, ListCardCell, PressableScale, space, Text, useAppTheme } from '@citius/ui';
+import { Avatar, ListCardCell, PressableScale, space, Text, useAppTheme, WrappingTitle } from '@citius/ui';
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { MarkShape } from '@/components/shapes';
-import { WrappingTitle } from '@/components/wrapping-title';
 import { useLargeText } from '@/lib/large-text';
 import type { RosterEntry } from '@/features/trip-pack/trip-pack';
 

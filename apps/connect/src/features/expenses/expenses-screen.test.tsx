@@ -1,11 +1,11 @@
 import type { ExpenseRow } from '@citius/backend';
+import { staffThemes } from '@citius/ui';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { AccessibilityInfo, Alert, StyleSheet } from 'react-native';
 
 import Expenses from '@/app/(app)/expenses';
 import { ToastProvider } from '@/lib/toast';
 import { darkTheme, faintWords, lightColoursDrawn, renderWithTheme } from '@/test/render';
-import { connectThemes } from '@/lib/theme';
 
 import { submittedItems } from './submitted-items';
 import { createOutboxItem, type OutboxItem } from './outbox';
@@ -138,7 +138,7 @@ describe('expenses screen', () => {
       mockServer = { continueCursor: '', isDone: true, page: [{ ...row('exp_3', 'Tea break'), approvalStatus: 'Rejected' }] };
       await renderWithTheme(<Expenses />);
       const word = within(screen.getByLabelText('Rejected')).getByText('Rejected');
-      expect(StyleSheet.flatten(word.props.style).color).toBe(connectThemes.light.color.danger);
+      expect(StyleSheet.flatten(word.props.style).color).toBe(staffThemes.light.color.danger);
       expect(screen.getByText('Client A · JC-A')).toBeOnTheScreen();
     });
   });
@@ -245,7 +245,7 @@ describe('expenses screen', () => {
     const room = screen.getAllByTestId('notice-room', { includeHiddenElements: true }).find((candidate) => within(candidate).queryByText('On this phone'))!;
     const styles = room.queryAll(() => true).map((node) => StyleSheet.flatten(node.props.style) ?? {});
     expect(styles.filter((style) => style.boxShadow)).toEqual([]);
-    const { edge } = connectThemes.light.color;
+    const { edge } = staffThemes.light.color;
     expect(styles.filter((style) => style.borderColor === edge && style.borderLeftWidth === 1 && style.borderRightWidth === 1)).toHaveLength(1);
   });
 
