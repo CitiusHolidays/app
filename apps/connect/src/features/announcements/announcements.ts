@@ -1,4 +1,5 @@
 import type { RosterEntry, TripPack } from '@/features/trip-pack/trip-pack';
+import { namedGroups } from '@/features/trips/plan-groups-names';
 
 export type Audience = { kind: 'trip' } | { batchId: string; kind: 'batch' };
 
@@ -28,12 +29,13 @@ export const announcementHref = (announcement: Pick<Announcement, 'id' | 'jobCar
 export const ANNOUNCEMENTS_PREFIX = 'announcements:';
 export const announcementsKey = (jobCardId: string) => `${ANNOUNCEMENTS_PREFIX}${jobCardId}`;
 
+/** Who a message is for, in words. A coach has the name headcount and the roster give it. */
 export function audienceLabel(pack: TripPack, audience: Audience) {
   if (audience.kind === 'trip') {
     // The roster is the tour manager's own group (the server narrows it), not the whole Job Card.
     return 'your group';
   }
-  return pack.batches.find((batch) => batch.id === audience.batchId)?.label ?? 'Travel batch';
+  return namedGroups(pack).find((group) => group.id === audience.batchId)?.name ?? 'one coach';
 }
 
 export function recipientsFor(pack: TripPack, audience: Audience): RosterEntry[] {

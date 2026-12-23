@@ -202,6 +202,11 @@ export interface ColorRoles {
   /** An unlit tick, bar or dot. */
   tickOff: string;
   /**
+   * A kind of spending, beside `link`, `ink` and `success`: data only, never words or a state. Chosen
+   * to stay apart from them also for people who do not see red, green or blue.
+   */
+  plum: string;
+  /**
    * Loading bars. See-through, so a bar shows on whatever it lies on: exactly `fill` on a card, a
    * step past it on `fill` itself.
    */
@@ -419,6 +424,7 @@ const day: ColorRoles = {
   paper: citius.paper,
   pending: "#4a546c",
   placeholder: "rgba(91, 126, 198, 0.14)",
+  plum: "#8a3e79",
   quiet: "#4a546c",
   raised: "#ffffff",
   segmentThumb: "#ffffff",
@@ -456,6 +462,7 @@ const night: ColorRoles = {
   paper: citius.night,
   pending: both.onNavyQuiet,
   placeholder: "rgba(113, 144, 253, 0.22)",
+  plum: "#ce98d9",
   quiet: both.onNavyQuiet,
   raised: "#161e3e",
   segmentThumb: "#2a3768",

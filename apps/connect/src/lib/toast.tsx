@@ -1,4 +1,4 @@
-import { EASE_OUT, Icon, type IconNames, motion, PressableScale, space, TAB_BAR_CLEARANCE, Text, useAppTheme, useReducedMotion, WrappingTitle } from '@citius/ui';
+import { EASE_OUT, Icon, type IconNames, motion, PressableScale, space, TAB_BAR_CLEARANCE, Text, useAppTheme, useLargeText, useReducedMotion, WrappingTitle } from '@citius/ui';
 import { createContext, type ReactNode, use, useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, type LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
@@ -233,6 +233,7 @@ function ToastCard({
     testID: `toast-${id}-pan`,
   });
 
+  const large = useLargeText();
   const look = useAnimatedStyle(() => ({ opacity: opacity.get(), transform: [{ translateY: y.get() }] }));
   const measure = (event: LayoutChangeEvent) => {
     size.set(event.nativeEvent.layout.height);
@@ -245,46 +246,56 @@ function ToastCard({
     if (onLeave(id, 'acted')) toast.action?.onPress();
   };
 
+  // At large text the action goes under the words: beside them it left a strip that broke "Removed" in two.
+  const action = toast.action ? (
+    <PressableScale accessibilityLabel={toast.action.label} accessibilityRole="button" hitSlop={8} onPress={act} style={[large ? styles.actionUnder : styles.action, { minHeight: theme.minTarget }]}>
+      <Text style={{ color: theme.color.link }} variant="bodyStrong">
+        {toast.action.label}
+      </Text>
+    </PressableScale>
+  ) : null;
+
   return (
-    <GestureDetector gesture={gesture}>
-      <Animated.View
-        accessibilityElementsHidden={Boolean(leaving)}
-        accessibilityLiveRegion={leaving ? 'none' : 'polite'}
-        accessibilityRole={leaving ? undefined : 'alert'}
-        importantForAccessibility={leaving ? 'no-hide-descendants' : 'auto'}
-        onLayout={measure}
-        pointerEvents={leaving ? 'none' : 'auto'}
-        style={[
-          styles.toast,
-          // A toast on its way out keeps its place while the next one takes the slot.
-          leaving ? styles.leaving : null,
-          {
-            backgroundColor: theme.color.bar,
-            borderRadius: theme.radius.card,
-            boxShadow: theme.elevation.float,
-          },
-          look,
-        ]}
-        testID={`toast-${id}`}
-      >
-        <Lead toast={toast} />
-        <View style={styles.words}>
-          <WrappingTitle>{toast.text}</WrappingTitle>
-          {toast.detail ? (
-            <Text tabular tone="quiet" variant="secondary">
-              {toast.detail}
-            </Text>
-          ) : null}
-        </View>
-        {toast.action ? (
-          <PressableScale accessibilityLabel={toast.action.label} accessibilityRole="button" hitSlop={8} onPress={act} style={[styles.action, { minHeight: theme.minTarget }]}>
-            <Text style={{ color: theme.color.link }} variant="bodyStrong">
-              {toast.action.label}
-            </Text>
-          </PressableScale>
-        ) : null}
-      </Animated.View>
-    </GestureDetector>
+    // The slot takes no touch itself, and none at all once its toast is leaving; one on its way out
+    // keeps its place while the next takes the slot. The gesture's own root is inside it, the card's
+    // size and no larger: on Android a gesture root takes every touch in its box, whatever its
+    // `pointerEvents`, and this app has no root above to serve the swipe instead.
+    <View pointerEvents={leaving ? 'none' : 'box-none'} style={[styles.slot, leaving ? styles.leaving : null]} testID={`toast-${id}-slot`}>
+      <GestureHandlerRootView style={styles.root}>
+        <GestureDetector gesture={gesture}>
+          <Animated.View
+            accessibilityElementsHidden={Boolean(leaving)}
+            accessibilityLiveRegion={leaving ? 'none' : 'polite'}
+            accessibilityRole={leaving ? undefined : 'alert'}
+            importantForAccessibility={leaving ? 'no-hide-descendants' : 'auto'}
+            onLayout={measure}
+            pointerEvents={leaving ? 'none' : 'auto'}
+            style={[
+              styles.toast,
+              {
+                backgroundColor: theme.color.bar,
+                borderRadius: theme.radius.card,
+                boxShadow: theme.elevation.float,
+              },
+              look,
+            ]}
+            testID={`toast-${id}`}
+          >
+            <Lead toast={toast} />
+            <View style={styles.words}>
+              <WrappingTitle>{toast.text}</WrappingTitle>
+              {toast.detail ? (
+                <Text tabular tone="quiet" variant="secondary">
+                  {toast.detail}
+                </Text>
+              ) : null}
+              {large ? action : null}
+            </View>
+            {large ? null : action}
+          </Animated.View>
+        </GestureDetector>
+      </GestureHandlerRootView>
+    </View>
   );
 }
 
@@ -427,11 +438,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <ToastRoomContext value={room}>{children}</ToastRoomContext>
       {toasts.length > 0 ? (
         <Animated.View pointerEvents="box-none" style={[styles.layer, { bottom, left: theme.frame, right: theme.frame }, clearOfKeyboard]} testID="toast-layer">
-          <GestureHandlerRootView pointerEvents="box-none" style={styles.stack}>
+          <View pointerEvents="box-none" style={styles.stack}>
             {toasts.map((toast) => (
               <ToastCard below={bottom} key={toast.id} onGone={gone} onLeave={leave} onMeasure={measure} onPause={pause} onResume={resume} toast={toast} />
             ))}
-          </GestureHandlerRootView>
+          </View>
         </Animated.View>
       ) : null}
     </ToastContext>
@@ -449,14 +460,23 @@ export function useToastRoom() {
 
 const styles = StyleSheet.create({
   action: { alignItems: 'center', justifyContent: 'center', marginRight: -space.sm, paddingHorizontal: space.sm },
+  actionUnder: { alignItems: 'flex-start', justifyContent: 'center' },
   badge: { ...round(32), alignItems: 'center', justifyContent: 'center' },
   cell: { borderRadius: TICK_CORNER, height: 7, width: 7 },
   dot: { ...round(10), borderWidth: 1.5 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 2 },
   layer: { position: 'absolute' },
   leaving: { bottom: 0, position: 'absolute' },
+  /** Sized by the card: without a style of its own the root would fill the slot. */
+  root: {},
   /**
-   * The toasts' own root under the layer: as tall as what it holds, so a leaving toast keeps its
+   * A toast's place in the stack. A share of the stack, never a fixed width: with a fixed maxWidth
+   * wider than the stack, a toast whose words run long is laid out at that width and spills past the
+   * screen's edges.
+   */
+  slot: { alignSelf: 'center', maxWidth: '100%' },
+  /**
+   * What holds the toasts under the layer: as tall as what it holds, so a leaving toast keeps its
    * place, and as wide as the layer up to 420 pt (a tablet), centred.
    */
   stack: { alignSelf: 'center', maxWidth: 420, width: '100%' },
@@ -465,12 +485,8 @@ const styles = StyleSheet.create({
   steps: { alignItems: 'center', flexDirection: 'row' },
   toast: {
     alignItems: 'center',
-    alignSelf: 'center',
     flexDirection: 'row',
     gap: space.md,
-    // A share of the stack, never a fixed width: with a fixed maxWidth wider than the stack, a
-    // toast whose words run long is laid out at that width and spills past the screen's edges.
-    maxWidth: '100%',
     paddingHorizontal: space.lg,
     paddingVertical: space.md,
   },

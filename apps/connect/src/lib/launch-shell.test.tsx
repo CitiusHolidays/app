@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -27,7 +27,7 @@ jest.mock('expo-router', () => {
   Stack.Protected = function Protected() {
     return null;
   };
-  return { ErrorBoundary: () => null, Stack };
+  return { Stack };
 });
 
 const passThrough = ({ children }: { children: ReactNode }) => children;
@@ -121,7 +121,18 @@ describe('Connect cold start', () => {
   });
 
   it('brings an error above the app’s own boundary out from under the splash too', async () => {
-    await render(<ErrorBoundary error={new Error('provider failed')} retry={async () => undefined} />);
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const retry = jest.fn(async () => undefined);
+    await render(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <ErrorBoundary error={new Error('provider failed')} retry={retry} />
+      </SafeAreaProvider>
+    );
     expect(SplashScreen.hideAsync).toHaveBeenCalledTimes(1);
+    // In the app's own words, with a way on; never the raw error.
+    expect(screen.getByText('Something went wrong')).toBeOnTheScreen();
+    expect(screen.queryByText(/provider failed/)).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(retry).toHaveBeenCalledTimes(1);
   });
 });

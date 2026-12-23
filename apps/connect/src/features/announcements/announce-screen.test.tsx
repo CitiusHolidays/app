@@ -111,9 +111,24 @@ describe('announcement composer', () => {
       mockSyncItems.push({ ...push, key: syncKey(push), landed: undefined, problem: 'No', staffId: 'staff_1', status: 'needsAttention', updatedAt: 0 });
     });
     await writeAndShare();
-    expect(await screen.findByText('Earlier announcements')).toBeOnTheScreen();
+    expect(await screen.findByText('Earlier messages')).toBeOnTheScreen();
     expect(screen.getByLabelText('Not synced to the office')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: /^Bus at 8:15\. .*Not synced to the office$/ })).toBeOnTheScreen();
+  });
+
+  it('offers each coach under the name headcount gives it, and says who the message goes to', async () => {
+    const labels = mockPack.batches.map((batch) => batch.label);
+    for (const batch of mockPack.batches) batch.label = 'Batch';
+    await renderWithTheme(
+      <AppStoreProvider fallback={null}>
+        <Announce />
+      </AppStoreProvider>
+    );
+    expect(await screen.findByRole('radio', { name: 'Coach 1' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Coach 2' }));
+    expect(screen.getByText('To Coach 2 · 1 traveller')).toBeOnTheScreen();
+    expect(screen.queryByText(/batch/i)).toBeNull();
+    mockPack.batches.forEach((batch, index) => (batch.label = labels[index]!));
   });
 
   it('logs nothing when the iOS share sheet is dismissed', async () => {

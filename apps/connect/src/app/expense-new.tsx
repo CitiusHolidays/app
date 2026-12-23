@@ -181,7 +181,7 @@ export default function NewExpense() {
         </Animated.View>
       </MarkedField>
       <DateField label="Date" onChange={setExpenseDate} today={today} value={expenseDate} />
-      <TextField label="What it was for" onChangeText={setParticulars} placeholder="For example: Airport taxi for Bus 2" value={particulars} />
+      <TextField label="What it was for" onChangeText={setParticulars} placeholder="For example: Taxi for Coach 2" value={particulars} />
       {shownProblem ? (
         <Animated.View entering={reduced ? PROBLEM_IN_REDUCED : PROBLEM_IN}>
           <ProblemBanner text={shownProblem} />

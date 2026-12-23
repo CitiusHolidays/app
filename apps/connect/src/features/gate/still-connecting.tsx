@@ -15,7 +15,7 @@ export function StillConnecting() {
           <SignOutButton onSignOut={signOut} variant="secondary" />
         </>
       }
-      detail="Check the phone's connection, then try again. Nothing saved on this phone opens until Citius confirms who is signed in."
+      detail="Check the phone’s connection, then try again. Nothing saved on this phone opens until Citius confirms who is signed in."
       icon={{ ios: 'wifi.exclamationmark', md: 'wifi_off' }}
       text="Citius has not answered yet."
       title="Still connecting"

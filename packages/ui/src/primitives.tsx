@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useContext } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   type Insets,
@@ -21,7 +21,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } fro
 import { useColorSchemeLive } from "./color-scheme";
 import { EASE_OUT } from "./entrances";
 import { MotionPreference, useReducedMotion } from "./reduced-motion";
-import { textScale, useLargeText, wholeWordScale } from "./text-size";
+import { textScale, useLargeText, wholeWordScale, wholeWordShrink } from "./text-size";
 import { type AppTheme, motion, space, type ThemePair } from "./tokens";
 import { displayRoom, heightsOf } from "./type-metrics";
 import { type Face, type FigureRole, type FontRole, type TypeScale, typeSet } from "./typefaces";
@@ -94,12 +94,87 @@ export interface TextProps extends RNTextProps {
  *   `textAlign`. Shrink-wrapped, Android measured a serif title narrower than it draws and cut its
  *   last word ("You're all set" drew as "You're all"); a box as wide as its parent leaves nothing
  *   to mismeasure. A style passed in can still set `alignSelf`.
+ * - A name or a strong line (`rowTitle`, `bodyStrong`) never breaks inside a word: see `WholeWords`.
  */
 export function Text(props: TextProps) {
   const theme = useAppTheme();
   // iOS cuts off what a title draws outside its line, so it gets room there (`displayRoom`).
   if (Platform.OS === "ios" && theme.type[props.variant ?? "body"].fontFamily === "display") return <DisplayText {...props} />;
+  if (props.variant === "rowTitle" || props.variant === "bodyStrong") return <NameText {...props} />;
   return <RoleText {...props} />;
+}
+
+/** A name or a strong line: kept whole where larger text could break a word of it. */
+function NameText(props: TextProps) {
+  const fontScale = useContext(FontScaleContext);
+  const { children, maxFontSizeMultiplier, numberOfLines } = props;
+  if (fontScale > 1 && typeof children === "string" && maxFontSizeMultiplier === undefined && numberOfLines !== 1) return <WholeWords {...props} words={children} />;
+  return <RoleText {...props} />;
+}
+
+const joined = (text: string) => text.replace(/[\s\u2026]/g, "");
+
+/**
+ * Whether these lines are the laid out `words`. In a row used again, the last name's lines can
+ * arrive after the new name is drawn. A text held to some lines may report only those.
+ */
+function areLinesOf(lines: readonly { text: string }[], words: string, limited: boolean) {
+  const [laid, shown] = [joined(lines.map((line) => line.text).join("")), joined(words)];
+  return limited ? laid !== "" && shown.startsWith(laid) : laid === shown;
+}
+
+/** The size a name was stepped down to, and the width of the text it was done for. */
+interface Fit {
+  room: number;
+  scale: number;
+}
+/** The last names stepped down, by words and text size, oldest first. */
+const fits = new Map<string, Fit>();
+const MOST_FITS = 200;
+
+function rememberFit(key: string, fit: Fit) {
+  fits.delete(key);
+  fits.set(key, fit);
+  if (fits.size > MOST_FITS) fits.delete(fits.keys().next().value!);
+}
+
+/**
+ * Text that steps down just far enough to keep a long word whole. At the largest sizes a surname can
+ * be wider than its row, and the phone breaks it ("Raghunath / an"). Once the phone has laid out a
+ * broken word, the text is drawn at the size at which that word fits its line, never under its own
+ * size; text that fits is left alone. The size is remembered for the words, the text size and the
+ * width, so a row used again, or a list opened again, draws the name right at once; where the text
+ * turns out to have another width it is fitted afresh.
+ */
+function WholeWords({ onLayout, onTextLayout, words, ...rest }: TextProps & { words: string }) {
+  const fontScale = useContext(FontScaleContext);
+  const [fit, setFit] = useState<{ scale: number; words: string } | null>(null);
+  const [room, setRoom] = useState<number | null>(null);
+  const key = `${fontScale}|${words}`;
+  const own = fit?.words === words ? fit.scale : null;
+  const known = fits.get(key);
+  const remembered = known && (room === null || Math.abs(known.room - room) <= 1) ? known.scale : fontScale;
+  const scale = own ?? remembered;
+  useEffect(() => {
+    if (own !== null && room !== null) rememberFit(key, { room, scale: own });
+  }, [key, own, room]);
+  return (
+    <RoleText
+      {...rest}
+      maxFontSizeMultiplier={scale < fontScale ? scale : undefined}
+      onLayout={(event) => {
+        onLayout?.(event);
+        setRoom(Math.round(event.nativeEvent.layout.width));
+      }}
+      onTextLayout={(event) => {
+        onTextLayout?.(event);
+        const { lines } = event.nativeEvent;
+        if (!areLinesOf(lines, words, Boolean(rest.numberOfLines))) return;
+        const shrink = wholeWordShrink(lines);
+        if (shrink < 1 && scale > 1) setFit({ scale: Math.max(1, scale * shrink), words });
+      }}
+    />
+  );
 }
 
 /** The tighter lines for text that only ever takes one line: a lead at 17/21, body at 15/19. */

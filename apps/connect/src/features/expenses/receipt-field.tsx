@@ -1,4 +1,4 @@
-import { Button, EASE_OUT, Icon, motion, PressableScale, space, Text, useAppTheme } from '@citius/ui';
+import { Button, EASE_OUT, Icon, motion, PressableScale, space, Text, useAppTheme, WrappingTitle } from '@citius/ui';
 import { Image } from 'expo-image';
 import type { ComponentProps, ComponentRef, Ref } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -59,8 +59,8 @@ export function ReceiptField({
           <View style={[styles.cameraBadge, { backgroundColor: theme.color.raised, borderColor: theme.color.line }]}>
             <Icon ios="camera" md="photo_camera" size={22} />
           </View>
-          <Text variant="rowTitle">Take receipt photo</Text>
-          <Text tone="quiet" variant="secondary">
+          <WrappingTitle style={styles.centred}>Take receipt photo</WrappingTitle>
+          <Text style={styles.centred} tone="quiet" variant="secondary">
             The whole receipt, flat and in focus
           </Text>
         </PressableScale>
@@ -82,10 +82,11 @@ export function ReceiptField({
 const styles = StyleSheet.create({
   // Retake and Library share the line in equal halves.
   action: { flex: 1 },
-  actionWrapping: { flexBasis: 'auto', flexGrow: 1 },
+  actionWrapping: { flexBasis: 'auto', flexGrow: 1, maxWidth: '100%' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   cameraBadge: { ...round(48), alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, justifyContent: 'center' },
   cameraTile: { borderStyle: 'dashed', borderWidth: 1.5, minHeight: 168, padding: space.lg },
+  centred: { textAlign: 'center' },
   photo: { aspectRatio: 3 / 4, maxHeight: 320, width: '100%' },
   photoTile: { borderStyle: 'solid', borderWidth: StyleSheet.hairlineWidth, padding: space.sm },
   stack: { gap: space.sm },

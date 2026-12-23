@@ -131,6 +131,19 @@ describe("Chip and Segmented", () => {
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps room round a chip's label that wraps, and stays a pill of one target's height while it does not", async () => {
+    await themed(<Chip label="JC-TEST-001 · Example Cement Dealers" onPress={jest.fn()} selected />);
+    const label = screen.getByText("JC-TEST-001 · Example Cement Dealers");
+    const fill = StyleSheet.flatten(label.parent!.props.style);
+    expect(fill.paddingVertical).toBeGreaterThanOrEqual(8);
+    // One line at the normal text size still takes the target's height, no more.
+    const line = StyleSheet.flatten(label.props.style).lineHeight as number;
+    expect(line + 2 * (fill.paddingVertical as number) + 2 * (fill.borderWidth as number)).toBeLessThanOrEqual(staffTheme.minTarget);
+    // Round ends on one line, corners that leave the words alone on two.
+    expect(fill.borderRadius).toBeGreaterThanOrEqual(staffTheme.minTarget / 2);
+    expect(fill.borderRadius).toBeLessThan(line + 2 * (fill.paddingVertical as number));
+  });
+
   it("changes segment only when another one is chosen", async () => {
     const onChange = jest.fn();
     const options = [

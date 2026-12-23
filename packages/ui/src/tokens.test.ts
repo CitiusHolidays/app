@@ -36,6 +36,7 @@ const isException = (theme: AppTheme, [words, ground]: Pair) => theme.scheme ===
 /** Marks and outlines a person must see (control edges, pending rings, lit ticks beside unlit ones): 3:1. */
 const MARKS: Pair[] = [
   ['controlBorder', 'raised'], ['controlBorder', 'paper'], ['pending', 'raised'], ['pending', 'paper'], ['link', 'tickOff'], ['success', 'tickOff'],
+  ['plum', 'raised'], ['plum', 'paper'],
   ['action', 'paper'], ['action', 'raised'], ['nowMark', 'navy'], ['nowMark', 'panel'],
 ];
 

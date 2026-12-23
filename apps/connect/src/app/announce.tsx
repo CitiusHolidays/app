@@ -20,6 +20,7 @@ import { useFieldSync } from '@/features/field-sync/field-sync-context';
 import { announcementPush } from '@/features/field-sync/pushes';
 import { syncKey } from '@/features/field-sync/queue';
 import { useStaff } from '@/features/gate/session';
+import { namedGroups } from '@/features/trips/plan-groups-names';
 import { useTrips } from '@/features/trips/trips-context';
 import { localId } from '@/lib/ids';
 import { useFullSheetWhileTyping } from '@/lib/use-full-sheet-while-typing';
@@ -112,12 +113,12 @@ export default function Announce() {
       <View style={{ gap: space.sm }}>
         <ChipRow label="Send to" showLabel>
           <Chip label="Your group" onPress={() => setAudience({ kind: 'trip' })} selected={audience.kind === 'trip'} />
-          {pack.batches.map((batch) => (
+          {namedGroups(pack).map((group) => (
             <Chip
-              key={batch.id}
-              label={batch.label}
-              onPress={() => setAudience({ batchId: batch.id, kind: 'batch' })}
-              selected={audience.kind === 'batch' && audience.batchId === batch.id}
+              key={group.id}
+              label={group.name}
+              onPress={() => setAudience({ batchId: group.id, kind: 'batch' })}
+              selected={audience.kind === 'batch' && audience.batchId === group.id}
             />
           ))}
         </ChipRow>
@@ -130,7 +131,7 @@ export default function Announce() {
         maxLength={MAX_ANNOUNCEMENT_LENGTH}
         multiline
         onChangeText={setBody}
-        placeholder="For example: The bus leaves the hotel at 8:15. Meet in the lobby."
+        placeholder="For example: The coach leaves the hotel at 8:15. Meet in the lobby."
         style={{ minHeight: 132, paddingTop: space.md, textAlignVertical: 'top' }}
         value={body}
       />
@@ -152,13 +153,13 @@ export default function Announce() {
           onPress={() => void share()}
         />
         <Text style={{ textAlign: 'center' }} tone="quiet" variant="secondary">
-          Opens your phone&apos;s share sheet, so you can send it on WhatsApp, SMS or email as today. Citius Connect keeps a
+          Opens your phone’s share sheet, so you can send it on WhatsApp, SMS or email as today. Citius Connect keeps a
           copy here with a checklist of who has seen it, and sends both to the office.
         </Text>
       </View>
       {log.length > 0 ? (
         <View style={{ gap: space.md }}>
-          <SectionTitle>Earlier announcements</SectionTitle>
+          <SectionTitle>Earlier messages</SectionTitle>
           <ListCard>
             {log.map((item, index) => {
               const acks = ackSummary(item);

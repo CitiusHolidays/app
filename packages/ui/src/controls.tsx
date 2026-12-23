@@ -36,7 +36,11 @@ export function Tag({ label, tone = "light" }: { label: string; tone?: "light" |
   );
 }
 
-/** One choice in a group (audience, currency, category, a filter). Chosen, it takes the pale fill and the chosen ink. */
+/**
+ * One choice in a group (audience, currency, category, a filter). Chosen, it takes the pale fill and
+ * the chosen ink. A label too long for the screen wraps inside the chip, which then grows into a
+ * rounded rectangle with room above and below its words, as a button does.
+ */
 export function Chip({ label, onPress, selected }: { label: string; onPress: () => void; selected: boolean }) {
   const theme = useAppTheme();
   return (
@@ -57,18 +61,19 @@ export function Chip({ label, onPress, selected }: { label: string; onPress: () 
           alignItems: "center",
           backgroundColor: selected ? theme.color.fill : theme.color.raised,
           borderColor: selected ? theme.color.fill : theme.color.line,
-          borderRadius: theme.radius.pill,
+          borderRadius: Math.min(theme.radius.pill, BUTTON_MAX_RADIUS),
           borderWidth: 1,
           justifyContent: "center",
           minHeight: theme.minTarget,
           minWidth: theme.minTarget,
           paddingHorizontal: space.lg,
+          paddingVertical: space.sm,
           transitionDuration: motion.colorChange,
           transitionProperty: ["backgroundColor", "borderColor"],
           transitionTimingFunction: CSS_EASE_OUT,
         }}
       >
-        <Text variant="label" tone={selected ? "chosen" : "ink"}>
+        <Text style={styles.chipLabel} variant="label" tone={selected ? "chosen" : "ink"}>
           {label}
         </Text>
       </Animated.View>
@@ -516,6 +521,7 @@ const ACTIVATE = [{ name: "activate" }];
 const styles = StyleSheet.create({
   actionPill: { alignItems: "center", borderWidth: 1, flexDirection: "row", gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.xs },
   actionPillLabel: { flexShrink: 1 },
+  chipLabel: { textAlign: "center" },
   chipRow: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   fieldStack: { gap: space.xs + 2 },
   hold: {

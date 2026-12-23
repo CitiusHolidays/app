@@ -1,4 +1,4 @@
-import { ActionPill, Banner, Button, PageTitle, QuietState, SkeletonReveal, space, Surface, Text, useAppTheme } from '@citius/ui';
+import { ActionPill, Banner, Button, PageTitle, QuietState, SkeletonReveal, space, Surface, Text, useAppTheme, WrappingTitle } from '@citius/ui';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { usePreventScreenCapture } from 'expo-screen-capture';
@@ -14,6 +14,7 @@ import { PassportPdf } from '@/features/passports/passport-pdf';
 import { PassportSkeleton } from '@/features/passports/passport-skeleton';
 import { type ScanState, usePassportScan } from '@/features/passports/use-passport-scan';
 import { useTrips } from '@/features/trips/trips-context';
+import { useLargeText } from '@/lib/large-text';
 import { useDismissPan } from '@/lib/use-dismiss-pan';
 
 /**
@@ -109,7 +110,7 @@ function ScanAnswer({
   if (offline && view.kind !== 'image' && view.kind !== 'pdf') {
     return (
       <Banner tone="attention">
-        <Text variant="rowTitle">You are offline</Text>
+        <WrappingTitle>You are offline</WrappingTitle>
         <Text variant="secondary">Passports open only online, and are never saved on this phone.</Text>
       </Banner>
     );
@@ -166,6 +167,7 @@ export default function PassportViewer() {
   // A passport on screen must not end up in screenshots, screen recordings or the app switcher.
   usePreventScreenCapture('passport');
   const theme = useAppTheme();
+  const large = useLargeText();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const canReachServer = useCanReachServer();
@@ -184,8 +186,9 @@ export default function PassportViewer() {
   const header = (
     <View
       style={{
-        alignItems: 'flex-start',
-        flexDirection: 'row',
+        // At large text Close goes above the words, so the name and the note keep the whole width.
+        alignItems: large ? 'flex-end' : 'flex-start',
+        flexDirection: large ? 'column-reverse' : 'row',
         gap: space.md,
         paddingBottom: space.md,
         paddingHorizontal: theme.frame,
@@ -193,7 +196,7 @@ export default function PassportViewer() {
         paddingTop: PULL_TO_CLOSE ? insets.top + space.lg : space.xl,
       }}
     >
-      <View style={{ flex: 1 }}>
+      <View style={large ? styles.words : styles.fill}>
         <PageTitle kicker="Passport" meta="Shown while this screen is open; never saved on this phone." title={name} />
       </View>
       {/* Swiping is not the only way out: a screen reader, a switch or a slip of the thumb gets a button. */}
@@ -243,5 +246,6 @@ export default function PassportViewer() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  words: { alignSelf: 'stretch' },
   overhang: { bottom: '-100%', height: '100%', left: 0, position: 'absolute', right: 0 },
 });
