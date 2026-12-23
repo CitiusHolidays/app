@@ -121,6 +121,12 @@ interface DockRoom {
   dockRoom?: number;
 }
 
+/** Room above a tab screen's first block, in its scrolling content (iOS adds the status bar's by itself). */
+export function useTabScreenTop() {
+  const insets = useSafeAreaInsets();
+  return Platform.OS === 'ios' ? space.sm : insets.top + space.md;
+}
+
 function useScreenChrome({ dockRoom = 0, header, kicker, onRefresh, refreshing, tabBar = true, title }: ScreenChrome & DockRoom) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
@@ -128,7 +134,8 @@ function useScreenChrome({ dockRoom = 0, header, kicker, onRefresh, refreshing, 
   const opens = Boolean(title || header);
   // iOS tab screens let the system inset the content for the status bar ('automatic');
   // Android tab screens and header-less stack screens make room for it themselves.
-  const top = !tabBar && opens ? insets.top + space.lg : tabBar && Platform.OS !== 'ios' ? insets.top + space.md : space.sm;
+  const underTabs = useTabScreenTop();
+  const top = tabBar ? underTabs : opens ? insets.top + space.lg : space.sm;
   const scroll = {
     contentContainerStyle: { paddingHorizontal: theme.frame },
     contentInsetAdjustmentBehavior: tabBar ? 'automatic' : 'never',

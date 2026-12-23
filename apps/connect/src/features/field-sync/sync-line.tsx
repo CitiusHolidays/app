@@ -1,5 +1,5 @@
 import { useToday } from '@citius/core/clock';
-import { Banner, Button, EASE_OUT, motion, space, StatusPill, Text } from '@citius/ui';
+import { Banner, Button, EASE_OUT, motion, space, StatusPill, Text, WrappingTitle } from '@citius/ui';
 import { View } from 'react-native';
 import Animated, { FadeIn, FadeOut, LayoutAnimationConfig, ReduceMotion } from 'react-native-reanimated';
 
@@ -64,7 +64,7 @@ export function SyncLine({
       });
     return (
       <Banner tone="danger">
-        <Text variant="rowTitle">Not synced to the office</Text>
+        <WrappingTitle>Not synced to the office</WrappingTitle>
         <Text accessibilityLiveRegion="polite" variant="secondary">
           {summary.problem}
         </Text>

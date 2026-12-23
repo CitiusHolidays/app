@@ -19,3 +19,19 @@ export function moneyParts(text: string) {
   const match = /^(.*\d)([.,]\d{2})(\D*)$/.exec(text);
   return match ? { fraction: `${match[2]}${match[3]}`, whole: match[1]! } : { fraction: '', whole: text };
 }
+
+/** The widest a figure is in the interface face, in ems (its tabular figures are all this wide or less). */
+const FIGURE_EM = 0.65;
+/** A comma, a full stop or a space. */
+const MARK_EM = 0.3;
+const ems = (text: string) => Array.from(text).reduce((sum, letter) => sum + (/[.,\s]/.test(letter) ? MARK_EM : /[A-Z]/.test(letter) ? 0.75 : FIGURE_EM), 0);
+
+/**
+ * How large an amount can be drawn, as a multiple of its own size: the reader's text size (`scale`),
+ * or less where the amount would run past `room` points. Before the room is known it is the
+ * reader's size.
+ */
+export function figureScale({ fontSize, fraction, fractionSize, room, scale, whole }: { fontSize: number; fraction: string; fractionSize: number; room: number; scale: number; whole: string }) {
+  if (room <= 0) return scale;
+  return Math.min(scale, room / (ems(whole) * fontSize + ems(fraction) * fractionSize));
+}

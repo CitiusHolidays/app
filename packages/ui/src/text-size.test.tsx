@@ -9,7 +9,7 @@ import { Button, StatusPill, Text, ThemeProvider } from './primitives';
 import { Segmented, Tag } from './controls';
 import { SectionTitle } from './layout';
 import { Avatar, avatarSize, INITIALS_MAX_SCALE, Row } from './rows';
-import { isLargeText, textScale, wholeWordScale } from './text-size';
+import { isLargeText, textScale, wholeWordScale, wholeWordShrink } from './text-size';
 import { customerTheme, staffTheme, themeForScript } from './tokens';
 import { baselineDrop, displayRoom, heightsOf } from './type-metrics';
 
@@ -472,6 +472,112 @@ describe('buttons at large text (C-M7)', () => {
       // "common" is 4.21 ems in Inter SemiBold, the widest for its length of the apps' own words.
       expect(wholeWordScale('common', 200, 15) * 4.21 * 15).toBeLessThanOrEqual(200);
       expect(wholeWordScale('little', 200, 15)).toBeGreaterThan(wholeWordScale('common', 200, 15));
+    });
+  });
+
+  describe('a name with a long word', () => {
+    /** "Raghunathan" in Allo SemiBold, in ems. */
+    const RAGHUNATHAN = 6.32;
+    const lay = (name: string, lines: { text: string; width: number }[]) => fireEvent(screen.getByText(name), 'textLayout', { nativeEvent: { lines } });
+    const cap = (name: string) => screen.getByText(name).props.maxFontSizeMultiplier as number | undefined;
+    const row = (title: string) => (
+      <ThemeProvider theme={staffTheme}>
+        <Row title={title} />
+      </ThemeProvider>
+    );
+
+    it('knows a broken word from a line that ends at a space, a hyphen, a dash or a slash', () => {
+      const shrink = (...texts: string[]) => wholeWordShrink(texts.map((text) => ({ text, width: text.length * 10 })));
+      expect(shrink('Meenakshi ', 'Raghunath', 'an')).toBeCloseTo((90 / 110) * 0.99);
+      // Its last piece shares a line with the next word, and only its own letters count.
+      expect(shrink('Raghunath', 'an Rao')).toBeCloseTo((90 / 110) * 0.99);
+      // Broken twice, and the worst of two broken words.
+      expect(shrink('Balasubra', 'maniamven', 'kat ', 'Raghunath', 'an')).toBeCloseTo((90 / 220) * 0.99);
+      for (const whole of [['Meenakshi ', 'Raghunathan'], ['Anne-', 'Marie'], ['Srinagar\u2013', 'Gulmarg'], ['Srinagar\u2014', 'Gulmarg'], ['announce\u00AD', 'ments'], ['Raghunathan']]) expect(shrink(...whole)).toBe(1);
+    });
+
+    it('steps down until the word fits its line, and no further than it must', async () => {
+      const name = 'Meenakshi Raghunathan';
+      const size = staffTheme.type.rowTitle.fontSize;
+      await textSize(3.1);
+      await render(row(name));
+      expect(cap(name)).toBeUndefined();
+      await lay(name, [{ text: 'Meenakshi ', width: 272 }, { text: 'Raghunath', width: 5.13 * size * 3.1 }, { text: 'an', width: 1.19 * size * 3.1 }]);
+      const drawn = RAGHUNATHAN * size * cap(name)!;
+      expect(drawn).toBeLessThanOrEqual(5.13 * size * 3.1);
+      expect(drawn).toBeGreaterThan(5.13 * size * 3.1 * 0.97);
+    });
+
+    it('ignores lines of the last name that arrive after the new one is drawn', async () => {
+      await textSize(3.1);
+      const view = await render(row('Meenakshi Raghunathan'));
+      await view.rerender(row('Asha Rao'));
+      await lay('Asha Rao', [{ text: 'Meenakshi ', width: 280 }, { text: 'Raghunath', width: 296 }, { text: 'an', width: 60 }]);
+      expect(cap('Asha Rao')).toBeUndefined();
+      await lay('Asha Rao', [{ text: 'Ash', width: 100 }, { text: 'a Rao', width: 160 }]);
+      expect(cap('Asha Rao')).toBeLessThan(3.1);
+    });
+
+    describe('seen before', () => {
+      const wide = (name: string, width: number) => fireEvent(screen.getByText(name), 'layout', { nativeEvent: { layout: { height: 60, width, x: 0, y: 0 } } });
+      const broken = (name: string) => lay(name, [{ text: name.slice(0, 9), width: 290 }, { text: name.slice(9), width: 90 }]);
+
+      it('is drawn whole at once in a row used again, and in a list opened again', async () => {
+        await textSize(3.1);
+        const view = await render(row('Venkataraman'));
+        await wide('Venkataraman', 300);
+        await broken('Venkataraman');
+        const fitted = cap('Venkataraman')!;
+        expect(fitted).toBeLessThan(3.1);
+        await view.rerender(row('Asha Rao'));
+        expect(cap('Asha Rao')).toBeUndefined();
+        await view.rerender(row('Venkataraman'));
+        expect(cap('Venkataraman')).toBe(fitted);
+        await view.unmount();
+        await render(row('Venkataraman'));
+        expect(cap('Venkataraman')).toBe(fitted);
+      });
+
+      it('is fitted afresh at another width or another text size', async () => {
+        await textSize(3.1);
+        const view = await render(row('Krishnamurthy'));
+        await wide('Krishnamurthy', 300);
+        await broken('Krishnamurthy');
+        await view.unmount();
+        await render(row('Krishnamurthy'));
+        await wide('Krishnamurthy', 380);
+        expect(cap('Krishnamurthy')).toBeUndefined();
+        await textSize(2);
+        expect(cap('Krishnamurthy')).toBeUndefined();
+      });
+
+      it('keeps only the last 200 names', async () => {
+        await textSize(3.1);
+        const names = Array.from({ length: 201 }, (_, index) => `Subramaniam${String(index).padStart(3, '0')}`);
+        const view = await render(row(names[0]!));
+        await wide(names[0]!, 300);
+        for (const name of names) {
+          await view.rerender(row(name));
+          await broken(name);
+        }
+        await view.rerender(row('Asha Rao'));
+        await view.rerender(row(names[0]!));
+        expect(cap(names[0]!)).toBeUndefined();
+        await view.rerender(row(names[200]!));
+        expect(cap(names[200]!)).toBeLessThan(3.1);
+      });
+    });
+
+    it('leaves a name that fits alone, starts afresh for another name, and adds nothing at the normal size', async () => {
+      await textSize(3.1);
+      const view = await render(row('Meenakshi Raghunathan'));
+      await lay('Meenakshi Raghunathan', [{ text: 'Meenakshi ', width: 280 }, { text: 'Raghunath', width: 296 }, { text: 'an', width: 60 }]);
+      await view.rerender(row('Asha Rao'));
+      await lay('Asha Rao', [{ text: 'Asha ', width: 120 }, { text: 'Rao', width: 90 }]);
+      expect(cap('Asha Rao')).toBeUndefined();
+      await textSize(1);
+      await view.rerender(row('Asha Rao'));
+      expect(screen.getByText('Asha Rao').props.onTextLayout).toBeUndefined();
     });
   });
 

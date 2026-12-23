@@ -2,7 +2,7 @@ import type { KeyValueStore } from '@citius/data';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { getFunctionName } from 'convex/server';
 import { ConvexError } from 'convex/values';
-import { AppState, type AppStateStatus } from 'react-native';
+import { AppState, type AppStateStatus, Dimensions, StyleSheet } from 'react-native';
 
 import PassportViewer from '@/app/passport/[id]';
 import { AppStoreProvider } from '@/lib/app-store';
@@ -99,6 +99,24 @@ const connectionLost = () =>
   new Error('[CONVEX A(crm/fieldPassportActions:getFieldPassportFile)] Connection lost while action was in flight\n  Called by client');
 
 const openIds = () => mockAction.mock.calls.map(([, args]) => (args as { openId: string }).openId);
+
+describe('the passport heading', () => {
+  const window = Dimensions.get('window');
+  const textSize = (fontScale: number) => act(async () => Dimensions.set({ screen: { ...window, fontScale }, window: { ...window, fontScale } }));
+  afterEach(() => textSize(window.fontScale));
+
+  it('gives the name the whole width at large text, with Close above it, instead of breaking "Passport" in two', async () => {
+    mockStore = spiedStore();
+    mockAction.mockReset().mockReturnValue(new Promise(() => undefined));
+    await textSize(1);
+    await renderViewer();
+    const words = () => StyleSheet.flatten(screen.getByRole('header', { name: /^Asha Example, Passport/ }).parent!.parent!.parent!.props.style);
+    expect(words()).toMatchObject({ flex: 1 });
+    await textSize(2);
+    expect(words()).toEqual({ alignSelf: 'stretch' });
+    expect(screen.getByRole('button', { name: 'Close passport' })).toBeOnTheScreen();
+  });
+});
 
 describe('passport viewer', () => {
   let appStateListener: ((state: AppStateStatus) => void) | null;

@@ -1,6 +1,6 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { useRef } from 'react';
-import { AccessibilityInfo, Pressable, type StyleProp, StyleSheet, Text, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, Dimensions, Pressable, type StyleProp, StyleSheet, Text, type ViewStyle } from 'react-native';
 import { createGestureController, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import { useKeyboardContext } from 'react-native-keyboard-controller';
 
@@ -103,6 +103,23 @@ describe('the toast', () => {
     await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Undo' })));
     expect(onPress).toHaveBeenCalledTimes(1);
     expect(leaving(1)).toBe(true);
+  });
+
+  it('puts its action under the words at large text, so they keep the width and no word breaks', async () => {
+    const window = Dimensions.get('window');
+    const textSize = (fontScale: number) => act(async () => Dimensions.set({ screen: { ...window, fontScale, width: 390 }, window: { ...window, fontScale, width: 390 } }));
+    /** Whether the button is held by the same view as the words, rather than beside it. */
+    const under = () => {
+      const words = screen.getByText('Expense deleted').parent!;
+      return words.queryAll((node) => node.props.accessibilityLabel === 'Undo').length > 0;
+    };
+    await textSize(1);
+    await renderAsker({ label: 'Undo', onPress: jest.fn() });
+    await fireEvent.press(screen.getByText('Delete'));
+    expect(under()).toBe(false);
+    await textSize(2);
+    expect(under()).toBe(true);
+    await act(async () => Dimensions.set({ screen: window, window }));
   });
 
   it('is replaced at once by a newer toast, which gets its own full time', async () => {

@@ -38,6 +38,35 @@ function wordWidth(word: string) {
   return Array.from(word).reduce((sum, letter) => sum + (/[fijlrtI]/.test(letter) ? 0.4 : /[mwMW%]/.test(letter) ? 1.02 : /[a-z]/.test(letter) ? 0.63 : 0.78), 0);
 }
 
+/** What a line may end on: a space, a hyphen (a soft one too), a dash or a slash. Anything else is the middle of a word. */
+const LINE_END = /[\s\u00AD\u2010\u2013\u2014/-]$/;
+
+const breaks = (line: string, next: string) => line !== "" && !LINE_END.test(line) && !/^\s/.test(next);
+
+/**
+ * How much smaller text must be drawn so that no word of it is broken, from the lines the phone laid
+ * it out in: 1 when every word is whole, 0.8 when the widest broken word ("Raghunath / an") needs a
+ * fifth more than its line. A broken word starts its line, so that line's own width is the room.
+ */
+export function wholeWordShrink(lines: readonly { text: string; width: number }[]) {
+  let shrink = 1;
+  for (let first = 0; first < lines.length - 1; first += 1) {
+    let last = first;
+    let word = lines[first]!.width;
+    while (last < lines.length - 1 && breaks(lines[last]!.text, lines[last + 1]!.text)) {
+      last += 1;
+      const { text, width } = lines[last]!;
+      // The last piece may share its line with the next word: its part of the width, by letters.
+      word += (width * (text.split(/\s/, 1)[0]!.length || 1)) / Math.max(1, text.trimEnd().length);
+    }
+    if (last === first) continue;
+    shrink = Math.min(shrink, lines[first]!.width / word);
+    first = last - 1;
+  }
+  // A hair less, since a phone lays text out on whole pixels.
+  return shrink === 1 ? 1 : shrink * 0.99;
+}
+
 /**
  * The largest text size at which every word of `label` still fits one line `room` points wide, never
  * under the text's own size. Past it the phone breaks inside a word ("Take headcoun / t").

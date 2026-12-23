@@ -2,7 +2,9 @@ import { ConvexAuthProvider } from '@citius/core/convex-auth';
 import { perfMark } from '@citius/core/perf';
 import { Observe, ObserveRoot } from 'expo-observe';
 import {
+  Button,
   DelayedSpinner,
+  MessageScreen,
   stackMotion,
   staffThemes,
   Text,
@@ -13,7 +15,7 @@ import {
   useSchemeTheme,
 } from '@citius/ui';
 import { Image } from 'expo-image';
-import { type ErrorBoundaryProps, ErrorBoundary as RouterErrorBoundary, Stack } from 'expo-router';
+import { type ErrorBoundaryProps, Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import * as SystemUI from 'expo-system-ui';
 import { StatusBar } from 'expo-status-bar';
@@ -34,6 +36,7 @@ import { useOnline } from '@/lib/network';
 import { publicConfig } from '@/lib/env';
 import { headerOptions } from '@/lib/header-options';
 import { composeOptions, passportOptions } from '@/lib/sheet-options';
+import { logEvent } from '@/lib/safe-log';
 import { SPECIMEN } from '@/lib/specimen';
 import { ToastProvider } from '@/lib/toast';
 
@@ -85,12 +88,25 @@ function MissingConfiguration() {
 }
 
 /**
- * An error above the app's own boundary (a provider failing as the app starts): Expo Router's
- * error screen, brought out from under the launch splash.
+ * An error above the app's own boundary (a provider failing as the app starts), brought out from
+ * under the launch splash. It says what the app's own error screen says, without Expo Router's raw
+ * error text. No session is known here, so there is no Sign out.
  */
-export function ErrorBoundary(props: ErrorBoundaryProps) {
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  const theme = useSchemeTheme(staffThemes);
   useEffect(revealApp, []);
-  return <RouterErrorBoundary {...props} />;
+  useEffect(() => logEvent('app.start-failed', error), [error]);
+  return (
+    <ThemeProvider theme={theme}>
+      <StatusBar style={theme.scheme === 'dark' ? 'light' : 'dark'} />
+      <MessageScreen
+        actions={<Button label="Try again" onPress={() => void retry()} />}
+        icon={{ ios: 'exclamationmark.triangle', md: 'warning' }}
+        text="Citius Connect could not open. Nothing saved on this phone has been deleted."
+        title="Something went wrong"
+      />
+    </ThemeProvider>
+  );
 }
 
 /** Trip data, the expense outbox and the field sync queue exist only for a verified tour manager. */

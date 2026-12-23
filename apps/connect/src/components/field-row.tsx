@@ -1,5 +1,5 @@
 import { Icon, PressableScale, space, Text, useAppTheme, useRowStyle, WrappingTitle } from '@citius/ui';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useLargeText } from '@/lib/large-text';
@@ -28,6 +28,8 @@ interface FieldRowProps {
   leading?: ReactNode;
   onPress?: () => void;
   subtitle?: string;
+  /** What the subtitle says when it does not fit on one line: this wraps, and is never cut. */
+  subtitleShort?: string;
   /** Lines before the subtitle truncates; 0 shows it all, and so does large text. */
   subtitleLines?: number;
   /** A dense list's row (the roster, mockup A): less padding, still the theme's row height. */
@@ -37,18 +39,42 @@ interface FieldRowProps {
 }
 
 /**
+ * A subtitle with a shorter form for when it does not fit beside the row's trailing value. Its width
+ * is taken unseen, on a line of its own; until it is known the shorter form shows, so no word is ever
+ * cut in half.
+ */
+function FittingSubtitle({ short, text }: { short: string; text: string }) {
+  const [room, setRoom] = useState(0);
+  const [wanted, setWanted] = useState(Infinity);
+  return (
+    <View onLayout={(event) => setRoom(event.nativeEvent.layout.width)} testID="fitting-subtitle">
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={styles.ruler}>
+        <Text numberOfLines={1} onLayout={(event) => setWanted(Math.ceil(event.nativeEvent.layout.width))} tone="quiet" variant="secondary">
+          {text}
+        </Text>
+      </View>
+      <Text tone="quiet" variant="secondary">
+        {wanted <= room ? text : short}
+      </Text>
+    </View>
+  );
+}
+
+/**
  * Title and subtitle, at the kit Row's type. At large text neither is cut short: the row grows to
  * show every word ("Expense rejected by manager", not "Expense rejected…").
  */
-function Words({ large, subtitle, subtitleLines = 2, title }: Pick<FieldRowProps, 'subtitle' | 'subtitleLines' | 'title'> & { large: boolean }) {
+function Words({ large, subtitle, subtitleLines = 2, subtitleShort, title }: Pick<FieldRowProps, 'subtitle' | 'subtitleLines' | 'subtitleShort' | 'title'> & { large: boolean }) {
   return (
     <>
       <WrappingTitle numberOfLines={large ? undefined : 2}>{title}</WrappingTitle>
-      {subtitle ? (
+      {!subtitle ? null : subtitleShort && !large ? (
+        <FittingSubtitle short={subtitleShort} text={subtitle} />
+      ) : (
         <Text numberOfLines={large ? undefined : subtitleLines || undefined} tone="quiet" variant="secondary">
           {subtitle}
         </Text>
-      ) : null}
+      )}
     </>
   );
 }
@@ -103,10 +129,10 @@ function TextColumn({ actions, detail, label, words }: { actions?: ReactNode; de
 /** The words as heard: soft hyphens (line-break hints for large text) are not read out. */
 const spoken = (words: string) => words.replaceAll('\u00AD', '');
 
-export function FieldRow({ accessibilityLabel, actions, chevron, detail, last, leading, onPress, subtitle, subtitleLines, tight = false, title, trailing }: FieldRowProps) {
+export function FieldRow({ accessibilityLabel, actions, chevron, detail, last, leading, onPress, subtitle, subtitleLines, subtitleShort, tight = false, title, trailing }: FieldRowProps) {
   const rowStyle = [useRowStyle(last), tight ? styles.tight : null];
   const large = useLargeText();
-  const words = <Words large={large} subtitle={subtitle} subtitleLines={subtitleLines} title={title} />;
+  const words = <Words large={large} subtitle={subtitle} subtitleLines={subtitleLines} subtitleShort={subtitleShort} title={title} />;
   if (onPress) {
     return (
       <PressableScale accessibilityLabel={accessibilityLabel ?? title} accessibilityRole="button" onPress={onPress}>
@@ -138,6 +164,8 @@ const styles = StyleSheet.create({
   column: { flex: 1, gap: 2 },
   detail: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingTop: space.xs },
   group: { gap: 2 },
+  // Wider than any line, so the text in it is as wide as its words.
+  ruler: { alignItems: 'flex-start', left: 0, opacity: 0, position: 'absolute', top: 0, width: 2000 },
   tight: { paddingVertical: space.sm },
   under: { alignItems: 'flex-start', paddingTop: space.xs },
 });
