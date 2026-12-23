@@ -83,7 +83,7 @@ export function DayPlanList({ footer, header, plan }: { footer?: ReactNode; head
     [showOnPager],
   );
   return (
-    <View style={[styles.fill, { backgroundColor: theme.color.ground }]}>
+    <View style={[styles.fill, { backgroundColor: theme.color.paper }]}>
       <DayBar
         day={plan.days[view.top] ?? null}
         footer={footer}
@@ -109,7 +109,7 @@ export function DayPlanList({ footer, header, plan }: { footer?: ReactNode; head
         ref={list}
         renderItem={renderRow}
         scrollEventThrottle={16}
-        style={{ backgroundColor: theme.color.ground }}
+        style={{ backgroundColor: theme.color.paper }}
         viewabilityConfig={VIEWABILITY}
       />
     </View>
@@ -147,7 +147,7 @@ function DayHeading({ first, row }: { first: boolean; row: Extract<PlanRow, { ki
   const { step } = row;
   return (
     <View style={[styles.heading, { paddingTop: first ? 0 : space.xl }]}>
-      <Text accessibilityRole="header" style={styles.headingText} tone={step.state === 'done' ? 'muted' : 'ink'} variant="section">
+      <Text accessibilityRole="header" style={styles.headingText} tone={step.state === 'done' ? 'quiet' : 'ink'} variant="section">
         {dayAndDate(i18n, step)}
       </Text>
       {step.state === 'current' ? <StatusPill kind="live" label={i18n.t('trip.today')} /> : null}

@@ -42,7 +42,7 @@ function Point({ text }: { text: string }) {
   const theme = useAppTheme();
   return (
     <View style={{ flexDirection: 'row', gap: space.sm }}>
-      <View style={{ backgroundColor: theme.color.muted, borderRadius: 3, height: 6, marginTop: 9, width: 6 }} />
+      <View style={{ backgroundColor: theme.color.quiet, borderRadius: theme.radius.pill, height: 6, marginTop: 9, width: 6 }} />
       <Text style={{ flex: 1 }}>{text}</Text>
     </View>
   );
@@ -64,7 +64,7 @@ function StepBody({ step, ...props }: StepProps) {
   const { t } = useI18n();
   switch (step) {
     case 'offline':
-      return <Text tone="muted">{t('delete.offline')}</Text>;
+      return <Text tone="quiet">{t('delete.offline')}</Text>;
     case 'loading':
       return <DeletionStepSkeleton label={t('common.loading')} />;
     case 'error':
@@ -106,7 +106,7 @@ function TypeToConfirm({ busy, onConfirm, onType, typed }: Pick<StepProps, 'busy
         accessibilityLabel={t('delete.confirm')}
         busy={busy}
         disabled={typed.trim() !== ACCOUNT_DELETION_CONFIRMATION}
-        icon={<Icon color={theme.color.onPrimary} ios="trash" md="delete" size={16} />}
+        icon={<Icon color={theme.color.onAction} ios="trash" md="delete" size={16} />}
         label={t('delete.confirm')}
         onPress={onConfirm}
         variant="danger"
@@ -122,7 +122,7 @@ function ConfirmItsYou({ busy, email, linkSent, onSendLink }: Pick<StepProps, 'b
       <Text accessibilityRole="header" variant="section">
         {t('delete.reauthTitle')}
       </Text>
-      <Text tone="muted">{t('delete.reauthBody', { email })}</Text>
+      <Text tone="quiet">{t('delete.reauthBody', { email })}</Text>
       {linkSent ? (
         <Animated.View entering={TEXT_SWAP_IN}>
           <Banner tone="good">
@@ -257,7 +257,7 @@ export default function DeleteAccount() {
         <Point text={t('delete.point1')} />
         <Point text={t('delete.point2')} />
         <Point text={t('delete.point3')} />
-        <Text tone="muted" variant="secondary">
+        <Text tone="quiet" variant="secondary">
           {t('delete.notUndone')}
         </Text>
       </Surface>

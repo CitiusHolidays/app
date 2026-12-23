@@ -25,12 +25,12 @@ describe('the invite pass', () => {
     await renderWithTheme(<InvitePass kind="entry" onPress={jest.fn()} />);
     expect(screen.getByRole('button', { name: 'I have an invite link' })).toBeOnTheScreen();
     expect(screen.queryByText('I have an invite link')).toBeNull();
-    expect(paperOf('Joining a trip?').backgroundColor).toBe(customerTheme.color.surface);
+    expect(paperOf('Joining a trip?').backgroundColor).toBe(customerTheme.color.raised);
   });
 
   it('is the dark pass card at night', async () => {
     await renderWithTheme(<InvitePass kind="entry" onPress={jest.fn()} />, customerDarkTheme);
-    expect(paperOf('Joining a trip?').backgroundColor).toBe(customerDarkTheme.color.surface);
+    expect(paperOf('Joining a trip?').backgroundColor).toBe(customerDarkTheme.color.raised);
   });
 
   it('adds the filled action to a waiting invite, the one to take', async () => {

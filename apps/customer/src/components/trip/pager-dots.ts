@@ -158,7 +158,15 @@ export function dottedPath(from: number, to: number, y: (x: number) => number, s
   return points;
 }
 
-/** How big each numbered pin is: 26 pt with room, shrinking for a long route to 18 pt, the least that holds two digits. */
+/** The ring of colour around each numbered pin, inside its size. */
+export const PIN_BORDER = 2;
+
+/** The number's size in a pin `size` across: 13 pt, or 10 in a small pin (under 21 pt), where two digits at 13 would break onto two lines. */
+export function pinNumberSize(size: number) {
+  return size < 21 ? 10 : 13;
+}
+
+/** How big each numbered pin is: 26 pt with room, shrinking for a long route to 18 pt, the least that holds two digits at 10 pt. */
 export function pinSize(count: number, room: number) {
   return Math.max(18, Math.min(26, Math.floor(room / Math.max(1, count) / 1.2)));
 }

@@ -128,6 +128,17 @@ describe.each([customerTheme, customerDarkTheme])('loading bars, $name', (theme)
   });
 });
 
+describe.each([customerTheme, customerDarkTheme])('a loading screen with a panel of its own, $name', (theme) => {
+  it.each([
+    ['the Journeys card', () => <RailSkeleton label="Loading" />],
+    ["the trip's header", () => <TripHeroSkeleton back={null} />],
+  ])('shows it on the page: %s', async (_name, draw) => {
+    await renderWithTheme(<View style={{ backgroundColor: theme.color.paper }}>{draw()}</View>, theme);
+    const [, panel] = patches();
+    expect(contrast(panel!.seen, panel!.under)).toBeGreaterThanOrEqual(LEAST_DIFFERENCE);
+  });
+});
+
 it('covers every file that draws a loading bar', () => {
   expect(filesWithBars(SRC).sort()).toEqual([...new Set(SCREENS.map(({ file }) => file))].sort());
 });

@@ -6,6 +6,7 @@ import { PixelRatio, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 import { DestinationCover } from '@/components/destination-cover';
+import { wholeWord } from '@/components/one-line';
 import { GlassChip, RoundChevron, TimingPill, TripProgress } from '@/components/photo-chrome';
 import { TextScrim } from '@/components/text-scrim';
 import { tripTimingText } from '@/features/trips/card-text';
@@ -45,7 +46,7 @@ export function useCardOpen(trip: TripSummary, width: number, onOpen: (open: Car
  * A trip as its destination, after Direction A's journey card: the photo edge to edge with
  * rounded corners and a deep soft shadow, the timing in a bright pill (it rolls as the days
  * change) and a round glass chevron at the top, then on the darkened foot the destination in the
- * poster serif with Citius's orange plane, the group in mono capitals, the dates, one segment per
+ * title serif with Citius's orange plane, the group in small, the dates, one segment per
  * day while it is under way, and the traveller's party beside an outlined group chip. Pressing it
  * starts the full photo for the trip screen (intent prefetch); letting go reports where the card
  * sits, so it can grow into the trip. A trip with no photo is drawn on the Citius night poster.
@@ -80,7 +81,6 @@ export function PhotoCard({
   // Beside the traveller's face: the children with them, or else whose trip this is.
   const party = children ?? you;
   const group = trip.groupCode ? i18n.t('trip.group', { code: trip.groupCode }) : null;
-  const role = trip.destination.length <= POSTER_NAME ? 'poster' : 'display';
   return (
     <FirstViewportRise ordinal={ordinal ?? Number.POSITIVE_INFINITY}>
       <PressableScale
@@ -92,11 +92,11 @@ export function PhotoCard({
           onPressIn?.(trip);
         }}
       >
-        <Animated.View style={[hide, { borderRadius: theme.radius.hero, boxShadow: theme.elevation.photo }]}>
+        <Animated.View style={[hide, { borderRadius: theme.radius.card, boxShadow: theme.elevation.rest }]}>
           <View
             collapsable={false}
             ref={frame}
-            style={[styles.card, { backgroundColor: theme.color.photoBase, borderRadius: theme.radius.hero, height, width }]}
+            style={[styles.card, { backgroundColor: theme.color.navy, borderRadius: theme.radius.card, height, width }]}
           >
             <DestinationCover onSharp={lead ? markLeadCoverSharp : undefined} photo={trip.cover} pixelWidth={pixelWidth} priority={lead ? 'high' : 'low'} />
             <View style={styles.body}>
@@ -107,13 +107,13 @@ export function PhotoCard({
               <View>
                 <TextScrim bleed={CARD_BLEED} />
                 <View style={styles.name}>
-                  {/* Never cut: a long name steps a size down and wraps onto as many lines as it needs. */}
-                  <Text maxFontSizeMultiplier={TITLE_SCALE} style={styles.shrink} tone="onDark" variant={role}>
+                  {/* Never cut: a long name wraps onto as many lines as it needs, and a name of one word shrinks to its line (`wholeWord`). */}
+                  <Text {...wholeWord(trip.destination)} maxFontSizeMultiplier={TITLE_SCALE} style={styles.shrink} tone="onNavy" variant="display">
                     {trip.destination}
                   </Text>
-                  <TitlePlane maxScale={TITLE_SCALE} variant={role} />
+                  <TitlePlane maxScale={TITLE_SCALE} variant="display" />
                 </View>
-                <Text numberOfLines={1} style={{ color: theme.color.onPhotoMuted, marginTop: space.xs + 2 }} variant="mono">
+                <Text numberOfLines={1} style={{ color: theme.color.onPhotoMuted, marginTop: space.xs + 2 }} variant="meta">
                   {trip.groupName}
                 </Text>
                 <Text numberOfLines={2} style={{ color: theme.color.onPhotoMuted, marginTop: space.sm + 2 }} variant="secondary">
@@ -156,13 +156,10 @@ function markLeadCoverSharp() {
   perfMark('customer', 'lead-cover-sharp');
 }
 
-/** The longest destination set at the poster size; a longer name takes the display size. */
-const POSTER_NAME = 20;
-
 /**
  * How far the card's destination grows with the text size. Past this a one-word name such as
- * "Rishikesh" no longer fits beside the plane on the 330 pt card and breaks mid-word ("Rishikes" /
- * "h" at the largest sizes).
+ * "Rishikesh" no longer fits beside the plane on the 330 pt card, so `wholeWord` would only shrink
+ * it back.
  */
 const TITLE_SCALE = 1.2;
 

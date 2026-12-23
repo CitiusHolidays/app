@@ -84,15 +84,15 @@ describe('the tab bar and the light/dark switch', () => {
     Platform.OS = 'android';
     await renderRouter(routes, { initialUrl: '/' });
     expect(latest().unstable_nativeProps).toEqual({ colorScheme: 'light' });
-    expect(latest().backgroundColor).toBe(customerTheme.color.card);
+    expect(latest().backgroundColor).toBe(customerTheme.color.bar);
 
     await act(async () => flipTo(customerDarkTheme));
     expect(latest().unstable_nativeProps).toEqual({ colorScheme: 'dark' });
-    expect(latest().backgroundColor).toBe(customerDarkTheme.color.card);
+    expect(latest().backgroundColor).toBe(customerDarkTheme.color.bar);
 
     await act(async () => flipTo(customerTheme));
     expect(latest().unstable_nativeProps).toEqual({ colorScheme: 'light' });
-    expect(latest().backgroundColor).toBe(customerTheme.color.card);
+    expect(latest().backgroundColor).toBe(customerTheme.color.bar);
   });
 
   it('on iOS, leaves the bar to follow the phone itself', async () => {

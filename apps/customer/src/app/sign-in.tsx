@@ -1,6 +1,6 @@
 import { useClock } from '@citius/core/clock';
 import { usePerfMark } from '@citius/core/perf';
-import { Banner, Button, EASE_OUT, haptic, Icon, type IconNames, motion, PressableScale, space, Surface, Text, TextField, useAppTheme, useProblemIn, useShake } from '@citius/ui';
+import { Banner, Button, EASE_OUT, haptic, Icon, type IconNames, motion, PressableScale, space, Surface, Text, TextField, useAppTheme, useLargeText, useProblemIn, useShake } from '@citius/ui';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, ScrollView, View } from 'react-native';
@@ -46,36 +46,55 @@ function MethodPill({
   soon?: string;
 }) {
   const theme = useAppTheme();
-  const ink = selected ? theme.color.onPrimary : soon ? theme.color.muted : theme.color.ink;
-  return (
-    <PressableScale
-      accessibilityHint={hint}
-      accessibilityLabel={[label, soon].filter(Boolean).join(', ')}
-      accessibilityRole="radio"
-      accessibilityState={{ checked: selected, disabled: Boolean(soon) }}
-      disabled={Boolean(soon)}
-      onPress={onPress}
-      style={{
-        alignItems: 'center',
-        backgroundColor: selected ? theme.color.primary : 'transparent',
-        borderColor: selected ? theme.color.primary : theme.color.controlBorder,
-        borderRadius: theme.radius.chip,
-        borderWidth: 1,
-        flexDirection: 'row',
-        gap: space.sm,
-        minHeight: theme.minTarget,
-        paddingHorizontal: space.lg,
-      }}
-    >
-      <Icon color={ink} ios={icon.ios} md={icon.md} size={17} />
-      <Text style={{ color: ink }} variant="bodyStrong">
-        {label}
-      </Text>
+  const large = useLargeText();
+  const ink = selected ? theme.color.onAction : soon ? theme.color.quiet : theme.color.ink;
+  const look = {
+    alignItems: 'center',
+    backgroundColor: selected ? theme.color.action : 'transparent',
+    borderColor: selected ? theme.color.action : theme.color.controlBorder,
+    // At large text the words wrap inside the screen, in a block instead of a pill (as the kit's button does).
+    borderRadius: large ? theme.radius.inner : theme.radius.pill,
+    borderWidth: 1,
+    flexDirection: 'row',
+    flexWrap: large ? 'wrap' : 'nowrap',
+    gap: space.sm,
+    maxWidth: '100%',
+    minHeight: theme.minTarget,
+    paddingHorizontal: space.lg,
+    paddingVertical: large ? space.sm : 0,
+  } as const;
+  const words = (
+    <>
+      <View style={{ alignItems: 'center', flexDirection: 'row', flexShrink: 1, gap: space.sm }}>
+        <Icon color={ink} ios={icon.ios} md={icon.md} size={17} />
+        <Text style={{ color: ink, flexShrink: 1 }} variant="bodyStrong">
+          {label}
+        </Text>
+      </View>
       {soon ? (
-        <Text tone="warning" variant="label">
+        <Text tone="quiet" variant="label">
           {soon}
         </Text>
       ) : null}
+    </>
+  );
+  const spoken = {
+    accessibilityHint: hint,
+    accessibilityLabel: [label, soon].filter(Boolean).join(', '),
+    accessibilityRole: 'radio',
+    accessibilityState: { checked: selected, disabled: Boolean(soon) },
+  } as const;
+  // Not a button yet, so not a faded one: a disabled press is drawn at half strength, too faint to read.
+  if (soon) {
+    return (
+      <View accessible {...spoken} style={look}>
+        {words}
+      </View>
+    );
+  }
+  return (
+    <PressableScale {...spoken} onPress={onPress} style={look}>
+      {words}
     </PressableScale>
   );
 }
@@ -91,11 +110,11 @@ function VerifyingLink({ onStartAgain }: { onStartAgain: () => void }) {
   }, []);
   return (
     <View accessibilityLiveRegion="polite" style={{ alignItems: 'center', gap: space.md, paddingVertical: space.xl }}>
-      <ActivityIndicator color={theme.color.primary} />
+      <ActivityIndicator color={theme.color.link} />
       <Text>{t('signIn.verifying')}</Text>
       {slow ? (
         <Animated.View entering={stateEntering} style={{ alignItems: 'center', alignSelf: 'stretch', gap: space.md }}>
-          <Text style={{ textAlign: 'center' }} tone="muted" variant="secondary">
+          <Text style={{ textAlign: 'center' }} tone="quiet" variant="secondary">
             {t('signIn.slow')}
           </Text>
           <Button label={t('signIn.startAgain')} onPress={onStartAgain} variant="secondary" />
@@ -176,11 +195,11 @@ function LinkSent({
   return (
     <View style={{ gap: space.lg }}>
       <View style={{ alignItems: 'center', gap: space.sm }}>
-        <Icon color={theme.color.primary} ios="envelope.open" md="mark_email_read" size={34} />
+        <Icon color={theme.color.link} ios="envelope.open" md="mark_email_read" size={34} />
         <Text accessibilityRole="header" style={{ textAlign: 'center' }} variant="section">
           {t('signIn.sentTitle')}
         </Text>
-        <Text style={{ textAlign: 'center' }} tone="muted">
+        <Text style={{ textAlign: 'center' }} tone="quiet">
           {t('signIn.sentBody', { email: sentTo })}
         </Text>
       </View>
@@ -245,7 +264,7 @@ function EmailForm({
             )
           )}
         </View>
-        <Text tone="muted" variant="label">
+        <Text tone="quiet" variant="label">
           {t('signIn.method.emailHint')}
         </Text>
       </View>
@@ -266,7 +285,7 @@ function EmailForm({
       </Animated.View>
       <SendProblemBanner problem={problem} />
       <Button busy={busy} label={t('signIn.send')} onPress={onSend} />
-      <Text style={{ textAlign: 'center' }} tone="muted" variant="label">
+      <Text style={{ textAlign: 'center' }} tone="quiet" variant="label">
         {t('signIn.help')}
       </Text>
     </View>
@@ -401,7 +420,7 @@ export default function SignIn() {
   }
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={{ backgroundColor: theme.color.ground, flex: 1 }}>
+    <KeyboardAvoidingView behavior="padding" style={{ backgroundColor: theme.color.paper, flex: 1 }}>
       <ScrollView
         bounces={false}
         contentContainerStyle={{ flexGrow: 1 }}
@@ -415,7 +434,7 @@ export default function SignIn() {
           style={{
             borderBottomLeftRadius: 0,
             borderBottomRightRadius: 0,
-            borderRadius: theme.radius.hero,
+            borderRadius: theme.radius.card,
             flexGrow: 1,
             marginTop: -SHEET_OVERLAP,
             padding: theme.frame,

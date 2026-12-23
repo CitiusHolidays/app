@@ -1,4 +1,6 @@
-import { androidSnapPage, dottedPath, onPage, pageAt, pinSize, releaseCorrection, releasePage, ringTrack, routeY, stopCentres, stopForPage, stopTarget, trailingRoom } from './pager-dots';
+import { customerTheme, space } from '@citius/ui';
+
+import { androidSnapPage, dottedPath, onPage, pageAt, PIN_BORDER, pinNumberSize, pinSize, releaseCorrection, releasePage, ringTrack, routeY, stopCentres, stopForPage, stopTarget, trailingRoom } from './pager-dots';
 
 describe('the day pager route', () => {
   it('gives each page its day stop, and a page with no day the day before it', () => {
@@ -127,5 +129,18 @@ describe('the curved route', () => {
     expect(pinSize(4, 330)).toBe(26);
     expect(pinSize(14, 330)).toBe(19);
     expect(pinSize(40, 330)).toBe(18);
+  });
+
+  it('fits two digits on one line inside the pin, for any plan on any phone', () => {
+    // A figure of the label's face (Allo Medium, tabular) is 0.618 of its size wide.
+    const FIGURE = 0.618;
+    const tooTight: string[] = [];
+    for (let width = 320; width <= 430; width += 1) {
+      for (let stops = 1; stops <= 40; stops += 1) {
+        const size = pinSize(stops, width - customerTheme.frame * 2 - space.lg);
+        if (pinNumberSize(size) * FIGURE * 2 > size - PIN_BORDER * 2) tooTight.push(`${stops} stops at ${width}`);
+      }
+    }
+    expect(tooTight).toEqual([]);
   });
 });

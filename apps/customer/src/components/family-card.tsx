@@ -85,8 +85,8 @@ export function FamilyCard({ detail, tripId }: { detail: TripDetail; tripId: str
             />
             {row === 'queued' ? (
               <View accessibilityLiveRegion="polite" accessible style={styles.queued}>
-                <Icon color={theme.color.warning} ios="icloud.and.arrow.up" md="cloud_upload" scaleWithText size={16} />
-                <Text style={styles.queuedText} tone="warning" variant="secondary">
+                <Icon color={theme.color.now} ios="icloud.and.arrow.up" md="cloud_upload" scaleWithText size={16} />
+                <Text style={styles.queuedText} tone="now" variant="secondary">
                   {t('trip.consentQueued')}
                 </Text>
               </View>

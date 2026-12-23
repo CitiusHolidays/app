@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { corners } from '@/components/corners';
 import { HeroPhoto } from '@/components/trip/hero-photo';
 import { HALLSTATT } from '@/features/auth/sign-in-artwork';
 import type { MeCoverPhoto } from '@/features/account/me-cover';
@@ -39,16 +40,17 @@ export function MeCover({
   const place = photo ? (photo.place ?? t(HALLSTATT.place)) : null;
   return (
     // At least `height`, and taller when large text needs it, so the name never sits under the page.
-    <View onLayout={(event) => onHeight?.(event.nativeEvent.layout.height)} style={{ backgroundColor: theme.color.photoBase, minHeight: height }}>
+    <View onLayout={(event) => onHeight?.(event.nativeEvent.layout.height)} style={{ backgroundColor: theme.color.navy, minHeight: height }}>
       {photo ? <HeroPhoto fallback={HALLSTATT.source} height={height} photo={photo.trip?.cover ?? null} scrollY={scrollY} /> : null}
       {/* Darkens the photo's top so the status bar's light icons and the title read on a bright sky. */}
       <LinearGradient
-        colors={[theme.color.scrimTop, theme.color.scrimClear]}
+        colors={[theme.color.scrimTitle, theme.color.scrimTitle, theme.color.scrimClear]}
+        locations={[0, (insets.top + TITLE_FOOT) / (insets.top + TOP_FADE), 1]}
         pointerEvents="none"
         style={[styles.topFade, { height: insets.top + TOP_FADE }]}
       />
-      <View style={[styles.body, { paddingBottom: theme.radius.hero + space.lg, paddingHorizontal: theme.frame, paddingTop: insets.top + space.md }]}>
-        <Text accessibilityRole="header" tone="onDark" variant="display">
+      <View style={[styles.body, { paddingBottom: theme.radius.card + space.lg, paddingHorizontal: theme.frame, paddingTop: insets.top + space.md }]}>
+        <Text accessibilityRole="header" tone="onNavy" variant="display">
           {t('me.title')}
         </Text>
         <View style={{ gap: space.md }}>
@@ -58,7 +60,7 @@ export function MeCover({
           <View accessible style={{ gap: space.xs }}>
             {/* The cover grows with its words, so the name and the address wrap whole at a large text
                 size rather than losing their ends ("Signed in as…"). */}
-            <Text tone="onDark" variant="title">
+            <Text tone="onNavy" variant="title">
               {name}
             </Text>
             {email ? (
@@ -70,7 +72,7 @@ export function MeCover({
           {place ? (
             <View importantForAccessibility="no-hide-descendants" style={styles.place}>
               <Icon color={theme.color.onPhotoMuted} ios="mappin" md="location_on" size={14} />
-              <Text numberOfLines={1} style={{ color: theme.color.onPhotoMuted, flexShrink: 1 }} variant="mono">
+              <Text numberOfLines={1} style={{ color: theme.color.onPhotoMuted, flexShrink: 1 }} variant="meta">
                 {place}
               </Text>
             </View>
@@ -82,11 +84,13 @@ export function MeCover({
 }
 
 /** How far below the status bar the top darkening reaches: past the page title. */
-const TOP_FADE = 120;
+const TOP_FADE = 144;
+/** The page title's foot below the status bar at the largest text; down to it, white reads at 4.5:1 on any photo. */
+const TITLE_FOOT = 80;
 
 const styles = StyleSheet.create({
   body: { flex: 1, justifyContent: 'space-between' },
   place: { alignItems: 'center', flexDirection: 'row', gap: space.xs },
-  ring: { alignSelf: 'flex-start', borderRadius: 999, borderWidth: 2, padding: 2 },
+  ring: { alignSelf: 'flex-start', borderRadius: corners.pill, borderWidth: 2, padding: 2 },
   topFade: { left: 0, position: 'absolute', right: 0, top: 0 },
 });

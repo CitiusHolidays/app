@@ -100,7 +100,7 @@ function ground() {
 }
 
 function expectScheme(scheme: 'light' | 'dark') {
-  expect(ground()).toBe((scheme === 'dark' ? customerDarkTheme : customerTheme).color.ground);
+  expect(ground()).toBe((scheme === 'dark' ? customerDarkTheme : customerTheme).color.paper);
   // Light status icons on the dark ground, dark ones on the light.
   expect(mockStatusBar.at(-1)).toBe(scheme === 'dark' ? 'light' : 'dark');
 }
@@ -153,8 +153,8 @@ it('gives the window the scheme’s ground only once the launch screen has left,
   expect(SystemUI.setBackgroundColorAsync).not.toHaveBeenCalled();
   mockShown = true;
   await rerender(<RootLayout />);
-  expect(SystemUI.setBackgroundColorAsync).toHaveBeenLastCalledWith(customerTheme.color.ground);
+  expect(SystemUI.setBackgroundColorAsync).toHaveBeenLastCalledWith(customerTheme.color.paper);
   mockPhone = 'dark';
   await act(async () => appearanceListeners.forEach((listener) => listener({ colorScheme: 'dark' })));
-  expect(SystemUI.setBackgroundColorAsync).toHaveBeenLastCalledWith(customerDarkTheme.color.ground);
+  expect(SystemUI.setBackgroundColorAsync).toHaveBeenLastCalledWith(customerDarkTheme.color.paper);
 });

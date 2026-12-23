@@ -78,8 +78,8 @@ describe('loading placeholders', () => {
     await withTheme(<RailSkeleton label="Loading" />);
     const fills: ({ backgroundColor?: string } | null | undefined)[] = [];
     for (let node = screen.getByTestId('rail-skeleton') as Rendered | null; node; node = node.parent) fills.push(...([node.props.style].flat(Infinity) as typeof fills));
-    expect(fills.some((style) => style?.backgroundColor === customerTheme.color.track)).toBe(true);
-    expect(fills.some((style) => style?.backgroundColor === customerTheme.color.photoBase)).toBe(false);
+    expect(fills.some((style) => style?.backgroundColor === customerTheme.color.fill)).toBe(true);
+    expect(fills.some((style) => style?.backgroundColor === customerTheme.color.navy)).toBe(false);
   });
 
   it('Updates shows its placeholder while trips load, not an empty screen, once 300 ms have passed (R9)', async () => {

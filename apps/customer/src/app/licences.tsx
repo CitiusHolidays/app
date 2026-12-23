@@ -19,7 +19,7 @@ function LicenceText({ paragraphs, title }: { paragraphs: readonly string[]; tit
         {/* Every paragraph of a licence is different (licences.test.ts), so the text is its key. */}
         {paragraphs.map((paragraph) =>
           isHeading(paragraph) ? (
-            <Text accessibilityRole="header" key={paragraph} tone="muted" variant="label">
+            <Text accessibilityRole="header" key={paragraph} tone="quiet" variant="label">
               {paragraph}
             </Text>
           ) : (
@@ -48,7 +48,7 @@ export default function Licences() {
   const apache = notices.some((notice) => notice.licence === 'Apache-2.0');
   return (
     <Screen contentInsetAdjustmentBehavior="automatic" tabBar={false}>
-      <Text tone="muted">{t('licences.intro')}</Text>
+      <Text tone="quiet">{t('licences.intro')}</Text>
       <ListCard>
         {notices.map((notice, index) => (
           <Row

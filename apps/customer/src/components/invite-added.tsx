@@ -34,13 +34,13 @@ export function AddedMoment({ destination, tripId }: { destination: string | nul
   }, [tripId]);
   const items: MessageKey[] = ['trip.plan', 'trip.documents', 'trip.contacts', 'trip.updates'];
   return (
-    <View style={{ backgroundColor: theme.color.ground, flex: 1, justifyContent: 'center', padding: theme.frame, paddingBottom: insets.bottom + space.xxl, paddingTop: insets.top + space.xxl }}>
+    <View style={{ backgroundColor: theme.color.paper, flex: 1, justifyContent: 'center', padding: theme.frame, paddingBottom: insets.bottom + space.xxl, paddingTop: insets.top + space.xxl }}>
       <View accessibilityLiveRegion="polite" style={{ alignItems: 'center', gap: space.lg }}>
         <Pop
           style={{
             alignItems: 'center',
             backgroundColor: theme.color.successSoft,
-            borderRadius: 36,
+            borderRadius: theme.radius.pill,
             height: 72,
             justifyContent: 'center',
             width: 72,
@@ -57,7 +57,7 @@ export function AddedMoment({ destination, tripId }: { destination: string | nul
             </Text>
           </Rise>
           <Rise delay={LINES_AFTER_BADGE} index={1} style={{ alignSelf: 'stretch' }}>
-            <Text style={{ textAlign: 'center' }} tone="muted">
+            <Text style={{ textAlign: 'center' }} tone="quiet">
               {tripId ? (destination ? t('invite.addedBody', { destination }) : '') : t('invite.addedHidden')}
             </Text>
           </Rise>

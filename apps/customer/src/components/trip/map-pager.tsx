@@ -12,9 +12,10 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { corners } from '@/components/corners';
 import { AnimatedFlashList } from '@/components/journeys/animated-list';
 
-import { dottedPath, onPage, pageAt, pinSize, releaseCorrection, ringTrack, routeY, stopCentres, stopTarget, trailingRoom } from './pager-dots';
+import { dottedPath, onPage, pageAt, PIN_BORDER, pinNumberSize, pinSize, releaseCorrection, ringTrack, routeY, stopCentres, stopTarget, trailingRoom } from './pager-dots';
 
 /** The route's height: its curve swings through it, the pins on the curve. */
 const ROUTE_HEIGHT = 92;
@@ -28,8 +29,8 @@ const RING_GAP = 4;
 /** A stop's touch area is 44 pt tall, centred on its pin. */
 const TARGET_HEIGHT = 44;
 
-/** How a stop on the route looks: happening (Citius orange), the next one (an orange edge), done, or still to come. */
-export type RouteStopLook = 'live' | 'next' | 'done' | 'ahead';
+/** How a stop on the route looks: happening (Citius orange), done, or still to come. */
+export type RouteStopLook = 'live' | 'done' | 'ahead';
 
 export interface RouteStop {
   key: string;
@@ -67,7 +68,7 @@ const OS = Platform.OS;
 
 /**
  * A card pager on the map palette (board picks 16 and 17). The app ships no map and the plans
- * carry no coordinates, so the panel is the palette, not a map: cyan water, mint parks and cream
+ * carry no coordinates, so the panel is the palette, not a map: blue water, green parks and pale
  * roads drawn as a quiet backdrop, with the stops as numbered pins scattered along a curved route
  * walked in orange dots. Under it, one dark card per page, the next one peeking, snapping card by
  * card.
@@ -83,7 +84,7 @@ const OS = Platform.OS;
 export function MapPager<T>({ bodyKey, ref, ...body }: MapPagerProps<T>) {
   const theme = useAppTheme();
   return (
-    <View style={[styles.panel, { backgroundColor: theme.color.mapGround, borderRadius: theme.radius.hero, marginHorizontal: -space.xs }]}>
+    <View style={[styles.panel, { backgroundColor: theme.color.mapGround, borderRadius: theme.radius.card, marginHorizontal: -space.xs }]}>
       <MapBackdrop />
       <LayoutAnimationConfig skipEntering>
         <Animated.View entering={FADE_IN} key={bodyKey} style={styles.body}>
@@ -193,10 +194,10 @@ function PagerBody<T>({
         onLayout={(event) => setMeasured(event.nativeEvent.layout.width)}
         style={[styles.route, { paddingHorizontal: theme.frame }]}
       >
-        {/* The walked route: orange dots along the curve from the first stop to the last. */}
+        {/* The route: orange dots along the curve from the first stop to the last. */}
         <View importantForAccessibility="no-hide-descendants" pointerEvents="none" style={StyleSheet.absoluteFill} testID="route-path">
           {dots.map((dot) => (
-            <View key={dot.x} style={[styles.pathDot, { backgroundColor: theme.color.live, left: dot.x - DOT_SIZE / 2, top: dot.y - DOT_SIZE / 2 }]} />
+            <View key={dot.x} style={[styles.pathDot, { backgroundColor: theme.color.nowMark, left: dot.x - DOT_SIZE / 2, top: dot.y - DOT_SIZE / 2 }]} />
           ))}
         </View>
         <Animated.View pointerEvents="none" style={[styles.ring, { borderColor: theme.color.ink, borderRadius: ring / 2, height: ring, width: ring }, ringStyle]} />
@@ -253,16 +254,16 @@ function PagerBody<T>({
 
 /**
  * A stop on the route as a numbered pin: happening (filled Citius orange, its number in the
- * orange's dark ink), the next one (an orange edge), done (the map's block grey) or still to come.
+ * orange's dark ink), done (the map's block blue) or still to come.
  */
 function StopPin({ look, number, size }: { look: RouteStopLook; number: number; size: number }) {
   const theme = useAppTheme();
-  const fill = look === 'live' ? theme.color.live : look === 'done' ? theme.color.mapBlock : theme.color.card;
-  const edge = look === 'live' || look === 'next' ? theme.color.live : theme.color.mapBlock;
-  const ink = look === 'live' ? theme.color.onLive : look === 'done' ? theme.color.muted : theme.color.ink;
+  const fill = look === 'live' ? theme.color.nowMark : look === 'done' ? theme.color.mapBlock : theme.color.paper;
+  const edge = look === 'live' ? theme.color.nowMark : theme.color.mapBlock;
+  const ink = look === 'live' ? theme.color.onNowMark : look === 'done' ? theme.color.quiet : theme.color.ink;
   return (
     <View style={[styles.stop, { backgroundColor: fill, borderColor: edge, borderRadius: size / 2, height: size, width: size }]}>
-      <Text allowFontScaling={false} style={[styles.pinNumber, { color: ink, fontSize: size < 22 ? 10 : 12 }]} tabular variant="label">
+      <Text allowFontScaling={false} style={[styles.pinNumber, { color: ink, fontSize: pinNumberSize(size) }]} tabular variant="label">
         {String(number)}
       </Text>
     </View>
@@ -273,7 +274,7 @@ function Gap() {
   return <View style={styles.gap} />;
 }
 
-/** The palette as shapes: a river across the panel, two parks and a cream road grid. Decoration only. */
+/** The palette as shapes: a river across the panel, two parks and a road grid. Decoration only. */
 function MapBackdrop() {
   const theme = useAppTheme();
   return (
@@ -293,18 +294,18 @@ function MapBackdrop() {
 
 const styles = StyleSheet.create({
   avenue: { height: 10, left: -20, position: 'absolute', right: -20, top: '58%', transform: [{ rotate: '-6deg' }] },
-  block: { borderRadius: 4, height: 46, opacity: 0.7, position: 'absolute', width: 64 },
+  block: { borderRadius: corners.small, height: 46, opacity: 0.7, position: 'absolute', width: 64 },
   body: { gap: space.md },
   gap: { width: space.md },
   open: { height: space.sm },
   panel: { overflow: 'hidden', paddingBottom: space.lg + 4, paddingTop: space.lg },
-  park: { borderRadius: 18, height: 84, opacity: 0.85, position: 'absolute', width: 120 },
-  river: { borderRadius: 30, height: 34, left: -40, opacity: 0.9, position: 'absolute', right: -40, top: '30%', transform: [{ rotate: '8deg' }] },
+  park: { borderRadius: corners.inner, height: 84, opacity: 0.85, position: 'absolute', width: 120 },
+  river: { borderRadius: corners.pill, height: 34, left: -40, opacity: 0.9, position: 'absolute', right: -40, top: '30%', transform: [{ rotate: '8deg' }] },
   pathDot: { borderRadius: DOT_SIZE / 2, height: DOT_SIZE, position: 'absolute', width: DOT_SIZE },
-  pinNumber: { lineHeight: 14, textAlign: 'center' },
+  pinNumber: { textAlign: 'center' },
   ring: { borderWidth: 2, left: 0, position: 'absolute', top: 0 },
   route: { height: ROUTE_HEIGHT },
-  stop: { alignItems: 'center', borderWidth: 2, justifyContent: 'center' },
+  stop: { alignItems: 'center', borderWidth: PIN_BORDER, justifyContent: 'center' },
   street: { bottom: -20, position: 'absolute', top: -20, transform: [{ rotate: '12deg' }], width: 8 },
   target: { alignItems: 'center', height: TARGET_HEIGHT, justifyContent: 'center', position: 'absolute' },
 });

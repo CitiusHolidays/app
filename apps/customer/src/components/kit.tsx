@@ -16,7 +16,7 @@ import { useRevealEndOnKeyboard } from '@/lib/use-reveal-end-on-keyboard';
  */
 
 /**
- * A scrolling screen on the stone ground, opening with an optional `header`. A tab screen has no
+ * A scrolling screen on the page's paper, opening with an optional `header`. A tab screen has no
  * header bar, so its content scrolls up under the clock: the ground's veil comes in behind the
  * status bar as the first piece reaches it.
  */
@@ -51,7 +51,7 @@ export function Screen({
     },
     contentInsetAdjustmentBehavior: tabBar ? 'automatic' : 'never',
     keyboardShouldPersistTaps: 'handled',
-    style: { backgroundColor: theme.color.ground },
+    style: { backgroundColor: theme.color.paper },
   };
   if (tabBar) {
     return (
@@ -76,7 +76,7 @@ function TabScroll({ children, ...props }: ScrollViewProps & { children: ReactNo
   const { onScroll, scrollY } = useScrollY();
   const { gap, rest } = tabScrollRest(Platform.OS, insets.top, space.sm, space.md);
   return (
-    <View style={{ backgroundColor: theme.color.ground, flex: 1 }}>
+    <View style={{ backgroundColor: theme.color.paper, flex: 1 }}>
       <Animated.ScrollView {...props} onScroll={onScroll} scrollEventThrottle={16}>
         {children}
       </Animated.ScrollView>
@@ -93,7 +93,7 @@ export function CallButton({ label, phone }: { label: string; phone: string }) {
       hitSlop={4}
       icon={{ ios: 'phone.fill', md: 'call' }}
       onPress={() => openUrl(`tel:${phone.replace(/[^\d+]/g, '')}`)}
-      tint="primary"
+      tint="link"
     />
   );
 }

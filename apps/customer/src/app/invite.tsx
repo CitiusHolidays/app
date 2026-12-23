@@ -7,6 +7,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { corners } from '@/components/corners';
 import { AddedMoment } from '@/components/invite-added';
 import { StatusBarBackdrop, useScrollY } from '@/components/journeys/top-backdrop';
 import { TripPass } from '@/components/journeys/trip-pass';
@@ -40,14 +41,14 @@ function Checkbox({ checked, label, onToggle }: { checked: boolean; label: strin
         style={[
           styles.box,
           {
-            backgroundColor: checked ? theme.color.primary : theme.color.surface,
-            borderColor: checked ? theme.color.primary : theme.color.controlBorder,
+            backgroundColor: checked ? theme.color.action : theme.color.raised,
+            borderColor: checked ? theme.color.action : theme.color.controlBorder,
             transitionDuration: motion.quick,
             transitionProperty: ['backgroundColor', 'borderColor'],
           },
         ]}
       >
-        {checked ? <Icon color={theme.color.onPrimary} ios="checkmark" md="check" size={15} /> : null}
+        {checked ? <Icon color={theme.color.onAction} ios="checkmark" md="check" size={15} /> : null}
       </Animated.View>
       <Text style={styles.fill}>{label}</Text>
     </PressableScale>
@@ -106,7 +107,7 @@ function GuardianConsent({
       <Text accessibilityRole="header" variant="section">
         {t('invite.minorsTitle')}
       </Text>
-      <Text tone="muted" variant="secondary">
+      <Text tone="quiet" variant="secondary">
         {t('invite.minorsBody')}
       </Text>
       {minors.map((minor) => (
@@ -120,7 +121,7 @@ function GuardianConsent({
           }}
         />
       ))}
-      <Text tone="muted" variant="label">
+      <Text tone="quiet" variant="label">
         {t('invite.consentNote')}
       </Text>
     </Surface>
@@ -137,7 +138,7 @@ function AcceptingAs({ email, offline }: { email: string | null | undefined; off
   if (email) text = t('invite.acceptingAs', { email });
   else if (email === undefined) text = t(offline ? 'invite.offline' : 'common.loading');
   return (
-    <Text accessibilityLiveRegion="polite" tone="muted">
+    <Text accessibilityLiveRegion="polite" tone="quiet">
       {text}
     </Text>
   );
@@ -201,7 +202,7 @@ function InviteDetails({
     <>
       <Animated.ScrollView contentContainerStyle={[styles.page, pagePadding]} onScroll={onScroll} scrollEventThrottle={16}>
         <View accessible accessibilityRole="header" style={styles.header}>
-          <Text tone="muted" variant="mono">
+          <Text tone="quiet" variant="meta">
             {t('invite.kicker')}
           </Text>
           <Text variant="display">{t('invite.greeting', { name: invite.firstName })}</Text>
@@ -360,7 +361,7 @@ export default function Invite() {
 const styles = StyleSheet.create({
   box: {
     alignItems: 'center',
-    borderRadius: 8,
+    borderRadius: corners.small,
     borderWidth: 2,
     height: 26,
     justifyContent: 'center',

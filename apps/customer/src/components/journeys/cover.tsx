@@ -37,7 +37,7 @@ interface JourneysCoverProps {
 export const COVER_GAP = space.lg + 4;
 
 /**
- * Journeys after Direction A: the title on the stone ground with the Citius wordmark beside it
+ * Journeys after Direction A: the title on the page's paper with the Citius wordmark beside it
  * and the date under it, then the trip happening now or next as the first card of a rail, the
  * trips coming up peeking at its edge, past trips on their own rail, and the pass. The paper
  * veil comes in under the status bar as the title scrolls up to it.
@@ -84,7 +84,7 @@ export function JourneysCover({ footer, kicker, loading, onOpen, onPressIn, refr
         }
         renderItem={({ item }) => <JourneyRail firstOrdinal={firstOrdinals.get(item.key) ?? 0} now={today} onOpen={onOpen} onPressIn={onPressIn} rail={item} />}
         scrollEventThrottle={16}
-        style={{ backgroundColor: theme.color.ground }}
+        style={{ backgroundColor: theme.color.paper }}
       />
       <StatusBarBackdrop scrollY={scrollY} stops={veilIn(statusVeilRange(space.md))} />
     </View>

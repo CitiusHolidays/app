@@ -4,6 +4,7 @@ import { Image } from 'expo-image';
 import { NativeTabs } from 'expo-router/native-tabs';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { corners } from '@/components/corners';
 import { coverUri, PREVIEW_WIDTH } from '@/features/trips/cover';
 
 export interface AccessoryTrip {
@@ -37,7 +38,7 @@ export function TodayAccessory({ cover, heading, inline: oneLine, label, line, l
   return (
     <PressableScale accessibilityLabel={label} accessibilityRole="button" onPress={onPress} style={[styles.row, { minHeight: theme.minTarget, paddingHorizontal: inline ? space.md : space.lg }]}>
       {inline ? (
-        <View style={[styles.dot, { backgroundColor: live ? theme.color.live : theme.color.primary }]} />
+        <View style={[styles.dot, { backgroundColor: live ? theme.color.nowMark : theme.color.link }]} />
       ) : (
         <Thumbnail cover={cover} />
       )}
@@ -50,12 +51,13 @@ export function TodayAccessory({ cover, heading, inline: oneLine, label, line, l
           <SwapText maxFontSizeMultiplier={ACCESSORY_MAX_SCALE} numberOfLines={1} variant="bodyStrong">
             {heading}
           </SwapText>
-          <SwapText maxFontSizeMultiplier={ACCESSORY_MAX_SCALE} numberOfLines={1} tone="muted" variant="label">
+          {/* Full ink, not quiet: the bar is glass, and over a photo quiet words fall to about 2:1. */}
+          <SwapText maxFontSizeMultiplier={ACCESSORY_MAX_SCALE} numberOfLines={1} variant="label">
             {line}
           </SwapText>
         </View>
       )}
-      <Icon color={theme.color.muted} ios="chevron.right" md="chevron_right" size={14} />
+      <Icon color={theme.color.quiet} ios="chevron.right" md="chevron_right" size={14} />
     </PressableScale>
   );
 }
@@ -67,7 +69,7 @@ export function TodayAccessory({ cover, heading, inline: oneLine, label, line, l
 function Thumbnail({ cover }: { cover: DestinationPhoto | null }) {
   const theme = useAppTheme();
   return (
-    <View importantForAccessibility="no-hide-descendants" style={[styles.thumb, { backgroundColor: theme.color.photoBase }]}>
+    <View importantForAccessibility="no-hide-descendants" style={[styles.thumb, { backgroundColor: theme.color.navy }]}>
       {cover ? (
         <Image
           cachePolicy="disk"
@@ -99,8 +101,8 @@ const TWO_LINE_MAX_SCALE = 1.2;
 const ACCESSORY_MAX_SCALE = 2;
 
 const styles = StyleSheet.create({
-  dot: { borderRadius: 4, height: 8, width: 8 },
+  dot: { borderRadius: corners.pill, height: 8, width: 8 },
   row: { alignItems: 'center', flexDirection: 'row', gap: space.sm + 2 },
   text: { flex: 1 },
-  thumb: { alignItems: 'center', borderRadius: 10, height: 34, justifyContent: 'center', overflow: 'hidden', width: 34 },
+  thumb: { alignItems: 'center', borderRadius: corners.small, height: 34, justifyContent: 'center', overflow: 'hidden', width: 34 },
 });

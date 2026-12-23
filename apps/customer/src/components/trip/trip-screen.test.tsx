@@ -1,10 +1,12 @@
 import { act, render, screen, within } from '@testing-library/react-native';
 import { isValidElement, type ReactNode } from 'react';
 import { AccessibilityInfo, Dimensions, StyleSheet } from 'react-native';
+import * as Reanimated from 'react-native-reanimated';
 
 import { customerTheme, ThemeProvider } from '@citius/ui';
 
 import TripScreen from '@/app/trip/[id]/index';
+import { ActionTray } from '@/components/trip/actions';
 const mockAddListener = jest.fn(() => () => undefined);
 /** What each gesture detector drew around (its child) and with which gesture, and the drag-back pan's config. */
 const mockDetected: { child: ReactNode; gesture: unknown }[] = [];
@@ -125,6 +127,47 @@ describe('the trip screen', () => {
     for (const label of ['Call', 'Plan', 'Updates', 'Email']) expect(screen.getByRole('button', { name: label })).toBeOnTheScreen();
   });
 
+  // Android gives touches to a view at no opacity: at the top of the page the unseen tray opened the
+  // plan (or a call) on a tap, and stopped a scroll begun over it.
+  it('lets touches through where the tray is until it has risen in', async () => {
+    const scrollY = Reanimated.makeMutable(0);
+    // Jest's Reanimated never runs a reaction: this one runs the tray's by hand after each scroll.
+    let react = () => undefined as void;
+    let before: unknown = null;
+    const reaction = jest.spyOn(Reanimated, 'useAnimatedReaction').mockImplementation((prepare, run) => {
+      react = () => {
+        const now = prepare();
+        run(now, before as typeof now | null);
+        before = now;
+      };
+    });
+    try {
+      await render(
+        <ThemeProvider theme={customerTheme}>
+          <ActionTray detail={undefined} revealAt={300} scrollY={scrollY} tripId="seed-kashmir" />
+        </ThemeProvider>
+      );
+      const touches = () => {
+        let node: Instance | null = screen.getByRole('button', { name: 'Plan' });
+        while (node && node.props.pointerEvents === undefined) node = node.parent;
+        return node?.props.pointerEvents;
+      };
+      const scrollTo = (y: number) =>
+        act(async () => {
+          scrollY.set(y);
+          react();
+        });
+      await scrollTo(0);
+      expect(touches()).toBe('none');
+      await scrollTo(300);
+      expect(touches()).toBe('box-none');
+      await scrollTo(0);
+      expect(touches()).toBe('none');
+    } finally {
+      reaction.mockRestore();
+    }
+  });
+
   it("sets today's day card's Today pill on the line with its day and date", async () => {
     await show();
     const line = screen.getByTestId('day-today').parent as Instance;
@@ -132,13 +175,13 @@ describe('the trip screen', () => {
     expect(within(line).getByText(/^Day \d+ · /)).toBeOnTheScreen();
   });
 
-  it('draws the compact bar in chrome glass', async () => {
+  it("draws the compact bar on the page's paper", async () => {
     await show();
     const bar = StyleSheet.flatten((screen.getByRole('header', { name: 'Kashmir', hidden: true }) as Instance).parent?.props.style);
-    expect(bar?.backgroundColor).toBe(customerTheme.color.chrome);
+    expect(bar?.backgroundColor).toBe(customerTheme.color.paper);
   });
 
-  it('makes the tray solid night and the compact bar solid paper under Reduce Transparency', async () => {
+  it('keeps the tray solid navy and the compact bar solid paper under Reduce Transparency', async () => {
     const trayOf = () => {
       let node: Instance | null = screen.getByRole('button', { name: 'Plan' });
       while (node && StyleSheet.flatten(node.props.style)?.flexWrap !== 'wrap') node = node.parent;
@@ -148,10 +191,10 @@ describe('the trip screen', () => {
     try {
       await show();
       await act(async () => undefined);
-      expect(trayOf()?.backgroundColor).toBe(customerTheme.color.dark);
-      // The compact bar over the sheet goes from chrome glass to solid paper too.
+      expect(trayOf()?.backgroundColor).toBe(customerTheme.color.navy);
+      // The compact bar is the page's own solid paper, with or without the setting.
       const bar = StyleSheet.flatten((screen.getByRole('header', { name: 'Kashmir', hidden: true }) as Instance).parent?.props.style);
-      expect(bar?.backgroundColor).toBe(customerTheme.color.card);
+      expect(bar?.backgroundColor).toBe(customerTheme.color.paper);
     } finally {
       asked.mockResolvedValue(false);
     }

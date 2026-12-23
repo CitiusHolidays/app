@@ -5,7 +5,7 @@ import { Text } from 'react-native';
 
 import SignIn from '@/app/sign-in';
 import type { Gate } from '@/features/session/gate';
-import { themed } from '@/test/render';
+import { darkTheme, themed } from '@/test/render';
 
 import { AppShell } from './app-shell';
 
@@ -67,18 +67,21 @@ jest.mock('@/i18n/i18n', () => {
 
 type JsonNode = { children?: JsonNode[] | null; props?: Record<string, unknown>; type?: string } | string | null;
 
-/** The stack animation of each native screen on show (react-native-screens' `stackAnimation`). */
-function screenAnimations() {
+/** One prop of every native view of a type on show, in order. */
+function nativeProp(type: string, prop: string) {
   const found: unknown[] = [];
   const walk = (node: JsonNode | JsonNode[]) => {
     if (Array.isArray(node)) return node.forEach(walk);
     if (!node || typeof node === 'string') return;
-    if (node.type === 'RNSScreen') found.push(node.props?.stackAnimation);
+    if (node.type === type) found.push(node.props?.[prop]);
     node.children?.forEach(walk);
   };
   walk(screen.toJSON() as JsonNode | JsonNode[]);
   return found;
 }
+
+/** The stack animation of each native screen on show (react-native-screens' `stackAnimation`). */
+const screenAnimations = () => nativeProp('RNSScreen', 'stackAnimation');
 
 function useGate() {
   return useSyncExternalStore(mockSession.subscribe, () => mockSession.value.gate);
@@ -150,6 +153,19 @@ describe('app shell', () => {
     const later = await renderRouter(routes, { initialUrl: '/' });
     expect(later.getPathname()).toBe('/sign-in');
     expect(screenAnimations()).toEqual(['default']);
+  });
+
+  // The router's own theme is always light here: unset, iOS drew the back button at night as a grey
+  // disc with a black arrow.
+  it.each([
+    ['dark', darkTheme],
+    ['light', undefined],
+  ] as const)("draws the header's own controls, the back button too, for %s mode", async (scheme, theme) => {
+    mockSession.set({ gate: { kind: 'signedIn', offline: false } });
+    await renderRouter({ ...routes, _layout: () => themed(<AppShell />, theme) }, { initialUrl: '/language' });
+    const styles = nativeProp('RNSScreenStackHeaderConfig', 'experimental_userInterfaceStyle');
+    expect(styles.length).toBeGreaterThan(0);
+    expect(new Set(styles)).toEqual(new Set([scheme]));
   });
 
   it('covers signing out with the loading screen', async () => {

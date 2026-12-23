@@ -21,7 +21,7 @@ export default function LanguageScreen() {
   const [opened] = useState(language.code);
   return (
     <Screen contentInsetAdjustmentBehavior="automatic" tabBar={false}>
-      <Text tone="muted">{t('language.body')}</Text>
+      <Text tone="quiet">{t('language.body')}</Text>
       <ListCard>
         {READY.map((option, index) => {
           const selected = option.code === language.code;
@@ -43,7 +43,7 @@ export default function LanguageScreen() {
               <View
                 style={{
                   alignItems: 'center',
-                  borderBottomColor: theme.color.rule,
+                  borderBottomColor: theme.color.line,
                   borderBottomWidth: index === READY.length - 1 ? 0 : StyleSheet.hairlineWidth,
                   flexDirection: 'row',
                   gap: space.md,
@@ -53,23 +53,23 @@ export default function LanguageScreen() {
               >
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text variant="rowTitle">{option.nativeName}</Text>
-                  <Text tone="muted" variant="label">
+                  <Text tone="quiet" variant="label">
                     {option.englishName}
                   </Text>
                 </View>
                 {selected && option.code !== opened ? (
                   <Pop duration={motion.fast}>
-                    <Icon color={theme.color.primary} ios="checkmark.circle.fill" md="check_circle" size={22} />
+                    <Icon color={theme.color.link} ios="checkmark.circle.fill" md="check_circle" size={22} />
                   </Pop>
                 ) : null}
-                {selected && option.code === opened ? <Icon color={theme.color.primary} ios="checkmark.circle.fill" md="check_circle" size={22} /> : null}
+                {selected && option.code === opened ? <Icon color={theme.color.link} ios="checkmark.circle.fill" md="check_circle" size={22} /> : null}
               </View>
             </PressableScale>
           );
         })}
       </ListCard>
       {PLANNED.length > 0 ? (
-        <Text tone="muted" variant="secondary">
+        <Text tone="quiet" variant="secondary">
           {t('language.comingSoon', { names: PLANNED.map((option) => option.nativeName).join(', ') })}
         </Text>
       ) : null}

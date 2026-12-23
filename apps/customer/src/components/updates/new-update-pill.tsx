@@ -2,6 +2,7 @@ import { EASE_OUT, Icon, motion, PressableScale, space, Text, useAppTheme, useRe
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, FadeOut, ReduceMotion } from 'react-native-reanimated';
 
+import { corners } from '@/components/corners';
 import { useI18n } from '@/i18n/i18n';
 
 /** The pill drops 8 pt into place from the top edge as it fades in (250 ms); it leaves by fading (150). */
@@ -30,10 +31,10 @@ export function NewUpdatePill({ onPress, top }: { onPress: () => void; top: numb
           accessibilityRole="button"
           hitSlop={8}
           onPress={onPress}
-          style={[styles.pill, { backgroundColor: theme.color.dark, borderColor: theme.color.darkEdge, boxShadow: `0 6px 18px ${theme.color.lift}` }]}
+          style={[styles.pill, { backgroundColor: theme.color.panel, borderColor: theme.color.onNavyOff, boxShadow: theme.elevation.float }]}
         >
-          <Icon color={theme.color.onDark} ios="arrow.up" md="arrow_upward" size={14} />
-          <Text tone="onDark" variant="label">
+          <Icon color={theme.color.onNavy} ios="arrow.up" md="arrow_upward" size={14} />
+          <Text tone="onNavy" variant="label">
             {t('updates.newUpdate')}
           </Text>
         </PressableScale>
@@ -46,7 +47,7 @@ const styles = StyleSheet.create({
   dock: { alignItems: 'center', left: 0, position: 'absolute', right: 0 },
   pill: {
     alignItems: 'center',
-    borderRadius: 999,
+    borderRadius: corners.pill,
     borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     gap: space.xs + 2,

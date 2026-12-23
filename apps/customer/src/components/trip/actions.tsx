@@ -1,10 +1,11 @@
 import type { TripDetail } from '@citius/backend/customer';
-import { Icon, type IconNames, PressableScale, space, Text, useAppTheme, useReducedMotion, useReducedTransparency } from '@citius/ui';
+import { Icon, type IconNames, PressableScale, space, Text, useAppTheme, useReducedMotion } from '@citius/ui';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { Extrapolation, interpolate, type SharedValue, useAnimatedStyle } from 'react-native-reanimated';
+import Animated, { Extrapolation, interpolate, type SharedValue, useAnimatedReaction, useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { CITIUS_EMAIL } from '@/features/support/contacts';
 import { firstCaller } from '@/features/trips/first-caller';
@@ -23,10 +24,10 @@ function TrayButton({ icon, label, onPress, width }: { icon: IconNames; label: s
       accessibilityRole="button"
       onPress={onPress}
       outerStyle={width === null ? styles.trayCell : [styles.trayCellSized, { width }]}
-      style={[styles.trayButton, { backgroundColor: theme.color.darkRaised, borderRadius: 17, minHeight: 60 }]}
+      style={[styles.trayButton, { backgroundColor: theme.color.panelRaised, borderRadius: theme.radius.inner, minHeight: 60 }]}
     >
-      <Icon color={theme.color.onDark} ios={icon.ios} md={icon.md} scaleWithText size={20} />
-      <Text maxFontSizeMultiplier={TRAY_LABEL_MAX_SCALE} style={styles.trayLabel} tone="onDark" variant="label">
+      <Icon color={theme.color.onNavy} ios={icon.ios} md={icon.md} scaleWithText size={20} />
+      <Text maxFontSizeMultiplier={TRAY_LABEL_MAX_SCALE} style={styles.trayLabel} tone="onNavy" variant="label">
         {label}
       </Text>
     </PressableScale>
@@ -62,10 +63,12 @@ function LabelMeasure({ labels, onWidth }: { labels: string[]; onWidth: (width: 
 }
 
 /**
- * The trip's actions, the floating tray (board pick 11, compact as Direction A draws it): a dark
- * glass bar centred over the page, just wide enough for Call, Plan, Updates and Email as tiles. It rises in once the hero has scrolled half away, and
+ * The trip's actions, the floating tray (board pick 11, compact as Direction A draws it): a navy
+ * bar centred over the page, just wide enough for Call, Plan, Updates and Email as tiles. It rises in once the hero has scrolled half away, and
  * leaves as the hero comes back, so the poster stays clean (scroll-linked on the UI thread;
- * reduced motion keeps the fade). Call is there only when someone has a phone number.
+ * reduced motion keeps the fade). It takes touches only from halfway in: Android gives them to a
+ * view at no opacity, so the unseen tray would open the plan or start a call over the poster, and
+ * stop a scroll begun there. Call is there only when someone has a phone number.
  */
 export function ActionTray({
   detail,
@@ -89,8 +92,8 @@ export function ActionTray({
   const [trayWidth, setTrayWidth] = useState<number | null>(null);
   const [labelWidth, setLabelWidth] = useState<number | null>(null);
   const { width: screenWidth } = useWindowDimensions();
-  // Under Reduce Transparency the tray is solid night, as the kit's dark glass is.
-  const solid = useReducedTransparency();
+  // Navy on paper; at night the floating bars' own lifted navy, so it stands off the page.
+  const ground = theme.scheme === 'dark' ? theme.color.bar : theme.color.navy;
   const actions = [
     caller?.phone ? { icon: { ios: 'phone.fill', md: 'call' } as const, label: t('trip.actionCall'), onPress: () => call(caller.phone!) } : null,
     { icon: { ios: 'calendar', md: 'calendar_month' } as const, label: t('trip.actionPlan'), onPress: () => router.push({ params: { id: tripId }, pathname: '/trip/[id]/plan' }) },
@@ -107,14 +110,21 @@ export function ActionTray({
     const p = interpolate(scrollY.get(), [revealAt - 80, revealAt], [0, 1], Extrapolation.CLAMP);
     return { opacity: p, transform: [{ translateY: reduced ? 0 : (1 - p) * 24 }] };
   });
+  const [risen, setRisen] = useState(false);
+  useAnimatedReaction(
+    () => scrollY.get() > revealAt - 40,
+    (now, before) => {
+      if (now !== (before ?? false)) scheduleOnRN(setRisen, now);
+    }
+  );
   return (
-    <Animated.View pointerEvents="box-none" style={[styles.trayWrap, { bottom: insets.bottom + space.md, paddingHorizontal: theme.frame }, shown]}>
+    <Animated.View pointerEvents={risen ? 'box-none' : 'none'} style={[styles.trayWrap, { bottom: insets.bottom + space.md, paddingHorizontal: theme.frame }, shown]}>
       <View
         onLayout={(event) => {
           setTrayWidth(event.nativeEvent.layout.width);
           onHeight?.(event.nativeEvent.layout.height);
         }}
-        style={[styles.tray, { backgroundColor: solid ? theme.color.dark : theme.color.darkGlass, borderColor: theme.color.darkEdge, borderRadius: 24, boxShadow: theme.elevation.float, width: compact }]}
+        style={[styles.tray, { backgroundColor: ground, borderColor: ground, borderRadius: theme.radius.card, boxShadow: theme.elevation.float, width: compact }]}
       >
         <LabelMeasure labels={actions.map((action) => action.label)} onWidth={setLabelWidth} />
         {actions.map((action) => (

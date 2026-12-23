@@ -12,6 +12,8 @@ import Animated, {
   useAnimatedStyle,
 } from 'react-native-reanimated';
 
+import { corners } from '@/components/corners';
+import { useOneLine } from '@/components/one-line';
 import { VEIL_FADE } from '@/components/status-veil';
 import type { NextStop } from '@/features/plan/day-plan';
 import { dayAndDate } from '@/features/trips/card-text';
@@ -46,17 +48,18 @@ export function DayBar({
   const theme = useAppTheme();
   const i18n = useI18n();
   const reduced = useReducedMotion();
+  const dayLine = useOneLine('lead');
   const veil = useAnimatedStyle(() => ({
     opacity: interpolate(scrollY.get(), [0, VEIL_FADE], [0, 1], Extrapolation.CLAMP),
   }));
   const nextWords = next ? [next.stop.time, next.stop.place].filter(Boolean).join(' · ') : null;
   return (
-    <View style={[styles.bar, { backgroundColor: theme.color.ground, paddingHorizontal: theme.frame }]}>
+    <View style={[styles.bar, { backgroundColor: theme.color.paper, paddingHorizontal: theme.frame }]}>
       {day ? (
         <LayoutAnimationConfig skipEntering>
           <Animated.View entering={reduced ? SWAP_FADE : TEXT_SWAP_IN} key={day.key} style={styles.day}>
-            {day.state === 'current' ? <View style={[styles.dot, { backgroundColor: theme.color.live }]} /> : null}
-            <Text numberOfLines={1} style={styles.grow} variant="bodyStrong">
+            {day.state === 'current' ? <View style={[styles.dot, { backgroundColor: theme.color.nowMark }]} /> : null}
+            <Text numberOfLines={1} style={[styles.grow, dayLine]} variant="bodyStrong">
               {dayAndDate(i18n, day)}
             </Text>
           </Animated.View>
@@ -71,8 +74,8 @@ export function DayBar({
           onPress={onNext}
           style={styles.next}
         >
-          <Text numberOfLines={1} style={styles.grow} tone="muted" variant="meta">
-            <Text tone="warning" variant="meta">
+          <Text numberOfLines={1} style={styles.grow} tone="quiet" variant="meta">
+            <Text tone="now" variant="meta">
               {i18n.t('plan.next')}
             </Text>
             {'  '}
@@ -84,7 +87,7 @@ export function DayBar({
       ) : null}
       {footer}
       {panel ? <View style={styles.panel}>{panel}</View> : null}
-      <Animated.View pointerEvents="none" style={[styles.veil, { backgroundColor: theme.color.border }, veil]} />
+      <Animated.View pointerEvents="none" style={[styles.veil, { backgroundColor: theme.color.line }, veil]} />
     </View>
   );
 }
@@ -95,7 +98,7 @@ export const DAY_BAR_GAP = 2;
 const styles = StyleSheet.create({
   bar: { gap: DAY_BAR_GAP, paddingBottom: space.sm, paddingTop: space.sm, zIndex: 1 },
   day: { alignItems: 'center', flexDirection: 'row', gap: space.sm },
-  dot: { borderRadius: 4, height: 8, width: 8 },
+  dot: { borderRadius: corners.pill, height: 8, width: 8 },
   grow: { flexShrink: 1 },
   panel: { paddingTop: space.sm },
   next: { alignItems: 'center', flexDirection: 'row', minHeight: 32 },

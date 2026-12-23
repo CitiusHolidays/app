@@ -2,12 +2,13 @@ import { face, PlaneSeal, PressableScale, space, Text, useAppTheme } from '@citi
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { corners } from '@/components/corners';
 import { useI18n } from '@/i18n/i18n';
 
 /**
  * The way into a trip, drawn as a pass (board pick 14, as Direction A draws it): a compact white
  * card with a lanyard notch cut from its top edge, the round plane seal, the title in the serif,
- * its kind in mono capitals and the small print. The whole pass is the button. In the dark it is
+ * its kind in a small quiet line and the small print. The whole pass is the button. In the dark it is
  * the dark pass card, so it reads as the same pass at night. `waiting` is an invite link that
  * arrived before sign-in and has not been opened yet: it adds its action as a filled pill, as it
  * is the one to take.
@@ -15,28 +16,28 @@ import { useI18n } from '@/i18n/i18n';
 export type PassKind = 'entry' | 'waiting';
 
 /**
- * The pass's paper: the white pass card (`surface`) at the hero radius with the lanyard notch cut
+ * The pass's paper: a raised card with the lanyard notch cut
  * from its top edge (it shows the ground behind it). Shared by the Journeys pass and the invite's trip pass, so
  * both read as the same object.
  */
 export function PassPaper({ children }: { children: ReactNode }) {
   const theme = useAppTheme();
   return (
-    <View style={[styles.pass, { backgroundColor: theme.color.surface, borderRadius: theme.radius.hero, boxShadow: theme.elevation.raised }]}>
-      <View style={[styles.notch, { backgroundColor: theme.color.ground }]} />
+    <View style={[styles.pass, { backgroundColor: theme.color.raised, borderRadius: theme.radius.card, boxShadow: theme.elevation.rest }]}>
+      <View style={[styles.notch, { backgroundColor: theme.color.paper }]} />
       <View style={styles.body}>{children}</View>
     </View>
   );
 }
 
-/** The pass's facts: mono words in outlined chips, in its blue ink. */
+/** The pass's facts: small words in outlined chips, in the link blue. */
 export function PassChips({ labels }: { labels: readonly string[] }) {
   const theme = useAppTheme();
   return (
     <View style={styles.chips}>
       {labels.map((label) => (
-        <View key={label} style={[styles.chip, { borderColor: theme.color.border, borderRadius: theme.radius.chip }]}>
-          <Text tone="accent" variant="mono">
+        <View key={label} style={[styles.chip, { borderColor: theme.color.line, borderRadius: theme.radius.pill }]}>
+          <Text tone="link" variant="meta">
             {label}
           </Text>
         </View>
@@ -48,7 +49,7 @@ export function PassChips({ labels }: { labels: readonly string[] }) {
 /** The dotted rule across the pass, above its small print. */
 export function PassRule() {
   const theme = useAppTheme();
-  return <View style={[styles.rule, { borderColor: theme.color.border }]} />;
+  return <View style={[styles.rule, { borderColor: theme.color.line }]} />;
 }
 
 function PaperPass({ kind }: { kind: PassKind }) {
@@ -60,20 +61,20 @@ function PaperPass({ kind }: { kind: PassKind }) {
       <View style={styles.head}>
         <View style={styles.lines}>
           <Text variant="title">{t(waiting ? 'pass.waitingTitle' : 'pass.entryTitle')}</Text>
-          <Text tone="muted" variant="mono">
+          <Text tone="quiet" variant="meta">
             {[t('pass.kicker'), waiting ? t('pass.ready') : t('pass.link')].join(' · ')}
           </Text>
         </View>
         <PlaneSeal />
       </View>
-      <Text tone="muted" variant="secondary">
+      <Text tone="quiet" variant="secondary">
         {t(waiting ? 'pass.waitingMeta' : 'pass.entryMeta')}
       </Text>
       {/* A pill on one line; a rounded rectangle when large text wraps the words (a full-round
           blob would cut them). */}
       {waiting ? (
-        <View style={[styles.action, { backgroundColor: theme.color.primary, borderRadius: Math.min(theme.radius.chip, theme.minTarget / 2), minHeight: theme.minTarget }]}>
-          <Text style={[styles.actionLabel, face(theme, 'semibold')]} tone="onPrimary" variant="secondary">
+        <View style={[styles.action, { backgroundColor: theme.color.action, borderRadius: Math.min(theme.radius.pill, theme.minTarget / 2), minHeight: theme.minTarget }]}>
+          <Text style={[styles.actionLabel, face(theme, 'semibold')]} tone="onAction" variant="secondary">
             {t('pass.waitingAction')}
           </Text>
         </View>
@@ -104,7 +105,7 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   head: { alignItems: 'flex-start', flexDirection: 'row', gap: space.md, justifyContent: 'space-between' },
   lines: { flexShrink: 1, gap: space.sm },
-  notch: { alignSelf: 'center', borderBottomLeftRadius: 8, borderBottomRightRadius: 8, height: 10, position: 'absolute', top: 0, width: 46, zIndex: 1 },
+  notch: { alignSelf: 'center', borderBottomLeftRadius: corners.small, borderBottomRightRadius: corners.small, height: 10, position: 'absolute', top: 0, width: 46, zIndex: 1 },
   pass: {},
   rule: { borderStyle: 'dotted', borderTopWidth: 1.5 },
 });

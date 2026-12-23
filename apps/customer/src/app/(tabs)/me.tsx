@@ -45,7 +45,7 @@ export default function Me() {
   const [laidOut, setLaidOut] = useState<number | null>(null);
   const cover = laidOut ?? restHeight;
   // Where the paper lip reaches the status bar: light icons over the photo above it (Journeys' cover does the same).
-  const edge = cover - insets.top - theme.radius.hero;
+  const edge = cover - insets.top - theme.radius.card;
   const { onScroll, scrollY } = useJourneysScroll(edge);
   const confirmSignOut = () =>
     Alert.alert(t('me.signOutConfirmTitle'), t('me.signOutConfirmBody'), [
@@ -53,16 +53,16 @@ export default function Me() {
       { onPress: () => void signOut(), style: 'destructive', text: t('me.signOut') },
     ]);
   return (
-    <View style={{ backgroundColor: theme.color.ground, flex: 1 }}>
-      <Animated.ScrollView contentInsetAdjustmentBehavior="never" onScroll={onScroll} scrollEventThrottle={16} style={{ backgroundColor: theme.color.ground }}>
+    <View style={{ backgroundColor: theme.color.paper, flex: 1 }}>
+      <Animated.ScrollView contentInsetAdjustmentBehavior="never" onScroll={onScroll} scrollEventThrottle={16} style={{ backgroundColor: theme.color.paper }}>
         <MeCover email={profile?.email ?? null} height={restHeight} name={name} onHeight={setLaidOut} photo={photo} scrollY={scrollY} />
         <View
           style={{
-            backgroundColor: theme.color.ground,
-            borderTopLeftRadius: theme.radius.hero,
-            borderTopRightRadius: theme.radius.hero,
+            backgroundColor: theme.color.paper,
+            borderTopLeftRadius: theme.radius.card,
+            borderTopRightRadius: theme.radius.card,
             gap: space.lg + 4,
-            marginTop: -theme.radius.hero,
+            marginTop: -theme.radius.card,
             paddingBottom: insets.bottom + TAB_BAR_CLEARANCE,
             paddingHorizontal: theme.frame,
             paddingTop: space.xl,
@@ -72,7 +72,7 @@ export default function Me() {
             <Row
               chevron
               last
-              leading={<Icon color={theme.color.primary} ios="globe" md="language" />}
+              leading={<Icon color={theme.color.link} ios="globe" md="language" />}
               onPress={() => router.push('/language')}
               subtitle={language.nativeName}
               title={t('me.language')}
@@ -85,7 +85,7 @@ export default function Me() {
               {CITIUS_OFFICES.map((office) => (
                 <Row
                   key={office.city}
-                  leading={<Icon color={theme.color.primary} ios="building.2" md="apartment" />}
+                  leading={<Icon color={theme.color.link} ios="building.2" md="apartment" />}
                   subtitle={office.displayPhone}
                   title={t('trip.office', { city: office.city })}
                   trailing={<CallButton label={t('common.call', { name: t('trip.office', { city: office.city }) })} phone={office.dialPhone} />}
@@ -94,7 +94,7 @@ export default function Me() {
               <Row
                 chevron
                 last
-                leading={<Icon color={theme.color.primary} ios="envelope" md="mail" />}
+                leading={<Icon color={theme.color.link} ios="envelope" md="mail" />}
                 onPress={() => openUrl(`mailto:${CITIUS_EMAIL}`)}
                 subtitle={CITIUS_EMAIL}
                 title={t('trip.officeEmail')}
@@ -103,9 +103,9 @@ export default function Me() {
           </View>
 
           <ListCard>
-            <Row chevron leading={<Icon color={theme.color.muted} ios="hand.raised" md="privacy_tip" />} onPress={() => openUrl(PRIVACY_URL)} title={t('me.privacy')} />
-            <Row chevron leading={<Icon color={theme.color.muted} ios="doc.text" md="description" />} onPress={() => openUrl(TERMS_URL)} title={t('me.terms')} />
-            <Row chevron last leading={<Icon color={theme.color.muted} ios="textformat" md="text_fields" />} onPress={() => router.push('/licences')} title={t('me.licences')} />
+            <Row chevron leading={<Icon color={theme.color.quiet} ios="hand.raised" md="privacy_tip" />} onPress={() => openUrl(PRIVACY_URL)} title={t('me.privacy')} />
+            <Row chevron leading={<Icon color={theme.color.quiet} ios="doc.text" md="description" />} onPress={() => openUrl(TERMS_URL)} title={t('me.terms')} />
+            <Row chevron last leading={<Icon color={theme.color.quiet} ios="textformat" md="text_fields" />} onPress={() => router.push('/licences')} title={t('me.licences')} />
           </ListCard>
 
           <ListCard>
@@ -119,14 +119,14 @@ export default function Me() {
             />
           </ListCard>
 
-          <Text style={{ textAlign: 'center' }} tone="muted" variant="label">
+          <Text style={{ textAlign: 'center' }} tone="quiet" variant="label">
             {t('me.version', { version: Constants.expoConfig?.version ?? '1.0.0' })}
           </Text>
         </View>
       </Animated.ScrollView>
       {/* Over the cover, the photo's own night under the clock as the title nears it; the ground's
           veil takes over as the paper lip reaches the bar, and the photo's band goes. */}
-      <StatusBarBackdrop colour={theme.color.photoBase} scrollY={scrollY} stops={photoBand(space.md, edge)} />
+      <StatusBarBackdrop colour={theme.color.navy} scrollY={scrollY} stops={photoBand(space.md, edge)} />
       <StatusBarBackdrop scrollY={scrollY} stops={veilIn([edge - space.md, edge])} />
     </View>
   );

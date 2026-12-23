@@ -74,7 +74,7 @@ export function StatusBarBackdrop({ colour, scrollY, stops }: { colour?: string;
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const solid = useReducedTransparency();
-  const ground = colour ?? theme.color.ground;
+  const ground = colour ?? theme.color.paper;
   const height = insets.top + VEIL_FADE;
   const { input, output } = stops;
   const shown = useAnimatedStyle(() => {

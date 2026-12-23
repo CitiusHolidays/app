@@ -1,6 +1,7 @@
 import type { TripSummary } from '@citius/backend/customer';
 import { Text, UpNextCard as FieldUpNext } from '@citius/ui';
 
+import { useOneLine } from '@/components/one-line';
 import { upNextText } from '@/features/trips/card-text';
 import type { UpNext } from '@/features/trips/up-next';
 import { useI18n } from '@/i18n/i18n';
@@ -11,7 +12,7 @@ import { useUpNextMaterial } from '@/specimens/use-specimen';
  * a clock at the top, the day's first time as the light hero figure ("11:00", or the day when the
  * plan names no time) with its note on the baseline, the day's first line as the title, the day
  * and date with the traveller's group, the rest of the day, then the party's faces and a pill to
- * the whole day. Today's card says so with a live dot. Framed in Direction B's glass rim (the
+ * the whole day. Its label is orange with the dot, today and on a trip to come. Framed in Direction B's glass rim (the
  * board's recommendation); the specimen draws A's raised paper alone for comparison.
  */
 export function UpNextCard({
@@ -28,6 +29,7 @@ export function UpNextCard({
 }) {
   const i18n = useI18n();
   const material = useUpNextMaterial();
+  const oneLine = useOneLine('body');
   const words = upNextText(i18n, choice);
   const group = trip.groupCode ? i18n.t('trip.group', { code: trip.groupCode }) : null;
   return (
@@ -36,7 +38,7 @@ export function UpNextCard({
       figure={words.figure}
       figureNote={words.figureNote}
       label={words.label}
-      live={words.today}
+      live
       material={material}
       meta={[words.meta, group].filter(Boolean).join(' · ') || null}
       people={party.length ? { names: party.slice(0, 4) } : undefined}
@@ -49,7 +51,7 @@ export function UpNextCard({
         </Text>
       ) : null}
       {words.after ? (
-        <Text numberOfLines={1} tone="muted" variant="secondary">
+        <Text numberOfLines={1} style={oneLine} tone="quiet" variant="secondary">
           {words.after}
         </Text>
       ) : null}
