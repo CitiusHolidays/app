@@ -35,7 +35,7 @@ export interface TickLayout {
 }
 
 /** Travellers per tick, the fewest that keep the bar to its tick budget. */
-const PER_STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000] as const;
+export const PER_STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000] as const;
 /** The most ticks a bar draws (mockup A: 30 for 300 travellers). */
 const MAX_TICKS = 30;
 /** A tick and the space after it never take less than this, so ticks stay apart outdoors. */

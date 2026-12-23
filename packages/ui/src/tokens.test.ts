@@ -151,6 +151,20 @@ describe.each(THEMES)('$name over a photo', (theme) => {
   });
 });
 
+describe.each(THEMES)('$name lit seats', (theme) => {
+  const c = theme.color;
+  /** The middle of an unlit seat, measured in the coach picture. */
+  const UNLIT_SEAT = '#3a4052';
+  it.each<Role>(['navy', 'panel', 'panelRaised'])('show at 3:1 or more on %s and against an unlit bar there', (ground) => {
+    expect(contrast(c.lamp, c[ground])).toBeGreaterThanOrEqual(3);
+    expect(contrast(c.lamp, over(c.onNavyOff, c[ground]))).toBeGreaterThanOrEqual(3);
+  });
+  it('show at 3:1 or more against an unlit seat, in the approved cream', () => {
+    expect(contrast(c.lamp, UNLIT_SEAT)).toBeGreaterThanOrEqual(3);
+    expect(c.lamp).toBe('#f7e6c6');
+  });
+});
+
 describe.each(THEMES)('$name on the day map', (theme) => {
   const c = theme.color;
   it("rings the pager's current stop in ink at 3:1 on the map's ground and its roads", () => {

@@ -78,6 +78,7 @@ export default function SpecimenScreen() {
       <View style={styles.actions}>
         <Button label="Open Today" onPress={() => router.navigate('/')} />
         <Button label="Open Headcount" onPress={() => router.push('/headcount')} variant="secondary" />
+        <Button label="Open Coaches" onPress={() => router.push('/dev/coaches')} variant="secondary" />
         <Button label="Back to the real states" onPress={() => setFakes(() => REAL)} variant="secondary" />
       </View>
     </Screen>

@@ -37,8 +37,8 @@ const OLD_LOOK: [what: string, pattern: RegExp][] = [
   ['forced capitals', /textTransform|\.toUpperCase\(\)(?! \+)/g],
 ];
 
-/** Thin ticks: the theme's smallest corner would turn them into dots. */
-const ALLOWED = ['features/headcount/tick-layout.ts: const TICK_CORNER = 2'];
+/** Thin ticks and a coach's bars: the theme's smallest corner would turn them into dots. */
+const ALLOWED = ['features/headcount/tick-layout.ts: const TICK_CORNER = 2', 'features/headcount/coach-picture.tsx: const BAR_CORNER = 4'];
 
 it.each([
   ['a colour name the theme does not have', 'backgroundColor: theme.color.ground'],
