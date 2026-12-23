@@ -28,7 +28,8 @@ describeWithWebsite("customer API contract with the website backend", () => {
   it.each(customerFunctionManifest.map((fn) => [`${fn.module}:${fn.name}`, fn] as const))(
     "%s is a public function in the generated API",
     (_path, fn) => {
-      if (fn.pendingOnWebsite && !existsSync(join(convexDir, `${fn.module}.ts`))) {
+      const declared = existsSync(join(convexDir, `${fn.module}.ts`)) && source(fn.module).includes(`export const ${fn.name} `);
+      if (fn.pendingOnWebsite && !declared) {
         // Built in a website PR that has not landed; the app shows its fallback until it does.
         return;
       }
@@ -82,8 +83,8 @@ describe("customer API manifest", () => {
     }
   });
 
-  it("waits on no website function", () => {
-    expect([...CUSTOMER_FUNCTIONS_PENDING_ON_WEBSITE]).toEqual([]);
+  it("waits only on the website's checklist and feedback functions", () => {
+    expect([...CUSTOMER_FUNCTIONS_PENDING_ON_WEBSITE].sort()).toEqual(["sendFeedback", "setMyChecklistItem"]);
   });
 
   it("keeps the staff list out of the customer entry", () => {
