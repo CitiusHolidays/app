@@ -1,4 +1,4 @@
-import type { CommandCenter, DestinationPhoto, TourManagerRow, TravelBatchRow, TravellerRow } from '@citius/backend';
+import type { CommandCenter, DestinationPhoto, OfficeAnnouncement, StaffLocalContact, StaffTripPlan, TourManagerRow, TravelBatchRow, TravellerRow } from '@citius/backend';
 
 import { APP_LOCALE, CLOCK_OPTIONS, parseDay } from '@/lib/dates';
 
@@ -14,8 +14,12 @@ export interface RosterEntry {
   batchId: string;
   batchLabel: string;
   callingStatus: string;
+  /** Who a minor travels with. Kept for minors only, for the line under their name. */
+  guardians?: TravellerRow['guardians'];
   guestType: string;
   id: string;
+  /** Only ever true: missing for everyone else, from an older server, and in packs saved before it. */
+  isMinor?: true;
   name: string;
   /** Status words only (for example "Received"); never a file, number or date. */
   passportStatus: string;
@@ -52,6 +56,26 @@ export interface TripPack {
   expiresAt: number;
   jobCardId: string;
   jobCode: string;
+  /**
+   * People at the destination, and whether travellers see each one. Optional: an older server sends
+   * none, and packs saved before them have no field.
+   */
+  localContacts?: StaffLocalContact[];
+  /**
+   * What the office sent to this tour manager's travellers, newest first. Optional: an older server
+   * sends none, and packs saved before them have no field.
+   */
+  officeMessages?: OfficeAnnouncement[];
+  /**
+   * The published day plans: the trip's and its groups' own. Optional: an older server sends none,
+   * and packs saved before them read `schedule` until the next refresh.
+   */
+  plans?: StaffTripPlan[];
+  /**
+   * Each assigned tour manager's reporting note with the batch it is for, or null for the whole
+   * trip. Optional: in packs saved before it only `contacts` has the notes, joined per person.
+   */
+  reportingNotes?: { batchId: string | null; text: string }[];
   roster: RosterEntry[];
   savedAt: number;
   schedule: { itineraryText: string; proposalCode: string };
@@ -101,6 +125,53 @@ function batchLabel(batch: Pick<TravelBatchRow, 'batchCode' | 'batchReference'>,
 
 const byText = (left: string, right: string) => left.localeCompare(right, undefined, { sensitivity: 'base' });
 
+/** A minor's own fields; nothing for anyone else. */
+function minorFields({ guardians, isMinor }: TravellerRow): Pick<RosterEntry, 'guardians' | 'isMinor'> {
+  if (isMinor !== true) return {};
+  return { isMinor, ...(guardians && { guardians: guardians.map(({ fullName, id }) => ({ fullName, id })) }) };
+}
+
+/** A plan's own fields by name, like the rest of the pack. */
+function savedPlan({ changeNote, content, days, groupCode, scope, title, travelBatchId, updatedAt, version }: StaffTripPlan): StaffTripPlan {
+  return {
+    ...(changeNote !== undefined && { changeNote }),
+    content,
+    ...(days && {
+      days: days.map((day) => ({
+        date: day.date,
+        day: day.day,
+        stops: day.stops.map(({ endTime, id, mapPlace, meetingPoint, note, place, time }) => ({ endTime, id, mapPlace, meetingPoint, note, place, time })),
+        title: day.title,
+      })),
+    }),
+    groupCode,
+    ...(scope && { scope }),
+    title,
+    travelBatchId,
+    updatedAt,
+    version,
+  };
+}
+
+/** An office message's own fields by name, like the rest of the pack. */
+const savedOfficeMessage = ({ authorName, body, groupCode, id, recipientCount, sharedAt }: OfficeAnnouncement): OfficeAnnouncement => ({
+  authorName,
+  body,
+  groupCode,
+  id,
+  recipientCount,
+  sharedAt,
+});
+
+/** A local contact's own fields by name, with the number in dialable form. */
+const savedLocalContact = ({ id, name, phone, role, shownToTravellers }: StaffLocalContact): StaffLocalContact => ({
+  id,
+  name: name.trim(),
+  phone: dialable(phone),
+  role: role.trim(),
+  shownToTravellers,
+});
+
 /** The pack expires 7 days after the trip's last day ends; without an end date, 7 days after saving. */
 export function packExpiresAt({ savedAt, travelEndDate }: { savedAt: number; travelEndDate: string }) {
   const end = parseDay(travelEndDate.trim());
@@ -121,7 +192,7 @@ export function isPackExpired(pack: Pick<TripPack, 'expiresAt'>, now: number) {
  * else in the responses (passport scan flags and expiry, email, consent, finance) is dropped.
  */
 export function buildTripPack(source: TripPackSource): TripPack {
-  const { jobCard, proposal } = source.commandCenter;
+  const { jobCard, localContacts, officeAnnouncements, plans, proposal } = source.commandCenter;
   const allBatches = source.batches
     .map((batch) => ({
       id: batch.id,
@@ -149,6 +220,7 @@ export function buildTripPack(source: TripPackSource): TripPack {
       phone: dialable(row.contactNo),
       travelling: !(row.cancellation || row.lastMinuteDrop),
       visaStatus: row.visaStatus ?? '',
+      ...minorFields(row),
     }))
     .sort((left, right) => {
       const batchDelta =
@@ -191,6 +263,13 @@ export function buildTripPack(source: TripPackSource): TripPack {
     expiresAt: packExpiresAt({ savedAt: source.savedAt, travelEndDate: jobCard.travelEndDate }),
     jobCardId: jobCard.id,
     jobCode: jobCard.jobCode,
+    ...(localContacts && { localContacts: localContacts.map(savedLocalContact) }),
+    ...(officeAnnouncements && { officeMessages: officeAnnouncements.map(savedOfficeMessage) }),
+    ...(plans && { plans: plans.map(savedPlan) }),
+    reportingNotes: source.tourManagers.flatMap(({ reportingInstructions, status, travelBatchId }) => {
+      const text = reportingInstructions.trim();
+      return status === 'Assigned' && text ? [{ batchId: travelBatchId || null, text }] : [];
+    }),
     roster,
     savedAt: source.savedAt,
     schedule: {

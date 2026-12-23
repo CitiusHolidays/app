@@ -23,7 +23,7 @@ import { EASE_OUT } from "./entrances";
 import { MotionPreference, useReducedMotion } from "./reduced-motion";
 import { textScale, useLargeText, wholeWordScale } from "./text-size";
 import { type AppTheme, motion, space, type ThemePair } from "./tokens";
-import { displayRoom } from "./type-metrics";
+import { displayRoom, heightsOf } from "./type-metrics";
 import { type Face, type FigureRole, type FontRole, type TypeScale, typeSet } from "./typefaces";
 
 /**
@@ -177,26 +177,78 @@ function edge(style: TextStyle, kind: "margin" | "padding", side: "Bottom" | "Le
 
 /**
  * Display type on iOS: the text box reaches past its line by `displayRoom` (padding) and is pulled
- * back by as much (a negative margin), so tall letters, low marks and wide marks draw inside the
- * box while every line stays exactly where it was laid out, at the same width.
+ * back by as much, so tall letters, low marks and wide marks draw inside the box while every line
+ * keeps its room and its width. iOS also sets a line shorter than the font's box too high; the title
+ * moves `down` to the line's middle, where Android has it. React Native leaves the padding out when
+ * it says where a text's baseline is, so the box goes back up by a transform, which layout does not
+ * see: words beside a title on its baseline stand level with it.
  */
 function DisplayText(props: TextProps) {
   const theme = useAppTheme();
   const fontScale = useContext(FontScaleContext);
   const scale = theme.type[props.variant ?? "body"];
   const own = StyleSheet.flatten(props.style) ?? {};
-  const { bottom, left, right, top } = displayRoom(own.fontSize ?? scale.fontSize, own.lineHeight ?? scale.lineHeight, textScale(fontScale, props.maxFontSizeMultiplier ?? scale.maxFontSizeMultiplier));
+  const size = { fontSize: own.fontSize ?? scale.fontSize, lineHeight: own.lineHeight ?? scale.lineHeight, scale: textScale(fontScale, props.maxFontSizeMultiplier ?? scale.maxFontSizeMultiplier) };
+  if (props.adjustsFontSizeToFit && props.numberOfLines === 1) return <FittedTitle {...props} own={own} size={size} />;
+  const { bottom, down, left, right, top } = displayRoom(size.fontSize, size.lineHeight, size.scale);
   const room = {
-    marginBottom: edge(own, "margin", "Bottom") - bottom,
+    marginBottom: edge(own, "margin", "Bottom") - bottom - top - down,
     marginLeft: edge(own, "margin", "Left") - left,
     marginRight: edge(own, "margin", "Right") - right,
-    marginTop: edge(own, "margin", "Top") - top,
+    marginTop: edge(own, "margin", "Top") + down,
     paddingBottom: edge(own, "padding", "Bottom") + bottom,
     paddingLeft: edge(own, "padding", "Left") + left,
     paddingRight: edge(own, "padding", "Right") + right,
     paddingTop: edge(own, "padding", "Top") + top,
+    transform: [{ translateY: -top }, ...(Array.isArray(own.transform) ? own.transform : [])],
   };
   return <RoleText {...props} style={[props.style, room]} />;
+}
+
+/** Height a shrinking title is offered beyond what it needs, each side: offered a hair too little, iOS shrinks it for that alone. */
+const SPARE = 4;
+
+/** What a style says about the letters; the rest of it places the text's box. */
+const LETTERS = /^(color|font|letterSpacing|text|writingDirection)/;
+
+/**
+ * A title on iOS that shrinks to fit its one line. The phone shrinks the letters and keeps the line height it was
+ * told, setting them from the line's foot up, and how far they shrank is known only a frame later. So
+ * it is told none: the text is then as tall as the letters really drawn, and a holder as tall as the
+ * title's line keeps it in the middle, at any size, in the one layout pass.
+ */
+function FittedTitle({ own, size: { fontSize, lineHeight, scale }, style: _style, ...rest }: TextProps & { own: TextStyle; size: { fontSize: number; lineHeight: number; scale: number } }) {
+  const { ascent, descent } = heightsOf("display");
+  const natural = (ascent + descent) * fontSize;
+  // The font's own line leaves nothing to centre; only the marks past it need room.
+  const { bottom, left, right, top } = displayRoom(fontSize, natural, scale);
+  // It reaches past its holder by the same on both sides, so it stays in the middle.
+  const past = (Math.max(0, natural - lineHeight) / 2) * scale + SPARE;
+  const entries = Object.entries(own);
+  const letters = Object.fromEntries(entries.filter(([name]) => LETTERS.test(name)));
+  const box = Object.fromEntries(entries.filter(([name]) => name !== "lineHeight" && !LETTERS.test(name)));
+  return (
+    <View style={[styles.fitted, { minHeight: lineHeight * scale + edge(own, "padding", "Top") + edge(own, "padding", "Bottom") }, box]}>
+      <RoleText
+        {...rest}
+        style={[
+          letters,
+          {
+            lineHeight: undefined,
+            marginBottom: -past - top - bottom,
+            marginLeft: -left,
+            marginRight: -right,
+            marginTop: -past,
+            paddingBottom: bottom,
+            paddingLeft: left,
+            paddingRight: right,
+            paddingTop: top,
+            transform: [{ translateY: -top }],
+          },
+        ]}
+      />
+    </View>
+  );
 }
 
 export interface SurfaceProps extends ViewProps {
@@ -497,6 +549,7 @@ const styles = StyleSheet.create({
   // React Native hides what a text draws outside its box, and Android's own text view cuts the sides
   // even inside the padding, so a title shows it: the ring of "Å", the last mark of "यात्राएँ".
   display: { alignSelf: "stretch", overflow: "visible" },
+  fitted: { alignSelf: "stretch", justifyContent: "center" },
   // The root and the touch area stand where the Pressable stood: the root takes outerStyle and the
   // touch area fills it. Only then: React Native lays out with Yoga's legacy errata
   // (StretchFlexBasis), under which a growing child of a content-sized column in a scroll view

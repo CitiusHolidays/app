@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { act, render, screen } from '@testing-library/react-native';
-import { Dimensions, Platform, type StyleProp, StyleSheet, Text as RNText, View, type ViewStyle } from 'react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { Dimensions, Platform, type StyleProp, StyleSheet, Text as RNText, type TextStyle, View, type ViewStyle } from 'react-native';
 
 import { Icon, iconSize } from './icon';
 import { Button, StatusPill, Text, ThemeProvider } from './primitives';
@@ -11,7 +11,7 @@ import { SectionTitle } from './layout';
 import { Avatar, avatarSize, INITIALS_MAX_SCALE, Row } from './rows';
 import { isLargeText, textScale, wholeWordScale } from './text-size';
 import { customerTheme, staffTheme, themeForScript } from './tokens';
-import { displayRoom } from './type-metrics';
+import { baselineDrop, displayRoom, heightsOf } from './type-metrics';
 
 const ROOT = join(__dirname, '../../..');
 const window = Dimensions.get('window');
@@ -265,7 +265,7 @@ describe('display type (C-M1)', () => {
     Platform.OS = os;
   });
 
-  it('gives a title room on every side on iOS without moving the line', async () => {
+  it("gives a title room on every side on iOS, in the line's own room", async () => {
     Platform.OS = 'ios';
     await textSize(1);
     await render(
@@ -281,15 +281,109 @@ describe('display type (C-M1)', () => {
     expect(room.bottom).toBeGreaterThan(0);
     expect(room.right).toBeGreaterThan(0);
     expect(StyleSheet.flatten(screen.getByText('Bali').props.style)).toMatchObject({
-      marginBottom: -room.bottom,
+      marginBottom: -room.bottom - room.top - room.down,
       marginLeft: 2 - room.left,
       marginRight: 2 - room.right,
-      marginTop: 6 - room.top,
+      marginTop: 6 + room.down,
       paddingBottom: 4 + room.bottom,
       paddingLeft: room.left,
       paddingRight: room.right,
       paddingTop: room.top,
+      transform: [{ translateY: -room.top }],
     });
+  });
+
+  // React Native 0.88 on iOS: a line shorter than the font's box has its baseline the descent above
+  // its foot, and `ParagraphShadowNode::baseline` counts from the text's first line, not its padding.
+  it.each(['hero', 'display', 'dayTitle', 'section', 'title'] as const)('sets a %s in the middle of its line on iOS, as Android does, with its neighbours on its baseline', async (variant) => {
+    Platform.OS = 'ios';
+    await textSize(1);
+    await render(
+      <ThemeProvider theme={customerTheme}>
+        <Text variant={variant}>Bali</Text>
+      </ThemeProvider>,
+    );
+    const { fontSize, lineHeight } = customerTheme.type[variant];
+    const { marginBottom, marginTop, paddingBottom, paddingTop, transform } = StyleSheet.flatten(screen.getByText('Bali').props.style) as Record<'marginBottom' | 'marginTop' | 'paddingBottom' | 'paddingTop', number> & {
+      transform: { translateY: number }[];
+    };
+    const reported = lineHeight - heightsOf('display').descent * fontSize;
+    const drawn = marginTop + transform[0]!.translateY + paddingTop + reported;
+    expect(lineHeight - drawn).toBeCloseTo(baselineDrop('display', fontSize, lineHeight, 'android'), 5);
+    // What a row lays its other words level with, and the room the title takes.
+    expect(marginTop + reported).toBeCloseTo(drawn, 5);
+    expect(marginTop + paddingTop + lineHeight + paddingBottom + marginBottom).toBeCloseTo(lineHeight, 5);
+  });
+
+  /** A title that shrinks to fit, and what holds it on iOS. */
+  async function fitted(variant: 'display' | 'hero' | 'section', fontScale: number, style?: TextStyle) {
+    await textSize(fontScale);
+    const view = await render(
+      <ThemeProvider theme={customerTheme}>
+        <Text adjustsFontSizeToFit numberOfLines={1} style={style} variant={variant}>
+          Thiruvananthapuram
+        </Text>
+      </ThemeProvider>,
+    );
+    const title = screen.getByText('Thiruvananthapuram');
+    return { holder: StyleSheet.flatten(title.parent!.props.style) as ViewStyle, title: StyleSheet.flatten(title.props.style) as TextStyle & Record<string, number>, view };
+  }
+
+  // iOS shrinks the letters but keeps a line height it was told, and sets them from that line's foot
+  // up. Told none, the text is as tall as the letters it draws, whatever their size.
+  it.each([
+    ['section', 1],
+    ['section', 3.1],
+    ['display', 1],
+    ['hero', 3.1],
+  ] as const)('keeps a %s that shrank in the middle of its line on iOS, at text size %s', async (variant, fontScale) => {
+    Platform.OS = 'ios';
+    const { holder, title, view } = await fitted(variant, fontScale);
+    const { fontSize, lineHeight, maxFontSizeMultiplier = 1 } = customerTheme.type[variant];
+    const line = lineHeight * Math.min(fontScale, maxFontSizeMultiplier);
+    const full = fontSize * Math.min(fontScale, maxFontSizeMultiplier);
+    const { ascent, descent } = heightsOf('display');
+    expect(title.lineHeight).toBeUndefined();
+    expect(holder).toMatchObject({ justifyContent: 'center', minHeight: line });
+    const { marginBottom, marginTop, paddingBottom, paddingTop } = title as Record<string, number>;
+    for (const shrink of [1, 0.85, 0.7, 0.5]) {
+      const drawn = full * shrink;
+      const taken = marginTop! + paddingTop! + (ascent + descent) * drawn + paddingBottom! + marginBottom!;
+      // It never stretches its holder, which so keeps the line's height.
+      expect(taken).toBeLessThanOrEqual(line);
+      // The padding is taken back by the transform, so the letters start at the text's own top.
+      expect(title.transform).toEqual([{ translateY: -paddingTop! }]);
+      const baseline = (line - taken) / 2 + marginTop! + ascent * drawn;
+      expect(line - baseline).toBeCloseTo(baselineDrop('display', drawn, line, 'android'), 5);
+    }
+    await view.unmount();
+  });
+
+  it('places a shrinking title by its holder on iOS, and leaves it one text on Android', async () => {
+    const style = { alignSelf: 'center', color: 'red', flex: 1, marginTop: 3, textAlign: 'center', transform: [{ rotate: '2deg' }] } as const;
+    Platform.OS = 'ios';
+    const ios = await fitted('section', 1, style);
+    expect(ios.holder).toMatchObject({ alignSelf: 'center', flex: 1, marginTop: 3, transform: [{ rotate: '2deg' }] });
+    expect(ios.title).toMatchObject({ color: 'red', textAlign: 'center' });
+    expect(ios.title.flex).toBeUndefined();
+    await ios.view.unmount();
+    Platform.OS = 'android';
+    const android = await fitted('section', 1, style);
+    expect(android.title).toMatchObject({ ...style, lineHeight: customerTheme.type.section.lineHeight });
+  });
+
+  it('keeps a transform of its own on a title on iOS, on top of its place in the line', async () => {
+    Platform.OS = 'ios';
+    await textSize(1);
+    await render(
+      <ThemeProvider theme={customerTheme}>
+        <Text style={{ transform: [{ scale: 0.9 }, { rotate: '2deg' }] }} variant="display">
+          Bali
+        </Text>
+      </ThemeProvider>,
+    );
+    const { fontSize, lineHeight } = customerTheme.type.display;
+    expect(StyleSheet.flatten(screen.getByText('Bali').props.style).transform).toEqual([{ translateY: -displayRoom(fontSize, lineHeight, 1).top }, { scale: 0.9 }, { rotate: '2deg' }]);
   });
 
   it('draws an Android title past its box, unclipped, and leaves its box as it was', async () => {

@@ -66,6 +66,13 @@ const show = () =>
 
 type Instance = ReturnType<typeof screen.getByText>;
 
+/** The compact bar itself, whatever holds its title in the line. */
+function compactBar() {
+  let node = (screen.getByRole('header', { name: 'Kashmir', hidden: true }) as Instance).parent;
+  while (node && StyleSheet.flatten(node.props.style)?.borderBottomWidth === undefined) node = node.parent;
+  return StyleSheet.flatten(node?.props.style);
+}
+
 describe('the trip screen', () => {
   it('draws the destination as the header from the seed', async () => {
     await show();
@@ -177,7 +184,7 @@ describe('the trip screen', () => {
 
   it("draws the compact bar on the page's paper", async () => {
     await show();
-    const bar = StyleSheet.flatten((screen.getByRole('header', { name: 'Kashmir', hidden: true }) as Instance).parent?.props.style);
+    const bar = compactBar();
     expect(bar?.backgroundColor).toBe(customerTheme.color.paper);
   });
 
@@ -193,7 +200,7 @@ describe('the trip screen', () => {
       await act(async () => undefined);
       expect(trayOf()?.backgroundColor).toBe(customerTheme.color.navy);
       // The compact bar is the page's own solid paper, with or without the setting.
-      const bar = StyleSheet.flatten((screen.getByRole('header', { name: 'Kashmir', hidden: true }) as Instance).parent?.props.style);
+      const bar = compactBar();
       expect(bar?.backgroundColor).toBe(customerTheme.color.paper);
     } finally {
       asked.mockResolvedValue(false);

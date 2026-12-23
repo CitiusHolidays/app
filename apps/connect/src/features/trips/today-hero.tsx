@@ -1,5 +1,5 @@
 import { useToday } from '@citius/core/clock';
-import { CSS_EASE_OUT, Icon, motion, PageTitle, PressableScale, SkeletonReveal, space, Text, useAppTheme } from '@citius/ui';
+import { BUTTON_MAX_RADIUS, CSS_EASE_OUT, Icon, motion, PageTitle, PressableScale, SkeletonReveal, space, Text, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -115,31 +115,34 @@ function HeroFacts({ dates, jobCardId }: { dates: string; jobCardId: string }) {
 
 /**
  * How fresh the trip on this phone is, as a small raised pill beside the screen's title: a green
- * dot and the time it was last updated. It keeps its place from the first frame and only fades
- * in, so the office being reached a moment after launch does not move the title.
+ * dot and the time it was last updated, or that the phone is offline and how much waits to be sent.
+ * It keeps its place from the first frame and only fades in, so the office being reached a moment
+ * after launch does not move the title. Its words wrap inside it before it is wider than the page.
+ * `offline` is what the screen's own status says while there is no connection.
  */
-export function SyncPill() {
+export function SyncPill({ offline = null }: { offline?: string | null }) {
   const theme = useAppTheme();
   const canReachServer = useCanReachServer();
   // The label only names the day when the save was on an earlier one, so it changes at midnight.
   const today = useToday();
   const { pack, packProblem, tripsProblem, tripsSavedAt } = useTrips('pack', 'packProblem', 'tripsProblem', 'tripsSavedAt');
   const savedAt = pack?.savedAt ?? tripsSavedAt;
-  const fresh = Boolean(canReachServer && !(packProblem ?? tripsProblem) && savedAt);
-  if (!savedAt) return null;
+  const shown = offline !== null || Boolean(canReachServer && !(packProblem ?? tripsProblem) && savedAt);
+  if (!savedAt && !offline) return null;
   return (
     <Animated.View
-      accessibilityElementsHidden={!fresh}
-      importantForAccessibility={fresh ? 'auto' : 'no-hide-descendants'}
+      accessibilityElementsHidden={!shown}
+      importantForAccessibility={shown ? 'auto' : 'no-hide-descendants'}
       style={[
         styles.sync,
         {
           backgroundColor: theme.color.raised,
-          borderRadius: theme.radius.pill,
+          // Half its one-line height at normal text; on two lines its curve never cuts a letter.
+          borderRadius: BUTTON_MAX_RADIUS,
           boxShadow: theme.elevation.touch,
         },
         {
-          opacity: fresh ? 1 : 0,
+          opacity: shown ? 1 : 0,
           transitionDuration: motion.contentInsert,
           transitionProperty: 'opacity',
           transitionTimingFunction: CSS_EASE_OUT,
@@ -147,9 +150,9 @@ export function SyncPill() {
       ]}
       testID="hero-fresh"
     >
-      <View style={[styles.syncDot, { backgroundColor: theme.color.success }]} />
-      <Text tabular variant="label">
-        {freshnessLabel(savedAt, today).replace('Saved, updated', 'Synced')}
+      {offline ? <Icon color={theme.color.now} ios="wifi.slash" md="wifi_off" size={15} /> : <View style={[styles.syncDot, { backgroundColor: theme.color.success }]} />}
+      <Text style={styles.syncWords} tabular variant="label">
+        {offline ?? freshnessLabel(savedAt!, today).replace('Saved, updated', 'Synced')}
       </Text>
     </Animated.View>
   );
@@ -232,8 +235,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexDirection: 'row',
     gap: 6,
+    maxWidth: '100%',
     minHeight: 30,
     paddingHorizontal: 12,
+    paddingVertical: space.xs,
   },
   syncDot: { ...round(7), flexShrink: 0 },
+  syncWords: { flexShrink: 1 },
 });

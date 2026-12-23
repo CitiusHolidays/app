@@ -1,4 +1,4 @@
-import { CSS_EASE_OUT, EASE_OUT, Icon, MORPH, motion, space, Text, useAppTheme, useReducedMotion } from '@citius/ui';
+import { CSS_EASE_OUT, EASE_OUT, Icon, MORPH, motion, space, Text, useAppTheme, useReducedMotion, WrappingTitle } from '@citius/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { type LayoutChangeEvent, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
@@ -203,9 +203,7 @@ function IslandContent({ island }: { island: IslandState }) {
       return (
         <View style={styles.expanded}>
           <View style={styles.words}>
-            <Text tone="onNavy" variant="rowTitle">
-              {island.label}
-            </Text>
+            <WrappingTitle tone="onNavy">{island.label}</WrappingTitle>
             <Text tabular style={{ color: theme.color.onNavyLink }} variant="meta">
               Step {Math.min(island.step + 1, island.steps)} of {island.steps}
             </Text>
@@ -412,7 +410,8 @@ const styles = StyleSheet.create({
   dot: { ...round(10), borderWidth: 1.5 },
   dotPair: { alignItems: 'center', flexDirection: 'row' },
   dots: { alignItems: 'center', flexDirection: 'row' },
-  expanded: { alignItems: 'center', flexDirection: 'row', gap: space.md, minHeight: 60, minWidth: 300, paddingHorizontal: space.lg },
+  // The padding is within the 60 at the normal text size, and keeps larger words off the card's edges.
+  expanded: { alignItems: 'center', flexDirection: 'row', gap: space.md, minHeight: 60, minWidth: 300, paddingHorizontal: space.lg, paddingVertical: space.sm },
   lane: { alignItems: 'center', alignSelf: 'stretch' },
   island: { borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden', transformOrigin: 'top' },
   link: { height: 1.5, width: 10 },
