@@ -47,10 +47,90 @@ export interface JobCardRow {
 
 /** A destination photo on the website: its path and the BlurHash shown before any byte loads. */
 export interface DestinationPhoto {
+  /**
+   * What must stay in view, as shares of the photo from its top left (0 to 1). Missing from an older
+   * server and from photos nobody has marked yet: crop from the centre. It is a point in the photo,
+   * not a CSS or expo-image percent position.
+   */
+  focus?: { x: number; y: number };
+  height?: number;
   path: string;
   placeholder: string;
+  width?: number;
 }
 
+/** One stop of a day plan. Times are "HH:MM", local time at the place. */
+export interface PlanStop {
+  endTime: string | null;
+  /** Stays the same across plan versions while the stop does. */
+  id: string;
+  /** Words for a maps search; null: offer no map. */
+  mapPlace: string | null;
+  meetingPoint: string | null;
+  note: string | null;
+  /** What happens or where: "Gulmarg gondola to Kongdoori". */
+  place: string;
+  time: string | null;
+}
+
+export interface PlanDay {
+  /** "YYYY-MM-DD" */
+  date: string | null;
+  /** From 1. */
+  day: number;
+  stops: PlanStop[];
+  title: string | null;
+}
+
+/** A published plan: the trip's, or one Travel Batch's. Drafts are never sent. */
+export interface TripPlan {
+  /** What changed in this version; null for the first. Missing from an older server. */
+  changeNote?: string | null;
+  /** The whole plan as text, one line per day. Always sent. */
+  content: string;
+  /** Missing from an older server and from older plans: read `content`. */
+  days?: PlanDay[];
+  /** "group": the plan of the traveller's own Travel Batch. */
+  scope?: "trip" | "group";
+  title: string;
+  updatedAt: number;
+  /**
+   * Counts per plan (trip or batch). It can go down when a group returns to the trip's plan, so a
+   * lower version is never older data.
+   */
+  version: number;
+}
+
+/** A plan as Connect gets it: which group it is for, or null for the trip's. */
+export interface StaffTripPlan extends TripPlan {
+  groupCode: string | null;
+  travelBatchId: string | null;
+}
+
+/** Someone at the destination a traveller can call. */
+export interface LocalContact {
+  id: string;
+  name: string;
+  phone: string;
+  role: string;
+}
+
+export interface StaffLocalContact extends LocalContact {
+  shownToTravellers: boolean;
+}
+
+/** An announcement the office sent. Connect cannot edit it or mark it seen. */
+export interface OfficeAnnouncement {
+  authorName: string;
+  body: string;
+  groupCode: string | null;
+  id: string;
+  /** Counts only the travellers in the caller's groups. */
+  recipientCount: number;
+  sharedAt: number;
+}
+
+/** Every optional field is missing from an older server. */
 export interface CommandCenter {
   /**
    * The trip's destination photo on the website, or null when none matches. Optional so a client
@@ -58,6 +138,13 @@ export interface CommandCenter {
    */
   destinationCover?: DestinationPhoto | null;
   jobCard: JobCardRow;
+  /** All of the trip's local contacts, with whether travellers see each one. */
+  localContacts?: StaffLocalContact[];
+  /** Newest first, at most 50. Sent only with `surface: "connect"`. */
+  officeAnnouncements?: OfficeAnnouncement[];
+  /** The trip's plan and those of the caller's own groups. */
+  plans?: StaffTripPlan[];
+  /** Null when the Job Card has no linked proposal, even when `plans` has a plan. */
   proposal: {
     itinerarySummary: string;
     proposalCode: string;
@@ -80,8 +167,12 @@ export interface TravellerRow {
   cancellation: boolean;
   contactNo: string;
   fullName: string;
+  /** A minor's guardians on the trip, at most two. Missing from an older server. */
+  guardians?: { fullName: string; id: string }[];
   guestType: string;
   id: string;
+  /** Null when the office has not recorded it. Missing from an older server. */
+  isMinor?: boolean | null;
   jobCardId: string;
   lastMinuteDrop: boolean;
   passportStatus: string;

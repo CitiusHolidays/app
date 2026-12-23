@@ -1,5 +1,5 @@
 import { define } from "./define";
-import type { DestinationPhoto } from "./types";
+import type { DestinationPhoto, LocalContact, PlanDay, PlanStop, TripPlan } from "./types";
 
 /**
  * The customer app's whole API surface (`@citius/backend/customer`). It is a separate entry from
@@ -10,8 +10,8 @@ import type { DestinationPhoto } from "./types";
  * The shapes below name only the fields the app reads; the app keeps no other field.
  */
 
-/** The same photo shape the staff Command Center returns. A type only: no staff code ships here. */
-export type { DestinationPhoto };
+/** Shapes the staff Command Center returns too. Types only: no staff code ships here. */
+export type { DestinationPhoto, LocalContact, PlanDay, PlanStop, TripPlan };
 
 export type TripPhase = "upcoming" | "ongoing" | "past";
 
@@ -34,8 +34,102 @@ export interface TripSummary {
 
 export type ConsentState = "granted" | "withdrawn" | "none";
 
+/** A hotel for the whole trip or the traveller's own Travel Batch. Dates are "YYYY-MM-DD". */
+export interface TripStay {
+  address: string | null;
+  checkInDate: string | null;
+  checkOutDate: string | null;
+  city: string | null;
+  id: string;
+  /** Words for a maps search; null: offer no map. */
+  mapPlace: string | null;
+  name: string;
+  note: string | null;
+  phone: string | null;
+}
+
+export interface TripFlight {
+  airline: string;
+  arriveTime: string | null;
+  /** "YYYY-MM-DD" when the record holds a real date. */
+  date: string | null;
+  /** The date as the airline sheet wrote it, when it is not a real one. */
+  dateLabel: string | null;
+  departTime: string | null;
+  flightNumber: string;
+  from: string | null;
+  id: string;
+  to: string | null;
+}
+
+export type ChecklistState = "todo" | "done" | "not_needed";
+
+/** One row for one traveller. `id` is unique per traveller only: key rows by `travellerId` and `id`. */
+export interface ChecklistItem {
+  /** "YYYY-MM-DD" */
+  dueDate: string | null;
+  id: string;
+  /** Only "traveller" rows can be ticked. */
+  kind: "citius" | "traveller";
+  note: string | null;
+  /** The document this row follows; missing for the others. */
+  source?: "passport" | "visa" | "ticket";
+  state: ChecklistState;
+  title: string;
+  travellerId: string;
+  /** When the state was set; null for "todo" and for the passport, visa and ticket rows. */
+  updatedAt: number | null;
+}
+
+export interface TripFeedbackStatus {
+  closesAt: number | null;
+  state: "closed" | "open" | "sent";
+}
+
+export type DestinationSectionKind =
+  | "gettingAround"
+  | "money"
+  | "food"
+  | "dressAndCustoms"
+  | "plugsAndPhone"
+  | "usefulWords"
+  | "emergencyNumbers"
+  | "places";
+
+export interface DestinationSection {
+  /** May be empty when the section has `places` or `rows`. */
+  body: string;
+  /** A kind this build does not know is shown as a plain section. */
+  kind: DestinationSectionKind | (string & {});
+  places?: { mapQuery: string; name: string }[];
+  /**
+   * Only on "usefulWords" (what to say, the local word) and "emergencyNumbers" (the service, its
+   * number: remove spaces, dashes and brackets before dialling).
+   */
+  rows?: { label: string; value: string }[];
+  title: string;
+}
+
+export interface DestinationInfo {
+  intro: string;
+  sections: DestinationSection[];
+  title: string;
+  /** What Operations added for this trip alone. */
+  tripNote: string | null;
+  updatedAt: number;
+}
+
+/**
+ * Every optional field is missing from an older server and from trips an older build saved on the
+ * phone. Missing means the screen looks as it did before the field existed.
+ */
 export interface TripDetail {
   announcements: { authorName: string; body: string; id: string; sharedAt: number }[];
+  /**
+   * The caller's rows first, then each minor's in their care. Missing: no list is published. Empty: a
+   * list exists but the caller is not travelling (an organizer).
+   */
+  checklist?: ChecklistItem[];
   contacts: {
     id: string;
     name: string;
@@ -43,6 +137,9 @@ export interface TripDetail {
     reportingInstructions: string | null;
     scope: "trip" | "group";
   }[];
+  /** Missing: the trip has no published destination page. */
+  destinationInfo?: DestinationInfo;
+  /** The caller's row, then one per minor in their care. */
   documents: {
     fullName: string;
     isMinor: boolean;
@@ -52,9 +149,16 @@ export interface TripDetail {
     visaRequired: boolean;
     visaStatus: string | null;
   }[];
+  feedback?: TripFeedbackStatus;
+  /** Empty: nothing to show. */
+  flights?: TripFlight[];
+  /** Only those marked for travellers. `contacts` keeps tour managers only. */
+  localContacts?: LocalContact[];
   me: { fullName: string; groupCode: string | null; travellerId: string } | null;
   minors: { consent: ConsentState; fullName: string; travellerId: string }[];
-  plan: { content: string; title: string; updatedAt: number; version: number } | null;
+  plan: TripPlan | null;
+  /** Empty: nothing to show. */
+  stays?: TripStay[];
   trip: TripSummary;
   updatedAt: number;
 }
@@ -97,14 +201,74 @@ export const PARENTAL_CONSENT_TEXT_VERSION = "2026-11-07";
 /** The header that carries the phone's sign-in secret when the app opens an email link. */
 export const SIGN_IN_DEVICE_HEADER = "x-citius-sign-in-device";
 
+/** The six boxes of the feedback form, in the server's names. */
+export const FEEDBACK_CATEGORIES = [
+  "overall",
+  "whatWentWell",
+  "improvements",
+  "itinerary",
+  "hotel",
+  "food",
+] as const;
+export type FeedbackCategory = (typeof FEEDBACK_CATEGORIES)[number];
+
+/** All six are sent as strings; at least one is not blank. */
+export type FeedbackComments = Record<FeedbackCategory, string>;
+
+/** The longest comment the server accepts, counted after trimming. */
+export const FEEDBACK_COMMENT_MAX_LENGTH = 2000;
+
+export interface FeedbackResult {
+  photoCount: number;
+  success: boolean;
+}
+
+/**
+ * Feedback photos: one POST per photo to this path on EXPO_PUBLIC_CONVEX_SITE_URL, after
+ * `sendFeedback`. The body is the file itself. A 201 answers `FeedbackResult`, anything else
+ * `FeedbackPhotoError`. The same file sent again adds nothing.
+ */
+export const FEEDBACK_PHOTO_PATH = "/customer-app/feedback-photo";
+export const FEEDBACK_PHOTO_LIMIT = 8;
+/** 4 MB, read as the smaller 4,000,000 so a file at the limit is never refused. */
+export const FEEDBACK_PHOTO_MAX_BYTES = 4_000_000;
+/** HEIC is turned into JPEG on the phone first. */
+export const FEEDBACK_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+export type FeedbackPhotoType = (typeof FEEDBACK_PHOTO_TYPES)[number];
+
+export type FeedbackPhotoHeaders = {
+  /** `Bearer <the Convex token>` */
+  Authorization: string;
+  "Content-Type": FeedbackPhotoType;
+  /** The server reads a missing category as "overall". */
+  "X-Feedback-Category"?: FeedbackCategory;
+  /** The trip id. */
+  "X-Feedback-Trip": string;
+  /** `encodeURIComponent(name)` */
+  "X-File-Name"?: string;
+};
+
+/** One of `CUSTOMER_ERRORS`, or on a 400 a sentence to show. */
+export interface FeedbackPhotoError {
+  error: string;
+}
+
 /** Error data the server throws (ConvexError) that the app turns into words. */
 export const CUSTOMER_ERRORS = {
   alreadyOnTrip: "TRIP_INVITE_ALREADY_ON_TRIP",
+  /** The row cannot be ticked by this traveller: drop the tick and read the trip again. */
+  checklistNotYours: "CHECKLIST_ITEM_NOT_YOURS",
   deletionConfirmation: "ACCOUNT_DELETION_CONFIRMATION_REQUIRED",
   deletionReauth: "REAUTHENTICATION_REQUIRED",
   deletionStaff: "STAFF_ACCOUNT_DELETION_REFUSED",
+  feedbackAlreadySent: "FEEDBACK_ALREADY_SENT",
+  feedbackClosed: "FEEDBACK_CLOSED",
+  /** Photo upload only: the comments go first. */
+  feedbackNotSent: "FEEDBACK_NOT_SENT",
+  feedbackNotYours: "FEEDBACK_NOT_YOURS",
   inviteInvalid: "TRIP_INVITE_INVALID",
   inviteMinor: "TRIP_INVITE_MINOR",
+  unauthorized: "UNAUTHORIZED",
 } as const;
 
 /** The word the server expects before it deletes an account. */
@@ -163,6 +327,34 @@ export const customerApi = {
     "previewInvite",
     "holding the token; first names only; the trip only once its app pilot is on"
   ),
+  sendFeedback: define<
+    "mutation",
+    {
+      /**
+       * Made once when the form opens and kept for retries: 1 to 128 letters, digits, dots, colons,
+       * dashes or underscores.
+       */
+      clientFeedbackId: string;
+      comments: FeedbackComments;
+      tripId: string;
+    },
+    FeedbackResult
+  >(
+    "mutation",
+    "customerTripFeedback",
+    "send",
+    "the caller's own trip and Traveller row, while feedback is open; one response each, replayed by clientFeedbackId; name and email come from the Traveller row"
+  ),
+  setMyChecklistItem: define<
+    "mutation",
+    { done: boolean; itemId: string; travellerId: string; tripId: string },
+    { state: ChecklistState; updatedAt: number | null }
+  >(
+    "mutation",
+    "customerApp",
+    "setMyChecklistItem",
+    "the caller's own open trip; a published traveller item, for the caller's row or a minor in their care; an item staff marked not needed stays so"
+  ),
   setParentalConsent: define<
     "mutation",
     { action: "granted" | "withdrawn"; minorTravellerId: string; textVersion: string; tripId: string },
@@ -182,7 +374,10 @@ export type CustomerApi = typeof customerApi;
  * once the website has them. Empty when every function is on the website. The app still shows
  * the support email if a deployment answers "Could not find public function".
  */
-export const CUSTOMER_FUNCTIONS_PENDING_ON_WEBSITE = new Set<keyof CustomerApi>([]);
+export const CUSTOMER_FUNCTIONS_PENDING_ON_WEBSITE = new Set<keyof CustomerApi>([
+  "sendFeedback",
+  "setMyChecklistItem",
+]);
 
 export const customerFunctionManifest = (Object.keys(customerApi) as (keyof CustomerApi)[]).map((key) => ({
   key,
