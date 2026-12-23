@@ -1,12 +1,13 @@
 import { type NotificationRow, staffApi } from '@citius/backend';
-import { staffTheme, ThemeProvider } from '@citius/ui';
+import { ThemeProvider } from '@citius/ui';
 import { render, screen, within } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import Inbox from '@/app/(app)/inbox';
 import NotificationDetail from '@/app/notification/[id]';
-import { darkTheme, lightColoursDrawn, renderWithTheme } from '@/test/render';
+import { darkTheme, faintWords, lightColoursDrawn, renderWithTheme } from '@/test/render';
+import { connectThemes } from '@/lib/theme';
 
 import { inboxState } from './use-inbox';
 
@@ -71,7 +72,7 @@ const metrics = { frame: { height: 844, width: 390, x: 0, y: 0 }, insets: { bott
 /** The same providers as renderWithTheme, so a rerender keeps them. */
 const themed = (element: ReactElement) => (
   <SafeAreaProvider initialMetrics={metrics}>
-    <ThemeProvider theme={staffTheme}>{element}</ThemeProvider>
+    <ThemeProvider theme={connectThemes.light}>{element}</ThemeProvider>
   </SafeAreaProvider>
 );
 
@@ -173,7 +174,9 @@ describe('notification detail', () => {
     mockState.rows = [unreadRow];
     await renderWithTheme(<Inbox />, darkTheme);
     expect(lightColoursDrawn()).toEqual([]);
+    expect(faintWords(darkTheme)).toEqual([]);
     await renderWithTheme(<NotificationDetail />, darkTheme);
     expect(lightColoursDrawn()).toEqual([]);
+    expect(faintWords(darkTheme)).toEqual([]);
   });
 });

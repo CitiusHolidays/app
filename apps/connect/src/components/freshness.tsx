@@ -5,15 +5,17 @@ import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 import { useCanReachServer } from '@/features/gate/reach';
 import { freshnessLabel } from '@/features/trip-pack/trip-pack';
 
+import { WrappingTitle } from './wrapping-title';
+
 /** The offline or problem notice, in words: the tour manager must not mistake a saved copy for live data. */
 function Notice({ offline, problem, savedAt, today }: { offline: boolean; problem?: string | null; savedAt: number | null; today: number }) {
   return (
     <Animated.View entering={NOTICE_IN} exiting={NOTICE_OUT}>
       <Banner tone="attention">
-        {offline ? <Text variant="bodyStrong">Offline. Showing what is saved on this phone.</Text> : null}
+        {offline ? <WrappingTitle>Offline. Showing what is saved on this phone.</WrappingTitle> : null}
         {problem ? <Text variant="secondary">{problem}</Text> : null}
         {savedAt ? (
-          <Text variant="meta" tabular tone="warning">
+          <Text variant="meta" tabular tone="now">
             {freshnessLabel(savedAt, today)}
           </Text>
         ) : null}
@@ -23,7 +25,7 @@ function Notice({ offline, problem, savedAt, today }: { offline: boolean; proble
 }
 
 /**
- * Online and fresh, a small live pill ("Saved, updated 07:12"). Offline or failing, a notice that
+ * Online and fresh, a small pill ("Saved, updated 07:12"). Offline or failing, a notice that
  * says so in words. The notice fades in when signal drops (200 ms) and out when it returns (150
  * ms) while the blocks under it slide to make room (`NoticeRoom`); opening a screen already offline
  * shows it still. `gap` is the space the screen keeps between its blocks.
@@ -50,7 +52,7 @@ export function FreshnessStamp({
   return (
     <NoticeRoom gap={gap} shown={showPill || showNotice}>
       <LayoutAnimationConfig skipEntering>
-        {showPill ? <StatusPill kind="live" label={part === 'pill' ? pillLabel.replace('Saved, updated', 'Updated') : pillLabel} /> : null}
+        {showPill ? <StatusPill kind="good" label={part === 'pill' ? pillLabel.replace('Saved, updated', 'Updated') : pillLabel} /> : null}
         {showNotice ? <Notice offline={offline} problem={problem} savedAt={savedAt} today={today} /> : null}
       </LayoutAnimationConfig>
     </NoticeRoom>

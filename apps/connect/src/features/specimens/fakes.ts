@@ -18,15 +18,13 @@ export const FAKES = {
   refusedStop: { label: 'Refused stop', options: ['real', 'refused'] },
   // The selected trip as if under way today (see `underwayTrip`), with phones on its roster.
   trip: { label: 'Trip', options: ['real', 'underway'] },
-  // The up-next card in Direction B's glass rim (real) or on raised paper only, to compare the two.
-  upNext: { label: 'Up next card', options: ['real', 'raised'] },
 } as const;
 
 export type Fake = keyof typeof FAKES;
 export type FakeOf<F extends Fake> = (typeof FAKES)[F]['options'][number];
 type Fakes = { [F in Fake]: FakeOf<F> };
 
-export const REAL: Fakes = { connection: 'real', headcount: 'real', island: 'real', refusedStop: 'real', trip: 'real', upNext: 'real' };
+export const REAL: Fakes = { connection: 'real', headcount: 'real', island: 'real', refusedStop: 'real', trip: 'real' };
 
 /**
  * Who a faked headcount shows marked, from the travellers in roster order: everyone, every second

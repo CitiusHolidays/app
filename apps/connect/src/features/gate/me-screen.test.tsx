@@ -2,7 +2,7 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import { Alert, Dimensions } from 'react-native';
 
 import Me from '@/app/(app)/me';
-import { darkTheme, lightColoursDrawn, renderWithTheme } from '@/test/render';
+import { darkTheme, faintWords, lightColoursDrawn, renderWithTheme } from '@/test/render';
 
 const mockSession = {
   gate: { kind: 'staff', offline: false, staff: { name: 'Test Tour Manager', roles: ['Tour Manager'], staffId: 'staff_1' } },
@@ -61,6 +61,7 @@ describe('me screen', () => {
   it('draws from the dark tokens alone in the dark', async () => {
     await renderWithTheme(<Me />, darkTheme);
     expect(lightColoursDrawn()).toEqual([]);
+    expect(faintWords(darkTheme)).toEqual([]);
   });
 
   it("wraps the tour manager's name in full at large text, instead of cutting it at two lines", async () => {

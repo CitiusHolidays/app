@@ -7,7 +7,7 @@ import { type FieldPush, type SyncItem, syncKey } from '@/features/field-sync/qu
 import { batches, commandCenter, tourManagers, travellers } from '@/features/trip-pack/fixtures';
 import { buildTripPack } from '@/features/trip-pack/trip-pack';
 import { AppStoreProvider } from '@/lib/app-store';
-import { darkTheme, lightColoursDrawn, renderWithTheme } from '@/test/render';
+import { darkTheme, faintWords, lightColoursDrawn, renderWithTheme } from '@/test/render';
 
 const mockPack = buildTripPack({ batches, commandCenter, complete: true, savedAt: 0, tourManagers, travellers });
 const mockJobCard = commandCenter.jobCard;
@@ -242,5 +242,6 @@ describe('announcement composer', () => {
     );
     expect(await screen.findByLabelText('Message')).toBeOnTheScreen();
     expect(lightColoursDrawn()).toEqual([]);
+    expect(faintWords(darkTheme)).toEqual([]);
   });
 });

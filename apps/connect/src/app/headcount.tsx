@@ -4,6 +4,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PosterEdge } from '@/components/destination-cover';
 import { Screen, ScreenList } from '@/components/kit';
 import { useFieldSync } from '@/features/field-sync/field-sync-context';
 import { headcountStopPush } from '@/features/field-sync/pushes';
@@ -55,10 +56,11 @@ function earlierRefusedTitle(items: SyncItem[]) {
 /** The answer at the top: the count at this stop on the tick bar, split by bus. */
 function HeadcountHero({ answer, stopLabel, tallies, updatedAt }: { answer: string; stopLabel: string; tallies: readonly BusTally[]; updatedAt?: number }) {
   const theme = useAppTheme();
-  // On the night poster (Direction A): white words and lime ticks, as on the Trip tab's band.
+  // On the night poster (Direction A): white words and white ticks, as on the Trip tab's band.
   return (
-    <View style={{ borderRadius: theme.radius.hero, gap: space.lg, overflow: 'hidden', padding: space.lg + 2 }}>
+    <View style={{ borderRadius: theme.radius.card, gap: space.lg, overflow: 'hidden', padding: space.lg + 2 }}>
       <NightPoster planes={0} />
+      <PosterEdge />
       <CountLabel night text={`Headcount · ${stopLabel}`} />
       <CountBlock answer={answer} holdRoom live night tallies={tallies} updatedAt={updatedAt} />
     </View>
@@ -327,7 +329,7 @@ function Count({
         ) : null}
         {earlierRefused.length > 0 ? (
           <View style={{ gap: space.xs + 2 }}>
-            <Text tone="muted" variant="label">
+            <Text tone="quiet" variant="label">
               {earlierRefusedTitle(earlierRefused)}
             </Text>
             <SyncLine ignoredNote={ignoredNote} items={earlierRefused} onDiscard={sync.discard} onRetry={sync.retry} />

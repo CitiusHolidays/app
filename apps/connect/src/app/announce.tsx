@@ -121,7 +121,7 @@ export default function Announce() {
             />
           ))}
         </ChipRow>
-        <Text tabular tone="muted" variant="secondary">
+        <Text tabular tone="quiet" variant="secondary">
           To {label} · {recipients.length} {recipients.length === 1 ? 'traveller' : 'travellers'}
         </Text>
       </View>
@@ -136,10 +136,10 @@ export default function Announce() {
       />
       {body.trim() ? (
         <Surface style={{ gap: space.xs + 2 }} variant="inset">
-          <Text tone="muted" variant="label">
+          <Text tone="quiet" variant="label">
             Preview
           </Text>
-          <Text selectable>{message}</Text>
+          <Text selectable variant="secondary">{message}</Text>
         </Surface>
       ) : null}
       {problem ? (
@@ -147,11 +147,11 @@ export default function Announce() {
       ) : null}
       <View style={{ gap: space.md }}>
         <Button
-          icon={<Icon color={theme.color.onPrimary} ios="square.and.arrow.up" md="share" size={16} />}
+          icon={<Icon color={theme.color.onAction} ios="square.and.arrow.up" md="share" size={16} />}
           label="Share message"
           onPress={() => void share()}
         />
-        <Text style={{ textAlign: 'center' }} tone="muted" variant="secondary">
+        <Text style={{ textAlign: 'center' }} tone="quiet" variant="secondary">
           Opens your phone&apos;s share sheet, so you can send it on WhatsApp, SMS or email as today. Citius Connect keeps a
           copy here with a checklist of who has seen it, and sends both to the office.
         </Text>

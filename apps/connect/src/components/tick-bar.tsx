@@ -4,7 +4,7 @@ import { memo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { captionsFit, layoutTicks, type TickGroup, type TickLayout, tickFill } from '@/features/headcount/tick-layout';
+import { captionsFit, layoutTicks, TICK_CORNER, type TickGroup, type TickLayout, tickFill } from '@/features/headcount/tick-layout';
 import { clearOf } from '@/lib/clear';
 
 const SWEEP_WIDTH = 48;
@@ -43,7 +43,7 @@ const RunTicks = memo(function RunTicks({
   ticks: number;
   total: number;
 }) {
-  const radius = Math.min(2, tick / 2);
+  const radius = Math.min(TICK_CORNER, tick / 2);
   return (
     <View style={[styles.run, { height, marginLeft: lead }]}>
       {Array.from({ length: ticks }, (_, index) => {
@@ -87,7 +87,7 @@ export function TickBar({
   height?: number;
   /** What the count is, after "9 of 14" for screen readers. */
   label?: string;
-  /** On the night poster or a photo (Direction A): lime ticks on a faint white track. */
+  /** On the night poster or a photo: white ticks on a faint white track. */
   night?: boolean;
 }) {
   const theme = useAppTheme();
@@ -104,9 +104,9 @@ export function TickBar({
     if (complete) setSweeps((count) => count + 1);
   }
   const layout = layoutTicks(groups, width);
-  const on = complete ? (night ? theme.color.onDarkSuccess : theme.color.success) : night ? theme.color.progressOnPhoto : theme.color.accent;
-  const off = night ? theme.color.progressTrackOnPhoto : theme.color.tickOff;
-  const sheen = night ? theme.color.onGlass : theme.color.card;
+  const on = complete ? (night ? theme.color.onNavySuccess : theme.color.success) : night ? theme.color.onNavy : theme.color.link;
+  const off = night ? theme.color.onNavyOff : theme.color.tickOff;
+  const sheen = night ? theme.color.onGlass : theme.color.raised;
   return (
     <View>
     <View
@@ -173,7 +173,7 @@ function RunCaptions({ captions, layout, night }: { captions: readonly string[];
           numberOfLines={1}
           style={[{ marginLeft: run.lead, textAlign: index === 0 ? 'left' : index === last ? 'right' : 'center', width: run.width }, night ? { color: theme.color.onGlassMuted } : null]}
           tabular
-          tone="muted"
+          tone="quiet"
           variant="meta"
         >
           {captions[run.group] ?? ''}

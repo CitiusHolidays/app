@@ -14,6 +14,7 @@ import { useCanReachServer } from '@/features/gate/reach';
 import { freshnessLabel } from '@/features/trip-pack/trip-pack';
 import { dateKicker, formatDateRange } from '@/lib/dates';
 import { useLargeText } from '@/lib/large-text';
+import { round } from '@/lib/round';
 
 import { TripHeroSkeleton } from './skeletons';
 import { phaseLabel } from './trips';
@@ -32,8 +33,8 @@ function HeroTag({ icon, label, tone = 'plain', trailing }: { icon?: ReactNode; 
     <View
       style={{
         alignItems: 'center',
-        borderColor: theme.color.photoOutline,
-        borderRadius: large ? theme.radius.inset : 999,
+        borderColor: theme.color.onNavyLine,
+        borderRadius: large ? theme.radius.inner : theme.radius.pill,
         borderStyle: tone === 'waiting' ? 'dashed' : 'solid',
         borderWidth: 1,
         flexDirection: 'row',
@@ -45,11 +46,9 @@ function HeroTag({ icon, label, tone = 'plain', trailing }: { icon?: ReactNode; 
       {tone === 'live' ? (
         <View
           style={{
-            backgroundColor: theme.color.onDarkSuccess,
-            borderRadius: 4,
+            ...round(7),
+            backgroundColor: theme.color.onNavySuccess,
             flexShrink: 0,
-            height: 7,
-            width: 7,
           }}
         />
       ) : (
@@ -87,7 +86,7 @@ function WaitingTag({ jobCardId }: { jobCardId: string }) {
       accessibilityHint={`Opens ${place.name}`}
       accessibilityLabel={label}
       accessibilityRole="button"
-      hitSlop={{ bottom: 7, top: 7 }}
+      hitSlop={{ bottom: 8, top: 8 }}
       onPress={() => router.navigate(place.href)}
     >
       <HeroTag label={label} tone="waiting" trailing={<Icon color={theme.color.onGlass} ios="chevron.right" md="chevron_right" size={11} />} />
@@ -135,9 +134,9 @@ export function SyncPill() {
       style={[
         styles.sync,
         {
-          backgroundColor: theme.color.card,
-          borderRadius: theme.radius.chip,
-          boxShadow: `0px 0px 0px 1px ${theme.color.rule}`,
+          backgroundColor: theme.color.raised,
+          borderRadius: theme.radius.pill,
+          boxShadow: theme.elevation.touch,
         },
         {
           opacity: fresh ? 1 : 0,
@@ -159,7 +158,7 @@ export function SyncPill() {
 /**
  * The opening, after Direction A: the screen's title with the date, the trip day and a synced
  * pill, then the trip as a band on the photo of its destination (cached, so it opens offline) or
- * the Citius night poster: the client in the display serif (clear of the poster's planes), the place and job code in mono, and its dates,
+ * the Citius night poster: the client in the display serif (clear of the poster's planes), the place and job code, and its dates,
  * batches and waiting work as outlined chips. Offline or failing, the
  * notice under the card says so in words. While the trip list is still coming, a card of the same
  * size holds its place.
@@ -195,12 +194,12 @@ function HeroCard() {
       <PageTitle kicker={kicker} title="Today" trailing={<SyncPill />} />
       <View
         style={{
-          borderRadius: theme.radius.hero,
+          borderRadius: theme.radius.card,
           minHeight: 150,
           overflow: 'hidden',
         }}
       >
-        <DestinationCover photo={cover} />
+        <DestinationCover photo={cover} veil />
         <View
           style={{
             flex: 1,
@@ -213,7 +212,7 @@ function HeroCard() {
           <View accessibilityLabel={[title, place, dates].join('. ')} accessibilityRole="header" accessible style={{ gap: space.xs + 2 }}>
             {/* The name in full, clear of the planes; a long one steps a size down. */}
             <CoverTitle padding={BAND_PAD} photo={cover} testID="hero-title" title={title} />
-            <Text numberOfLines={large ? undefined : 1} style={{ color: theme.color.onGlassMuted }} variant="mono">
+            <Text numberOfLines={large ? undefined : 1} style={{ color: cover ? theme.color.onGlassMuted : theme.color.onNavyQuiet }} variant="secondary">
               {place}
             </Text>
           </View>
@@ -236,5 +235,5 @@ const styles = StyleSheet.create({
     minHeight: 30,
     paddingHorizontal: 12,
   },
-  syncDot: { borderRadius: 4, flexShrink: 0, height: 7, width: 7 },
+  syncDot: { ...round(7), flexShrink: 0 },
 });

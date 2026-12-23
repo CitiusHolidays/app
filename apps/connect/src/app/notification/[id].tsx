@@ -12,6 +12,7 @@ import { useMarkRead } from '@/features/inbox/use-mark-read';
 import { useExpenseSummary, useJobCardSummary } from '@/features/inbox/use-notification-record';
 import { useTrips } from '@/features/trips/trips-context';
 import { formatDateRange } from '@/lib/dates';
+import { useLargeText } from '@/lib/large-text';
 
 interface Line {
   label: string;
@@ -22,6 +23,8 @@ interface Line {
 /** Label and value rows on one card; the loading state is the same card with bars for the values. */
 function Lines({ lines }: { lines: Line[] }) {
   const theme = useAppTheme();
+  // At large text the value goes under its label: beside it, "Destination" breaks inside the word.
+  const large = useLargeText();
   const loading = lines.some((line) => line.value === undefined);
   return (
     <Surface
@@ -35,22 +38,22 @@ function Lines({ lines }: { lines: Line[] }) {
           accessibilityLabel={loading ? undefined : `${line.label}: ${line.value}`}
           key={line.label}
           style={{
-            borderBottomColor: theme.color.rule,
+            borderBottomColor: theme.color.line,
             borderBottomWidth: index === lines.length - 1 ? 0 : StyleSheet.hairlineWidth,
-            flexDirection: 'row',
-            gap: space.md,
+            flexDirection: large ? 'column' : 'row',
+            gap: large ? space.xs : space.md,
             paddingVertical: space.md,
           }}
         >
-          <Text style={{ width: 104 }} tone="muted" variant="secondary">
+          <Text style={large ? null : { width: 104 }} tone="quiet" variant="secondary">
             {line.label}
           </Text>
           {line.value === undefined ? (
-            <View style={{ alignItems: 'flex-end', flex: 1 }}>
+            <View style={large ? null : { alignItems: 'flex-end', flex: 1 }}>
               <PlaceholderBar role="secondary" width="60%" />
             </View>
           ) : (
-            <Text style={{ flex: 1, textAlign: 'right' }} tabular variant="secondary">
+            <Text style={large ? null : { flex: 1, textAlign: 'right' }} tabular variant="secondary">
               {line.value}
             </Text>
           )}
@@ -145,7 +148,7 @@ export default function NotificationDetail() {
       ) : null}
       {trip ? (
         <Button
-          icon={<Icon color={theme.color.onPrimary} ios="suitcase" md="luggage" size={16} />}
+          icon={<Icon color={theme.color.onAction} ios="suitcase" md="luggage" size={16} />}
           label="Open trip"
           onPress={() => {
             selectTrip(trip.id);
@@ -154,11 +157,11 @@ export default function NotificationDetail() {
         />
       ) : null}
       {!canReachServer ? (
-        <Text tone="muted" variant="secondary">
+        <Text tone="quiet" variant="secondary">
           Connect to load the full record.
         </Text>
       ) : !canQuery || !SUMMARISED.has(notification.entityType) ? (
-        <Text tone="muted" variant="secondary">
+        <Text tone="quiet" variant="secondary">
           Open the Citius portal for the full record.
         </Text>
       ) : null}

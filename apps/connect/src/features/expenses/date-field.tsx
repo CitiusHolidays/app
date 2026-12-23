@@ -20,7 +20,7 @@ export function DateField({ label, onChange, today, value }: { label: string; on
     if (event.type === 'set' && chosen) onChange(localDay(chosen.getTime()));
   };
   const shown = dayLabel(value, today);
-  const field = [styles.field, { backgroundColor: theme.color.surface, borderColor: theme.color.controlBorder, borderRadius: theme.radius.control, minHeight: theme.density.field }];
+  const field = [styles.field, { backgroundColor: theme.color.raised, borderColor: theme.color.controlBorder, borderRadius: theme.radius.inner, minHeight: theme.density.field }];
 
   if (Platform.OS === 'ios') {
     return (
@@ -30,12 +30,12 @@ export function DateField({ label, onChange, today, value }: { label: string; on
         </Text>
         {/* The compact picker draws the date itself, as a pill that opens the calendar. */}
         <View style={field}>
-          <Icon color={theme.color.muted} ios="calendar" md="calendar_today" size={18} />
-          <Text style={styles.grow} tone="muted" variant="body">
+          <Icon color={theme.color.quiet} ios="calendar" md="calendar_today" size={18} />
+          <Text style={styles.grow} tone="quiet" variant="body">
             {nearDay(value, today) ?? 'Paid on'}
           </Text>
           <DateTimePicker
-            accentColor={theme.color.accent}
+            accentColor={theme.color.link}
             accessibilityLabel={`${label}, ${shown}`}
             display="compact"
             // The pill says the day the way the rest of the app does ("8 Dec 2026"), not the phone's way.
@@ -60,7 +60,7 @@ export function DateField({ label, onChange, today, value }: { label: string; on
         {label}
       </Text>
       <PressableScale accessibilityHint="Opens a calendar" accessibilityLabel={`${label}, ${shown}`} accessibilityRole="button" onPress={open} style={field}>
-        <Icon color={theme.color.muted} ios="calendar" md="calendar_today" size={18} />
+        <Icon color={theme.color.quiet} ios="calendar" md="calendar_today" size={18} />
         <Text style={styles.grow} variant="body">
           {shown}
         </Text>

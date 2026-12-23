@@ -1,13 +1,21 @@
-import { posterPlanesReach, staffTheme, typeSteps } from '@citius/ui';
+import { posterPlanesReach, typeSteps } from '@citius/ui';
 import { act, screen } from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
 
 import { renderWithTheme, withTheme } from '@/test/render';
+import { connectThemes } from '@/lib/theme';
 
 import { TripBand } from './trip-band';
 
 jest.mock('@/features/gate/session', () => ({ useStaffSession: () => ({ gate: { kind: 'staff', offline: false }, online: true }) }));
-jest.mock('@/components/destination-cover', () => ({ ...jest.requireActual('@/components/destination-cover'), DestinationCover: () => null }));
+const mockCover = jest.fn();
+jest.mock('@/components/destination-cover', () => ({
+  ...jest.requireActual('@/components/destination-cover'),
+  DestinationCover: (props: { veil: boolean }) => {
+    mockCover(props);
+    return null;
+  },
+}));
 
 const band = <TripBand cover={null} meta="6–9 Dec" place="Jaipur, Rajasthan · JC-DEVAPP-002" title="Synthetic Pharma Incentive" />;
 const photo = { path: '/images/jaipur.jpg', placeholder: 'L00000fQfQfQfQfQfQfQfQfQfQfQ' };
@@ -37,10 +45,10 @@ describe('TripBand', () => {
     }
     await textSize(1);
     await renderWithTheme(<TripBand cover={null} meta="6–9 Dec" place="Jaipur" title="Acme Pharma" />);
-    expect(StyleSheet.flatten(screen.getByText('Acme Pharma').props.style)).toMatchObject({ fontSize: staffTheme.type.display.fontSize });
+    expect(StyleSheet.flatten(screen.getByText('Acme Pharma').props.style)).toMatchObject({ fontSize: connectThemes.light.type.display.fontSize });
   });
 
-  it('sets the job code once, in mono under the title, never as a line above it (F9)', async () => {
+  it('sets the job code once, under the title, never as a line above it (F9)', async () => {
     await textSize(1);
     await renderWithTheme(band);
     const title = screen.getByText('Synthetic Pharma Incentive');
@@ -61,6 +69,17 @@ describe('TripBand', () => {
     expect(inset()).toBe(posterPlanesReach(0.5) - 18);
     await view.rerender(withTheme(<TripBand cover={photo} meta="6–9 Dec" place="Jaipur, Rajasthan · JC-DEVAPP-002" title="Synthetic Pharma Incentive" />));
     expect(inset()).toBe(0);
+  });
+
+  it('shades the whole photo when the name can climb above its foot: a long name, or large text', async () => {
+    const shaded = async (title: string, fontScale: number) => {
+      await textSize(fontScale);
+      await renderWithTheme(<TripBand cover={photo} meta="6–9 Dec" place="Jaipur" title={title} />);
+      return (mockCover.mock.lastCall as [{ veil: boolean }])[0].veil;
+    };
+    expect(await shaded('Acme Pharma', 1)).toBe(false);
+    expect(await shaded('Synthetic Pharma Incentive', 1)).toBe(true);
+    expect(await shaded('Acme Pharma', 2)).toBe(true);
   });
 
   it('cuts no line at large text, so the trip and place stay readable (AX2: "Synthetic Pharma Ince…")', async () => {

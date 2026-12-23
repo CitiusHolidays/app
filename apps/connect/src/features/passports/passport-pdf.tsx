@@ -18,7 +18,7 @@ export function PassportPdf({ name, onError, uri }: { name: string; onError: () 
       <View
         accessibilityLabel={`Passport scan of ${name}`}
         accessible
-        style={{ backgroundColor: theme.color.inset, borderRadius: theme.radius.inset, flex: 1, overflow: 'hidden' }}
+        style={{ backgroundColor: theme.color.fill, borderRadius: theme.radius.inner, flex: 1, overflow: 'hidden' }}
       >
         <Pdf
           enableDoubleTapZoom
@@ -35,11 +35,11 @@ export function PassportPdf({ name, onError, uri }: { name: string; onError: () 
           onPageChanged={(page, total) => setPages({ page, total })}
           onPressLink={() => undefined}
           source={{ cache: false, uri }}
-          style={{ backgroundColor: theme.color.inset, flex: 1 }}
+          style={{ backgroundColor: theme.color.fill, flex: 1 }}
           trustAllCerts={false}
         />
       </View>
-      <Text accessibilityLiveRegion="polite" style={{ textAlign: 'center' }} tabular tone="muted" variant="secondary">
+      <Text accessibilityLiveRegion="polite" style={{ textAlign: 'center' }} tabular tone="quiet" variant="secondary">
         {pages && pages.total > 1 ? `Page ${pages.page} of ${pages.total}` : 'Pinch to zoom'}
       </Text>
     </View>

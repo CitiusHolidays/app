@@ -7,6 +7,7 @@ import { PixelRatio, StyleSheet, useWindowDimensions, View } from 'react-native'
 
 import { cardPhotoWidth, coverUri, originalCoverUri, PREVIEW_WIDTH } from '@/features/trips/cover';
 import { useStaffSession } from '@/features/gate/session';
+import { mayWrap } from '@/features/trips/long-name';
 import { useLargeText } from '@/lib/large-text';
 
 /** The poster's planes at Direction A's size (the mockup's `poster_planes(.5)`). */
@@ -23,12 +24,6 @@ export function useCoverInset(photo: DestinationPhoto | null, padding: number, p
 }
 
 /**
- * A trip's name longer than this is set a size down, as Direction A sets "Synthetic Pharma
- * Incentive" on two lines; at the display size the planes' room left it three lines and cut.
- */
-const LONG_NAME = 18;
-
-/**
  * A trip's name on its cover, in the display serif, white, clear of the night poster's planes. It is
  * never cut: a long name steps a size down and wraps onto as many lines as it needs, at every text
  * size, and the cover grows to hold it.
@@ -37,7 +32,7 @@ export function CoverTitle({ padding, photo, testID, title }: { padding: number;
   const theme = useAppTheme();
   const inset = useCoverInset(photo, padding);
   return (
-    <Text style={[{ color: theme.color.onGlass, paddingRight: inset }, title.length > LONG_NAME ? typeSteps.longName : null]} testID={testID} variant="display">
+    <Text style={[{ color: theme.color.onGlass, paddingRight: inset }, mayWrap(title) ? typeSteps.longName : null]} testID={testID} variant="display">
       {title}
     </Text>
   );
@@ -88,7 +83,7 @@ export function DestinationCover({ photo, planes = PLANES, veil = false }: { pho
     <View
       importantForAccessibility="no-hide-descendants"
       pointerEvents="none"
-      style={[StyleSheet.absoluteFill, { backgroundColor: theme.color.photoGround }]}
+      style={[StyleSheet.absoluteFill, { backgroundColor: theme.color.navy }]}
     >
       <BaseLayer photo={photo} planes={planes} reduced={reduced} />
       {source ? (
@@ -103,9 +98,16 @@ export function DestinationCover({ photo, planes = PLANES, veil = false }: { pho
         />
       ) : null}
       {/* The night poster is dark enough for white type; only a photo needs the darkening. */}
-      {photo ? <CoverScrim veil={veil} /> : null}
+      {photo ? <CoverScrim veil={veil} /> : <PosterEdge />}
     </View>
   );
+}
+
+/** At night a navy card lies on a navy page: a thin line inside its edge keeps its shape. */
+export function PosterEdge() {
+  const theme = useAppTheme();
+  if (theme.scheme !== 'dark') return null;
+  return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderColor: theme.color.line, borderRadius: theme.radius.card, borderWidth: 1 }]} testID="poster-edge" />;
 }
 
 /** The cover's first layer: the photo's BlurHash, then its ~3 KB preview; with no photo, the night poster. */

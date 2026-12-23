@@ -1,12 +1,15 @@
 import { useClock, useToday } from '@citius/core/clock';
-import { EASE_OUT, Icon, motion, NightPoster, PressableScale, space, SwapText, Text, Ticker, useAppTheme } from '@citius/ui';
+import { EASE_OUT, Icon, motion, NightPoster, PressableScale, space, SwapText, Text, ThemeProvider, Ticker, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
+import { useMemo } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated';
 
 import { Orb, useFieldStatus } from '@/features/field-sync/status-layer';
 import { nobodyTravelling } from '@/features/headcount/headcount';
 import { useDockedHeight } from '@/lib/bottom-chrome';
+import { round } from '@/lib/round';
+import { barTheme } from '@/lib/theme';
 
 import { ACCESSORY_HEIGHT, accessoryLines, ACCESSORY_TEXT_CAP } from './accessory-metrics';
 import { dayPlan, upcomingTime } from './day-plan';
@@ -60,7 +63,7 @@ export function useAccessoryWords(): AccessoryWords | null {
  * one line at its full width: the stop or the connection beside it is cut short first.
  */
 function Figure({ words }: { words: AccessoryWords }) {
-  return <Ticker accessible={false} maxFontSizeMultiplier={ACCESSORY_TEXT_CAP} preset="frequent" tone="muted" value={words.figure} variant="meta" wrap={false} />;
+  return <Ticker accessible={false} maxFontSizeMultiplier={ACCESSORY_TEXT_CAP} preset="frequent" tone="quiet" value={words.figure} variant="secondary" wrap={false} />;
 }
 
 /**
@@ -71,12 +74,12 @@ function Figure({ words }: { words: AccessoryWords }) {
 function Subtitle({ words }: { words: AccessoryWords }) {
   const figure = <Figure words={words} />;
   const note = words.note ? (
-    <SwapText numberOfLines={1} style={styles.note} tabular tone="muted" variant="meta">
+    <SwapText numberOfLines={1} style={styles.note} tabular tone="quiet" variant="secondary">
       {words.note.text}
     </SwapText>
   ) : null;
   const dot = (
-    <Text tone="muted" variant="meta">
+    <Text tone="quiet" variant="secondary">
       {' · '}
     </Text>
   );
@@ -93,7 +96,7 @@ function Subtitle({ words }: { words: AccessoryWords }) {
 function EndWords({ words }: { words: AccessoryWords }) {
   if (words.note?.before) {
     return (
-      <SwapText maxFontSizeMultiplier={ACCESSORY_TEXT_CAP} numberOfLines={1} style={styles.end} tabular tone="muted" variant="meta">
+      <SwapText maxFontSizeMultiplier={ACCESSORY_TEXT_CAP} numberOfLines={1} style={styles.end} tabular tone="quiet" variant="secondary">
         {words.note.text}
       </SwapText>
     );
@@ -111,34 +114,37 @@ export function AccessoryContent({ compact, words }: { compact: boolean; words: 
   const theme = useAppTheme();
   const { fontScale } = useWindowDimensions();
   const oneLine = compact || accessoryLines(fontScale) === 1;
+  const bar = useMemo(() => barTheme(theme), [theme]);
   return (
-    <PressableScale
-      accessibilityHint="Opens Headcount"
-      accessibilityLabel={`${words.title}. ${words.subtitle}`}
-      accessibilityRole="button"
-      onPress={() => router.push('/headcount')}
-      style={styles.content}
-    >
-      {/* The trip's night poster as a thumbnail (Direction A), with the bus, or the orb while offline. */}
-      <View style={[styles.glyph, { backgroundColor: theme.color.dark }]}>
-        {words.orb ? <Orb kind={words.orb} size={18} /> : <NightPoster planes={0} />}
-        {words.orb ? null : <Icon color={theme.color.onGlass} ios="bus.fill" md="directions_bus" size={17} />}
-      </View>
-      <View style={styles.words}>
-        <SwapText maxFontSizeMultiplier={ACCESSORY_TEXT_CAP} numberOfLines={1} tabular variant="bodyStrong">
-          {words.title}
-        </SwapText>
-        {oneLine ? null : <Subtitle words={words} />}
-      </View>
-      {oneLine ? (
-        <EndWords words={words} />
-      ) : (
-        // Where the capsule goes: Headcount's people, as a round button in the brand blue.
-        <View style={[styles.go, { backgroundColor: theme.color.primary }]}>
-          <Icon color={theme.color.onPrimary} ios="person.2.fill" md="group" size={17} />
+    <ThemeProvider theme={bar}>
+      <PressableScale
+        accessibilityHint="Opens Headcount"
+        accessibilityLabel={`${words.title}. ${words.subtitle}`}
+        accessibilityRole="button"
+        onPress={() => router.push('/headcount')}
+        style={styles.content}
+      >
+        {/* The trip's night poster as a thumbnail (Direction A), with the bus, or the orb while offline. */}
+        <View style={[styles.glyph, { backgroundColor: theme.color.panel, borderRadius: theme.radius.small }]}>
+          {words.orb ? <Orb kind={words.orb} size={18} /> : <NightPoster planes={0} />}
+          {words.orb ? null : <Icon color={theme.color.onGlass} ios="bus.fill" md="directions_bus" size={17} />}
         </View>
-      )}
-    </PressableScale>
+        <View style={styles.words}>
+          <SwapText maxFontSizeMultiplier={ACCESSORY_TEXT_CAP} numberOfLines={1} tabular variant="rowTitle">
+            {words.title}
+          </SwapText>
+          {oneLine ? null : <Subtitle words={words} />}
+        </View>
+        {oneLine ? (
+          <EndWords words={words} />
+        ) : (
+          // Where the capsule goes: Headcount's people, as a round button in the main action's colour.
+          <View style={[styles.go, { backgroundColor: theme.color.action }]}>
+            <Icon color={theme.color.onAction} ios="person.2.fill" md="group" size={17} />
+          </View>
+        )}
+      </PressableScale>
+    </ThemeProvider>
   );
 }
 
@@ -160,12 +166,7 @@ export function FloatingAccessory({ bottom, words }: { bottom: number; words: Ac
         exiting={ACCESSORY_OUT}
         style={[
           styles.capsule,
-          {
-            backgroundColor: theme.color.card,
-            borderColor: theme.color.border,
-            borderRadius: theme.radius.chip,
-            boxShadow: `0 8px 24px ${theme.color.lift}`,
-          },
+          { backgroundColor: theme.color.bar, borderRadius: theme.radius.pill, boxShadow: theme.elevation.float },
         ]}
       >
         <AccessoryContent compact={false} words={words} />
@@ -175,12 +176,12 @@ export function FloatingAccessory({ bottom, words }: { bottom: number; words: Ac
 }
 
 const styles = StyleSheet.create({
-  capsule: { borderWidth: StyleSheet.hairlineWidth, height: ACCESSORY_HEIGHT, justifyContent: 'center', maxWidth: 480, width: '100%' },
+  capsule: { height: ACCESSORY_HEIGHT, justifyContent: 'center', maxWidth: 480, width: '100%' },
   content: { alignItems: 'center', flexDirection: 'row', gap: space.md, minHeight: 44, paddingLeft: space.sm, paddingRight: space.sm },
   dock: { alignItems: 'center', left: 0, position: 'absolute', right: 0 },
   end: { flexShrink: 1 },
-  glyph: { alignItems: 'center', borderRadius: 10, height: 36, justifyContent: 'center', overflow: 'hidden', width: 36 },
-  go: { alignItems: 'center', borderRadius: 19, height: 38, justifyContent: 'center', width: 38 },
+  glyph: { alignItems: 'center', height: 36, justifyContent: 'center', overflow: 'hidden', width: 36 },
+  go: { ...round(38), alignItems: 'center', justifyContent: 'center' },
   note: { flexShrink: 1 },
   subtitle: { alignItems: 'center', flexDirection: 'row' },
   words: { flex: 1 },

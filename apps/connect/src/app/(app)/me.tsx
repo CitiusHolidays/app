@@ -1,4 +1,4 @@
-import { Avatar, Banner, Button, ListCard, Row, SectionTitle, space, StatusPill, Tag, Text, useAppTheme } from '@citius/ui';
+import { Avatar, Banner, Button, ListCard, Row, SectionTitle, space, StatusPill, Surface, Tag, Text } from '@citius/ui';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -17,7 +17,6 @@ import { useLargeText } from '@/lib/large-text';
 
 /** The tour manager's own card, the phone's saved data, and sign out. */
 export default function Me() {
-  const theme = useAppTheme();
   // At large text the name wraps in full instead of being cut at two lines.
   const large = useLargeText();
   const staff = useStaff();
@@ -50,14 +49,15 @@ export default function Me() {
 
   return (
     <Screen title="Me">
-      <View
+      <Surface
         accessible
         accessibilityLabel={`${staff.name}, ${staff.roles.join(', ') || 'No role yet'}`}
-        style={{ backgroundColor: theme.color.dark, borderRadius: theme.radius.surface, gap: space.lg, padding: space.xl - 4 }}
+        style={{ gap: space.lg, padding: space.xl - 4 }}
+        variant="panel"
       >
         <Avatar name={staff.name} size={64} tone="dark" />
         <View style={{ gap: space.md }}>
-          <Text numberOfLines={large ? undefined : 2} tone="onDark" variant="section">
+          <Text numberOfLines={large ? undefined : 2} tone="onNavy" variant="section">
             {staff.name}
           </Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
@@ -68,7 +68,7 @@ export default function Me() {
             )}
           </View>
         </View>
-      </View>
+      </Surface>
       {offline ? (
         <Banner tone="attention">
           <Text variant="secondary">Offline. Your access is checked again when you reconnect.</Text>
@@ -106,7 +106,7 @@ export default function Me() {
             last
             title="App version"
             trailing={
-              <Text accessibilityElementsHidden importantForAccessibility="no" tabular tone="muted" variant="secondary">
+              <Text accessibilityElementsHidden importantForAccessibility="no" tabular tone="quiet" variant="secondary">
                 {version}
               </Text>
             }

@@ -1,5 +1,5 @@
 import { act, screen } from '@testing-library/react-native';
-import { Dimensions } from 'react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 
 import { renderWithTheme } from '@/test/render';
 
@@ -27,4 +27,9 @@ describe('FieldRow at large text', () => {
     await renderWithTheme(<FieldRow subtitle={'Trip packs and announce\u00ADments'} title="Offline data" />);
     expect(screen.getByLabelText('Offline data, Trip packs and announcements')).toBeOnTheScreen();
   });
+});
+
+it('gives a title that can wrap the 24-point line, so two lines are not set tight (17/24, not 17/21)', async () => {
+  await renderWithTheme(<FieldRow title="Expense rejected by manager" />);
+  expect(StyleSheet.flatten(screen.getByText('Expense rejected by manager').props.style)).toMatchObject({ fontSize: 17, lineHeight: 24 });
 });

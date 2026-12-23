@@ -4,7 +4,7 @@ import { screen } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 
 import Licences from '@/app/licences';
-import { darkTheme, lightColoursDrawn, renderWithTheme } from '@/test/render';
+import { darkTheme, faintWords, lightColoursDrawn, renderWithTheme } from '@/test/render';
 
 describe('licences screen', () => {
   const os = Platform.OS;
@@ -34,5 +34,6 @@ describe('licences screen', () => {
   it('draws from the dark tokens alone in the dark', async () => {
     await renderWithTheme(<Licences />, darkTheme);
     expect(lightColoursDrawn()).toEqual([]);
+    expect(faintWords(darkTheme)).toEqual([]);
   });
 });

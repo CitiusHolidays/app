@@ -11,7 +11,7 @@ const PAGE_ASPECT = 1.42;
  */
 export function PassportSkeleton() {
   const theme = useAppTheme();
-  const block = (style: ViewStyle) => <SkeletonBlock style={{ borderRadius: 4, ...style }} />;
+  const block = (style: ViewStyle) => <SkeletonBlock style={style} />;
 
   return (
     <Surface style={{ gap: space.sm, padding: space.sm }}>
@@ -21,8 +21,8 @@ export function PassportSkeleton() {
           accessible
           style={{
             aspectRatio: PAGE_ASPECT,
-            backgroundColor: theme.color.inset,
-            borderRadius: theme.radius.inset,
+            backgroundColor: theme.color.fill,
+            borderRadius: theme.radius.inner,
             gap: '6%',
             overflow: 'hidden',
             padding: '5%',

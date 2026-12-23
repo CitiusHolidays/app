@@ -1,9 +1,10 @@
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
-import { baselineDrop, staffTheme, typeSteps } from '@citius/ui';
+import { baselineDrop, typeSteps } from '@citius/ui';
 import { Dimensions, StyleSheet } from 'react-native';
 
 import { renderWithTheme, withTheme } from '@/test/render';
 import { unseenBy } from '@/test/unseen';
+import { connectThemes } from '@/lib/theme';
 
 import { CountBlock } from './count-block';
 import type { BusTally } from './roster-groups';
@@ -245,10 +246,10 @@ describe('the count block', () => {
       await renderWithTheme(<CountBlock answer="14 of 300 here" night tallies={buses(9, 5)} />);
       const glyph = screen.getAllByText('1', hidden)[0]!;
       expect(style(glyph)).toMatchObject(typeSteps.bandCount);
-      expect(style(glyph).fontFamily).toBe(staffTheme.font.display.postScriptName);
+      expect(style(glyph).fontFamily).toBe(connectThemes.light.font.display.postScriptName);
       // Laid out foot to foot, the words are raised by the gap between the two baselines.
       const drop = (face: 'display' | 'sans', size: number, line: number) => baselineDrop(face, size, line);
-      const body = staffTheme.type.body;
+      const body = connectThemes.light.type.secondary;
       expect(style(screen.getByTestId('count-words', hidden)).paddingBottom).toBe(Math.round(drop('display', typeSteps.bandCount.fontSize, typeSteps.bandCount.lineHeight) - drop('sans', body.fontSize, body.lineHeight)));
     });
 

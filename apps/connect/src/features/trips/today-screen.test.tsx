@@ -1,4 +1,4 @@
-import { posterPlanesReach, space, staffTheme, typeSteps } from '@citius/ui';
+import { posterPlanesReach, space, typeSteps } from '@citius/ui';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
 
@@ -6,7 +6,9 @@ import Today from '@/app/(app)/index';
 import { REAL, setFakes } from '@/features/specimens/fakes';
 import { batches, commandCenter, jobCard, tourManagers, travellers } from '@/features/trip-pack/fixtures';
 import { buildTripPack } from '@/features/trip-pack/trip-pack';
-import { darkTheme, lightColoursDrawn, renderWithTheme, withTheme } from '@/test/render';
+import { darkTheme, faintWords, lightColoursDrawn, renderWithTheme, withTheme } from '@/test/render';
+import { contrast, hex, laidOver } from '@/test/contrast';
+import { connectThemes } from '@/lib/theme';
 
 const mockPack = buildTripPack({ batches, commandCenter, complete: true, savedAt: Date.now(), tourManagers, travellers });
 const mockEmptyPack = buildTripPack({ batches, commandCenter, complete: true, savedAt: Date.now(), tourManagers, travellers: [] });
@@ -440,7 +442,7 @@ describe('today screen', () => {
       const title = screen.getByTestId('hero-title');
       // "Example Cement Dealers" is a long name, so a size down from the display's own.
       const style = StyleSheet.flatten(title.props.style);
-      expect(style).toMatchObject({ fontFamily: staffTheme.font.display.postScriptName, fontSize: typeSteps.longName.fontSize });
+      expect(style).toMatchObject({ fontFamily: connectThemes.light.font.display.postScriptName, fontSize: typeSteps.longName.fontSize });
       // Where the words stop: the title's box also reaches past its line, and back by as much (`displayRoom`).
       expect(Number(style.paddingRight) + Number(style.marginRight)).toBe(posterPlanesReach(0.5) - (space.lg + 2));
     });
@@ -459,7 +461,16 @@ describe('today screen', () => {
       // A short name keeps the full display size.
       mockTrips = { ...readyTrips(), selected: { ...jobCard, clientName: 'Acme Pharma' } };
       await renderWithTheme(<Today />);
-      expect(StyleSheet.flatten(screen.getByTestId('hero-title').props.style)).toMatchObject({ fontSize: staffTheme.type.display.fontSize });
+      expect(StyleSheet.flatten(screen.getByTestId('hero-title').props.style)).toMatchObject({ fontSize: connectThemes.light.type.display.fontSize });
+    });
+
+    it("keeps the trip's name readable over a white photo: the card's words start near its top", async () => {
+      mockTrips = { ...readyTrips(), pack: { ...mockPack, cover: { path: '/images/snow.jpg', placeholder: 'L00000fQfQfQfQfQfQfQfQfQfQfQ' } } };
+      await renderWithTheme(<Today />);
+      const [scrim] = screen.root!.queryAll((node) => Array.isArray(node.props.colors) && Array.isArray(node.props.locations) && node.props.locations[0] === 0);
+      const { colors, locations } = scrim!.props as { colors: string[]; locations: number[] };
+      expect(locations.length).toBe(colors.length);
+      for (const colour of colors) expect(contrast(laidOver(colour, 1, [255, 255, 255]), [255, 255, 255])).toBeGreaterThanOrEqual(4.5);
     });
 
     it('keeps the sync pill and live dots round at large text (F8)', async () => {
@@ -481,5 +492,28 @@ describe('today screen', () => {
     await renderWithTheme(<Today />, darkTheme);
     expect(screen.getByText('Up next')).toBeOnTheScreen();
     expect(lightColoursDrawn()).toEqual([]);
+    expect(faintWords(darkTheme)).toEqual([]);
+  });
+});
+
+describe.each([connectThemes.light, connectThemes.dark])('the faces still to mark, $name', (theme) => {
+  it('stand out from the panel they lie on', async () => {
+    mockTrips = readyTrips();
+    await renderWithTheme(<Today />, theme);
+    const faces = screen.getByLabelText(/^Not marked yet: /);
+    const discs: string[] = [];
+    const visit = (node: Node | string, under: number[]) => {
+      if (typeof node === 'string') return;
+      const { backgroundColor: colour, width } = (StyleSheet.flatten(node.props.style as never) ?? {}) as { backgroundColor?: string; width?: number };
+      const ground = colour ? laidOver(colour, 1, under) : under;
+      // The fill on a white card, the faintest a disc is on any row, is 1.17.
+      // The avatars, at 40 points and up with the text; the mark on each is smaller.
+      if (colour && width && width >= 40) discs.push(contrast(ground, under) >= 1.17 ? 'seen' : `${hex(ground)} on ${hex(under)}`);
+      node.children?.forEach((child) => visit(child, ground));
+    };
+    const panel = StyleSheet.flatten(faces.parent!.props.style as never) as { backgroundColor: string };
+    visit(faces as unknown as Node, laidOver(panel.backgroundColor, 1, [0, 0, 0]));
+    expect(discs.length).toBeGreaterThan(0);
+    expect(discs.filter((disc) => disc !== 'seen')).toEqual([]);
   });
 });

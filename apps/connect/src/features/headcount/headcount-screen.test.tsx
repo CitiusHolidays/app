@@ -13,7 +13,7 @@ import { batches, commandCenter, tourManagers, travellers } from '@/features/tri
 import { buildTripPack, type TripPack } from '@/features/trip-pack/trip-pack';
 import { AppStoreProvider } from '@/lib/app-store';
 import type { ToastExtra } from '@/lib/toast-model';
-import { darkTheme, lightColoursDrawn, renderWithTheme, withTheme } from '@/test/render';
+import { darkTheme, faintWords, lightColoursDrawn, renderWithTheme, withTheme } from '@/test/render';
 import { unseenBy } from '@/test/unseen';
 
 import { headcountKey, headcountMarkKey, localDay, startHeadcount, togglePresent } from './headcount';
@@ -626,5 +626,6 @@ describe('headcount screen', () => {
     await renderHeadcount(darkTheme);
     expect(await screen.findByLabelText('0 of 3 here')).toBeOnTheScreen();
     expect(lightColoursDrawn()).toEqual([]);
+    expect(faintWords(darkTheme)).toEqual([]);
   });
 });

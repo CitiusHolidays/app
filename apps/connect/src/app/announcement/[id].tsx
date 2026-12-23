@@ -1,4 +1,4 @@
-import { Button, face, haptic, Icon, ListCard, PageTitle, QuietState, SectionTitle, space, Surface, Text, Ticker, useAppTheme } from '@citius/ui';
+import { Button, haptic, Icon, ListCard, PageTitle, QuietState, SectionTitle, space, Surface, Text, Ticker } from '@citius/ui';
 import { useLocalSearchParams } from 'expo-router';
 import { Share, StyleSheet, View } from 'react-native';
 
@@ -12,6 +12,7 @@ import { announcementPush } from '@/features/field-sync/pushes';
 import { syncKey } from '@/features/field-sync/queue';
 import { SyncLine } from '@/features/field-sync/sync-line';
 import { useStaff } from '@/features/gate/session';
+import { AnswerWords, useWordsRaise } from '@/features/headcount/count-block';
 import { MarkRow } from '@/features/headcount/roster-rows';
 import { APP_LOCALE, CLOCK_OPTIONS } from '@/lib/dates';
 import { logEvent } from '@/lib/safe-log';
@@ -29,7 +30,7 @@ const SHARED_AT = new Intl.DateTimeFormat(APP_LOCALE, { ...CLOCK_OPTIONS, day: '
  * the last one to confirm gets the headcount's everyone-here moment (seal, success buzz, sheen).
  */
 export default function AnnouncementDetail() {
-  const theme = useAppTheme();
+  const raise = useWordsRaise();
   // `trip` names the trip the announcement was shared on; older links carry only the id.
   const { id, trip } = useLocalSearchParams<{ id: string; trip?: string }>();
   const staff = useStaff();
@@ -73,10 +74,8 @@ export default function AnnouncementDetail() {
       <Surface style={{ gap: space.lg }} variant="hero">
         <View accessibilityLabel={answer} accessibilityLiveRegion="polite" accessible style={{ gap: space.md }}>
           <View style={styles.answer}>
-            <Ticker accessible={false} value={String(acks.acknowledged)} variant="answer" />
-            <Text style={face(theme, 'medium')} tabular tone="muted" variant="section">
-              of {acks.total} have seen it
-            </Text>
+            <Ticker accessible={false} value={String(acks.acknowledged)} variant="figure" />
+            <AnswerWords raise={raise} text={`of ${acks.total} have seen it`} />
             <EveryoneSeal shown={acks.total > 0 && acks.acknowledged >= acks.total} />
           </View>
           <TickBar animate groups={[{ marked: acks.acknowledged, total: acks.total }]} label="have seen it" />
@@ -113,7 +112,7 @@ function SeenBy({
   const acknowledged = new Set(announcement.acknowledgedIds);
   return (
     <>
-      <Text tone="muted" variant="secondary">
+      <Text tone="quiet" variant="secondary">
         Tick each traveller once they confirm, in person, by reply or by phone.
       </Text>
       <ListCard>
@@ -142,5 +141,5 @@ function SeenBy({
 }
 
 const styles = StyleSheet.create({
-  answer: { alignItems: 'baseline', flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  answer: { alignItems: 'flex-end', flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
 });

@@ -4,6 +4,9 @@ import type { ComponentProps, ComponentRef, Ref } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { Keyframe } from 'react-native-reanimated';
 
+import { useLargeText } from '@/lib/large-text';
+import { round } from '@/lib/round';
+
 import type { ReceiptFile } from './outbox';
 
 /** The cropped photo settling in where the camera button was: 0.96 to 1 as it fades, 250 ms. */
@@ -34,39 +37,41 @@ export function ReceiptField({
   style?: ComponentProps<typeof Animated.View>['style'];
 }) {
   const theme = useAppTheme();
-  const tile = [styles.tile, { backgroundColor: theme.color.inset, borderColor: invalid ? theme.color.danger : theme.color.controlBorder, borderRadius: theme.radius.inset }];
+  // At large text a button whose word does not fit its half takes the line whole.
+  const action = useLargeText() ? styles.actionWrapping : styles.action;
+  const tile = [styles.tile, { backgroundColor: theme.color.fill, borderColor: invalid ? theme.color.danger : theme.color.controlBorder, borderRadius: theme.radius.inner }];
   return (
     <Animated.View ref={ref} style={[styles.stack, style]}>
       <Text accessibilityElementsHidden importantForAccessibility="no" variant="label">
         Receipt
       </Text>
       {receipt ? (
-        <Animated.View entering={PHOTO_IN} style={[tile, styles.photoTile, { borderColor: theme.color.rule }]}>
+        <Animated.View entering={PHOTO_IN} style={[tile, styles.photoTile, { borderColor: theme.color.line }]}>
           <Image
             accessibilityLabel="Receipt photo"
             contentFit="contain"
             source={{ uri: receipt.uri }}
-            style={[styles.photo, { borderRadius: theme.radius.control }]}
+            style={[styles.photo, { borderRadius: theme.radius.small }]}
           />
         </Animated.View>
       ) : (
         <PressableScale accessibilityHint="Opens the camera" accessibilityLabel="Take receipt photo" accessibilityRole="button" onPress={onTake} style={[tile, styles.cameraTile]}>
-          <View style={[styles.cameraBadge, { backgroundColor: theme.color.card, borderColor: theme.color.border }]}>
+          <View style={[styles.cameraBadge, { backgroundColor: theme.color.raised, borderColor: theme.color.line }]}>
             <Icon ios="camera" md="photo_camera" size={22} />
           </View>
-          <Text variant="bodyStrong">Take receipt photo</Text>
-          <Text tone="muted" variant="secondary">
+          <Text variant="rowTitle">Take receipt photo</Text>
+          <Text tone="quiet" variant="secondary">
             The whole receipt, flat and in focus
           </Text>
         </PressableScale>
       )}
       <View style={styles.actions}>
         {receipt ? (
-          <View style={styles.action}>
+          <View style={action}>
             <Button label="Retake" onPress={onTake} variant="secondary" />
           </View>
         ) : null}
-        <View style={styles.action}>
+        <View style={action}>
           <Button label={receipt ? 'Library' : 'Choose from library'} onPress={onChoose} variant="secondary" />
         </View>
       </View>
@@ -75,9 +80,11 @@ export function ReceiptField({
 }
 
 const styles = StyleSheet.create({
+  // Retake and Library share the line in equal halves.
   action: { flex: 1 },
-  actions: { flexDirection: 'row', gap: space.sm },
-  cameraBadge: { alignItems: 'center', borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, height: 48, justifyContent: 'center', width: 48 },
+  actionWrapping: { flexBasis: 'auto', flexGrow: 1 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  cameraBadge: { ...round(48), alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, justifyContent: 'center' },
   cameraTile: { borderStyle: 'dashed', borderWidth: 1.5, minHeight: 168, padding: space.lg },
   photo: { aspectRatio: 3 / 4, maxHeight: 320, width: '100%' },
   photoTile: { borderStyle: 'solid', borderWidth: StyleSheet.hairlineWidth, padding: space.sm },

@@ -2,7 +2,7 @@ import type { AppTheme } from '@citius/ui';
 import type { KeyValueStore } from '@citius/data';
 import { fireEvent, screen } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
-import { Share } from 'react-native';
+import { Share, StyleSheet } from 'react-native';
 
 import AnnouncementDetail from '@/app/announcement/[id]';
 import { syncedAt } from '@/features/field-sync/fixtures';
@@ -12,7 +12,7 @@ import { savePack } from '@/features/trip-pack/pack-store';
 import { batches, commandCenter, tourManagers, travellers } from '@/features/trip-pack/fixtures';
 import { buildTripPack } from '@/features/trip-pack/trip-pack';
 import { AppStoreProvider } from '@/lib/app-store';
-import { darkTheme, lightColoursDrawn, renderWithTheme } from '@/test/render';
+import { darkTheme, faintWords, lightColoursDrawn, renderWithTheme } from '@/test/render';
 
 import { announcementsKey, createAnnouncement } from './announcements';
 
@@ -141,8 +141,21 @@ describe('announcement detail', () => {
     expect(screen.getAllByText('Seen')).toHaveLength(2);
   });
 
+  it('sets the words on the baseline of the number, beside the seal', async () => {
+    await mockStore.setJSON(announcementsKey(mockPack.jobCardId), [{ ...announcement, acknowledgedIds: announcement.recipientIds }]);
+    await renderDetail();
+    const words = await screen.findByTestId('count-words', { includeHiddenElements: true });
+    // Laid out foot to foot (a baseline row cannot see the rolling number's), then raised, as on Headcount.
+    const row = words.parent;
+    if (!row) throw new Error('no row');
+    expect(StyleSheet.flatten(row.props.style)).toMatchObject({ alignItems: 'flex-end' });
+    expect(StyleSheet.flatten(words.props.style).paddingBottom).toBeGreaterThan(0);
+    expect(screen.getByTestId('everyone-seal', { includeHiddenElements: true })).toBeOnTheScreen();
+  });
+
   it('draws from the dark tokens alone in the dark', async () => {
     await renderDetail(darkTheme);
     expect(lightColoursDrawn()).toEqual([]);
+    expect(faintWords(darkTheme)).toEqual([]);
   });
 });

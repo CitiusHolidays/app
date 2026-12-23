@@ -11,9 +11,9 @@ import type { NativeStackNavigationOptions } from 'expo-router';
 export function headerOptions(theme: AppTheme): NativeStackNavigationOptions {
   return {
     headerShadowVisible: false,
-    headerStyle: { backgroundColor: theme.color.ground },
+    headerStyle: { backgroundColor: theme.color.paper },
     headerTintColor: theme.color.ink,
-    headerTitleStyle: { ...face(theme, 'semibold'), color: theme.color.ink, fontSize: 17 },
+    headerTitleStyle: { ...face(theme, 'semibold'), color: theme.color.ink, fontSize: theme.type.rowTitle.fontSize },
     headerUserInterfaceStyle: theme.scheme,
   };
 }

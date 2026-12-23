@@ -1,10 +1,11 @@
-import { staffTheme, ThemeProvider } from '@citius/ui';
+import { ThemeProvider } from '@citius/ui';
 import { act, screen } from '@testing-library/react-native';
 import { Dimensions, type ImageStyle, type StyleProp, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { originalCoverUri } from '@/features/trips/cover';
 import { renderWithTheme } from '@/test/render';
+import { connectThemes } from '@/lib/theme';
 
 import { DestinationCover } from './destination-cover';
 
@@ -33,7 +34,7 @@ function Cover({ photo }: { photo: typeof bali | null }) {
 }
 const themed = (photo: typeof bali) => (
   <SafeAreaProvider initialMetrics={metrics}>
-    <ThemeProvider theme={staffTheme}>
+    <ThemeProvider theme={connectThemes.light}>
       <Cover photo={photo} />
     </ThemeProvider>
   </SafeAreaProvider>

@@ -3,6 +3,7 @@ import { haptic, Icon, ListCard, Row, SectionTitle, space, useAppTheme } from '@
 import { View } from 'react-native';
 
 import { formatDateRange } from '@/lib/dates';
+import { round } from '@/lib/round';
 import { useToast } from '@/lib/toast';
 
 import { phaseLabel } from './trips';
@@ -13,9 +14,9 @@ function SelectedMark() {
   return (
     <View
       importantForAccessibility="no-hide-descendants"
-      style={{ alignItems: 'center', backgroundColor: theme.color.successSoft, borderRadius: 14, height: 28, justifyContent: 'center', width: 28 }}
+      style={{ ...round(28), alignItems: 'center', backgroundColor: theme.color.fill, justifyContent: 'center' }}
     >
-      <Icon color={theme.color.success} ios="checkmark" md="check" size={14} />
+      <Icon color={theme.color.success} ios="checkmark" md="check" size={16} />
     </View>
   );
 }

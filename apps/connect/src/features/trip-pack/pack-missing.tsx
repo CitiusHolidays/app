@@ -1,5 +1,6 @@
 import { Banner, Button, Text } from '@citius/ui';
 
+import { WrappingTitle } from '@/components/wrapping-title';
 import { useTrips } from '@/features/trips/trips-context';
 
 import type { PackStatus } from './pack-status';
@@ -34,7 +35,7 @@ export function PackMissing({ kind }: { kind: Missing }) {
   const words = WORDS[kind];
   return (
     <Banner tone="attention">
-      <Text variant="bodyStrong">{words.title}</Text>
+      <WrappingTitle>{words.title}</WrappingTitle>
       <Text variant="secondary">{canRefresh ? words.body.online : (words.body.offline ?? words.body.online)}</Text>
       {kind === 'off' ? null : (
         <Button

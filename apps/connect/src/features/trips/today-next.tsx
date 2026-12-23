@@ -1,9 +1,9 @@
 import { useClock, useToday } from '@citius/core/clock';
-import { Icon, Raised, space, StateShape, type StateShapeKind, Text, UpNextCard, useAppTheme } from '@citius/ui';
+import { face, Icon, Raised, space, StateShape, type StateShapeKind, Text, UpNextCard, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { useFake } from '@/features/specimens/fakes';
+import { WrappingTitle } from '@/components/wrapping-title';
 import type { TripPack } from '@/features/trip-pack/trip-pack';
 import { useLargeText } from '@/lib/large-text';
 
@@ -13,7 +13,7 @@ import { useTrips } from './trips-context';
 import { type TodayCount, useTodayCount } from './use-today-count';
 
 /**
- * What is next today, as the up-next card (board pick 23, in Direction B's glass rim): the time as
+ * What is next today, as the up-next card (board pick 23): the time as
  * the hero, today's programme line, who is still to mark as a stack of faces, and a way into the
  * schedule.
  */
@@ -70,12 +70,12 @@ const STATE_WORD: Record<StateShapeKind, string> = {
 };
 
 /**
- * The day's run (Direction A): each timed stop as a row, its state as a shape, its time in mono,
- * and what happens then. Passed stops are struck through and muted; the next one is set heavier.
+ * The day's run (Direction A): each timed stop as a row, its state as a shape, its time in even figures,
+ * and what happens then. Passed stops are struck through and quiet; the next one is set heavier, its time in the orange of now.
  */
 function DayRun({ run, upcoming }: { run: readonly RunStop[]; upcoming: string | null }) {
   const theme = useAppTheme();
-  // At large text the time sits over its line: beside it, the mono time leaves the words too
+  // At large text the time sits over its line: beside it, the time leaves the words too
   // narrow a column and breaks them mid-word.
   const large = useLargeText();
   // Re-renders only when a stop's state changes, read once a minute.
@@ -88,7 +88,7 @@ function DayRun({ run, upcoming }: { run: readonly RunStop[]; upcoming: string |
           <View accessibilityLabel={`${stop.time} ${stop.what}, ${STATE_WORD[state]}`} accessible key={`${stop.time}-${stop.what}`} style={styles.runRow}>
             <StateShape kind={state} size={22} />
             <View style={large ? styles.runStack : styles.runLine} testID={large ? 'day-run-stack' : undefined}>
-              <Text style={large ? null : styles.runTime} tabular tone="muted" variant="mono">
+              <Text style={large ? null : styles.runTime} tabular tone={state === 'done' ? 'quiet' : state === 'now' ? 'now' : 'ink'} variant="bodyStrong">
                 {stop.time}
               </Text>
               <Text
@@ -96,12 +96,13 @@ function DayRun({ run, upcoming }: { run: readonly RunStop[]; upcoming: string |
                   large ? null : styles.runWhat,
                   state === 'done'
                     ? {
-                        color: theme.color.muted,
+                        color: theme.color.quiet,
                         textDecorationLine: 'line-through',
                       }
                     : null,
+                  state === 'now' ? face(theme, 'semibold') : null,
                 ]}
-                variant={state === 'now' ? 'bodyStrong' : 'body'}
+                variant="secondary"
               >
                 {stop.what}
               </Text>
@@ -122,7 +123,7 @@ function EveryoneHere() {
         styles.hereChip,
         {
           backgroundColor: theme.color.successSoft,
-          borderRadius: theme.radius.chip,
+          borderRadius: theme.radius.pill,
         },
       ]}
     >
@@ -161,7 +162,6 @@ function metaOf(plan: DayPlan, time: string | null) {
 function TodayUpNext({ count, pack, phase, plan }: { count: TodayCount | null; pack: TripPack; phase: string; plan: DayPlan }) {
   // At large text the headline and its note show every word: the card grows instead.
   const large = useLargeText();
-  const raised = useFake('upNext') === 'raised';
   const { countdown, time, upcoming } = useNextTime(plan.times);
   const run = dayRun(plan.title);
   const hero = heroOf(plan, time, phase);
@@ -180,15 +180,12 @@ function TodayUpNext({ count, pack, phase, plan }: { count: TodayCount | null; p
         figure={hero.big}
         figureNote={hero.small ?? countdown}
         label="Up next"
-        material={raised ? 'raised' : 'glass'}
         people={people}
         testID="up-next"
       >
-        <Text numberOfLines={large ? undefined : 2} variant="rowTitle">
-          {headline}
-        </Text>
+        <WrappingTitle numberOfLines={large ? undefined : 2}>{headline}</WrappingTitle>
         {meta ? (
-          <Text numberOfLines={large ? undefined : 2} tone="muted" variant="secondary">
+          <Text numberOfLines={large ? undefined : 2} tone="quiet" variant="secondary">
             {meta}
           </Text>
         ) : null}

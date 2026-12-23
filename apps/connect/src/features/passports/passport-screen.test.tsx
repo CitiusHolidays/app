@@ -7,7 +7,7 @@ import { AppState, type AppStateStatus } from 'react-native';
 import PassportViewer from '@/app/passport/[id]';
 import { AppStoreProvider } from '@/lib/app-store';
 import { fakeFileSystem } from '@/test/fake-file-system';
-import { darkTheme, lightColoursDrawn, renderWithTheme, withTheme } from '@/test/render';
+import { darkTheme, faintWords, lightColoursDrawn, renderWithTheme, withTheme } from '@/test/render';
 
 let mockStore: KeyValueStore & { writes: string[] };
 const mockSession = { online: true };
@@ -436,5 +436,6 @@ describe('passport viewer', () => {
     await renderWithTheme(viewer(), darkTheme);
     expect(await screen.findByText('Passport')).toBeOnTheScreen();
     expect(lightColoursDrawn()).toEqual([]);
+    expect(faintWords(darkTheme)).toEqual([]);
   });
 });

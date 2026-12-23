@@ -1,9 +1,10 @@
-import { motion, staffTheme } from '@citius/ui';
+import { motion } from '@citius/ui';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import * as Reanimated from 'react-native-reanimated';
 
 import { renderWithTheme, withTheme } from '@/test/render';
+import { connectThemes } from '@/lib/theme';
 
 import { TickBar } from './tick-bar';
 
@@ -46,7 +47,7 @@ describe('TickBar', () => {
     const reduced = jest.spyOn(Reanimated, 'useReducedMotion').mockReturnValue(true);
     await completeOnScreen();
     expect(screen.queryByTestId('tick-sheen', { includeHiddenElements: true })).toBeNull();
-    expect(fills('3 of 3 marked here').map((fill) => style(fill).backgroundColor)).toEqual(Array(3).fill(staffTheme.color.success));
+    expect(fills('3 of 3 marked here').map((fill) => style(fill).backgroundColor)).toEqual(Array(3).fill(connectThemes.light.color.success));
     reduced.mockRestore();
   });
 
@@ -69,9 +70,9 @@ describe('TickBar', () => {
     expect(runs.map((run) => (run.children as Node[]).length)).toEqual([16, 14]);
     const heights = fills('14 of 300 marked here').map((fill) => style(fill).height);
     expect(heights).toEqual(['100%', '40%']);
-    // On the poster: lime fill on the faint white track.
-    expect(style(fills('14 of 300 marked here')[0]!).backgroundColor).toBe(staffTheme.color.progressOnPhoto);
-    expect(style((runs[0]!.children as Node[])[0]!).backgroundColor).toBe(staffTheme.color.progressTrackOnPhoto);
+    // On the poster: white fill on the faint white track.
+    expect(style(fills('14 of 300 marked here')[0]!).backgroundColor).toBe(connectThemes.light.color.onNavy);
+    expect(style((runs[0]!.children as Node[])[0]!).backgroundColor).toBe(connectThemes.light.color.onNavyOff);
   });
 
   it("puts each bus's count under its own run when asked and they fit", async () => {
