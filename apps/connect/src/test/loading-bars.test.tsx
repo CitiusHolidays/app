@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 
 import Inbox from '@/app/(app)/inbox';
 import NotificationDetail from '@/app/notification/[id]';
+import OfficeMessages from '@/app/office-message';
 import { SubmittedList } from '@/features/expenses/expense-lists';
 import { SpendCard } from '@/features/expenses/spend-card';
 import { HeroSkeleton, RowsSkeleton } from '@/features/headcount/headcount-skeleton';
@@ -19,6 +20,8 @@ let mockSaved: { rows: object[]; savedAt: number } | null = null;
 jest.mock('convex/react', () => ({ useMutation: () => async () => undefined, useQueries: () => ({}), useQuery: () => undefined }));
 jest.mock('@/lib/app-store', () => ({ useStoredValue: () => [mockSaved, () => undefined, true] }));
 jest.mock('@/features/gate/session', () => ({ useStaffSession: () => ({ gate: { kind: 'staff', offline: false }, online: true }) }));
+jest.mock('@/features/field-sync/field-sync-context', () => ({ useFieldSync: () => ({ items: [] }) }));
+jest.mock('@/features/expenses/outbox-context', () => ({ useOutbox: () => ({ items: [] }) }));
 jest.mock('@/features/trips/trips-context', () => ({ useTrips: () => ({ selectTrip: () => undefined, trips: [] }) }));
 jest.mock('expo-router', () => ({ router: {}, useLocalSearchParams: () => ({ id: 'note_1' }) }));
 
@@ -35,6 +38,7 @@ const SCREENS: { draw: () => ReactElement; file: string; screen: string }[] = [
   { draw: () => <SpendCard entries={[]} label="Spent" loading partial={false} />, file: 'features/expenses/spend-card.tsx', screen: 'expenses, total' },
   { draw: () => <SubmittedList hasLocal={false} server={{ kind: 'loading' }} submitted={[]} />, file: 'features/expenses/expense-lists.tsx', screen: 'expenses, list' },
   { draw: () => <Inbox />, file: 'app/(app)/inbox.tsx', screen: 'inbox' },
+  { draw: () => <OfficeMessages />, file: 'app/office-message/index.tsx', screen: 'office messages' },
   {
     draw: () => {
       mockSaved = { rows: [JOB_CARD_NOTE], savedAt: 1 };

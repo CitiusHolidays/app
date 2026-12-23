@@ -159,11 +159,14 @@ function Shell() {
           <Stack.Screen name="expense-new" options={{ presentation: 'modal', title: 'New expense' }} />
           <Stack.Screen name="passport/[id]" options={passportOptions(Platform.OS)} />
           <Stack.Screen name="notification/[id]" options={{ title: 'Notification' }} />
+          <Stack.Screen name="office-message/index" options={{ title: 'From the office' }} />
+          <Stack.Screen name="office-message/[id]" options={{ title: 'From the office' }} />
           <Stack.Screen name="licences" options={{ title: 'Licences' }} />
         </Stack.Protected>
-        {/* The design-system specimen, signed in or not: dev builds and EXPO_PUBLIC_SPECIMEN=1 only. */}
+        {/* The pages for developers, signed in or not: dev builds and EXPO_PUBLIC_SPECIMEN=1 only. */}
         <Stack.Protected guard={SPECIMEN}>
           <Stack.Screen name="dev/specimen" options={{ title: 'Specimen' }} />
+          <Stack.Screen name="dev/coaches" options={{ title: 'Coaches' }} />
         </Stack.Protected>
       </Stack>
     </StaffData>

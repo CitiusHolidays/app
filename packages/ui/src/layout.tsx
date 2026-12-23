@@ -21,14 +21,14 @@ export function Spacer({ height }: { height: number }) {
 }
 
 /**
- * The screen's opening: the title, light and large, with an optional trailing element on its
- * baseline (the wordmark, a sync pill, a reference), then a quiet line under it (a date, the trip)
- * and an optional small one. Nothing sits above the title. Read as one
- * heading. Stack screens with a native header use it as their first child so the top inset is
- * not added twice.
+ * The screen's opening: the title, light and large, with an optional trailing element whose foot is
+ * just above its baseline (a sync pill, a reference), then a quiet line under it (a date, the trip)
+ * and an optional small one. Nothing sits above the title. Read as one heading. Stack screens with a
+ * native header use it as their first child so the top inset is not added twice.
  */
 export function PageTitle({ kicker, meta, title, trailing }: { kicker?: string; meta?: string; title: string; trailing?: ReactNode }) {
-  // At a large text size the trailing piece goes under the words, so the title keeps the width.
+  // At a large text size the trailing piece goes under the words, so the title keeps the width. At any
+  // size it goes there too when both do not fit on one row, and it is never wider than the page.
   const large = useLargeText();
   return (
     <View style={styles.titleBlock}>
@@ -46,7 +46,13 @@ export function PageTitle({ kicker, meta, title, trailing }: { kicker?: string; 
             </Text>
           ) : null}
         </View>
-        {trailing ? <View>{trailing}</View> : null}
+        {trailing ? (
+          <View style={styles.titleTrailing}>
+            {/* Yoga lines a row up by the first thing in it: this, so never by the piece's own first child. */}
+            <View style={styles.titleFoot} />
+            <View style={styles.titlePiece}>{trailing}</View>
+          </View>
+        ) : null}
       </View>
     </View>
   );
@@ -149,11 +155,16 @@ const styles = StyleSheet.create({
   // At a large text size the action wraps under the title rather than running off the edge.
   sectionTitle: { alignItems: "baseline", columnGap: space.md, flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" },
   sentence: { maxWidth: 340, textAlign: "center" },
-  sectionText: { flexShrink: 1 },
+  // A title-face text stretches on its own; here it keeps the row's baseline, with the action on it.
+  sectionText: { alignSelf: "baseline", flexShrink: 1 },
   titleBlock: { gap: space.xs + 2 },
-  // The trailing piece's foot on the title's first baseline (Yoga takes a column's baseline from its first line).
-  titleRow: { alignItems: "baseline", flexDirection: "row", gap: space.md },
+  // What stands on the title's first baseline: a line of no height, this far under the trailing piece's
+  // foot, as the approved pictures have the pill.
+  titleFoot: { alignSelf: "flex-end", height: 0, marginBottom: -2, width: 0 },
+  titlePiece: { flexShrink: 1 },
+  titleRow: { alignItems: "baseline", columnGap: space.md, flexDirection: "row", flexWrap: "wrap", rowGap: space.sm },
   titleStack: { alignItems: "flex-start", gap: space.sm },
-  titleWords: { flex: 1, gap: 2 },
+  titleTrailing: { flexDirection: "row", maxWidth: "100%" },
+  titleWords: { flexGrow: 1, flexShrink: 1, gap: 2, maxWidth: "100%" },
   titleWordsStacked: { alignSelf: "stretch", gap: 2 },
 });

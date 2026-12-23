@@ -4,7 +4,7 @@ import { AccessibilityInfo, Dimensions, Pressable, StyleSheet, Text as RNText, V
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { AvatarStack, DarkGlass, NightPoster, PlaneSeal, posterPlanesReach, Raised, SignalMeter, StateShape, TitlePlane, UpNextCard, Wordmark } from "./field";
-import { PageTitle } from "./layout";
+import { PageTitle, SectionTitle } from "./layout";
 import { faceStyle, StatusPill, ThemeProvider } from "./primitives";
 import { customerTheme, staffTheme, staffDarkTheme, themeForScript } from "./tokens";
 import { capTop } from "./type-metrics";
@@ -103,6 +103,11 @@ describe("the up-next card", () => {
     expect(words).not.toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Directions" }));
     expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a section's title on the baseline its action sits on", async () => {
+    await themed(<SectionTitle action={{ label: "See all", onPress: jest.fn() }}>Updates</SectionTitle>);
+    expect(flat(screen.getByText("Updates")).alignSelf).toBe("baseline");
   });
 
   it("is the resting card, 20 round its words unless it is given more room", async () => {

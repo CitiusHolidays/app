@@ -4,15 +4,17 @@ import { customerTheme, staffTheme, themeForScript } from './tokens';
 /**
  * The phones' own rule, written out from React Native 0.88: Android centres the font's box in the
  * line (CustomLineHeightSpan); iOS does the same, except that a line shorter than the font's box is
- * set from the descent up (RCTAttributedTextUtils, RCTApplyBaselineOffset).
+ * set from the descent up (RCTAttributedTextUtils, RCTApplyBaselineOffset). A title is then moved
+ * down to the middle by `Text`, so it is centred on both.
  */
 it('sets two sizes of type on one baseline: each line’s baseline height over its foot', () => {
   for (const face of ['display', 'figure', 'sans'] as const) {
     const { ascent, descent } = heightsOf(face);
     const box = ascent + descent;
     // 20 points on a tight line of 1.05 times the size, and on a loose one of 2.
-    expect(baselineDrop(face, 20, 21, 'ios')).toBeCloseTo(descent * 20, 5);
-    expect(baselineDrop(face, 20, 21, 'android')).toBeCloseTo((21 - box * 20) / 2 + descent * 20, 5);
+    const centred = (21 - box * 20) / 2 + descent * 20;
+    expect(baselineDrop(face, 20, 21, 'ios')).toBeCloseTo(face === 'display' ? centred : descent * 20, 5);
+    expect(baselineDrop(face, 20, 21, 'android')).toBeCloseTo(centred, 5);
     for (const os of ['ios', 'android']) expect(baselineDrop(face, 20, 40, os)).toBeCloseTo((40 - box * 20) / 2 + descent * 20, 5);
   }
 });
@@ -30,7 +32,9 @@ describe('room for a title on iOS (C-M1)', () => {
     for (const { fontSize, lineHeight, maxFontSizeMultiplier = 1 } of titles) {
       for (const scale of [1, maxFontSizeMultiplier]) {
         const { bottom, left, right, top } = displayRoom(fontSize, lineHeight, scale);
-        const baseline = baselineDrop('display', fontSize, lineHeight, 'ios') * scale;
+        // Inside its box a title still stands where iOS sets it; the box is what moves.
+        const { ascent, descent } = heightsOf('display');
+        const baseline = (descent * fontSize + Math.max(0, (lineHeight - (ascent + descent) * fontSize) / 2)) * scale;
         expect(lineHeight * scale - baseline + top).toBeGreaterThanOrEqual(inkTop! * fontSize * scale - 0.001);
         expect(left).toBeGreaterThanOrEqual(inkLeft! * fontSize * scale - 0.001);
         expect(right).toBeGreaterThanOrEqual(inkRight! * fontSize * scale - 0.001);

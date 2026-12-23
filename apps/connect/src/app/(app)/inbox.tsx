@@ -1,6 +1,6 @@
-import type { NotificationRow } from '@citius/backend';
-import { useNow } from '@citius/core/clock';
-import { ListCardCell, PlaceholderBar, PlaceholderRows, QuietState, SectionTitle, SkeletonReveal, space, Surface, Text, useAppTheme } from '@citius/ui';
+import type { NotificationRow, OfficeAnnouncement } from '@citius/backend';
+import { useNow, useToday } from '@citius/core/clock';
+import { ListCardCell, PageTitle, PlaceholderBar, PlaceholderRows, QuietState, SectionTitle, SkeletonReveal, space, Surface, Text, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
 import { memo } from 'react';
 import { View } from 'react-native';
@@ -8,13 +8,19 @@ import { View } from 'react-native';
 import { FieldRow } from '@/components/field-row';
 import { FreshnessStamp } from '@/components/freshness';
 import { SCREEN_GAP, ScreenList } from '@/components/kit';
+import { useFieldStatus } from '@/features/field-sync/status-layer';
 import { notificationHref } from '@/features/inbox/notification-href';
+import { OFFICE_SHOWN, OfficeHeading, OfficeMessageCell } from '@/features/inbox/office-messages';
 import { fullTime, relativeTime } from '@/features/inbox/relative-time';
 import { useInbox } from '@/features/inbox/use-inbox';
+import { useOfficeMessages } from '@/features/inbox/use-office-messages';
+import { useRefreshSavedTrip } from '@/features/inbox/use-refresh-saved-trip';
+import { SyncPill } from '@/features/trips/today-hero';
+import { useTrips } from '@/features/trips/trips-context';
 import { round } from '@/lib/round';
 import { sentences } from '@/lib/spoken';
 
-/** Space between the inbox's sections (New, Earlier, the footer). */
+/** Space between the inbox's sections (From the office, New, Earlier, the footer). */
 const SECTION_GAP = space.lg + 4;
 
 /**
@@ -62,26 +68,43 @@ const NotificationCell = memo(function NotificationCell({
   );
 });
 
-/** What the inbox list draws: "all caught up", a section's title, or a notification. */
+/** What the inbox list draws: "all caught up", a section's title, a message from the office, or a notification. */
 type InboxItem =
-  | { kind: 'caughtUp' }
-  | { first: boolean; kind: 'title'; title: string }
+  | { first: boolean; kind: 'caughtUp' }
+  | { count: number; kind: 'officeTitle' }
+  | { first: boolean; kind: 'office'; last: boolean; message: OfficeAnnouncement }
+  | { first: boolean; kind: 'title'; section: 'new' | 'earlier'; title: string }
   | { first: boolean; kind: 'notification'; last: boolean; row: NotificationRow };
 
-/** New notifications first (or "all caught up"), then the read ones, as one flat list. */
-function inboxItems(rows: readonly NotificationRow[]): InboxItem[] {
+/** The newest messages from the office under their title; nothing at all when there are none. */
+function officeItems(messages: readonly OfficeAnnouncement[]): InboxItem[] {
+  if (messages.length === 0) return [];
+  const shown = messages.slice(0, OFFICE_SHOWN);
+  return [
+    { count: messages.length, kind: 'officeTitle' },
+    ...shown.map((message, index): InboxItem => ({ first: index === 0, kind: 'office', last: index === shown.length - 1, message })),
+  ];
+}
+
+/** New notifications first (or "all caught up"), then the read ones, as one flat list. `first`: nothing is above them. */
+function notificationItems(rows: readonly NotificationRow[], first: boolean): InboxItem[] {
   const unread = rows.filter((row) => !row.readAt);
   const read = rows.filter((row) => row.readAt);
   const section = (list: NotificationRow[]) =>
     list.map((row, index): InboxItem => ({ first: index === 0, kind: 'notification', last: index === list.length - 1, row }));
   return [
-    ...(unread.length === 0 ? [{ kind: 'caughtUp' } as const] : [{ first: true, kind: 'title', title: `New · ${unread.length}` } as const, ...section(unread)]),
-    ...(read.length > 0 ? [{ first: false, kind: 'title', title: 'Earlier' } as const, ...section(read)] : []),
+    ...(unread.length === 0
+      ? [{ first, kind: 'caughtUp' } as const]
+      : [{ first, kind: 'title', section: 'new', title: `New · ${unread.length}` } as const, ...section(unread)]),
+    ...(read.length > 0 ? [{ first: false, kind: 'title', section: 'earlier', title: 'Earlier' } as const, ...section(read)] : []),
   ];
 }
 
-const inboxKey = (item: InboxItem) =>
-  item.kind === 'notification' ? item.row.id : item.kind === 'title' ? `title:${item.first ? 'new' : 'earlier'}` : 'caughtUp';
+function inboxKey(item: InboxItem) {
+  if (item.kind === 'notification') return item.row.id;
+  if (item.kind === 'office') return `office:${item.message.id}`;
+  return item.kind === 'title' ? `title:${item.section}` : item.kind;
+}
 const inboxItemType = (item: InboxItem) => item.kind;
 
 /** Stands in for the first section while the list loads: a section title over a card of rows. */
@@ -94,13 +117,20 @@ function InboxSkeleton() {
   );
 }
 
-/** "What needs me?" New notifications first, then the rest. */
+/** "What needs me?" What the office told the travellers, then new notifications, then the rest. */
 export default function Inbox() {
   const { savedAt, state } = useInbox();
+  const office = useOfficeMessages();
+  const { onRefresh, refreshing } = useRefreshSavedTrip();
+  const { packProblem } = useTrips('packProblem');
+  const { orb } = useFieldStatus();
   const now = useNow();
+  const today = useToday();
   const rows = state.kind === 'cached' || state.kind === 'live' ? state.rows : null;
   // Notifications are drawn only near the screen (a virtualized list), however many there are.
-  const items = rows ? inboxItems(rows) : [];
+  // The office's messages wait for the notifications, so they never sit under a placeholder.
+  const messages = rows || state.kind === 'unreachable' ? officeItems(office.messages) : [];
+  const items = rows ? [...messages, ...notificationItems(rows, messages.length === 0)] : messages;
   return (
     <ScreenList
       data={items}
@@ -112,15 +142,28 @@ export default function Inbox() {
         ) : null
       }
       getItemType={inboxItemType}
+      header={<PageTitle title="Inbox" trailing={<SyncPill offline={orb?.kind === 'offline' ? orb.label : null} />} />}
       keyExtractor={inboxKey}
+      onRefresh={onRefresh}
+      refreshing={refreshing}
       renderItem={({ item }) => {
         switch (item.kind) {
           case 'caughtUp':
             return (
-              <Surface>
-                <QuietState good text="You're all caught up." />
-              </Surface>
+              <View style={{ paddingTop: item.first ? 0 : SECTION_GAP }}>
+                <Surface>
+                  <QuietState good text="You’re all caught up." />
+                </Surface>
+              </View>
             );
+          case 'officeTitle':
+            return (
+              <View style={{ paddingBottom: space.md }}>
+                <OfficeHeading count={item.count} tripName={office.tripName} />
+              </View>
+            );
+          case 'office':
+            return <OfficeMessageCell first={item.first} last={item.last} message={item.message} today={today} />;
           case 'title':
             // Sections sit a screen gap apart; a title sits closer to its own card.
             return (
@@ -132,9 +175,9 @@ export default function Inbox() {
             return <NotificationCell first={item.first} last={item.last} now={now} row={item.row} />;
         }
       }}
-      title="Inbox"
     >
-      <FreshnessStamp gap={SCREEN_GAP} savedAt={savedAt} />
+      {/* Fresh, the synced pill by the title says so; offline or failing, this says it in words. */}
+      <FreshnessStamp gap={SCREEN_GAP} part="notice" problem={packProblem} savedAt={savedAt} />
       {/* The rows are a virtualized list and never animate (they are recycled): the placeholder
           fades out from over them, and a note that it cannot load fades in. */}
       <SkeletonReveal loading={state.kind === 'reading' || state.kind === 'fetching'} skeleton={<InboxSkeleton />}>

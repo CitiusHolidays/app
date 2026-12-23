@@ -61,6 +61,8 @@ jest.mock('@/lib/app-store', () => ({
 jest.mock('@/features/gate/session', () => ({
   useStaffSession: () => ({ gate: mockState.gate, online: mockState.online }),
 }));
+jest.mock('@/features/field-sync/field-sync-context', () => ({ useFieldSync: () => ({ items: [] }) }));
+jest.mock('@/features/expenses/outbox-context', () => ({ useOutbox: () => ({ items: [] }) }));
 jest.mock('@/features/trips/trips-context', () => ({ useTrips: () => ({ selectTrip: () => undefined, trips: [] }) }));
 jest.mock('expo-router', () => ({
   router: { navigate: () => undefined, push: () => undefined },
@@ -101,14 +103,14 @@ describe('inboxState', () => {
 describe('inbox screen', () => {
   it('does not say "all caught up" before the list has loaded', async () => {
     await renderWithTheme(<Inbox />);
-    expect(screen.queryByText("You're all caught up.")).not.toBeOnTheScreen();
+    expect(screen.queryByText("You’re all caught up.")).not.toBeOnTheScreen();
   });
 
   it('asks for a connection when the phone is offline with nothing saved', async () => {
     mockState.online = false;
     await renderWithTheme(<Inbox />);
     expect(screen.getByText('Connect to load your inbox. It stays on this phone once it has loaded.')).toBeOnTheScreen();
-    expect(screen.queryByText("You're all caught up.")).not.toBeOnTheScreen();
+    expect(screen.queryByText("You’re all caught up.")).not.toBeOnTheScreen();
   });
 
   it('lists unread notifications under New, and read ones under Earlier', async () => {
@@ -120,7 +122,7 @@ describe('inbox screen', () => {
     // The live query answers again once the detail screen has marked it read.
     mockState.rows = [{ ...unreadRow, readAt: '2026-11-06T03:00:00.000Z' }];
     await view.rerender(themed(<Inbox />));
-    expect(screen.getByText("You're all caught up.")).toBeOnTheScreen();
+    expect(screen.getByText("You’re all caught up.")).toBeOnTheScreen();
     expect(screen.getByText('Earlier')).toBeOnTheScreen();
     expect(screen.getByLabelText(/^Departure moved\./)).toBeOnTheScreen();
   });

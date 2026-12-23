@@ -5,6 +5,7 @@ const MINUTE = 60_000;
 const WEEKDAY = new Intl.DateTimeFormat(APP_LOCALE, { weekday: 'short' });
 const DAY_MONTH_YEAR = new Intl.DateTimeFormat(APP_LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
 const FULL_TIME = new Intl.DateTimeFormat(APP_LOCALE, { ...CLOCK_OPTIONS, day: 'numeric', month: 'short', weekday: 'short' });
+const CLOCK = new Intl.DateTimeFormat(APP_LOCALE, CLOCK_OPTIONS);
 const HOUR = 60 * MINUTE;
 
 /**
@@ -25,8 +26,16 @@ export function relativeTime(iso: string, now: number) {
 }
 
 /** The full time for screen readers and the detail screen: "Fri 6 Nov, 08:15". */
-export function fullTime(iso: string) {
-  const value = Date.parse(iso);
+export function fullTime(time: string | number) {
+  const value = typeof time === 'number' ? time : Date.parse(time);
   if (Number.isNaN(value)) return '';
   return FULL_TIME.format(value);
+}
+
+/** When a message was sent: "Today 09:12", "Yesterday 18:40", then "Fri 6 Nov, 08:15". */
+export function sentTime(value: number, now: number) {
+  const days = Math.round((midnightOf(now) - midnightOf(value)) / (24 * HOUR));
+  if (days === 0) return `Today ${CLOCK.format(value)}`;
+  if (days === 1) return `Yesterday ${CLOCK.format(value)}`;
+  return fullTime(value);
 }
