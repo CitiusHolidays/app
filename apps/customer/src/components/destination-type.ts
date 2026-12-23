@@ -6,8 +6,6 @@ import { typeSteps } from '@citius/ui';
  * arrives.
  */
 export const DESTINATION_TYPE = {
-  /** The trip screen's photo header. */
-  hero: typeSteps.photoName,
   /** The invite's destination card. */
   invite: typeSteps.passName,
 } as const;

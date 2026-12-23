@@ -85,13 +85,13 @@ export default function CustomerTabs() {
     <>
       <Stack.Screen options={{ statusBarStyle }} />
       <NativeTabs
-        backgroundColor={android ? theme.color.card : undefined}
-        iconColor={android ? { default: theme.color.muted, selected: theme.color.primary } : undefined}
-        indicatorColor={android ? theme.color.accentSoft : undefined}
-        labelStyle={{ default: android ? { color: theme.color.muted } : undefined, selected: { color: theme.color.primary } }}
+        backgroundColor={android ? theme.color.bar : undefined}
+        iconColor={android ? { default: theme.color.quiet, selected: theme.color.chosen } : undefined}
+        indicatorColor={android ? theme.color.fill : undefined}
+        labelStyle={{ default: android ? { color: theme.color.quiet } : undefined, selected: { color: theme.color.chosen } }}
         labelVisibilityMode="labeled"
-        rippleColor={android ? theme.color.accentSoft : undefined}
-        tintColor={theme.color.primary}
+        rippleColor={android ? theme.color.fill : undefined}
+        tintColor={theme.color.chosen}
         unstable_nativeProps={android ? { colorScheme: theme.scheme } : undefined}
       >
         {accessory ? (

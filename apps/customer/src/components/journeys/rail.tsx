@@ -12,7 +12,7 @@ import { SECTION_TITLE } from './section-titles';
 import { cardSizes } from './sizes';
 
 /**
- * Room under a rail's cards for their deep shadow (`elevation.photo`, about 40 pt below the card):
+ * Room under a rail's cards for their deep shadow (`elevation.rest`, about 40 pt below the card):
  * a horizontal list clips what it draws to its own bounds, so it is this much taller, and pulled
  * back up by as much past the rail's own spacing, which leaves the layout where it was.
  */

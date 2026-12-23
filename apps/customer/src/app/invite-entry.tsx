@@ -31,7 +31,7 @@ export default function InviteEntry() {
   return (
     <Screen contentInsetAdjustmentBehavior="automatic" form tabBar={false}>
       <View style={styles.page}>
-        <Text tone="muted">{t('invite.enterBody')}</Text>
+        <Text tone="quiet">{t('invite.enterBody')}</Text>
         <Animated.View style={shakeStyle}>
           <TextField
             autoCapitalize="none"

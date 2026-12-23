@@ -79,7 +79,7 @@ function Plan({ detail, offline, savedAt }: { detail: TripDetail; offline: boole
       header={
         <View style={{ gap: space.md, paddingBottom: space.xl }}>
           <PageTitle kicker={trip.groupName} meta={tripDates(i18n, trip)} title={programme?.title || trip.destination} />
-          {!content.trim() ? <Text tone="muted">{i18n.t('trip.planEmpty')}</Text> : null}
+          {!content.trim() ? <Text tone="quiet">{i18n.t('trip.planEmpty')}</Text> : null}
           {schedule.summary ? <Text>{schedule.summary}</Text> : null}
         </View>
       }

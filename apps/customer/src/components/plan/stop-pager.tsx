@@ -3,18 +3,19 @@ import { PressableScale, space, Text, useAppTheme, useDarkGlass } from '@citius/
 import { type Ref, useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { corners } from '@/components/corners';
 import { MapPager, type MapPagerHandle, type RouteStopLook } from '@/components/trip/map-pager';
 import type { StopState } from '@/features/plan/day-plan';
 import type { PagerStop } from '@/features/plan/stop-pager';
 import { useI18n } from '@/i18n/i18n';
 
-const LOOK: Record<StopState, RouteStopLook> = { ahead: 'ahead', done: 'done', next: 'next', now: 'live' };
+const LOOK: Record<StopState, RouteStopLook> = { ahead: 'ahead', done: 'done', next: 'ahead', now: 'live' };
 
 /**
  * One day's stops on the map palette (board picks 16 and 17): a stop on the route for each stop
- * of the day, the one happening now in Citius orange and the next one ringed in it (23), and a
- * dark card per stop to page through. A stop on the route pages to its card; a card shows its
- * stop in the list below. `day` is the day's place in the plan, `step` the day itself.
+ * of the day, the one happening now in Citius orange (23), and a navy card
+ * per stop to page through. A stop on the route pages to its card; a card shows its stop in the
+ * list below. `day` is the day's place in the plan, `step` the day itself.
  */
 export function StopPager({
   day,
@@ -57,7 +58,7 @@ function pagerStopKey(stop: PagerStop) {
   return stop.stop.key;
 }
 
-/** "DAY 3 · 09:30–13:00", the place in the serif, Now or Up next, and the office's note. */
+/** The place in the serif, "Day 3 · 09:30–13:00", Now or Up next, and the office's note. */
 function StopPagerCard({ dayName, onShowRow, stop, width }: { dayName: string; onShowRow: (row: number) => void; stop: PagerStop; width: number }) {
   const theme = useAppTheme();
   const { t } = useI18n();
@@ -72,22 +73,22 @@ function StopPagerCard({ dayName, onShowRow, stop, width }: { dayName: string; o
       onPress={() => onShowRow(stop.row)}
       style={[glass, styles.card, { width }]}
     >
-      <Text numberOfLines={2} tone={done ? 'onDarkMuted' : 'onDark'} variant="section">
+      <Text numberOfLines={2} tone={done ? 'onNavyQuiet' : 'onNavy'} variant="section">
         {stop.stop.place}
       </Text>
-      <Text numberOfLines={1} tabular tone="onDarkMuted" variant="mono">
+      <Text numberOfLines={1} tabular tone="onNavyQuiet" variant="meta">
         {[dayName, stop.stop.time].filter(Boolean).join(' · ')}
       </Text>
       {lead ? (
-        <View style={[styles.pill, { backgroundColor: theme.color.glassLight, borderRadius: theme.radius.chip }]}>
-          <View style={[styles.dot, state === 'now' ? { backgroundColor: theme.color.live } : { borderColor: theme.color.live, borderWidth: 2 }]} />
-          <Text style={{ color: theme.color.onGlassLight }} variant="label">
+        <View style={[styles.pill, { backgroundColor: theme.color.light, borderRadius: theme.radius.pill }]}>
+          <View style={[styles.dot, state === 'now' ? { backgroundColor: theme.color.nowMark } : { borderColor: theme.color.nowMark, borderWidth: 2 }]} />
+          <Text style={{ color: theme.color.nowOnLight }} variant="label">
             {t(state === 'now' ? 'plan.now' : 'trip.upNext')}
           </Text>
         </View>
       ) : null}
       {stop.stop.note ? (
-        <Text numberOfLines={lead ? 1 : 2} tone="onDarkMuted" variant="secondary">
+        <Text numberOfLines={lead ? 1 : 2} tone="onNavyQuiet" variant="secondary">
           {stop.stop.note}
         </Text>
       ) : null}
@@ -97,6 +98,6 @@ function StopPagerCard({ dayName, onShowRow, stop, width }: { dayName: string; o
 
 const styles = StyleSheet.create({
   card: { gap: space.sm, minHeight: 148 },
-  dot: { borderRadius: 4, height: 8, width: 8 },
+  dot: { borderRadius: corners.pill, height: 8, width: 8 },
   pill: { alignItems: 'center', alignSelf: 'flex-start', flexDirection: 'row', gap: 6, paddingHorizontal: 10, paddingVertical: 4 },
 });

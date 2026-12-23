@@ -31,7 +31,7 @@ function SeedPicker() {
             <Chip key={key} label={key} onPress={() => seed(key)} selected={current === key} />
           ))}
         </ChipRow>
-        <Text tone="muted" variant="secondary">
+        <Text tone="quiet" variant="secondary">
           {SEEDS[current]}
         </Text>
       </Surface>
@@ -42,7 +42,7 @@ function SeedPicker() {
           <Chip label="Static" onPress={() => stagger(false)} selected={!staggerOn} />
           <Chip label="Stagger" onPress={() => stagger(true)} selected={staggerOn} />
         </ChipRow>
-        <Text tone="muted" variant="secondary">
+        <Text tone="quiet" variant="secondary">
           Stagger: the first three cards rise in, 0, 40 and 70 ms apart, the first time Journeys shows trips. Restart the app to see it again.
         </Text>
       </Surface>
@@ -53,7 +53,7 @@ function SeedPicker() {
           <Chip label="Glass rim" onPress={() => upNextRaised(false)} selected={!raisedOn} />
           <Chip label="Raised only" onPress={() => upNextRaised(true)} selected={raisedOn} />
         </ChipRow>
-        <Text tone="muted" variant="secondary">
+        <Text tone="quiet" variant="secondary">
           {"Glass rim: Direction B's frosted rim around the card (the board's pick). Raised only: Direction A's paper card alone."}
         </Text>
       </Surface>
@@ -61,7 +61,7 @@ function SeedPicker() {
         <Button label="Open Journeys" onPress={() => router.navigate('/')} />
         <Button label="Back to real data" onPress={() => seed('off')} variant="secondary" />
       </View>
-      <Text tone="muted" variant="label">
+      <Text tone="quiet" variant="label">
         Shown on this phone only. A normal build always draws real data.
       </Text>
     </View>
@@ -77,7 +77,7 @@ export default function SpecimenScreen() {
   const tabs = <Segmented label="Page" onChange={setPage} options={PAGES} value={page} />;
   if (page === 'system') {
     return (
-      <View style={{ backgroundColor: theme.color.ground, flex: 1 }}>
+      <View style={{ backgroundColor: theme.color.paper, flex: 1 }}>
         <View style={{ padding: theme.frame }}>{tabs}</View>
         <Specimen hindi="बस 07:30 · 14 में से 9 यहाँ" themes={customerThemes} />
       </View>
@@ -87,7 +87,7 @@ export default function SpecimenScreen() {
     <ScrollView
       contentContainerStyle={{ gap: space.lg, padding: theme.frame }}
       contentInsetAdjustmentBehavior="automatic"
-      style={{ backgroundColor: theme.color.ground }}
+      style={{ backgroundColor: theme.color.paper }}
     >
       {tabs}
       <PageTitle kicker="Specimens" meta="Draw the screens with fake data, then open Journeys." title="Fake data" />

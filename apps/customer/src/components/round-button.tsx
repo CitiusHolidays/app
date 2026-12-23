@@ -4,8 +4,8 @@ import { useI18n } from '@/i18n/i18n';
 import { closeScreen } from '@/lib/navigation';
 
 /**
- * The round Back (or Close) button for screens without a header: glass over a photo, card on the
- * cream ground. It leaves the screen, or goes to Journeys after a cold start from a link.
+ * The round Back (or Close) button for screens without a header: glass over a photo, white on
+ * the paper. It leaves the screen, or goes to Journeys after a cold start from a link.
  */
 export function RoundBackButton({ close, onPaper }: { close?: boolean; onPaper?: boolean }) {
   const { t } = useI18n();

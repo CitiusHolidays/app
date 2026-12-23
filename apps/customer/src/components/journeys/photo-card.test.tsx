@@ -51,7 +51,7 @@ describe('photo card', () => {
     expect(screen.getByText('AT', { includeHiddenElements: true })).toBeOnTheScreen();
   });
 
-  it('shows a long destination in full, a size down, at every text size (round 2: titles never cut)', async () => {
+  it('shows a long destination in full at every text size (round 2: titles never cut)', async () => {
     const long = 'Thiruvananthapuram and the Kerala Backwaters';
     const window = Dimensions.get('window');
     try {
@@ -63,7 +63,7 @@ describe('photo card', () => {
         expect(StyleSheet.flatten(title.props.style)).toMatchObject({ fontSize: customerTheme.type.display.fontSize });
       }
       await renderWithTheme(card(trip));
-      expect(StyleSheet.flatten(screen.getByText('Bali').props.style)).toMatchObject({ fontSize: customerTheme.type.poster.fontSize });
+      expect(StyleSheet.flatten(screen.getByText('Bali').props.style)).toMatchObject({ fontSize: customerTheme.type.display.fontSize });
     } finally {
       await act(async () => Dimensions.set({ screen: window, window }));
     }

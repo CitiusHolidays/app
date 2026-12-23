@@ -1,6 +1,7 @@
 import { Icon, space, Text, Ticker, useAppTheme } from '@citius/ui';
 import { StyleSheet, View } from 'react-native';
 
+import { corners } from '@/components/corners';
 import type { TripTiming } from '@/features/trips/model';
 
 /**
@@ -9,17 +10,18 @@ import type { TripTiming } from '@/features/trips/model';
  * round glass chevron, and the day-by-day progress of a trip under way.
  */
 
-/** The trip's timing in a bright pill: a live orange dot while it is under way, a plane before. */
+/** The trip's timing in a white pill: orange with its dot while it is under way, navy with a plane before and after. */
 export function TimingPill({ live, text }: { live: boolean; text: string }) {
   const theme = useAppTheme();
+  const ink = live ? theme.color.nowOnLight : theme.color.navy;
   return (
-    <View style={[styles.pill, { backgroundColor: theme.color.glassLight, borderRadius: theme.radius.chip }]}>
+    <View style={[styles.pill, { backgroundColor: theme.color.light, borderRadius: theme.radius.pill }]}>
       {live ? (
-        <View style={[styles.dot, { backgroundColor: theme.color.live }]} />
+        <View style={[styles.dot, { backgroundColor: theme.color.nowMark }]} />
       ) : (
-        <Icon color={theme.color.onGlassLight} ios="airplane" md="flight" size={13} />
+        <Icon color={ink} ios="airplane" md="flight" size={13} />
       )}
-      <Ticker style={{ color: theme.color.onGlassLight }} value={text} variant="label" />
+      <Ticker style={{ color: ink }} value={text} variant="label" />
     </View>
   );
 }
@@ -32,8 +34,8 @@ export function TimingPill({ live, text }: { live: boolean; text: string }) {
 export function GlassChip({ label, wrap = false }: { label: string; wrap?: boolean }) {
   const theme = useAppTheme();
   return (
-    <View style={[styles.chip, { borderColor: theme.color.photoOutline, borderRadius: theme.radius.chip }]}>
-      <Text numberOfLines={wrap ? undefined : 1} tone="onDark" variant="label">
+    <View style={[styles.chip, { borderColor: theme.color.onNavyLine, borderRadius: theme.radius.pill }]}>
+      <Text numberOfLines={wrap ? undefined : 1} tone="onNavy" variant="label">
         {label}
       </Text>
     </View>
@@ -57,16 +59,18 @@ export function RoundChevron({ size = 36 }: { size?: number }) {
 const MAX_SEGMENTS = 21;
 
 /**
- * Days gone of a trip under way, as one lime segment per day on a faint track (Direction A), or a
- * thin line for a long trip.
+ * The days of a trip under way, one segment each: gone in white, today in orange, still to come
+ * faint; or a thin line for a long trip, today at its end. The timing pill says the day in words.
  */
 export function TripProgress({ timing }: { timing: TripTiming }) {
   const theme = useAppTheme();
   if (timing.kind !== 'progress') return null;
   if (timing.total > MAX_SEGMENTS) {
     return (
-      <View style={[styles.track, { backgroundColor: theme.color.progressTrackOnPhoto }]}>
-        <View style={[styles.fill, { backgroundColor: theme.color.progressOnPhoto, width: `${Math.round((timing.day / timing.total) * 100)}%` }]} />
+      <View style={[styles.track, { backgroundColor: theme.color.onNavyOff }]}>
+        <View style={[styles.fill, { backgroundColor: theme.color.onNavy, width: `${Math.round((timing.day / timing.total) * 100)}%` }]}>
+          <View style={[styles.today, { backgroundColor: theme.color.nowMark }]} testID="trip-progress-today" />
+        </View>
       </View>
     );
   }
@@ -75,7 +79,7 @@ export function TripProgress({ timing }: { timing: TripTiming }) {
       {Array.from({ length: timing.total }, (_, offset) => offset + 1).map((day) => (
         <View
           key={day}
-          style={[styles.segment, { backgroundColor: day <= timing.day ? theme.color.progressOnPhoto : theme.color.progressTrackOnPhoto }]}
+          style={[styles.segment, { backgroundColor: day === timing.day ? theme.color.nowMark : day < timing.day ? theme.color.onNavy : theme.color.onNavyOff }]}
         />
       ))}
     </View>
@@ -84,11 +88,12 @@ export function TripProgress({ timing }: { timing: TripTiming }) {
 
 const styles = StyleSheet.create({
   chip: { borderWidth: 1, justifyContent: 'center', maxWidth: '100%', minHeight: 28, paddingHorizontal: 12, paddingVertical: 3 },
-  dot: { borderRadius: 4, height: 8, width: 8 },
-  fill: { borderRadius: 3, height: 5 },
+  dot: { borderRadius: corners.pill, height: 8, width: 8 },
+  fill: { alignItems: 'flex-end', borderRadius: corners.pill, height: 5 },
   pill: { alignItems: 'center', alignSelf: 'flex-start', flexDirection: 'row', gap: 6, paddingHorizontal: 12, paddingVertical: 6 },
-  segment: { borderRadius: 2, flex: 1, height: 4 },
+  segment: { borderRadius: corners.pill, flex: 1, height: 4 },
   segments: { flexDirection: 'row', gap: 4, marginTop: space.xs },
   round: { alignItems: 'center', borderWidth: 1, justifyContent: 'center' },
-  track: { borderRadius: 3, height: 5, marginTop: space.xs, overflow: 'hidden' },
+  today: { borderRadius: corners.pill, height: 5, width: 10 },
+  track: { borderRadius: corners.pill, height: 5, marginTop: space.xs, overflow: 'hidden' },
 });

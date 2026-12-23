@@ -161,13 +161,13 @@ describe('the day plan', () => {
     expect(pager.queryByText('Arrival in Jaipur')).toBeNull();
   });
 
-  it("draws each stop card in the kit's dark glass", async () => {
+  it("draws each stop card in the kit's navy map card", async () => {
     await show();
     let card: Instance | null = within(screen.getByTestId('pager')).getByText('Day 2 · 08:30');
     while (card && !StyleSheet.flatten(card.props.style)?.boxShadow) card = card.parent;
     expect(StyleSheet.flatten(card?.props.style)).toMatchObject({
-      backgroundColor: customerTheme.color.darkGlass,
-      borderRadius: customerTheme.radius.surface - 4,
+      backgroundColor: customerTheme.color.mapCard,
+      borderRadius: customerTheme.radius.inner,
       boxShadow: 'inset 0px 0px 0px 1px rgba(255, 255, 255, 0.08)',
     });
   });
@@ -176,12 +176,19 @@ describe('the day plan', () => {
     await show();
     const pins = [1, 2, 3].map((number) => screen.getByRole('button', { name: new RegExp(`^Stop ${number} of 3`) }));
     pins.forEach((pin, index) => expect(within(pin).getByText(String(index + 1))).toBeTruthy());
+    // Only the stop happening now is orange; the next one waits on paper like any other.
+    const looks = pins.map((pin) => {
+      const { backgroundColor, borderColor } = StyleSheet.flatten((pin.children[0] as Instance).props.style) ?? {};
+      return [backgroundColor, borderColor];
+    });
+    const { mapBlock, nowMark, paper } = customerTheme.color;
+    expect(looks).toEqual([[nowMark, nowMark], [paper, mapBlock], [paper, mapBlock]]);
     // The pins scatter along the curve: not all at one height.
     const tops = pins.map((pin) => StyleSheet.flatten(pin.props.style)?.top);
     expect(new Set(tops).size).toBeGreaterThan(1);
     const path = screen.getByTestId('route-path', { includeHiddenElements: true });
     expect(path.children.length).toBeGreaterThan(10);
-    expect(StyleSheet.flatten((path.children[0] as Instance).props.style)?.backgroundColor).toBe(customerTheme.color.live);
+    expect(StyleSheet.flatten((path.children[0] as Instance).props.style)?.backgroundColor).toBe(customerTheme.color.nowMark);
     let ring: Instance | null = null;
     const visit = (node: Instance) => {
       if (StyleSheet.flatten(node.props.style)?.borderColor === customerTheme.color.ink && StyleSheet.flatten(node.props.style)?.position === 'absolute') ring = node;

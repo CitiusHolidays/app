@@ -25,8 +25,8 @@ function FreshnessLine({ offline, savedAt }: { offline: boolean; savedAt: number
       entering={reduced ? NOTICE_IN : TEXT_SWAP_IN}
       exiting={reduced ? NOTICE_OUT : TEXT_SWAP_OUT}
       style={{ alignItems: 'center', flexDirection: 'row', gap: space.sm }}>
-      <Icon color={offline ? theme.color.warning : theme.color.muted} ios={offline ? 'wifi.slash' : 'checkmark.icloud'} md={offline ? 'wifi_off' : 'cloud_done'} scaleWithText size={14} />
-      <Text style={{ flex: 1 }} tone={offline ? 'warning' : 'muted'} variant="label">
+      <Icon color={offline ? theme.color.now : theme.color.quiet} ios={offline ? 'wifi.slash' : 'checkmark.icloud'} md={offline ? 'wifi_off' : 'cloud_done'} scaleWithText size={14} />
+      <Text style={{ flex: 1 }} tone={offline ? 'now' : 'quiet'} variant="label">
         {line}
       </Text>
     </Animated.View>

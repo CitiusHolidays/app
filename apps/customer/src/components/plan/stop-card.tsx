@@ -2,6 +2,7 @@ import { ActionPill, Icon, PressableScale, space, Text, useAppTheme } from '@cit
 import { memo, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
+import { corners } from '@/components/corners';
 import { mapUrl, type PlanStop, type StopState } from '@/features/plan/day-plan';
 import { useI18n } from '@/i18n/i18n';
 import { openUrl } from '@/lib/open-url';
@@ -10,8 +11,8 @@ import { openUrl } from '@/lib/open-url';
  * One stop of the day plan, in the anatomy of board pick 12: the time, the place, the office's
  * note, and the way to it in the maps app. A hotel stop (a check-in, a check-out, a night) says
  * so with a bed. Every part comes from the plan's own words and is left out when it has none.
- * The stop happening now and the next stop (board pick 23) lead: "Now" or "Up next" with a live
- * dot, the time as the figure, and a Citius-blue edge. Stops already done are muted. With
+ * The stop happening now and the next stop (board pick 23) lead: "Now" or "Up next" in
+ * orange with its dot, the time as the figure, and a Citius-blue edge. Stops already done are muted. With
  * `onShow`, the card's words are a button that brings the stop to the map pager above.
  */
 export const StopCard = memo(function StopCard({ onShow, row, state, stop }: { onShow?: (row: number) => void; row?: number; state: StopState; stop: PlanStop }) {
@@ -41,12 +42,12 @@ function PlainStopCard({ done, onShow, stop }: { done: boolean; onShow?: () => v
   const theme = useAppTheme();
   const head = stop.time || stop.stay;
   return (
-    <View style={[styles.card, { backgroundColor: theme.color.card, borderRadius: theme.radius.surface, boxShadow: theme.elevation.raised }]}>
+    <View style={[styles.card, { backgroundColor: theme.color.raised, borderRadius: theme.radius.card, boxShadow: theme.elevation.rest }]}>
       <WordsArea onShow={onShow}>
         {head ? (
           <View style={styles.head}>
             {stop.time ? (
-              <Text tabular tone={done ? 'muted' : 'ink'} variant="bodyStrong">
+              <Text tabular tone={done ? 'quiet' : 'ink'} variant="bodyStrong">
                 {stop.time}
               </Text>
             ) : null}
@@ -64,17 +65,17 @@ function LeadStopCard({ now, onShow, stop }: { now: boolean; onShow?: () => void
   const theme = useAppTheme();
   const { t } = useI18n();
   return (
-    <View style={[styles.card, styles.next, { backgroundColor: theme.color.card, borderColor: theme.color.primary, borderRadius: theme.radius.hero }]}>
+    <View style={[styles.card, styles.next, { backgroundColor: theme.color.raised, borderColor: theme.color.link, borderRadius: theme.radius.card }]}>
       <WordsArea onShow={onShow}>
         <View style={styles.head}>
-          <View style={[styles.dot, { backgroundColor: theme.color.live }]} />
-          <Text style={styles.grow} tone="warning" variant="bodyStrong">
+          <View style={[styles.dot, { backgroundColor: theme.color.nowMark }]} />
+          <Text style={styles.grow} tone="now" variant="bodyStrong">
             {t(now ? 'plan.now' : 'trip.upNext')}
           </Text>
           {stop.stay ? <StayMark /> : null}
         </View>
         {stop.time ? (
-          <Text tabular variant="answer">
+          <Text tabular variant="figure">
             {stop.time}
           </Text>
         ) : null}
@@ -89,11 +90,11 @@ function LeadStopCard({ now, onShow, stop }: { now: boolean; onShow?: () => void
 function Words({ done, stop }: { done: boolean; stop: PlanStop }) {
   return (
     <>
-      <Text tone={done ? 'muted' : 'ink'} variant="rowTitle">
+      <Text tone={done ? 'quiet' : 'ink'} variant="rowTitle">
         {stop.place}
       </Text>
       {stop.note ? (
-        <Text tone="muted" variant="secondary">
+        <Text tone="quiet" variant="secondary">
           {stop.note}
         </Text>
       ) : null}
@@ -106,9 +107,9 @@ function StayMark() {
   const theme = useAppTheme();
   const { t } = useI18n();
   return (
-    <View style={[styles.stay, { backgroundColor: theme.color.accentSoft, borderRadius: theme.radius.chip }]}>
-      <Icon color={theme.color.accent} ios="bed.double.fill" md="hotel" size={13} />
-      <Text tone="accent" variant="label">
+    <View style={[styles.stay, { backgroundColor: theme.color.fill, borderRadius: theme.radius.pill }]}>
+      <Icon color={theme.color.link} ios="bed.double.fill" md="hotel" size={13} />
+      <Text tone="link" variant="label">
         {t('plan.stay')}
       </Text>
     </View>
@@ -135,7 +136,7 @@ function MapAction({ stop }: { stop: PlanStop }) {
 const styles = StyleSheet.create({
   action: { alignItems: 'flex-start', paddingTop: space.sm },
   card: { padding: space.lg },
-  dot: { borderRadius: 5, height: 9, width: 9 },
+  dot: { borderRadius: corners.pill, height: 9, width: 9 },
   grow: { flexShrink: 1 },
   head: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingBottom: 2 },
   next: { borderWidth: 1.5, padding: space.xl },

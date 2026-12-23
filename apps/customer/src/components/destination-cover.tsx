@@ -160,7 +160,7 @@ export function DestinationCover({
       importantForAccessibility="no-hide-descendants"
       onLayout={(event) => setLayoutWidth(event.nativeEvent.layout.width)}
       pointerEvents="none"
-      style={[StyleSheet.absoluteFill, { backgroundColor: theme.color.photoBase }, style]}
+      style={[StyleSheet.absoluteFill, { backgroundColor: theme.color.navy }, style]}
     >
       <BaseLayer fallback={fallback} photo={photo} priority={priority} transition={transitions.preview} />
       {hold ? (

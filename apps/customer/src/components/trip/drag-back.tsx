@@ -288,14 +288,14 @@ export function DragBack({
     };
   });
   // Its own style, so the corners repaint only when they change (twice a drag), not every frame.
-  const corners = useAnimatedStyle(() => ({ borderRadius: rounded.get() * theme.radius.hero }));
+  const corners = useAnimatedStyle(() => ({ borderRadius: rounded.get() * theme.radius.card }));
   const dim = useAnimatedStyle(() => ({
     opacity: (1 - gone.get()) * interpolate(drag.get(), [0, height / 2], [0, 0.55], Extrapolation.CLAMP),
   }));
 
   return (
     <View style={styles.fill}>
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: theme.color.photoBase }, dim]} />
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: theme.color.navy }, dim]} />
       <GestureDetector gesture={pan}>
         <Animated.View onLayout={() => laidOut.set(true)} style={[styles.fill, styles.clip, corners, page]}>
           <ScrollGesture value={BLOCKS_SCROLL ? scroll : null}>{children}</ScrollGesture>

@@ -301,8 +301,7 @@ export function DarkGlass({ children, style, ...rest }: ViewProps) {
 export function useDarkGlass(): StyleProp<ViewStyle> {
   const theme = useAppTheme();
   const solid = useReducedTransparency();
-  // The approved corner is `inner` (16); it changes together with the day plan, whose test measures this one.
-  return [styles.darkGlass, { backgroundColor: solid ? theme.color.navy : theme.color.mapCard, borderRadius: theme.radius.card - 4 }];
+  return [styles.darkGlass, { backgroundColor: solid ? theme.color.navy : theme.color.mapCard, borderRadius: theme.radius.inner }];
 }
 
 /** A small round cut-out stand-in: the plane in a ring, the pass card's mark (board pick 14). */

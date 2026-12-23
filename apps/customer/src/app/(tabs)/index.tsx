@@ -8,6 +8,7 @@ import { useEffect, useMemo } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
+import { corners } from '@/components/corners';
 import { COVER_GAP, JourneysCover } from '@/components/journeys/cover';
 import { FirstViewportProvider, useFirstViewport } from '@/components/journeys/first-viewport';
 import { flightStore } from '@/components/journeys/flight';
@@ -52,16 +53,16 @@ function NoTrips() {
     <Surface variant="hero" style={styles.empty}>
       {/* A picture: the mark and its rings say nothing a screen reader should read. */}
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.rings}>
-        <Animated.View style={[styles.outerRing, { borderColor: theme.color.border }, outerIn]} testID="empty-ring-outer" />
-        <Animated.View style={[styles.innerRing, { borderColor: theme.color.border }, innerIn]} testID="empty-ring-inner" />
-        <Animated.View style={[styles.mark, { backgroundColor: theme.color.inset }, markIn]} testID="empty-mark">
-          <Icon color={theme.color.primary} ios="airplane.departure" md="flight_takeoff" size={28} />
+        <Animated.View style={[styles.outerRing, { borderColor: theme.color.line }, outerIn]} testID="empty-ring-outer" />
+        <Animated.View style={[styles.innerRing, { borderColor: theme.color.line }, innerIn]} testID="empty-ring-inner" />
+        <Animated.View style={[styles.mark, { backgroundColor: theme.color.fill }, markIn]} testID="empty-mark">
+          <Icon color={theme.color.link} ios="airplane.departure" md="flight_takeoff" size={28} />
         </Animated.View>
       </View>
-      <Text accessibilityRole="header" variant="section">
+      <Text accessibilityRole="header" style={styles.emptyTitle} variant="section">
         {t('journeys.emptyTitle')}
       </Text>
-      <Text style={styles.emptyBody} tone="muted">
+      <Text style={styles.emptyBody} tone="quiet">
         {t('journeys.emptyBody')}
       </Text>
     </Surface>
@@ -147,7 +148,7 @@ export default function Journeys() {
   const waiting = Boolean(pendingInvite);
   const status = <JourneysStatus count={list.length} offline={offline} onInvite={openInvite} trips={trips} waiting={waiting} />;
   return (
-    <View style={{ backgroundColor: theme.color.ground, flex: 1 }}>
+    <View style={{ backgroundColor: theme.color.paper, flex: 1 }}>
       <FirstViewportProvider value={firstViewport}>
         <JourneysCover
           footer={waiting || trips.status === 'loading' ? null : <InvitePass kind="entry" onPress={openInvite} />}
@@ -170,8 +171,9 @@ export default function Journeys() {
 const styles = StyleSheet.create({
   empty: { alignItems: 'center', gap: space.md, paddingVertical: space.xxl },
   emptyBody: { maxWidth: 320, textAlign: 'center' },
-  innerRing: { borderRadius: 50, borderWidth: 1, height: 100, position: 'absolute', width: 100 },
-  outerRing: { ...StyleSheet.absoluteFill, borderRadius: 68, borderWidth: 1 },
-  mark: { alignItems: 'center', borderRadius: 32, height: 64, justifyContent: 'center', width: 64 },
+  emptyTitle: { textAlign: 'center' },
+  innerRing: { borderRadius: corners.pill, borderWidth: 1, height: 100, position: 'absolute', width: 100 },
+  outerRing: { ...StyleSheet.absoluteFill, borderRadius: corners.pill, borderWidth: 1 },
+  mark: { alignItems: 'center', borderRadius: corners.pill, height: 64, justifyContent: 'center', width: 64 },
   rings: { alignItems: 'center', height: 136, justifyContent: 'center', width: 136 },
 });

@@ -52,7 +52,7 @@ function MissingConfiguration() {
   const theme = useAppTheme();
   useEffect(launchDone, [launchDone]);
   return (
-    <View style={{ backgroundColor: theme.color.ground, flex: 1, gap: 12, justifyContent: 'center', padding: 24 }}>
+    <View style={{ backgroundColor: theme.color.paper, flex: 1, gap: 12, justifyContent: 'center', padding: 24 }}>
       <Text accessibilityRole="header" variant="title">
         {t('config.missingTitle')}
       </Text>
@@ -130,8 +130,8 @@ function SchemeChrome() {
   const shown = useLaunchShown();
   useEffect(() => {
     if (!shown) return;
-    SystemUI.setBackgroundColorAsync(theme.color.ground).catch(() => undefined);
-  }, [shown, theme.color.ground]);
+    SystemUI.setBackgroundColorAsync(theme.color.paper).catch(() => undefined);
+  }, [shown, theme.color.paper]);
   return <StatusBar style={theme.scheme === 'dark' ? 'light' : 'dark'} />;
 }
 

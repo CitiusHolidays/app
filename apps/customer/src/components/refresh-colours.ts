@@ -7,8 +7,8 @@ import { useAppTheme } from '@citius/ui';
 export function useRefreshColours(onPhoto = false) {
   const theme = useAppTheme();
   return {
-    colors: [theme.color.primary],
-    progressBackgroundColor: theme.color.card,
-    tintColor: onPhoto ? theme.color.onGlass : theme.color.muted,
+    colors: [theme.color.link],
+    progressBackgroundColor: theme.color.raised,
+    tintColor: onPhoto ? theme.color.onGlass : theme.color.quiet,
   };
 }

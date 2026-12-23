@@ -168,7 +168,7 @@ export default function TripScreen() {
       scrollY={scrollY}
     >
       {/* The edge swipe is off here (drag-back is the way out), so VoiceOver's escape scrub leaves too. */}
-      <View onAccessibilityEscape={closeScreen} style={{ backgroundColor: theme.color.ground, flex: 1 }}>
+      <View onAccessibilityEscape={closeScreen} style={{ backgroundColor: theme.color.paper, flex: 1 }}>
         {/* On iOS its scrolling waits for the drag-back to decide (B2). */}
         <DragBackScroll>
           <Animated.ScrollView
@@ -176,14 +176,14 @@ export default function TripScreen() {
             contentInsetAdjustmentBehavior="never"
             onScroll={onScroll}
             scrollEventThrottle={16}
-            style={{ backgroundColor: theme.color.ground }}
+            style={{ backgroundColor: theme.color.paper }}
           >
             {/* The icons follow the surface under them: light over the photo and its night band, the
                 scheme's once the paper bar is in (Journeys under this screen holds its own still). */}
             <Stack.Screen options={{ statusBarStyle: statusBarStyleOver(onSheet ? 'paper' : 'photo', theme.scheme) }} />
             <View
               onLayout={(event) => {
-                sheetTop.set(event.nativeEvent.layout.height - theme.radius.hero - space.sm - insets.top);
+                sheetTop.set(event.nativeEvent.layout.height - theme.radius.card - space.sm - insets.top);
               }}
             >
               {summary ? (
@@ -202,11 +202,11 @@ export default function TripScreen() {
             </View>
             <View
               style={{
-                backgroundColor: theme.color.ground,
-                borderTopLeftRadius: theme.radius.hero,
-                borderTopRightRadius: theme.radius.hero,
+                backgroundColor: theme.color.paper,
+                borderTopLeftRadius: theme.radius.card,
+                borderTopRightRadius: theme.radius.card,
                 gap: space.lg + 4,
-                marginTop: -theme.radius.hero - space.sm,
+                marginTop: -theme.radius.card - space.sm,
                 paddingHorizontal: theme.frame,
                 paddingTop: space.xl,
               }}
@@ -219,7 +219,7 @@ export default function TripScreen() {
           </Animated.ScrollView>
         </DragBackScroll>
         {/* The photo's own night under the clock as the hero scrolls up, so its words never sit under it. */}
-        <StatusBarBackdrop colour={theme.color.photoBase} scrollY={scrollY} stops={veil} />
+        <StatusBarBackdrop colour={theme.color.navy} scrollY={scrollY} stops={veil} />
         {summary ? <CompactBar onSheet={onSheet} scrollY={scrollY} sheetTop={sheetTop} title={summary.destination} /> : null}
         <ActionTray detail={detail} onHeight={setTrayHeight} revealAt={hero * 0.5} scrollY={scrollY} tripId={tripId} />
       </View>

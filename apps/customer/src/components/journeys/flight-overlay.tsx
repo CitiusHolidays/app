@@ -223,7 +223,7 @@ export function FlightOverlay() {
   if (!shownSubject || !subjectKey) return null;
   const subject = { photo: shownSubject.photo, pixelWidth: shownSubject.cardPixelWidth, tripId: shownSubject.tripId };
   const key = subjectKey;
-  const radius = theme.radius.hero;
+  const radius = theme.radius.card;
   return (
     <Animated.View
       importantForAccessibility="no-hide-descendants"
@@ -234,7 +234,7 @@ export function FlightOverlay() {
         <CornerClip corner={1} frame={frame} radius={radius} rect={rect}>
           <CornerClip corner={2} frame={frame} radius={radius} rect={rect}>
             <CornerClip corner={3} frame={frame} radius={radius} rect={rect}>
-              <Animated.View style={[styles.layer, { backgroundColor: theme.color.photoBase, height: target, width }, photo]}>
+              <Animated.View style={[styles.layer, { backgroundColor: theme.color.navy, height: target, width }, photo]}>
                 <DestinationCover
                   fade={false}
                   onShown={() => copyDrawn(key)}

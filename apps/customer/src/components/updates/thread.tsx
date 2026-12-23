@@ -16,6 +16,7 @@ import {
 import type { ReactNode } from 'react';
 import { type DimensionValue, StyleSheet, View } from 'react-native';
 
+import { corners } from '@/components/corners';
 import type { ThreadMessage } from '@/features/trips/thread';
 import { useI18n } from '@/i18n/i18n';
 
@@ -45,16 +46,16 @@ function useBubbleStyle(first: boolean, width?: DimensionValue) {
   return [
     styles.bubble,
     {
-      backgroundColor: theme.color.card,
-      boxShadow: theme.elevation.raised,
+      backgroundColor: theme.color.raised,
+      boxShadow: theme.elevation.rest,
       borderTopLeftRadius: first ? BUBBLE_RADIUS : JOIN_RADIUS,
       width,
     },
   ];
 }
 
-const BUBBLE_RADIUS = 20;
-const JOIN_RADIUS = 6;
+const BUBBLE_RADIUS = corners.inner;
+const JOIN_RADIUS = corners.small;
 
 /** The message read as a sentence: a full stop added only when it does not already end in one ("19:30.. From"). */
 function sentence(text: string) {
@@ -81,12 +82,12 @@ export function UpdateMessage({ message }: { message: ThreadMessage }) {
       {first && !inset ? (
         <View style={styles.sender}>
           <Avatar name={announcement.authorName} size={AVATAR} />
-          <Text style={styles.senderName} tone="muted" variant="label">
+          <Text style={styles.senderName} tone="quiet" variant="label">
             {announcement.authorName}
           </Text>
         </View>
       ) : first ? (
-        <Text numberOfLines={1} style={inset} tone="muted" variant="label">
+        <Text numberOfLines={1} style={inset} tone="quiet" variant="label">
           {announcement.authorName}
         </Text>
       ) : null}
@@ -97,7 +98,7 @@ export function UpdateMessage({ message }: { message: ThreadMessage }) {
         </View>
       </View>
       {last ? (
-        <Text style={inset} tone="muted" variant="label">
+        <Text style={inset} tone="quiet" variant="label">
           {when}
         </Text>
       ) : null}

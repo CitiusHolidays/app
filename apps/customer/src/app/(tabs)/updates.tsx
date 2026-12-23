@@ -50,7 +50,7 @@ function TripUpdates({ arrive, detail, trip }: { arrive: boolean; detail: TripDe
       >
         {trip.destination}
       </SectionTitle>
-      <Text tone="muted" variant="label">
+      <Text tone="quiet" variant="label">
         {tripDates(i18n, trip)}
       </Text>
       {/* The thread spaces its own messages, so they sit as closely as on the trip's updates. */}
@@ -135,7 +135,7 @@ export default function Updates() {
     list.current?.scrollToOffset({ animated: !reduced, offset: rest });
   };
   return (
-    <View style={{ backgroundColor: theme.color.ground, flex: 1 }}>
+    <View style={{ backgroundColor: theme.color.paper, flex: 1 }}>
     <Animated.FlatList
       ItemSeparatorComponent={() => <View style={{ height: space.xl }} />}
       ListEmptyComponent={
@@ -167,7 +167,7 @@ export default function Updates() {
         return detail ? <TripUpdates arrive={arrive} detail={detail} trip={item} /> : null;
       }}
       scrollEventThrottle={16}
-      style={{ backgroundColor: theme.color.ground }}
+      style={{ backgroundColor: theme.color.paper }}
     />
     <StatusBarBackdrop scrollY={scrollY} stops={veilIn(statusVeilRange(gap, rest))} />
     {pill.shown ? <NewUpdatePill onPress={toTop} top={insets.top + space.sm} /> : null}

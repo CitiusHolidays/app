@@ -25,7 +25,7 @@ function Plan({ detail, now, tripId }: { detail: TripDetail; now: number; tripId
     return (
       <Surface>
         <SectionTitle>{t('trip.plan')}</SectionTitle>
-        <Text style={{ paddingTop: space.sm }} tone="muted">
+        <Text style={{ paddingTop: space.sm }} tone="quiet">
           {t('trip.planEmpty')}
         </Text>
       </Surface>
@@ -36,7 +36,7 @@ function Plan({ detail, now, tripId }: { detail: TripDetail; now: number; tripId
     <View style={{ gap: space.sm }}>
       <SectionTitle action={{ label: t('trip.planFull'), onPress: () => openPlan(tripId) }}>{t('trip.plan')}</SectionTitle>
       <DayPager initialIndex={planStart(steps, tripStage(detail.trip, now).phase)} steps={steps} />
-      <Text tone="muted" variant="label">
+      <Text tone="quiet" variant="label">
         {t('trip.planUpdated', { date: date(detail.plan.updatedAt, true), version: detail.plan.version })}
       </Text>
     </View>
@@ -88,7 +88,7 @@ export function TripSheet({
         <SectionTitle>{t('trip.contacts')}</SectionTitle>
         <ListCard>
           {detail.contacts.length === 0 ? (
-            <Text style={{ paddingVertical: space.md }} tone="muted">
+            <Text style={{ paddingVertical: space.md }} tone="quiet">
               {t('trip.noContacts')}
             </Text>
           ) : null}
@@ -98,7 +98,7 @@ export function TripSheet({
           <Row
             chevron
             last
-            leading={<Icon color={theme.color.primary} ios="envelope" md="mail" />}
+            leading={<Icon color={theme.color.link} ios="envelope" md="mail" />}
             onPress={() => openUrl(`mailto:${CITIUS_EMAIL}`)}
             subtitle={CITIUS_EMAIL}
             title={t('trip.officeEmail')}
@@ -118,7 +118,7 @@ export function TripSheet({
         </SectionTitle>
         <ListCard>
           {latest.length === 0 ? (
-            <Text style={{ paddingVertical: space.md }} tone="muted">
+            <Text style={{ paddingVertical: space.md }} tone="quiet">
               {t('trip.noUpdates')}
             </Text>
           ) : null}

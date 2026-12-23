@@ -61,7 +61,7 @@ export function upNextText(i18n: I18n, choice: UpNext) {
 }
 
 /**
- * A day with its date, "Day 3 · Mon, 7 Dec": the mono line over a day card in the plan pager and
+ * A day with its date, "Day 3 · Mon, 7 Dec": the small line over a day card in the plan pager and
  * the heading of a day in the full plan. The weekday format already carries the date, so it is
  * said once.
  */

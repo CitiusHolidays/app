@@ -17,7 +17,7 @@ export function ContactRow({ contact, last }: { contact: TripDetail['contacts'][
   return (
     <View
       style={{
-        borderBottomColor: theme.color.rule,
+        borderBottomColor: theme.color.line,
         borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth,
         gap: space.sm,
         paddingVertical: space.md,
@@ -27,11 +27,11 @@ export function ContactRow({ contact, last }: { contact: TripDetail['contacts'][
         <Avatar name={contact.name} size={44} />
         <View accessible style={[styles.contactText, large ? styles.fullLine : null]}>
           <Text variant="rowTitle">{contact.name}</Text>
-          <Text tone="muted" variant="secondary">
+          <Text tone="quiet" variant="secondary">
             {role}
           </Text>
           {contact.phone ? (
-            <Text tabular tone="muted" variant="label">
+            <Text tabular tone="quiet" variant="label">
               {contact.phone}
             </Text>
           ) : null}
@@ -39,7 +39,7 @@ export function ContactRow({ contact, last }: { contact: TripDetail['contacts'][
         {contact.phone ? <CallButton label={t('common.call', { name: contact.name })} phone={contact.phone} /> : null}
       </View>
       {contact.reportingInstructions ? (
-        <View style={{ backgroundColor: theme.color.inset, borderRadius: theme.radius.inset, padding: space.md }}>
+        <View style={{ backgroundColor: theme.color.fill, borderRadius: theme.radius.inner, padding: space.md }}>
           <Text variant="secondary">{contact.reportingInstructions}</Text>
         </View>
       ) : null}
@@ -59,11 +59,11 @@ export function DocumentsCard({ documents }: { documents: TripDetail['documents'
         <Text accessibilityRole="header" variant="section">
           {t('trip.documents')}
         </Text>
-        <Text tabular tone={done === total ? 'success' : 'muted'} variant="bodyStrong">
+        <Text tabular tone={done === total ? 'success' : 'quiet'} variant="bodyStrong">
           {done}/{total}
         </Text>
       </View>
-      <View style={{ backgroundColor: theme.color.track, borderRadius: 3, height: 6, overflow: 'hidden' }}>
+      <View style={{ backgroundColor: theme.color.fill, borderRadius: theme.radius.pill, height: 6, overflow: 'hidden' }}>
         <View style={{ backgroundColor: theme.color.success, height: 6, width: `${total ? Math.round((done / total) * 100) : 0}%` }} />
       </View>
       {documents.map((person, index) => {
@@ -76,7 +76,7 @@ export function DocumentsCard({ documents }: { documents: TripDetail['documents'
           <View
             key={person.travellerId}
             style={{
-              borderTopColor: theme.color.rule,
+              borderTopColor: theme.color.line,
               borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth,
               gap: space.sm,
               paddingTop: index === 0 ? 0 : space.md,
@@ -90,7 +90,7 @@ export function DocumentsCard({ documents }: { documents: TripDetail['documents'
             </View>
             {rows.map((row) => (
               <View key={row.kind} style={[large ? styles.stack : styles.wrapRow, styles.docRow]}>
-                <Text style={large ? null : styles.grow} tone="muted" variant="secondary">
+                <Text style={large ? null : styles.grow} tone="quiet" variant="secondary">
                   {row.label}
                 </Text>
                 <StatusPill
@@ -102,7 +102,7 @@ export function DocumentsCard({ documents }: { documents: TripDetail['documents'
           </View>
         );
       })}
-      <Text tone="muted" variant="label">
+      <Text tone="quiet" variant="label">
         {t('trip.documentsNote')}
       </Text>
     </Surface>
@@ -119,17 +119,17 @@ export function AnnouncementItem({ announcement, last }: { announcement: TripDet
     <View
       accessible
       style={{
-        borderBottomColor: theme.color.rule,
+        borderBottomColor: theme.color.line,
         borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth,
         flexDirection: 'row',
         gap: space.md,
         paddingVertical: space.md,
       }}
     >
-      <View style={{ backgroundColor: theme.color.live, borderRadius: 2, marginTop: 6, width: 3 }} />
+      <View style={{ backgroundColor: theme.color.nowMark, borderRadius: theme.radius.pill, marginTop: 6, width: 3 }} />
       <View style={{ flex: 1, gap: space.xs }}>
         <Text>{announcement.body}</Text>
-        <Text tone="muted" variant="label">
+        <Text tone="quiet" variant="label">
           {t('updates.from', { name: announcement.authorName })} · {when}
         </Text>
       </View>

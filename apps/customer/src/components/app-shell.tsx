@@ -18,9 +18,9 @@ export function Waiting() {
   return (
     <View
       accessibilityLabel="Citius"
-      style={{ alignItems: 'center', backgroundColor: theme.color.ground, flex: 1, justifyContent: 'center' }}
+      style={{ alignItems: 'center', backgroundColor: theme.color.paper, flex: 1, justifyContent: 'center' }}
     >
-      <DelayedSpinner color={theme.color.primary} />
+      <DelayedSpinner color={theme.color.link} />
     </View>
   );
 }
@@ -52,16 +52,18 @@ export function AppShell() {
   return (
     <Stack
       screenOptions={{
-        contentStyle: { backgroundColor: theme.color.ground },
+        contentStyle: { backgroundColor: theme.color.paper },
         headerBackButtonDisplayMode: 'minimal',
         headerShadowVisible: false,
-        headerStyle: { backgroundColor: theme.color.ground },
+        headerStyle: { backgroundColor: theme.color.paper },
         headerTintColor: theme.color.ink,
-        headerTitleStyle: { ...face(theme, 'semibold'), fontSize: 17 },
-        // Dark icons on the cream ground, light ones in dark mode. Every screen states its style:
+        headerTitleStyle: { ...face(theme, 'semibold'), fontSize: theme.type.bodyStrong.fontSize },
+        // Dark icons on the paper, light ones in dark mode. Every screen states its style:
         // one left unset falls back to whatever the last screen used (or light on Android).
         statusBarStyle: theme.scheme === 'dark' ? 'light' : 'dark',
         ...stackMotion(reduced),
+        // Else iOS draws the back button's glass for light mode, a grey disc with a black arrow at night.
+        headerUserInterfaceStyle: theme.scheme,
       }}
     >
       {/* Open whether signed in or not: email links and invite links land here. */}

@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { DestinationCover } from '@/components/destination-cover';
 import { DESTINATION_TYPE } from '@/components/destination-type';
+import { wholeWord } from '@/components/one-line';
 import { datesAndNights } from '@/features/trips/labels';
 import { useI18n } from '@/i18n/i18n';
 
@@ -18,7 +19,7 @@ export type InviteTrip = Extract<InvitePreview, { status: 'valid' }>['trip'];
  * SCREENS C11): the Journeys pass's paper, slot and blue ink, with the destination's photo in a
  * window as on the Journeys cards (its BlurHash at once, then the sharp photo, never a smaller
  * one in its place), the destination in the serif on its darkened foot, then the dates and the
- * group's code as mono chips, a dotted rule, and what accepting gives. A trip not open in the app
+ * group's code as small chips, a dotted rule, and what accepting gives. A trip not open in the app
  * yet shows the poster and says so.
  */
 export function TripPass({ trip }: { trip: InviteTrip }) {
@@ -28,26 +29,26 @@ export function TripPass({ trip }: { trip: InviteTrip }) {
   const chips = trip ? [datesAndNights(i18n, trip), trip.groupCode ? t('trip.group', { code: trip.groupCode }) : null].filter((chip) => chip !== null) : [];
   return (
     <PassPaper>
-      <View style={[styles.window, { backgroundColor: theme.color.photoBase, borderRadius: theme.radius.inset }]}>
+      <View style={[styles.window, { backgroundColor: theme.color.navy, borderRadius: theme.radius.inner }]}>
         <DestinationCover photo={trip?.cover ?? null} priority="high" />
         <View style={styles.foot}>
           {trip ? (
-            <Text style={DESTINATION_TYPE.invite} tone="onDark" variant="display">
+            <Text {...wholeWord(trip.destination)} style={DESTINATION_TYPE.invite} tone="onNavy" variant="display">
               {trip.destination}
             </Text>
           ) : (
-            <Text tone="onDark">{t('invite.tripHidden')}</Text>
+            <Text tone="onNavy">{t('invite.tripHidden')}</Text>
           )}
         </View>
       </View>
       <View style={styles.lines}>
-        <Text tone="accent" variant="mono">
+        <Text tone="link" variant="meta">
           {t('pass.kicker')}
         </Text>
         {chips.length ? <PassChips labels={chips} /> : null}
       </View>
       <PassRule />
-      <Text tone="muted" variant="secondary">
+      <Text tone="quiet" variant="secondary">
         {t('invite.body')}
       </Text>
     </PassPaper>

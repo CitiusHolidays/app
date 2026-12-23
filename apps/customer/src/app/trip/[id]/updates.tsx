@@ -52,7 +52,7 @@ export default function TripUpdates() {
       keyExtractor={(message) => message.announcement.id}
       maintainVisibleContentPosition={KEEP_AT_FOOT}
       renderItem={({ item }) => <UpdateMessage message={item} />}
-      style={{ backgroundColor: theme.color.ground }}
+      style={{ backgroundColor: theme.color.paper }}
     />
   );
 }

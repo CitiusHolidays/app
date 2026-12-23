@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { wholeWord } from '@/components/one-line';
 import { TimingPill, TripProgress } from '@/components/photo-chrome';
 import { RoundBackButton } from '@/components/round-button';
 import { TextScrim } from '@/components/text-scrim';
@@ -27,14 +28,14 @@ interface PosterHeroProps {
   trip: TripSummary;
 }
 
-/** The longest destination set at the hero size; a longer name takes the poster size. */
+/** The longest destination set at the hero size; a longer name takes the display size. */
 const HERO_NAME = 8;
 
 /**
  * The trip's hero, the poster (board pick 09, as Direction A draws it): the photo fills the first
  * screen with the back button in glass at the top; on the darkened foot, just above the sheet's
  * lip, the trip's timing in its bright pill, the destination large in the serif with Citius's
- * orange plane, the group in mono capitals, its dates, one segment per day while it is under way,
+ * orange plane, the group in small, its dates, one segment per day while it is under way,
  * and the traveller's party beside their faces. It needs only what the trip list holds, so it
  * draws at once while the detail loads.
  */
@@ -45,21 +46,21 @@ export function PosterHero({ chips, height, heldPixelWidth, now, party, scrollY,
   const { live, stage, text } = tripTimingText(i18n, trip, now);
   const short = trip.destination.length <= HERO_NAME;
   return (
-    <View style={{ backgroundColor: theme.color.photoBase, height }}>
+    <View style={{ backgroundColor: theme.color.navy, height }}>
       <HeroPhoto height={height} heldPixelWidth={heldPixelWidth} photo={trip.cover} scrollY={scrollY} />
-      <View style={[styles.body, { paddingBottom: theme.radius.hero + space.xl, paddingHorizontal: theme.frame, paddingTop: insets.top + HERO_TOP_GAP }]}>
+      <View style={[styles.body, { paddingBottom: theme.radius.card + space.xl, paddingHorizontal: theme.frame, paddingTop: insets.top + HERO_TOP_GAP }]}>
         <RoundBackButton />
         <View>
-          <TextScrim bleed={{ bottom: theme.radius.hero + space.xl, side: theme.frame }} />
+          <TextScrim bleed={{ bottom: theme.radius.card + space.xl, side: theme.frame }} />
           <TimingPill live={live} text={text} />
           <View accessible accessibilityRole="header" style={styles.words}>
             <View style={styles.name}>
-              <Text style={styles.shrink} tone="onDark" variant={short ? 'hero' : 'poster'}>
+              <Text {...wholeWord(trip.destination)} style={styles.shrink} tone="onNavy" variant={short ? 'hero' : 'display'}>
                 {trip.destination}
               </Text>
-              <TitlePlane variant={short ? 'hero' : 'poster'} />
+              <TitlePlane variant={short ? 'hero' : 'display'} />
             </View>
-            <Text style={{ color: theme.color.onPhotoMuted, marginTop: space.sm }} variant="mono">
+            <Text style={{ color: theme.color.onPhotoMuted, marginTop: space.sm }} variant="meta">
               {trip.groupName}
             </Text>
             <Text style={{ color: theme.color.onPhotoMuted, marginTop: space.md }}>{datesAndNights(i18n, trip)}</Text>
