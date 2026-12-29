@@ -156,6 +156,26 @@ describe('the one list of squares asked of the server', () => {
     expect(missing).toEqual([]);
   });
 
+  it('holds the view of the whole trip that a day without a place shows, on any phone at every text size', () => {
+    const draw = drawsFrom(23);
+    const missing: string[] = [];
+    for (let turn = 0; turn < 300; turn += 1) {
+      const { places, steps } = anyTrip(draw, 2 + Math.floor(draw() * 6), 3);
+      // As many trips lie side by side as one above the other: there the panel's width says how far out it looks.
+      const flat = Object.fromEntries(Object.entries(places).map(([key, place]) => [key, turn % 2 ? { ...place, lat: 20 + place.lat / 100 } : place]));
+      const asked = new Set(squaresOfTrip(steps, flat));
+      for (const phone of [...PHONES.map(([width]) => width), 320 + draw() * 120]) {
+        // The panel is a little narrower than the phone (`usePanel`).
+        const width = phone - draw() * 40;
+        for (const open of Object.values(MAP_OPEN)) {
+          const height = open + draw() * (420 - open);
+          for (const tile of tilesOf(wholeView(townsOf(steps, flat), { height, open, width }), width, height)) if (!asked.has(tileName(tile))) missing.push(`${turn}: ${tileName(tile)} at ${width} by ${height}`);
+        }
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
   it('would not, made for any smaller phone', () => {
     const lacks = ([width, height]: readonly [number, number]) => {
       const draw = drawsFrom(11);

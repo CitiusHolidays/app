@@ -2,7 +2,7 @@ import type { ScheduleStep } from '@citius/core/src/schedule';
 
 import { dayStops, type PlanStep, type PlanStop } from '@/features/plan/day-plan';
 
-import { lookAt, lookOver, onScreen, type Point, roamOf, type Tile, tileName, tilesOf, type View, zoomFor } from './camera';
+import { lookAt, lookOver, middleOf, onScreen, type Point, roamOf, type Tile, tileName, tilesOf, type View, zoomFor } from './camera';
 import { type LineToPlace, type Names, type Placed, placeTrip, type TripToPlace } from './place';
 import { offered, type PlaceToOpen, TOWN_REACH } from './links';
 import { join } from './words';
@@ -92,6 +92,25 @@ export function onePerSpot<T extends Point>(points: readonly T[]): T[] {
 /** The view of the whole trip: all its towns, none in the middle. */
 export const wholeView = (towns: readonly Point[], room: { height: number; open: number; width: number }) => lookOver(towns, room, { x: 60, y: Math.min(54, room.open * 0.36) });
 
+/** The narrowest panel there is, on a phone 320 wide. */
+const NARROWEST = 280;
+
+/**
+ * The files of the whole trip's view on every phone. How far out it looks goes by the panel's width and its open part, so
+ * unlike a stop's view it is not the same map on a small phone, only more of it: every depth between is in here.
+ */
+function tilesOfWhole(towns: readonly Placed[], height: number): Tile[] {
+  if (!towns.length) return [];
+  const middle = middleOf(towns);
+  return Object.values(MAP_OPEN).flatMap((open) => {
+    const depthOn = (width: number) => wholeView(towns, { height, open, width }).zoom;
+    const least = depthOn(NARROWEST);
+    // A step is half a depth, as in `lookOver`.
+    const depths = Array.from({ length: (depthOn(LARGEST_PHONE.width) - least) * 2 + 1 }, (_, step) => least + step / 2);
+    return depths.flatMap((zoom) => tilesOf(lookAt(middle, zoom, height, open), LARGEST_PHONE.width, height));
+  });
+}
+
 /** The large map over all of the phone, over `part` of it, or not at all, and the least height of the small one. */
 interface Cut {
   /** The most height of the small map; its open part alone, where all of it would be too much. */
@@ -106,8 +125,7 @@ export function tilesOfTrip(steps: readonly PlanStep[], places: TripPlaces, phon
   const days = dated.flatMap((step) => placeOfDay(step, places) ?? []);
   const groups = [days, ...dated.map((step) => Object.keys(places).flatMap((key) => (key.startsWith(`${step.key}-`) && key !== titleKey(step) ? [places[key]!] : [])))];
   const tiles = new Map<string, Tile>();
-  const towns = townsOf(steps, places);
-  if (towns.length) for (const tile of tilesOf(wholeView(towns, { height: small, open: MAP_OPEN.usual, width }), width, small)) tiles.set(tileName(tile), tile);
+  for (const tile of tilesOfWhole(townsOf(steps, places), small)) tiles.set(tileName(tile), tile);
   for (const group of groups) {
     for (const point of group) {
       const large = part === 0 ? [] : LARGE_FOOT.map((foot) => viewOf(point, group, { ...phone, open: phone.height - foot }));
