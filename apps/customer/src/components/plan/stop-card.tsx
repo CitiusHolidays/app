@@ -118,7 +118,7 @@ function Words({ done, stop }: { done: boolean; stop: PlanStop }) {
   );
 }
 
-/** A bed and "Stay": this stop is the night's hotel. */
+/** A bed and "Sleep here": the traveller sleeps at this stop that night. */
 function StayMark() {
   const theme = useAppTheme();
   const { t } = useI18n();

@@ -1,6 +1,6 @@
 import { tripSchedule } from '@citius/core/src/schedule';
 
-import { dayPlan, dayStops, firstClock, mapQuery, mapUrl, minuteOfDay, type PlanRow } from './day-plan';
+import { dayPlan, dayStops, firstClock, mapQuery, minuteOfDay, type PlanRow } from './day-plan';
 
 const at = (year: number, month: number, day: number, hour = 9, minute = 0) => new Date(year, month - 1, day, hour, minute).getTime();
 const day = (year: number, month: number, date: number) => new Date(year, month - 1, date).getTime();
@@ -69,9 +69,10 @@ describe('a stop card from the plan text', () => {
     expect(dayStops("Visit St. Mary's Church. Mass at noon.", 'Goa', 'd')[0]).toMatchObject({ note: 'Mass at noon.', place: "Visit St. Mary's Church" });
   });
 
-  it('makes a hotel card of a check-in, check-out or overnight', () => {
-    const stays = dayStops('Check-in at Hotel Clarks Amer\nOvernight at Pahalgam\nCheck out after breakfast\nHawa Mahal visit', 'Jaipur', 'd').map((stop) => stop.stay);
-    expect(stays).toEqual([true, true, true, false]);
+  it('marks the one stop of a day where the traveller sleeps, and never a check-out', () => {
+    const stays = (text: string) => dayStops(text, 'Jaipur', 'd').map((stop) => stop.stay);
+    expect(stays('Check out after breakfast\nCheck-in at Hotel Clarks Amer\nHawa Mahal visit')).toEqual([false, true, false]);
+    expect(stays('Lunch at Hotel Clarks Amer\nOvernight: Hotel Pine, Pahalgam')).toEqual([false, true]);
   });
 
   it('searches the maps app for the named place, with the destination', () => {
@@ -86,11 +87,6 @@ describe('a stop card from the plan text', () => {
     expect(mapQuery('Lunch in the meadow', 'Kashmir', false)).toBeNull();
     expect(mapQuery('Free day', 'Goa', false)).toBeNull();
     expect(mapQuery('Note', 'Goa', true)).toBeNull();
-  });
-
-  it('opens Apple Maps on iOS and the maps app on Android', () => {
-    expect(mapUrl('ios', 'Hawa Mahal, Jaipur')).toBe('https://maps.apple.com/?q=Hawa%20Mahal%2C%20Jaipur');
-    expect(mapUrl('android', 'Hawa Mahal, Jaipur')).toBe('geo:0,0?q=Hawa%20Mahal%2C%20Jaipur');
   });
 });
 
@@ -219,7 +215,7 @@ describe('the Bali plan', () => {
       [{ minutes: 435, note: 'Coach leaves the lobby.', place: 'Nusa Penida day cruise', stay: false, time: '07:15' }],
       [{ minutes: null, note: 'Uluwatu temple at sunset and the Kecak dance.', place: 'Free morning', stay: false, time: null }],
       // "by 11:00" is a deadline: it stays in the words.
-      [{ minutes: null, note: null, place: 'Check out by 11:00 and fly home', stay: true, time: null }],
+      [{ minutes: null, note: null, place: 'Check out by 11:00 and fly home', stay: false, time: null }],
     ]);
     expect(stopRows(plan.rows).find((row) => row.stop.time === '09:30–13:00')?.stop.end).toBe(780);
   });

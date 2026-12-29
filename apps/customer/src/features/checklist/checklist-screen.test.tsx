@@ -145,7 +145,8 @@ describe('the checklist screen', () => {
     expect(screen.getAllByRole('checkbox')).toHaveLength(5);
     expect(screen.queryByRole('checkbox', { name: /Passport|Visa|Ticket|insurance/ })).toBeNull();
     expect(screen.getByText('Not needed')).toBeOnTheScreen();
-    expect(screen.getByText('Not with Citius yet')).toBeOnTheScreen();
+    // Mira's passport, and the insurance.
+    expect(screen.getAllByText('Not confirmed yet')).toHaveLength(2);
     expect(screen.getByRole('header', { name: 'Mira Rao' })).toBeOnTheScreen();
     // The passport Citius still waits for, and no other row, rings the tour manager.
     expect(screen.getAllByRole('button', { name: 'Call Rahul Mehta' })).toHaveLength(1);

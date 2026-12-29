@@ -3,7 +3,8 @@ import { type ScheduleStep, tripSchedule } from '@citius/core/src/schedule';
 
 import { parseCalendarDay } from '@/lib/calendar-day';
 
-import { isStay, type PlanStep, type PlanStop } from './day-plan';
+import type { PlanStep, PlanStop } from './day-plan';
+import { withNight } from './nights';
 
 /** What was written, or null for nothing but spaces. */
 function words(text: string | null | undefined) {
@@ -27,7 +28,7 @@ function planStop(stop: ServerStop, key: string): PlanStop {
     minutes: minutesOf(time),
     note: words(stop.note),
     place,
-    stay: isStay(place),
+    stay: false,
     time: time && endTime ? `${time}–${endTime}` : time,
   };
 }
@@ -56,7 +57,7 @@ function dayText(title: string | null, stops: readonly PlanStop[]) {
 function dayStep(day: PlanDay, index: number, travelStartDate: string | null, today: number): PlanStep {
   const date = dateOf(day, travelStartDate);
   const key = `day-${day.day}-${index}`;
-  const stops = day.stops.map((stop) => planStop(stop, `${key}-${stop.id}`));
+  const stops = withNight(day.stops.map((stop) => planStop(stop, `${key}-${stop.id}`)));
   const title = words(day.title);
   const state: ScheduleStep['state'] = date === null ? 'undated' : date < today ? 'done' : date === today ? 'current' : 'upcoming';
   return { date, dayLabel: `Day ${day.day}`, key, state, stops, text: dayText(title, stops), title };

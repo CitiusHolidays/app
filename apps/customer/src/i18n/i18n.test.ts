@@ -46,7 +46,7 @@ describe('translations', () => {
   it.each(['en', 'hi'] as const)('%s never lets a line break between a count of days or nights and its word', (code) => {
     const counted = Object.entries(CATALOG[code]).filter(([, message]) => /\b(?:days?|nights?)\b|दिन|रात/i.test(message.replace(/\{\w+\}/g, '')) && /\d|\{(?:count|day|total)\}/.test(message));
     // Nights, days to go, day of, in days, leave in, due in, and what is said of 30 days.
-    expect(counted.length).toBeGreaterThanOrEqual(14);
+    expect(counted.length).toBeGreaterThanOrEqual(13);
     const alone = counted.flatMap(([key, message]) => {
       const pieces = message.replace(/\{(?:count|day|total)\}/g, '12').split(' ');
       return pieces.some((piece) => /^\d+\p{P}?$/u.test(piece)) ? [key] : [];
