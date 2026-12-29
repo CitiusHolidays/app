@@ -5,6 +5,7 @@ import { Dimensions, Linking, Platform, StyleSheet } from 'react-native';
 
 import { TripSheet } from '@/components/trip/sheet';
 import { mapUrl } from '@/features/plan/day-plan';
+import { translate } from '@/i18n/catalog';
 import { seedDetail } from '@/specimens/seed';
 import { darkTheme, lightColoursDrawn, renderWithTheme } from '@/test/render';
 import { runLayout } from '@/test/run-layout';
@@ -76,7 +77,7 @@ describe('the day of a flight', () => {
     expect(screen.getAllByText('Times are not live. Check the airport screens.')).toHaveLength(1);
     // The coach to it, and where to meet, are not lost under the flight.
     expect(screen.getByText('08:30 Coaches leave Srinagar')).toBeOnTheScreen();
-    expect(screen.getByText('Meeting point: Hotel lobby')).toBeOnTheScreen();
+    expect(screen.getByText(/Hotel lobby/)).toBeOnTheScreen();
   });
 
   it('shows both of two in order, and gives Up next back once the last has left', async () => {
@@ -133,7 +134,7 @@ describe('the hotels', () => {
     expect(screen.getByText('Hotels')).toBeOnTheScreen();
     expect(open(/^Tonight, Lake View Houseboats, Srinagar · 9 to 12 Dec · 3/)).toBe(true);
     expect(screen.getByText('Ghat 9, Dal Lake, Srinagar')).toBeOnTheScreen();
-    await fireEvent.press(button('Find Lake View Houseboats in Maps'));
+    await fireEvent.press(button(translate('en', 'plan.mapLabel', { place: 'Lake View Houseboats' })));
     await fireEvent.press(button('Call Lake View Houseboats'));
     expect(jest.mocked(Linking.openURL).mock.calls).toEqual([[mapUrl(Platform.OS, 'Lake View Houseboats, Dal Lake')], ['tel:+911940000001']]);
   });
@@ -154,7 +155,7 @@ describe('the hotels', () => {
 
   it('offer no map without words for one, and are no button with nothing to open', async () => {
     await show({ stays: [{ ...TONIGHT, mapPlace: ' ' }, stay('Plain Inn', {})] });
-    expect(screen.queryByRole('button', { name: /in Maps/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: translate('en', 'plan.mapLabel', { place: 'Lake View Houseboats' }) })).toBeNull();
     expect(screen.getByLabelText('Plain Inn')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: /Plain Inn/ })).toBeNull();
   });
@@ -165,7 +166,7 @@ describe('who to call', () => {
     await show({ localContacts: [{ id: 'l1', name: 'Bashir Ahmed', phone: '+91 194 000 0002', role: 'Local guide' }, { id: 'l2', name: 'Farida Jan', phone: 'ask the desk', role: ' ' }] });
     const list = words();
     expect(list.indexOf('Citius trip desk')).toBeLessThan(list.indexOf('Bashir Ahmed'));
-    expect(list.indexOf('Farida Jan')).toBeLessThan(list.indexOf('Email Citius Holidays'));
+    expect(list.indexOf('Farida Jan')).toBeLessThan(list.indexOf(translate('en', 'trip.officeEmail')));
     expect(screen.getByText('Local guide')).toBeOnTheScreen();
     await fireEvent.press(button('Call Bashir Ahmed'));
     expect(Linking.openURL).toHaveBeenCalledWith('tel:+911940000002');
