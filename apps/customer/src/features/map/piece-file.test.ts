@@ -125,9 +125,9 @@ describe('the file a trip’s map comes in', () => {
 describe('the letters the app carries', () => {
   it('are the four files of each weight the map’s names use, whole', async () => {
     const files = await unzipAll(new Uint8Array(readFileSync('assets/map-letters.zip')), pace);
-    expect([...files.keys()].sort()).toEqual(['Noto Sans Bold', 'Noto Sans Regular'].flatMap((font) => ['0-255', '256-511', '7680-7935', '8192-8447'].map((range) => `${font}/${range}.pbf`)));
+    expect([...files.keys()].sort()).toEqual(['Allo Medium', 'Allo SemiBold'].flatMap((font) => ['0-255', '256-511', '7680-7935', '8192-8447'].map((range) => `${font}/${range}.pbf`)));
     for (const [name, letters] of files) {
-      expect(letters.length).toBeGreaterThan(30_000);
+      expect(letters.length).toBeGreaterThan(10_000);
       // Each says of itself which font and range it is.
       const [font, range] = name.replace('.pbf', '').split('/');
       const start = String.fromCharCode(...letters.subarray(0, 4000));

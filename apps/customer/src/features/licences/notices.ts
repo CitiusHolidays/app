@@ -10,7 +10,25 @@ import type { MessageKey } from '@/i18n/locales/en';
  */
 export const CUSTOMER_FONT_NOTICES: readonly FontNotice[] = fontNotices('customer');
 
+/** The credit the heights ask for, word for word (github.com/tilezen/joerd, docs/attribution.md, read on 29 December 2026). */
+const HEIGHTS_CREDIT = [
+  '* ArcticDEM terrain data DEM(s) were created from DigitalGlobe, Inc., imagery and funded under National Science Foundation awards 1043681, 1559691, and 1542736;',
+  '* Australia terrain data © Commonwealth of Australia (Geoscience Australia) 2017;',
+  '* Austria terrain data © offene Daten Österreichs – Digitales Geländemodell (DGM) Österreich;',
+  '* Canada terrain data contains information licensed under the Open Government Licence – Canada;',
+  '* Europe terrain data produced using Copernicus data and information funded by the European Union - EU-DEM layers;',
+  '* Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration',
+  '* Mexico terrain data source: INEGI, Continental relief, 2016;',
+  '* New Zealand terrain data Copyright 2011 Crown copyright (c) Land Information New Zealand and the New Zealand Government (All rights reserved);',
+  '* Norway terrain data © Kartverket;',
+  '* United Kingdom terrain data © Environment Agency copyright and/or database right 2015. All rights reserved;',
+  '* United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey.',
+  '* Mapzen',
+];
+
 export interface MapNotice {
+  /** Where the credit asks to lead: the row opens it. */
+  link?: string;
   name: string;
   /** Whose it is, and the licence, as each asks to be named. English, as written. */
   lines: string[];
@@ -20,9 +38,10 @@ export interface MapNotice {
 export const MAP_NOTICES: readonly MapNotice[] = [
   { lines: ['© OpenStreetMap contributors, openstreetmap.org/copyright', 'Open Database License 1.0'], name: 'OpenStreetMap' },
   { lines: ['© OpenMapTiles, openmaptiles.org', 'Served by OpenFreeMap, openfreemap.org'], name: 'OpenMapTiles' },
-  { lines: ['Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)', 'SIL Open Font License 1.1', 'Drawn for maps by OpenMapTiles'], name: 'Noto Sans' },
+  { lines: ['Copyright 2026 Josh Puckett (https://joshpuckett.me)', 'Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)', 'SIL Open Font License 1.1', 'Drawn as letters for the map by this app'], name: 'Allo, on the map' },
   { lines: ['Place names and positions from geonames.org, shortened for this app', 'Creative Commons Attribution 4.0, creativecommons.org/licenses/by/4.0'], name: 'GeoNames' },
   { lines: ['Place names and positions from wikidata.org', 'Creative Commons CC0 1.0'], name: 'Wikidata' },
+  { lines: HEIGHTS_CREDIT, link: 'https://github.com/tilezen/joerd/blob/master/docs/attribution.md', name: 'Terrain Tiles (Mapzen, a Linux Foundation project)' },
   { lines: ['Copyright (c) 2021 MapLibre contributors', 'Copyright (c) 2018-2021 MapTiler.com', 'Copyright (c) 2014-2020 Mapbox', 'BSD 2-Clause License'], name: 'MapLibre Native' },
   { lines: ['Copyright (c) 2022 MapLibre contributors', 'Copyright (c) 2015-2020 Mapbox', 'MIT License'], name: 'MapLibre React Native' },
 ];

@@ -89,6 +89,25 @@ export function lookOver(points: readonly Point[], room: { height: number; open:
   return lookAt(middle, zoom, room.height, room.open);
 }
 
+/** The closest a traveller can go, where the map has enough to show. */
+const CLOSEST_BY_HAND = 17;
+/** And until the map has said what lies around: the depth of its last files, closer in than which nothing new comes. */
+export const CLOSEST_UNKNOWN = 14;
+/** From here on every lane is drawn; before, the map cannot say how much there is. */
+const LANES = 13;
+/** Roads and buildings that are left in sight at the closest: with fewer a pin stands on bare ground. */
+const ENOUGH = 5;
+
+/**
+ * How close a hand may bring the map, by what is on it now: `things` roads and buildings in sight at `zoom`. Each step closer
+ * leaves a quarter of them. A town goes to its doors; a lake or a desert stops while there is still a shore or a road to know
+ * it by. Never less than where the map is, which would push the fingers back. Null: too far out to say.
+ */
+export function closestFor(things: number, zoom: number): number | null {
+  if (zoom < LANES) return null;
+  return Math.min(CLOSEST_BY_HAND, Math.max(zoom, zoom + Math.log2(Math.max(things, 1) / ENOUGH) / 2));
+}
+
 export interface Tile {
   x: number;
   y: number;

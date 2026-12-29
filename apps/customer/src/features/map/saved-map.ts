@@ -44,6 +44,8 @@ const lettersFolder = () => new Directory(root(), 'letters');
 const fileOf = (folder: Directory, name: string) => new File(folder, `${name}.pbf`);
 
 export interface SavedMap {
+  /** The heights beside the squares (`{z}/{x}/{y}.png`), when the phone has them. */
+  hills?: string;
   letters: string;
   tiles: string;
 }

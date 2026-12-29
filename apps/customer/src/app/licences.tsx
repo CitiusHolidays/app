@@ -5,6 +5,7 @@ import { Platform, View } from 'react-native';
 
 import { Screen } from '@/components/kit';
 import { BSD_TEXT, CUSTOMER_FONT_NOTICES, FONT_USE, MAP_NOTICES, MIT_TEXT } from '@/features/licences/notices';
+import { openUrl } from '@/lib/open-url';
 import { useI18n } from '@/i18n/i18n';
 
 /** A line in capitals is one of the licence's headings. */
@@ -64,7 +65,7 @@ export default function Licences() {
         <SectionTitle>{t('licences.map')}</SectionTitle>
         <ListCard>
           {MAP_NOTICES.map((notice, index) => (
-            <Row key={notice.name} last={index === MAP_NOTICES.length - 1} subtitle={notice.lines.join('\n')} subtitleLines={0} title={notice.name} />
+            <Row key={notice.name} last={index === MAP_NOTICES.length - 1} onPress={notice.link ? () => openUrl(notice.link!) : undefined} subtitle={notice.lines.join('\n')} subtitleLines={0} title={notice.name} />
           ))}
         </ListCard>
       </View>

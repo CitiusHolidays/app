@@ -58,10 +58,21 @@ describe('the map’s notices', () => {
   });
 
   it('names every source of the map and its places, with the licence', () => {
-    expect(MAP_NOTICES.map(({ name }) => name)).toEqual(expect.arrayContaining(['OpenStreetMap', 'OpenMapTiles', 'Noto Sans', 'GeoNames', 'Wikidata']));
+    expect(MAP_NOTICES.map(({ name }) => name)).toEqual(expect.arrayContaining(['OpenStreetMap', 'OpenMapTiles', 'GeoNames', 'Wikidata']));
     expect(MAP_NOTICES.find(({ name }) => name === 'GeoNames')!.lines.join(' ')).toMatch(/shortened.*Attribution 4\.0/);
-    // The letters of the map without a line are in the app itself; the OFL is shown in full on the same page.
-    expect(MAP_FONTS.every((font) => font.startsWith('Noto Sans '))).toBe(true);
-    expect(MAP_NOTICES.find(({ name }) => name === 'Noto Sans')!.lines.join(' ')).toMatch(/^Copyright .*SIL Open Font License 1\.1/);
+  });
+
+  it('credits every source of the heights, and leads to the page that asks for it', () => {
+    const { lines, link } = MAP_NOTICES.find(({ name }) => name === 'Terrain Tiles (Mapzen, a Linux Foundation project)')!;
+    for (const source of ['ArcticDEM', 'Australia', 'Austria', 'Canada', 'Europe', 'ETOPO1', 'Mexico', 'New Zealand', 'Norway', 'United Kingdom', '3DEP', 'Mapzen']) expect(lines.filter((line) => line.startsWith('* ') && line.includes(source))).toHaveLength(1);
+    expect(link).toBe('https://github.com/tilezen/joerd/blob/master/docs/attribution.md');
+  });
+
+  it('names the face of the map’s letters, which the app carries, as its own licence file does', () => {
+    expect(MAP_FONTS.every((font) => font.startsWith('Allo '))).toBe(true);
+    const { lines } = MAP_NOTICES.find(({ name }) => name === 'Allo, on the map')!;
+    const file = words(read(LICENCE_FILES.Allo!));
+    for (const line of lines.slice(0, 2)) expect(file).toContain(line);
+    expect(lines[2]).toBe('SIL Open Font License 1.1');
   });
 });

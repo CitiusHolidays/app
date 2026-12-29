@@ -1,11 +1,12 @@
 import { useAppTheme, useReducedMotion } from '@citius/ui';
-import { Camera, type CameraRef, type CircleLayerSpecification, GeoJSONSource, Layer, Map as NativeMap, type MapRef, type SymbolLayerSpecification } from '@maplibre/maplibre-react-native';
+import { Camera, type CameraRef, type CircleLayerSpecification, GeoJSONSource, Layer, Map as NativeMap, type MapRef, RasterDEMSource, type SymbolLayerSpecification, type ViewStateChangeEvent } from '@maplibre/maplibre-react-native';
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { type NativeSyntheticEvent, StyleSheet, useWindowDimensions } from 'react-native';
 
-import { moveOf, type Point, type View as MapView } from '@/features/map/camera';
+import { closestFor, CLOSEST_UNKNOWN, moveOf, type Point, type View as MapView } from '@/features/map/camera';
+import { useLetters } from '@/features/map/letters';
 import type { SavedMap } from '@/features/map/saved-map';
-import { MAP_FONT_BOLD, MAP_LAYERS, mapStyle, NAME_LAYERS } from '@/features/map/style';
+import { GROUND_LAYERS, hillsOf, MAP_FONT_BOLD, MAP_LAYERS, mapStyle, NAME_LAYERS } from '@/features/map/style';
 
 /** How a stop looks: happening (Citius orange), done, or still to come. */
 export type StopLook = 'live' | 'done' | 'ahead';
@@ -71,15 +72,19 @@ const NUMBER_INK: SymbolLayerSpecification['paint'] = { 'text-color': ['to-color
  */
 export default function StopMap(props: StopMapProps) {
   const theme = useAppTheme();
-  return <Drawn key={`${theme.color.mapGround} ${props.from?.tiles ?? ''} ${props.bounds?.join() ?? ''}`} {...props} />;
+  const letters = useLetters();
+  // Before the first map there is, for a moment, only its ground.
+  if (letters === undefined) return null;
+  return <Drawn letters={letters} key={`${theme.color.mapGround} ${props.from?.tiles ?? ''} ${props.bounds?.join() ?? ''}`} {...props} />;
 }
 
-function Drawn({ at, bounds, deepest, free = false, from, low = false, onBlank, onDrawn, onFirst, onLost, onStop, stops, view, wordless = false }: StopMapProps) {
+function Drawn({ at, bounds, deepest, free = false, from, letters, low = false, onBlank, onDrawn, onFirst, onLost, onStop, stops, view, wordless = false }: StopMapProps & { letters: string | null }) {
   const { color } = useAppTheme();
   const reduced = useReducedMotion();
   const camera = useRef<CameraRef>(null);
   const map = useRef<MapRef>(null);
-  const style = useMemo(() => mapStyle(color, from, deepest), [color, deepest, from]);
+  const style = useMemo(() => mapStyle(color, letters, from, deepest), [color, deepest, from, letters]);
+  const hills = useMemo(() => hillsOf(color, from), [color, from]);
   // Where it opens; every later view is a move of the camera.
   const [first] = useState(() => ({ center: [view.lng, view.lat] as [number, number], zoom: view.zoom }));
   const shown = useRef(view);
@@ -111,13 +116,16 @@ function Drawn({ at, bounds, deepest, free = false, from, low = false, onBlank, 
     lost.current = onLost;
   }, [onLost]);
   useEffect(() => () => lost.current?.(), []);
+  const closest = useClosest(map, free);
   const drawing = useDrawn(map, camera, shown, onDrawn);
+  // One letter it cannot have would stop the whole map: without them the pins are bare.
+  const worded = letters !== null;
   const data = useMemo(
     (): GeoJSON.FeatureCollection => ({
       features: stops.map((stop) => ({
         geometry: { coordinates: [stop.lng, stop.lat], type: 'Point' },
         properties: {
-          edge: stop.look === 'live' ? color.nowMark : color.mapBlock,
+          edge: stop.look === 'live' ? color.nowMark : color.mapPinEdge,
           fill: stop.look === 'live' ? color.nowMark : stop.look === 'done' ? color.mapBlock : color.paper,
           ink: stop.look === 'live' ? color.onNowMark : stop.look === 'done' ? color.quiet : color.ink,
           key: stop.key,
@@ -149,14 +157,19 @@ function Drawn({ at, bounds, deepest, free = false, from, low = false, onBlank, 
       mapStyle={style}
       onDidFinishRenderingFrame={onFirst}
       onDidFinishRenderingFrameFully={drawing.onFrame ?? onFirst}
-      onDidFinishRenderingMapFully={drawing.onMap}
+      onDidFinishRenderingMapFully={() => {
+        drawing.onMap();
+        closest.onWhole?.();
+      }}
+      onRegionDidChange={closest.onMove}
+      onRegionIsChanging={closest.onMove}
       ref={map}
       style={StyleSheet.absoluteFill}
       touchPitch={false}
       touchRotate={false}
       touchZoom={free}
     >
-      <Camera initialViewState={first} maxBounds={bounds} maxZoom={17} minZoom={bounds ? first.zoom : 2} ref={camera} />
+      <Camera initialViewState={first} maxBounds={bounds} maxZoom={Math.max(closest.zoom, view.zoom)} minZoom={bounds ? first.zoom : 2} ref={camera} />
       <GeoJSONSource
         data={data}
         hitbox={{ bottom: 22, left: 22, right: 22, top: 22 }}
@@ -171,16 +184,65 @@ function Drawn({ at, bounds, deepest, free = false, from, low = false, onBlank, 
         }
       >
         <Layer filter={['==', ['get', 'on'], 0]} id="pin" paint={PIN} type="circle" />
-        <Layer filter={['==', ['get', 'on'], 0]} id="pin-number" layout={NUMBER} paint={numbers} type="symbol" />
-        <Layer filter={['==', ['get', 'on'], 0]} id="pin-name" layout={low ? { ...BESIDE, 'text-allow-overlap': wordless, 'text-offset': [1.4, 0] } : { ...UNDER, 'text-allow-overlap': wordless, 'text-offset': [0, 1.4] }} paint={words} type="symbol" />
+        {worded ? <Layer filter={['==', ['get', 'on'], 0]} id="pin-number" layout={NUMBER} paint={numbers} type="symbol" /> : null}
+        {worded ? <Layer filter={['==', ['get', 'on'], 0]} id="pin-name" layout={low ? { ...BESIDE, 'text-allow-overlap': wordless, 'text-offset': [1.4, 0] } : { ...UNDER, 'text-allow-overlap': wordless, 'text-offset': [0, 1.4] }} paint={words} type="symbol" /> : null}
         {/* The page's own pin over all others, in its ring. */}
         <Layer filter={['==', ['get', 'on'], 1]} id="ring" paint={{ 'circle-color': color.paper, 'circle-radius': RING, 'circle-stroke-color': color.ink, 'circle-stroke-width': 2 }} type="circle" />
         <Layer filter={['==', ['get', 'on'], 1]} id="pin-on" paint={PIN} type="circle" />
-        <Layer filter={['==', ['get', 'on'], 1]} id="pin-on-number" layout={RING_NUMBER} paint={numbers} type="symbol" />
-        <Layer filter={['==', ['get', 'on'], 1]} id="pin-on-name" layout={low ? { ...BESIDE, 'text-allow-overlap': true, 'text-offset': [1.9, 0] } : { ...UNDER, 'text-allow-overlap': true, 'text-offset': [0, 1.8] }} paint={words} type="symbol" />
+        {worded ? <Layer filter={['==', ['get', 'on'], 1]} id="pin-on-number" layout={RING_NUMBER} paint={numbers} type="symbol" /> : null}
+        {worded ? <Layer filter={['==', ['get', 'on'], 1]} id="pin-on-name" layout={low ? { ...BESIDE, 'text-allow-overlap': true, 'text-offset': [1.9, 0] } : { ...UNDER, 'text-allow-overlap': true, 'text-offset': [0, 1.8] }} paint={words} type="symbol" /> : null}
       </GeoJSONSource>
+      {/* Only once the map has drawn: it waits for all it has been told of, and these may be late, or never come. */}
+      {hills && drawing.done ? (
+        <RasterDEMSource {...hills.source}>
+          <Layer {...hills.layer} />
+        </RasterDEMSource>
+      ) : null}
     </NativeMap>
   );
+}
+
+/** Half the side of the square in the middle of the screen that is looked at first: in a town it alone has enough. */
+const MIDDLE = 60;
+const PLENTY = 12;
+
+/** The roads and buildings in sight. The whole screen of a large city is thousands: it is looked at only where the middle has few. */
+async function thingsOn(map: MapRef, width: number, height: number) {
+  const layers = { layers: GROUND_LAYERS };
+  const middle = (await map.queryRenderedFeatures([[width / 2 - MIDDLE, height / 2 - MIDDLE], [width / 2 + MIDDLE, height / 2 + MIDDLE]], layers)).length;
+  return middle >= PLENTY ? (middle * width * height) / (2 * MIDDLE) ** 2 : (await map.queryRenderedFeatures(layers)).length;
+}
+
+/**
+ * How close a hand may bring the map: as far as what is around still shows where one is (`closestFor`). The map is asked as it
+ * is brought closer and each time it is whole, so a town opens further under the fingers and a lake does not.
+ */
+function useClosest(map: RefObject<MapRef | null>, free: boolean) {
+  const { height, width } = useWindowDimensions();
+  const [zoom, setZoom] = useState(CLOSEST_UNKNOWN);
+  const asking = useRef(false);
+  const last = useRef(0);
+  const ask = (whole: boolean) => {
+    const at = last.current;
+    if (asking.current || closestFor(0, at) === null || !map.current) return;
+    asking.current = true;
+    thingsOn(map.current, width, height)
+      .then((things) => {
+        const next = closestFor(things, at);
+        // Until all its squares are there it only opens further: one still to come is no bare ground.
+        if (next !== null) setZoom((now) => (whole ? Math.max(next, last.current) : Math.max(now, next)));
+      })
+      // The map is going, or not there yet: asked again at its next move.
+      .catch(() => undefined)
+      .finally(() => {
+        asking.current = false;
+      });
+  };
+  const onMove = ({ nativeEvent }: NativeSyntheticEvent<ViewStateChangeEvent>) => {
+    last.current = nativeEvent.zoom;
+    ask(false);
+  };
+  return free ? { onMove, onWhole: () => ask(true), zoom } : { zoom };
 }
 
 /** Further in by this, which no eye sees, and the map has to draw again. */
@@ -230,5 +292,5 @@ function useDrawn(map: RefObject<MapRef | null>, camera: RefObject<CameraRef | n
         else setTurn((now) => now + 1);
       });
   };
-  return { onFrame: waiting ? onFrame : undefined, onMap: () => setTurn((now) => Math.max(now, 1)), turn };
+  return { done, onFrame: waiting ? onFrame : undefined, onMap: () => setTurn((now) => Math.max(now, 1)), turn };
 }

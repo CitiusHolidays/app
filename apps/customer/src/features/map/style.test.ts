@@ -1,6 +1,6 @@
 import { customerDarkTheme, customerTheme } from '@citius/ui';
 
-import { CLAIMING_NAMES, CLAIMING_WORDS, MAP_LAYERS, mapStyle, NAME_LAYERS } from './style';
+import { CLAIMING_NAMES, CLAIMING_WORDS, HILLS_MAX_ZOOM, hillsOf, MAP_FONTS, MAP_LAYERS, mapStyle, NAME_LAYERS } from './style';
 
 type Drawn = (globals: { zoom: number }, feature: { properties: Record<string, unknown>; type: 1 }) => boolean;
 /** MapLibre's own reading of a filter. */
@@ -15,7 +15,8 @@ interface Layer {
   'source-layer'?: string;
   type: string;
 }
-const layers = mapStyle(customerTheme.color).layers as Layer[];
+const LETTERS = 'file:///letters/{fontstack}/{range}.pbf';
+const layers = mapStyle(customerTheme.color, LETTERS).layers as Layer[];
 /** The layers that would write this name, at any zoom, whatever kind of place it is. */
 function writing(name: string) {
   const kinds = [
@@ -36,10 +37,10 @@ describe('the map takes no side on where a country ends', () => {
     ['by day', customerTheme.color, null],
     ['by night', customerDarkTheme.color, null],
     ['from the phone', customerTheme.color, { letters: 'l', tiles: 't' }],
-  ])('draws no border of any kind, %s: its lines are rivers, roads and railways', (_, color, saved) => {
-    const all = mapStyle(color, saved).layers as Layer[];
+  ])('draws no border of any kind, %s: its lines are shores, rivers, roads and railways', (_, color, saved) => {
+    const all = mapStyle(color, LETTERS, saved).layers as Layer[];
     expect(all.filter((layer) => /bound|admin|disput/i.test(JSON.stringify(layer)))).toEqual([]);
-    expect([...new Set(all.filter(({ type }) => type === 'line').map((layer) => layer['source-layer']))].sort()).toEqual(['transportation', 'waterway']);
+    expect([...new Set(all.filter(({ type }) => type === 'line').map((layer) => layer['source-layer']))].sort()).toEqual(['transportation', 'water', 'waterway']);
     // Nor by an edge: 358 of the 577 km round the Karakoram sanctuary lie on a border. Woods and water have their own shapes.
     expect([...new Set(all.filter(({ type }) => type === 'fill').map((layer) => layer['source-layer']))].sort()).toEqual(['building', 'landcover', 'water']);
   });
@@ -73,5 +74,36 @@ describe('the map takes no side on where a country ends', () => {
     const ids = new Set(layers.map(({ id }) => id));
     expect([...MAP_LAYERS, ...NAME_LAYERS].filter((id) => !ids.has(id))).toEqual([]);
     expect(layers.filter(({ type }) => type === 'symbol').map(({ id }) => id).sort()).toEqual([...NAME_LAYERS].sort());
+  });
+});
+
+/** MapLibre's own check of a style. */
+const { validateStyleMin } = jest.requireActual<{ validateStyleMin: (style: unknown) => { message: string }[] }>('@maplibre/maplibre-gl-style-spec');
+const LOOKS = [['by day', customerTheme.color], ['by night', customerDarkTheme.color]] as const;
+
+describe('the look', () => {
+  it.each(LOOKS)('is a style MapLibre can read, with the hills laid into it, %s', (_, color) => {
+    for (const saved of [null, { hills: 'file:///{z}/{x}/{y}.png', letters: LETTERS, tiles: 'file:///{z}/{x}/{y}.pbf' }]) {
+      const style = mapStyle(color, LETTERS, saved, 12);
+      const { layer: { beforeId, ...layer }, source: { id, ...heights } } = hillsOf(color, saved)!;
+      const under = style.layers.findIndex((one) => one.id === beforeId);
+      expect(under).toBeGreaterThan(0);
+      const whole = { ...style, layers: [...style.layers.slice(0, under), { ...layer, source: id }, ...style.layers.slice(under)], sources: { ...style.sources, [id]: { ...heights, type: 'raster-dem' } } };
+      expect(validateStyleMin(whole)).toEqual([]);
+      expect(validateStyleMin(mapStyle(color, null, saved))).toEqual([]);
+    }
+  });
+
+  it.each(LOOKS)('asks a server for its squares and nothing else: letters come from the phone, %s', (_, color) => {
+    const style = JSON.stringify(mapStyle(color, LETTERS));
+    expect(style.match(/https?:[^"]+/g)).toEqual(['https://tiles.openfreemap.org/planet']);
+    expect(new Set(layers.flatMap(({ layout }) => (layout?.['text-font'] as string[] | undefined) ?? []))).toEqual(new Set(MAP_FONTS));
+    expect(JSON.stringify(mapStyle(color, LETTERS, { letters: LETTERS, tiles: 'file:///{z}/{x}/{y}.pbf' }))).not.toMatch(/https?:/);
+  });
+
+  it('has one switch that turns the hills off, and has them no closer than their heights go', () => {
+    expect(hillsOf(customerTheme.color, null, false)).toBeNull();
+    expect(hillsOf(customerTheme.color)!.source.maxzoom).toBe(HILLS_MAX_ZOOM);
+    expect(HILLS_MAX_ZOOM).toBe(12);
   });
 });

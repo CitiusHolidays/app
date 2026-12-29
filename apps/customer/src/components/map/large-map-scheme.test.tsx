@@ -14,6 +14,7 @@ jest.mock('@maplibre/maplibre-react-native', () => ({
   Camera: () => null,
   GeoJSONSource: () => null,
   Layer: () => null,
+  RasterDEMSource: () => null,
   Map: ({ mapStyle }: any) => {
     mockStyle = mapStyle;
     return null;
@@ -22,6 +23,7 @@ jest.mock('@maplibre/maplibre-react-native', () => ({
 // The map itself, without the wait for its code, which Jest cannot follow.
 jest.mock('./lazy-map', () => ({ LazyMap: (props: StopMapProps) => mockStopMap(props) }));
 const mockStopMap = (props: StopMapProps) => <StopMap {...props} />;
+jest.mock('@/features/map/letters', () => ({ useLetters: () => 'file:///letters/{fontstack}/{range}.pbf' }));
 jest.mock('expo-router', () => ({ usePathname: () => '/trip/trip-1/plan' }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock('@/i18n/i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));

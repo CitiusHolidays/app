@@ -1,4 +1,4 @@
-import { lookAt, onScreen, tileName, tilesOf, zoomFor } from './camera';
+import { closestFor, lookAt, onScreen, tileName, tilesOf, zoomFor } from './camera';
 
 const SRINAGAR = { lat: 34.084, lng: 74.797 };
 const GULMARG = { lat: 34.05, lng: 74.384 };
@@ -41,5 +41,44 @@ describe('where the map looks', () => {
       expect(x).toBeGreaterThanOrEqual(0);
       expect(x).toBeLessThan(256);
     }
+  });
+});
+
+describe('how close a hand may bring the map', () => {
+  /** Roads and buildings in sight on a phone, counted in the squares of 27 December 2026, at zoom 13 to 17. */
+  const SEEN = {
+    burjKhalifa: [3111, 1660, 426, 111, 57],
+    dalLake: [22, 6, 3, 2, 0],
+    dunesNearJaisalmer: [7, 2, 0, 0, 0],
+    fira: [121, 130, 103, 56, 29],
+    gulmarg: [18, 27, 15, 6, 4],
+    pangong: [1, 0, 0, 0, 0],
+  };
+  /** Pinched in until it goes no closer: at each rest it is told what is in sight. */
+  const reached = (seen: readonly number[]) => {
+    let zoom = 13;
+    for (;;) {
+      const under = Math.min(3, Math.floor(zoom) - 13);
+      const things = seen[under]! + (seen[under + 1]! - seen[under]!) * (zoom - 13 - under);
+      const next = closestFor(things, zoom)!;
+      if (next - zoom < 0.05) return zoom;
+      zoom = next;
+    }
+  };
+
+  it('goes to the doors in a town, and stops at a lake or in a desert while there is something to know it by', () => {
+    expect(closestFor(SEEN.burjKhalifa[0]!, 13)).toBe(17);
+    expect(reached(SEEN.fira)).toBeGreaterThan(16.9);
+    expect(reached(SEEN.gulmarg)).toBeGreaterThan(15);
+    expect(reached(SEEN.gulmarg)).toBeLessThan(16.5);
+    expect(reached(SEEN.dalLake)).toBeGreaterThan(13.9);
+    expect(reached(SEEN.dalLake)).toBeLessThan(14.5);
+    expect(reached(SEEN.dunesNearJaisalmer)).toBeLessThan(13.5);
+    expect(reached(SEEN.pangong)).toBe(13);
+  });
+
+  it('never pushes the fingers back, and says nothing from too far out', () => {
+    for (const things of [0, 1, 4]) for (const zoom of [13, 15.4, 17]) expect(closestFor(things, zoom)).toBe(zoom);
+    expect(closestFor(5000, 12.9)).toBeNull();
   });
 });

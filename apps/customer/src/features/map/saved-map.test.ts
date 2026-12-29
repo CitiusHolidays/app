@@ -64,13 +64,13 @@ describe('the map kept on the phone', () => {
     expect(letters).toHaveLength(512);
     expect(letters.filter(([, { length }]) => length > 1000)).toHaveLength(8);
     // An empty one still says which it is.
-    const arabic = String.fromCharCode(...disk.get(`${ROOT}/letters/Noto Sans Bold/1536-1791.pbf`)!);
-    expect(arabic).toBe('\n\u001b\n\u000eNoto Sans Bold\u0012\u00091536-1791');
+    const arabic = String.fromCharCode(...disk.get(`${ROOT}/letters/Allo SemiBold/1536-1791.pbf`)!);
+    expect(arabic).toBe('\n\u001a\n\rAllo SemiBold\u0012\u00091536-1791');
   });
 
   it.each([
     ['a square', /12\/2895\/1635\.pbf$/],
-    ['a file of letters', /Noto Sans Bold\/256-511\.pbf$/],
+    ['a file of letters', /Allo SemiBold\/256-511\.pbf$/],
     ['the word that there is a file for every letter', /all-there$/],
     ['the word that the last square was written', /whole\.json$/],
   ])('is not whole without %s', async (_, file) => {

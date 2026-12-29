@@ -60,7 +60,7 @@ export function PinWords({ height, low, still, stops, view, width }: { height: n
 /** The pins and the ring themselves, for as long as there is no map to draw them. */
 export function PinDots({ at, height, stops, view, width }: { at: string | null; height: number; stops: readonly MapStop[]; view: MapView; width: number }) {
   const { color } = useAppTheme();
-  const look = { ahead: [color.paper, color.mapBlock], done: [color.mapBlock, color.mapBlock], live: [color.nowMark, color.nowMark] } as const;
+  const look = { ahead: [color.paper, color.mapPinEdge], done: [color.mapBlock, color.mapPinEdge], live: [color.nowMark, color.nowMark] } as const;
   const disc = ({ x, y }: { x: number; y: number }, size: number, [backgroundColor, borderColor]: readonly [string, string]) => ({ backgroundColor, borderColor, borderRadius: size / 2, height: size, left: x - size / 2, top: y - size / 2, width: size });
   // The page's own over the others.
   const dots = [...stops].reverse().map((stop) => {
