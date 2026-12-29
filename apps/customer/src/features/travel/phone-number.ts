@@ -137,8 +137,10 @@ const FREE = /^1(?:800\d{6,7}|860\d{7}|300\d{6})$/;
 const TRUNK = /^0[1-9]\d{7,10}$/;
 /** India's. The published list shows none from 64 to 66, where a Singapore or Bangkok number with its plus missing would fall. */
 const MOBILE = /^(?:6[0-37-9]|[7-9]\d)\d{8}$/;
-/** The Maldives' code and number are ten digits too, and open as some Indian mobiles do; an office there writes them in one piece or 3-3-4. */
+/** The Maldives' code and number are ten digits too, and open as some Indian mobiles do; an office there may write them in one piece. */
 const MALDIVES = /^960[3679]\d{6}$/;
+/** Nepal's mobiles, and Greece's (69): ten digits with nothing before them, written at home as India writes its own. */
+const TEN_AT_HOME = /^(?:69|96[12]|97[01456]|98[0124568])/;
 /** A number inside its own town or a small country: "2500 0001". */
 const LOCAL = /^[2-9]\d{5,8}$/;
 /** In one piece: a service's number, or any of the others. Not nine or ten digits that open with 2 to 5, which may be a town number and an extension. */
@@ -146,15 +148,16 @@ const ONE_PIECE = /^(?:000|(?!00)\d{2,8}|[16-9]\d{8}|1\d{9}|1[3-9]\d{9})$/;
 
 /**
  * An Indian mobile, parted as mobiles are: "98200 00000". Any other gap could stand between a town number
- * and an extension ("6500 0001 24", "800 4438 999").
+ * and an extension ("6500 0001 24", "800 4438 999"), or be another country's way: "917 555 0123" is
+ * New York's, and "984 123 4567" Mexico's.
  */
-const MOBILE_PARTS = /^(?:10|5-5|4-6|5-2-3|5-3-2|4-3-3|3-3-4)$/;
+const MOBILE_PARTS = /^(?:10|5-5|4-6|5-2-3|5-3-2|4-3-3)$/;
 function isMobile(groups: readonly string[]) {
   const number = groups.join('');
   const parts = groups.map((group) => group.length).join('-');
   if (!MOBILE.test(number) || !MOBILE_PARTS.test(parts)) return false;
-  // "911 250 0001", "998 250 0001": it may be an emergency number and a town's.
-  return !/^(?:911|99[5789])$/.test(groups[0]!) && !(MALDIVES.test(number) && /^(?:10|3-3-4)$/.test(parts));
+  // Only India parts them after five.
+  return parts.startsWith('5') || !(TEN_AT_HOME.test(number) || (parts === '10' && MALDIVES.test(number)));
 }
 
 /** "2500 0001". Not "100 101", "911 1090", "25000 245", "250 0001 24", or two services' numbers one after the other, "3030 3040". */
@@ -181,13 +184,15 @@ function fromInside(written: string) {
   const number = groups.join('');
   // "91 98200 00000": the country code without its plus. No number inside a country is so long.
   if (/^91[6-9]\d{9}$/.test(number) && (groups.length === 1 || groups[0] === '91')) return `+${number}`;
+  // With its country code it reaches the same person from any country.
+  if (isMobile(groups)) return `+91${number}`;
   // "001" and "007" open a call abroad by themselves in Singapore, Hong Kong and Indonesia.
   if (/^00[17]/.test(number)) return null;
   // "0091 98200 00000". Shorter ones may be ordinary numbers in Japan ("0088-22-1234").
   if (number.startsWith('00') && number.length > 12) return fromAbroad(`+${text.replace(/^0[ -]*0[ -]*/, '')}`, true);
   // "1 1 2": one digit is no number, so these are one.
   const single = groups.length === 1 || (number.length === 3 && groups.length === 3);
-  const sure = (single && ONE_PIECE.test(number)) || isWhole(groups, FREE) || isWhole(groups, TRUNK) || isMobile(groups) || isLocal(groups) || isAmerican(text, groups);
+  const sure = (single && ONE_PIECE.test(number)) || isWhole(groups, FREE) || isWhole(groups, TRUNK) || isLocal(groups) || isAmerican(text, groups);
   return sure ? number : null;
 }
 

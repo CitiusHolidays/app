@@ -5,9 +5,9 @@ const WRITTEN: [value: string, number: string | null][] = [
   ['+91 98200 00000', '+919820000000'],
   ['+91-98200-00000', '+919820000000'],
   ['+919820000000', '+919820000000'],
-  ['98200 00000', '9820000000'],
+  ['98200 00000', '+919820000000'],
   ['098200 00000', '09820000000'],
-  ['9820 000 000', '9820000000'],
+  ['9820 000 000', null],
   ['(+91) 98200 00000', '+919820000000'],
   ['+(91) 98200 00000', '+919820000000'],
   ['+ 91 98200 00000', '+919820000000'],
@@ -47,7 +47,7 @@ const WRITTEN: [value: string, number: string | null][] = [
   ['1-800-555-0100', '18005550100'],
   ['0800 555 111', '0800555111'],
   ['+९१ ९८२०० ०००००', '+919820000000'],
-  ['९८२०० ०००००', '9820000000'],
+  ['९८२०० ०००००', '+919820000000'],
   ['१००', '100'],
   ['११२', '112'],
   ['\u202a+91 98200 00000\u202c', '+919820000000'],
@@ -119,7 +119,7 @@ const WRITTEN: [value: string, number: string | null][] = [
   ['11+0', null],
   ['1-800-FLOWERS', null],
   ['911 250 0001', null],
-  ['99825 00001', '9982500001'],
+  ['99825 00001', '+919982500001'],
   ['+91 194 250 0001 ext. 24', null],
   ['+91 194 250 0001 x24', null],
   ['+91 194 250 0001 (fax)', null],
@@ -144,7 +144,7 @@ const ABOUT_THE_WORLD: [value: string, number: string | null][] = [
   ['1800 180 1551', '18001801551'],
   ['1860 266 2666', '18602662666'],
   ['+91 9820 00 0000', '+919820000000'],
-  ['Mobile 98200 00000', '9820000000'],
+  ['Mobile 98200 00000', '+919820000000'],
   ['022-2500 0001 (F)', null],
   ['0 98200 00000', '09820000000'],
   ['98200-00000/01', null],
@@ -194,7 +194,7 @@ const ABOUT_THE_WORLD: [value: string, number: string | null][] = [
   ['210 123 4567', null],
   ['22860 12345', null],
   ['+30 22860 12345', '+302286012345'],
-  ['694 123 4567', '6941234567'],
+  ['694 123 4567', null],
   ['+30 210 1234567-9', null],
   ['100 - 166 - 199', null],
   ['166 (EKAV)', '166'],
@@ -258,7 +258,7 @@ const ABOUT_THE_WORLD: [value: string, number: string | null][] = [
   ['+977-1-4123456', '+97714123456'],
   ['01-4123456', '014123456'],
   ['+977 1 4123456/57', null],
-  ['9841234567', '9841234567'],
+  ['9841234567', null],
   ['984-1234567', null],
   ['+977 98412 34567', '+9779841234567'],
   ['+977 985-1012345', '+9779851012345'],
@@ -306,7 +306,7 @@ const ABOUT_THE_WORLD: [value: string, number: string | null][] = [
   ['+977 99 520123', '+97799520123'],
   ['+977 98 520123', null],
   // The Maldives' without its plus, but parted as only India does.
-  ['96033 22211', '9603322211'],
+  ['96033 22211', '+919603322211'],
 ];
 
 /** Marks beside numbers, faxes, names, calls abroad and ordinary numbers. */
@@ -455,18 +455,18 @@ const MARKED_AND_NAMED: [value: string, number: string | null][] = [
   ['+62 911 352123-4', null],
   ['+376 712 345', '+376712345'],
   ['+971 8 884 1234', null],
-  ['98200 00000', '9820000000'],
-  ['9603 322 211', '9603322211'],
-  ['9606 012345', '9606012345'],
+  ['98200 00000', '+919820000000'],
+  ['9603 322 211', '+919603322211'],
+  ['9606 012345', '+919606012345'],
   ['9607012345', null],
   ['960 901 2345', null],
-  ['96090 12345', '9609012345'],
+  ['96090 12345', '+919609012345'],
   ['+91 9609012345', '+919609012345'],
   ['09609012345', '09609012345'],
   ['64000 12345', null],
-  ['62000 12345', '6200012345'],
-  ['6300012345', '6300012345'],
-  ['6380 012 345', '6380012345'],
+  ['62000 12345', '+916200012345'],
+  ['6300012345', '+916300012345'],
+  ['6380 012 345', '+916380012345'],
   ['2500 2512', null],
   ['6736 6750', null],
   ['(212) 555-0100', '2125550100'],
@@ -485,11 +485,12 @@ it.each([...WRITTEN, ...ABOUT_THE_WORLD, ...MARKED_AND_NAMED])('reads %j as %s',
   expect(dialled(value)).toBe(number);
 });
 
-/** The usual ways of writing Indian numbers: every one keeps its Call button. */
+/** The usual ways of writing Indian numbers. Mobiles are dialled with +91, so they ring the same person from any country. */
 const INDIAN: [value: string, number: string][] = [
   ...['+91 98200 00000', '+91-98200-00000', '+919820000000', '+91 9820000000', '+91-9820000000', '+91 9820 000 000', '+91 982 000 0000', '(+91) 98200 00000', '+91 (0) 98200 00000', '91 98200 00000', '919820000000', '0091 98200 00000'].map((value): [string, string] => [value, '+919820000000']),
-  ...['98200 00000', '98200-00000', '9820000000', '9820 000 000', '982 000 0000', '9820-000-000'].map((value): [string, string] => [value, '9820000000']),
-  ...['70000 12345', '7000012345', '7000 012 345', '700 001 2345'].map((value): [string, string] => [value, '7000012345']),
+  ...['98200 00000', '98200-00000', '98200 000 00', '98200 00 000'].map((value): [string, string] => [value, '+919820000000']),
+  ...['99300 12345', '9930012345', '9930 012 345', '9930-012-345', '9930 012345'].map((value): [string, string] => [value, '+919930012345']),
+  ...['70000 12345', '7000012345', '7000 012 345'].map((value): [string, string] => [value, '+917000012345']),
   ...['098200 00000', '09820000000', '0 98200 00000', '0-9820000000'].map((value): [string, string] => [value, '09820000000']),
   ...['+91 22 2500 0001', '+91-22-25000001', '+91 (22) 2500 0001', '+91 (0)22 2500 0001', '+912225000001'].map((value): [string, string] => [value, '+912225000001']),
   ...['022 2500 0001', '022-25000001', '(022) 2500 0001', '(022) 25000001', '02225000001'].map((value): [string, string] => [value, '02225000001']),
@@ -500,9 +501,29 @@ const INDIAN: [value: string, number: string][] = [
   ...['100', '101', '102', '104', '108', '112', '139', '1033', '1090', '1091', '1098', '1363', '1930', '14567'].map((value): [string, string] => [value, value]),
 ];
 
-it('keeps a Call button on every usual way of writing an Indian number', () => {
+it('dials every usual way of writing an Indian number, but the few that are also another country’s', () => {
   expect(INDIAN.map(([value]) => [value, dialled(value)])).toEqual(INDIAN);
-  expect(INDIAN).toHaveLength(62);
+  expect(INDIAN).toHaveLength(64);
+});
+
+it('puts +91 before an Indian mobile, whichever phone it is rung from', () => {
+  // Without it a phone on an American network rings New York for the first.
+  for (const value of ['91755 50123', '9175 550 123', '9175 550123', '91755 50 123', '9175550123']) expect([value, dialled(value)]).toEqual([value, '+919175550123']);
+});
+
+it('never puts +91 before a number that another country writes the same way', () => {
+  // American, Mexican and Russian offices part ten digits so.
+  for (const value of ['917 555 0123', '917-555-0123', '917.555.0123', '646 555 0123', '984 123 4567', '998 123 4567', '916 123 4567', '700 001 2345']) expect([value, dialled(value)]).toEqual([value, null]);
+  // An American area code in brackets is dialled as written.
+  expect(dialled('(917) 555-0123')).toBe('9175550123');
+  // Nepal's mobiles and Greece's have ten digits and nothing before them, at home too.
+  for (const open of ['961', '962', '970', '971', '974', '975', '976', '980', '981', '982', '984', '985', '986', '988', '690', '693', '694', '697', '698', '699']) {
+    for (const value of [`${open}1234567`, `${open}1 234 567`, `${open}1-234567`]) expect([value, dialled(value)]).toEqual([value, null]);
+    // Five and five is India's own way.
+    expect([open, dialled(`${open}12 34567`)]).toEqual([open, `+91${open}1234567`]);
+  }
+  // With their own code they are what they say.
+  expect(['+977 9841234567', '+30 694 123 4567', '+91 9841234567'].map(dialled)).toEqual(['+9779841234567', '+306941234567', '+919841234567']);
 });
 
 /** The same numbers every run. */
@@ -519,7 +540,9 @@ const ABROAD = [
   '+94 11 2## ####', '+225 07 ## ## ## ##', '+229 01 97 ## ## ##', '+230 5### ####', '+351 21# ### ###', '+370 5 2## ####', '+420 2## ### ###', '+852 2### ####', '+880 1712 ######', '+886 2 2### ####', '+960 3## ####', '+965 2### ####', '+966 11 ### ####', '+968 24 ######',
   '+971 4 3## ####', '+971 50 ### ####', '+974 4### ####', '+975 2 3#####', '+975 17 ######', '+977 1 4## ####', '+977 91 52# ###', '+977 98## ######', '+593 2 2## ####', '+385 1 2## ####',
 ];
-const INSIDE = ['98### #####', '70### #####', '98## ### ###', '982 ### ####', '0194 2## ####', '022 2### ####', '03-3###-####', '01 42 ## ## ##', '0812 3### ####', '1800 4## ####', '1800 11 ####', '2## ####', '6## ####', '25## 3###', '91## ####', '1 212 5## ####', '(212) 5##-####'];
+/** Indian mobiles with no code: dialled with it. */
+const MOBILES = ['98### #####', '70### #####', '99## ### ###', '99## ######', '89########'];
+const INSIDE = ['0194 2## ####', '022 2### ####', '03-3###-####', '01 42 ## ## ##', '0812 3### ####', '1800 4## ####', '1800 11 ####', '2## ####', '6## ####', '25## 3###', '91## 4###', '1 212 5## ####', '(212) 5##-####'];
 const SERVICES = ['15', '17', '100', '101', '102', '108', '110', '112', '119', '139', '191', '911', '995', '997', '998', '999', '1033', '1090', '1091', '1098', '1155', '1363', '1669', '1930', '14567'];
 /** Footnotes' marks and circled numbers: digits to the eye, and no part of a number. */
 const MARKS = ['¹', '²', '³', '⁴', '₁', '①', '②', '⑴', '⒈', '❶', '⓵', '㊀', '½', '𝟏', '*', '†'];
@@ -528,9 +551,9 @@ const GAPS = [' ', '-', ' - ', '\u00a0', '\u2013', '.', '  '];
 it('dials a number of every kind it knows, and never one with an extension, a range or a second number after it', () => {
   let refused = 0;
   for (let run = 0; run < 150; run += 1) {
-    for (const shape of [...ABROAD, ...INSIDE]) {
+    for (const shape of [...ABROAD, ...INSIDE, ...MOBILES]) {
       const value = made(shape);
-      expect([value, dialled(value)]).toEqual([value, value.replace(/[^\d+]/g, '')]);
+      expect([value, dialled(value)]).toEqual([value, (MOBILES.includes(shape) ? '+91' : '') + value.replace(/[^\d+]/g, '')]);
       const more = made('#####'.slice(next(5)));
       const gap = GAPS[next(GAPS.length)]!;
       for (const after of [gap + more, ` (${more})`, ` ext ${more}`, `x${more}`, `/${more}`, `, ${more}`, gap + value.replace(/^\+/, ''), ` ${value}`, gap + SERVICES[next(SERVICES.length)]!]) {
@@ -544,7 +567,7 @@ it('dials a number of every kind it knows, and never one with an extension, a ra
 
 it('gives no button to a number with a mark for a footnote or a circled number at it, an emergency number above all', () => {
   for (const mark of MARKS) {
-    for (const number of [...SERVICES, ...[...ABROAD, ...INSIDE].map(made)]) {
+    for (const number of [...SERVICES, ...[...ABROAD, ...INSIDE, ...MOBILES].map(made)]) {
       for (const value of [number + mark, `${number} ${mark}`, mark + number, `${mark} ${number}`, `${number} (${mark})`]) expect([value, dialled(value)]).toEqual([value, null]);
     }
   }
@@ -566,14 +589,14 @@ it('gives a fax no button, in every word for one it knows', () => {
 });
 
 it('keeps the button beside a place or a name that only holds "old" or "fax"', () => {
-  for (const word of ['Old Delhi', 'Old Goa office', 'Old Town', 'Halifax', 'Fairfax', 'Harold', 'F. Khan']) expect([word, dialled(`98200 00000 (${word})`)]).toEqual([word, '9820000000']);
+  for (const word of ['Old Delhi', 'Old Goa office', 'Old Town', 'Halifax', 'Fairfax', 'Harold', 'F. Khan']) expect([word, dialled(`98200 00000 (${word})`)]).toEqual([word, '+919820000000']);
   for (const word of ['Old', 'OLD', 'old no.', 'Old number', 'Rahul old']) expect([word, dialled(`98200 00000 (${word})`)]).toEqual([word, null]);
 });
 
 it('knows an Indian mobile from a Maldives number by how it is parted', () => {
   for (const series of ['9603', '9606', '9607', '9609']) {
     const [three, two, five] = [`${series.slice(3)}12`, '12', '12345'];
-    for (const value of [`${series} 123 456`, `${series} 123456`, `${series}1 ${two} 345`, `${series}1 ${three} 45`, `${series}1 ${five}`]) expect([value, dialled(value)]).toEqual([value, value.replace(/ /g, '')]);
+    for (const value of [`${series} 123 456`, `${series} 123456`, `${series}1 ${two} 345`, `${series}1 ${three} 45`, `${series}1 ${five}`]) expect([value, dialled(value)]).toEqual([value, `+91${value.replace(/ /g, '')}`]);
     for (const value of [`${series}123456`, `960 ${three} 3456`]) expect([value, dialled(value)]).toEqual([value, null]);
   }
 });
