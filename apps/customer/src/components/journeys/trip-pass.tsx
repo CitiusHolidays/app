@@ -19,7 +19,7 @@ export type InviteTrip = Extract<InvitePreview, { status: 'valid' }>['trip'];
  * SCREENS C11): the Journeys pass's paper, slot and blue ink, with the destination's photo in a
  * window as on the Journeys cards (its BlurHash at once, then the sharp photo, never a smaller
  * one in its place), the destination in the serif on its darkened foot, then the dates and the
- * group's code as small chips. A trip not open in the app
+ * group's code as small chips and what accepting does. A trip not open in the app
  * yet shows the poster and says so: the window grows with that sentence. Larger than usual it reaches
  * up over the light of the sky, so the whole picture is darkened under it.
  */
@@ -45,6 +45,9 @@ export function TripPass({ trip }: { trip: InviteTrip }) {
         </View>
       </View>
       {chips.length ? <PassChips labels={chips} /> : null}
+      <Text tone="quiet" variant="secondary">
+        {t('invite.body')}
+      </Text>
     </PassPaper>
   );
 }

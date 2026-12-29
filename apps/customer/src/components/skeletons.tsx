@@ -213,7 +213,7 @@ export function InviteSkeleton({ label }: { label: string }) {
     <Pulse>
       <View accessibilityLabel={label} accessible style={{ gap: space.xl }}>
         <Line variant="display" width="60%" />
-        {/* The trip pass: its paper, the photo window with the destination, and the chips. */}
+        {/* The trip pass: its paper, the photo window with the destination, the chips and the line under them. */}
         <View style={[styles.pass, { backgroundColor: theme.color.raised, borderRadius: theme.radius.card, boxShadow: theme.elevation.rest }]}>
           <View style={[styles.passSlot, { backgroundColor: theme.color.paper }]} />
           <View style={[styles.passWindow, { backgroundColor: theme.color.navy, borderRadius: theme.radius.inner }]}>
@@ -223,6 +223,7 @@ export function InviteSkeleton({ label }: { label: string }) {
             <Pill paddingVertical={5} width={170} />
             <Pill paddingVertical={5} width={90} />
           </View>
+          <Line variant="secondary" width="85%" />
         </View>
       </View>
     </Pulse>

@@ -25,6 +25,11 @@ afterEach(async () => {
 });
 
 describe('documents card', () => {
+  it('says who keeps the documents, and that this is only where they stand', async () => {
+    await renderWithTheme(<DocumentsCard documents={documents} />);
+    expect(screen.getByText('Citius keeps your documents. This shows their status.')).toBeOnTheScreen();
+  });
+
   it('gives a document its own line over the pill at a large text size, never "Tick/et" (C-M6)', async () => {
     const direction = (text: string) => StyleSheet.flatten(screen.getByText(text).parent?.props.style)?.flexDirection;
     await textSize(1);

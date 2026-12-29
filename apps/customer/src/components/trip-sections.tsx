@@ -98,6 +98,9 @@ export function DocumentsCard({ documents }: { documents: TripDetail['documents'
           </View>
         );
       })}
+      <Text tone="quiet" variant="label">
+        {t('trip.documentsNote')}
+      </Text>
     </Surface>
   );
 }

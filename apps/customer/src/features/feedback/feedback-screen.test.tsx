@@ -75,7 +75,7 @@ describe('the feedback form', () => {
   it('asks the website’s six questions with its privacy words', async () => {
     await open();
     for (const label of ['The whole trip', 'Places and timings', 'Hotels', 'Food', 'What you liked', 'What to improve']) expect(box(label)).toBeOnTheScreen();
-    expect(screen.getByText('Your feedback goes to the Citius team. Do not add passports or private contact details. You will not be signed up for promotional emails.')).toBeOnTheScreen();
+    expect(screen.getByText('Your feedback goes to the Citius team. Do not add passports or private contact details. This does not sign you up for promotional emails.')).toBeOnTheScreen();
   });
 
   it('wants one answer before it sends', async () => {

@@ -89,12 +89,20 @@ describe('invite screen', () => {
     expect(screen.getByText('all set trip-1')).toBeOnTheScreen();
   });
 
+  it('tells a parent whose children they are linked to, over the sentence they tick', async () => {
+    mockAnswers.preview = { ...valid, minors: [{ firstName: 'Mira', travellerId: 'mira' }] } as InvitePreview;
+    await renderWithTheme(<Invite />);
+    expect(screen.getByText('Citius Holidays has linked these children to you as their parent or guardian. You’ll see their trip details too.')).toBeOnTheScreen();
+    expect(screen.getByRole('checkbox', { name: 'I am Mira’s parent or guardian. I consent to Citius Holidays using Mira’s details to run this trip.' })).not.toBeChecked();
+  });
+
   it('shows the trip as a pass before consent: destination, dates and the group code', async () => {
     mockAnswers.preview = { ...valid, trip: { ...(valid.status === 'valid' ? valid.trip! : null!), groupCode: 'BALI-07' } } as InvitePreview;
     await renderWithTheme(<Invite />);
     expect(screen.getByText('Bali')).toBeOnTheScreen();
     expect(screen.getByText('1 Dec – 5 Dec 2026 · 4 nights')).toBeOnTheScreen();
     expect(screen.getByText('Group BALI-07')).toBeOnTheScreen();
+    expect(screen.getByText('Accept to add this trip to your account.')).toBeOnTheScreen();
   });
 
   it('leaves the group chip out while the server does not send a code', async () => {
