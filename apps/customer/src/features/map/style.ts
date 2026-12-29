@@ -57,7 +57,19 @@ const classes = (...names: string[]): Test => ['match', ['get', 'class'], names,
 type Width = NonNullable<NonNullable<LineLayerSpecification['paint']>['line-width']>;
 const grows = (from: number, thin: number, to: number, wide: number): Width => ['interpolate', ['exponential', 1.5], ['zoom'], from, thin, to, wide];
 
-type ExpressionSpecification = Extract<FilterSpecification, ['coalesce', ...unknown[]]>;
+type ExpressionSpecification = Exclude<Extract<FilterSpecification, ['!', unknown]>[1], boolean>;
+
+/**
+ * The map takes no side on where a country ends. It draws no border of any kind, disputed or not (the tiles' `boundary`),
+ * and no protected area (`park`): in Ladakh and Arunachal the edge of those is the disputed line itself. And no name that says whose a disputed place is: a place with a claimed region in its name, and those one side has put or
+ * named there (Aksai Chin, and the line in the east). Names of hills are left out everywhere: the two armies have named hundreds
+ * along the lines between them. Found in the squares over Kashmir, Ladakh and Arunachal of 27 December 2026.
+ */
+export const CLAIMING_WORDS = ['Kashmir', 'Ladakh', 'Baltistan', 'Arunachal', 'Aksai Chin', 'Zangnan', 'South Tibet', 'Siachen', 'Line of Control', 'Actual Control'];
+export const CLAIMING_NAMES = [
+  ...["He'an", 'Hekang', 'Cenling', 'Hongliu', 'Tianshuihai', 'Heweitan', 'Kota Jilga post', 'Quanshui Lake', 'Hongshan Lake'],
+  ...['Luowa', 'Luowa New Village', 'Zhuangna Village', 'Zhuangna No. 2 resettlement site', 'Zhuangdui Village', 'Sambadong Village', 'Mipa New Village', 'Langgong', 'Langgong Rumu No.1 Project', 'Langgong Rumu No.2 Project'],
+];
 
 /**
  * Names are in Latin letters in every language: the map cannot join Hindi letters, and sets their vowel signs in the wrong place.
@@ -79,9 +91,10 @@ export function mapStyle(color: MapPalette, saved: SavedMap | null = null, deepe
     'source-layer': 'transportation',
     type: 'line',
   });
-  const label = (id: string, layer: string, size: number, more: { bold?: boolean; filter?: FilterSpecification; maxzoom?: number; minzoom?: number; quiet?: boolean }): LayerSpecification => ({
+  const claims: ExpressionSpecification = ['any', ['match', name, CLAIMING_NAMES, true, false], ...CLAIMING_WORDS.map((word): ExpressionSpecification => ['in', word, name])];
+  const label = (id: string, layer: string, size: number, more: { bold?: boolean; filter?: ExpressionSpecification; maxzoom?: number; minzoom?: number; quiet?: boolean }): LayerSpecification => ({
     ...source,
-    ...(more.filter ? { filter: more.filter } : {}),
+    filter: more.filter ? ['all', more.filter, ['!', claims]] : ['!', claims],
     ...(more.maxzoom ? { maxzoom: more.maxzoom } : {}),
     ...(more.minzoom ? { minzoom: more.minzoom } : {}),
     id,
@@ -95,7 +108,6 @@ export function mapStyle(color: MapPalette, saved: SavedMap | null = null, deepe
     layers: [
       { id: 'ground', paint: { 'background-color': color.mapGround }, type: 'background' },
       fill('wood', 'landcover', color.mapPark, { filter: classes('wood', 'grass') }),
-      fill('park', 'park', color.mapPark),
       fill('water', 'water', color.mapWater, { filter: ['!=', ['get', 'brunnel'], 'tunnel'] }),
       { ...source, id: 'river', minzoom: 8, paint: { 'line-color': color.mapWater, 'line-width': grows(8, 0.6, 16, 6) }, 'source-layer': 'waterway', type: 'line' },
       fill('building', 'building', color.mapBlock, { minzoom: 14 }),
@@ -103,9 +115,7 @@ export function mapStyle(color: MapPalette, saved: SavedMap | null = null, deepe
       road('road-usual', classes('secondary', 'tertiary'), 10, grows(10, 0.6, 18, 14)),
       road('road-big', classes('motorway', 'trunk', 'primary'), 6, grows(6, 0.7, 18, 18)),
       { ...source, filter: classes('rail'), id: 'rail', minzoom: 12, paint: { 'line-color': color.mapBlock, 'line-width': 1.2 }, 'source-layer': 'transportation', type: 'line' },
-      { ...source, filter: ['all', ['==', ['get', 'admin_level'], 2], ['!=', ['get', 'maritime'], 1], ['!=', ['get', 'disputed'], 1]], id: 'border', paint: { 'line-color': color.quiet, 'line-opacity': 0.5, 'line-width': 1 }, 'source-layer': 'boundary', type: 'line' },
       label('name-water', 'water_name', 11, { minzoom: 8, quiet: true }),
-      label('name-peak', 'mountain_peak', 11, { filter: ['==', ['get', 'rank'], 1], minzoom: 12, quiet: true }),
       label('name-spot', 'poi', 11, { filter: ['all', ['<=', ['get', 'rank'], 12], classes('attraction', 'castle', 'museum', 'park', 'place_of_worship', 'railway', 'hospital')], minzoom: 14, quiet: true }),
       label('name-village', 'place', 11, { filter: classes('village', 'suburb', 'island'), minzoom: 10 }),
       label('name-town', 'place', 12, { filter: classes('town'), minzoom: 7 }),
@@ -120,6 +130,6 @@ export function mapStyle(color: MapPalette, saved: SavedMap | null = null, deepe
 }
 
 /** The layers that show there is a map, and not only its ground. */
-export const MAP_LAYERS = ['wood', 'park', 'water', 'river', 'road-small', 'road-usual', 'road-big'];
+export const MAP_LAYERS = ['wood', 'water', 'river', 'road-small', 'road-usual', 'road-big'];
 /** The layers of its names. */
-export const NAME_LAYERS = ['name-water', 'name-peak', 'name-spot', 'name-village', 'name-town', 'name-city', 'name-country'];
+export const NAME_LAYERS = ['name-water', 'name-spot', 'name-village', 'name-town', 'name-city', 'name-country'];
