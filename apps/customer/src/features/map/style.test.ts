@@ -57,7 +57,7 @@ describe('the map takes no side on where a country ends', () => {
       ...CLAIMING_NAMES,
       ...CLAIMING_WORDS,
       // As they stand in the squares.
-      ...['Vijay Pur, Jammu and Kashmir', 'Tangdhar, Jammu and Kashmir', 'Barrian, Azad Kashmir', 'Rangla Azad Jammu Kashmir', 'Sudhan Gali Azad Kashmir', 'Ratta, Azad Kashmir', 'Chowki, Azad Kashmir', 'Jammu Kashmir Joint Awami Action Committee JAAC', 'Azad Kashmir', 'Gilgit-Baltistan', 'Jammu and Kashmir', 'Arunachal Pradesh', 'Line of Actual Control'],
+      ...['Mandian (J&K)', 'Vijay Pur, Jammu and Kashmir', 'Tangdhar, Jammu and Kashmir', 'Barrian, Azad Kashmir', 'Rangla Azad Jammu Kashmir', 'Sudhan Gali Azad Kashmir', 'Ratta, Azad Kashmir', 'Chowki, Azad Kashmir', 'Jammu Kashmir Joint Awami Action Committee JAAC', 'Azad Kashmir', 'Gilgit-Baltistan', 'Jammu and Kashmir', 'Arunachal Pradesh', 'Line of Actual Control'],
     ];
     expect(found.filter((name) => writing(name).length > 0)).toEqual([]);
     expect(layers.filter((layer) => layer['source-layer'] === 'mountain_peak')).toEqual([]);

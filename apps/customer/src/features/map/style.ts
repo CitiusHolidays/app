@@ -71,7 +71,7 @@ type ExpressionSpecification = Exclude<Extract<FilterSpecification, ['!', unknow
  * named there (Aksai Chin, and the line in the east). Names of hills are left out everywhere: the two armies have named hundreds
  * along the lines between them. Found in the squares over Kashmir, Ladakh and Arunachal of 27 December 2026.
  */
-export const CLAIMING_WORDS = ['Kashmir', 'Ladakh', 'Baltistan', 'Arunachal', 'Aksai Chin', 'Zangnan', 'South Tibet', 'Siachen', 'Line of Control', 'Actual Control'];
+export const CLAIMING_WORDS = ['Kashmir', 'J&K', 'Ladakh', 'Baltistan', 'Arunachal', 'Aksai Chin', 'Zangnan', 'South Tibet', 'Siachen', 'Line of Control', 'Actual Control'];
 export const CLAIMING_NAMES = [
   ...["He'an", 'Hekang', 'Cenling', 'Hongliu', 'Tianshuihai', 'Heweitan', 'Kota Jilga post', 'Quanshui Lake', 'Hongshan Lake'],
   ...['Luowa', 'Luowa New Village', 'Zhuangna Village', 'Zhuangna No. 2 resettlement site', 'Zhuangdui Village', 'Sambadong Village', 'Mipa New Village', 'Langgong', 'Langgong Rumu No.1 Project', 'Langgong Rumu No.2 Project'],
