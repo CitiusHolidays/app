@@ -112,7 +112,7 @@ export const en = {
   'plan.nextStop': 'Next stop: {stop}',
   'plan.showNext': 'Shows it in the plan',
   'plan.showOnMap': 'Shows it on the map',
-  'plan.stay': 'Sleep here',
+  'plan.stay': 'Stay',
   'plan.stopOf': 'Stop {stop} of {total}: {place}',
   'progress.day': 'Day\u00a0{day} of\u00a0{total}',
 

@@ -113,7 +113,7 @@ export const hi: Messages = {
   'plan.nextStop': 'अगला पड़ाव: {stop}',
   'plan.showNext': 'कार्यक्रम में दिखाता है',
   'plan.showOnMap': 'नक्शे पर दिखाता है',
-  'plan.stay': 'रात यहीं रुकेंगे',
+  'plan.stay': 'ठहराव',
   'plan.stopOf': '{total} में से पड़ाव {stop}: {place}',
   'progress.day': '{total}\u00a0में से दिन\u00a0{day}',
 

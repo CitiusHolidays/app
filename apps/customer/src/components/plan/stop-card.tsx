@@ -118,7 +118,7 @@ function Words({ done, stop }: { done: boolean; stop: PlanStop }) {
   );
 }
 
-/** A bed and "Sleep here": the traveller sleeps at this stop that night. */
+/** A bed and "Stay": this line is about the hotel, a check-in, a check-out or a night there. */
 function StayMark() {
   const theme = useAppTheme();
   const { t } = useI18n();

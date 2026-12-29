@@ -47,7 +47,7 @@ change it under **Me → Language**. Trip plans and messages appear as Citius wr
 ## The map
 
 - The day plan's map is MapLibre over OpenFreeMap's tiles, OpenStreetMap data (`src/features/map/style.ts`). `node scripts/map-copies.mjs` checks that each phone's bundle holds the map library once.
-- Where a stop is comes from `assets/places.db`, a list of towns, sights and stations that is searched on the phone, so nobody is told where a traveller goes.
+- Where a stop is comes from `assets/places.db`, a list of towns, sights and stations that is searched on the phone. Looking a place up tells nobody.
 - To make the list again, run the scripts in `scripts/places` with one folder for the downloads: `fetch.ts`, `build.ts`, `check.ts`, `build.ts` again, then `spots.ts`. Each file says what it does.
 
 ## Slow connections

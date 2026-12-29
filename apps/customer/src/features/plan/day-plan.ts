@@ -3,8 +3,6 @@ import type { ScheduleStep } from '@citius/core/src/schedule';
 import type { TripStage } from '@/features/trips/model';
 import { planStart } from '@/features/trips/up-next';
 
-import { withNight } from './nights';
-
 /**
  * The day plan as rows for one list: each day's heading, then its stops. The plan is the office's
  * own free text ("Day 3: Dealers conference at the hotel ballroom, 09:30 to 13:00. Evening beach
@@ -27,7 +25,7 @@ export interface PlanStop {
   meetingPoint?: string | null;
   /** The rest of what the office wrote for it, or null. */
   note: string | null;
-  /** The traveller sleeps here that night (`withNight`). */
+  /** A hotel stop: the place says check-in, check-out or overnight. */
   stay: boolean;
   /** Words for a maps search when the place names somewhere ("Nusa Penida, Bali"); null otherwise. */
   mapQuery: string | null;
@@ -77,6 +75,10 @@ const RANGE_END = /^\s*(?:[-–—]|to)\s*(?=\d)/i;
 const DEADLINE = /\b(?:by|before|until|till|latest)\s*$/i;
 const LEAD = /^[\s:\-–—,;.]+/;
 const TRAIL = /[\s,;:.\-–—]+$/;
+const STAY = /\b(?:check[\s-]?in|check[\s-]?out|overnight|night stay|stay (?:at|in|on|overnight))\b/i;
+/** A night or a stay on the way, "Overnight train to Varanasi", "Overnight in the AC bus": there is no hotel in it. */
+const ON_THE_WAY =
+  /\b(?:overnight|stay)(?:\s+(?:stay|in|on|by|aboard|onboard|board|the|a|an|our|your|ac|luxury|sleeper|volvo))*\s+(?:trains?|bus(?:es)?|coach|volvo|sleeper|flights?|ferry|ship|cruise|journey|drive)\b(?!\s+(?:station|stand|stop|terminal)\b)/gi;
 /** Words before a full stop that do not end a sentence ("St. Mary's", "approx. 3 hours", "9.15 a.m. Breakfast"). */
 const ABBREVIATIONS = new Set(['a.m', 'approx', 'dr', 'etc', 'jr', 'mr', 'mrs', 'ms', 'mt', 'no', 'nr', 'opp', 'p.m', 'rd', 'st', 'vs']);
 /**
@@ -93,6 +95,11 @@ const GENERIC = new Set(
     'walk we welcome with you your'
   ).split(' '),
 );
+
+/** A line about the hotel, by its words: a check-in, a check-out or a night. It does not say that anyone sleeps there. */
+export function isStay(place: string) {
+  return STAY.test(place.replace(ON_THE_WAY, ''));
+}
 
 const CAPITAL = /^[A-ZÀ-Þ]/;
 
@@ -353,14 +360,11 @@ export function mapQuery(place: string, destination: string, label: boolean) {
 /** A day's text as its stops, in the order written. */
 export function dayStops(text: string, destination: string, keyPrefix: string): PlanStop[] {
   const stops: PlanStop[] = [];
-  /** The stops whose place is a label before a colon ("Overnight: Hotel Pine"): what follows says where. */
-  const labels = new Set<string>();
   for (const line of text.split('\n')) {
     for (const { clock, text: words } of lineStops(line.trim())) {
       const { label, note, place } = placeAndNote(words);
       if (!place && !note && !clock) continue;
       const shown = place || note || clock?.time || '';
-      if (label) labels.add(`${keyPrefix}-${stops.length}`);
       stops.push({
         end: clock?.end ?? null,
         key: `${keyPrefix}-${stops.length}`,
@@ -368,12 +372,12 @@ export function dayStops(text: string, destination: string, keyPrefix: string): 
         minutes: clock?.minutes ?? null,
         note: place ? note : null,
         place: shown,
-        stay: false,
+        stay: isStay(shown),
         time: place || note ? (clock?.time ?? null) : null,
       });
     }
   }
-  return withNight(stops, (stop) => (labels.has(stop.key) && stop.note ? `${stop.place}: ${stop.note}` : stop.place));
+  return stops;
 }
 
 /** How long the day's last timed stop, written with no end, counts as happening: two hours. */

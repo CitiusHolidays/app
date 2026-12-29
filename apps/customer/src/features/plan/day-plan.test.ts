@@ -69,10 +69,33 @@ describe('a stop card from the plan text', () => {
     expect(dayStops("Visit St. Mary's Church. Mass at noon.", 'Goa', 'd')[0]).toMatchObject({ note: 'Mass at noon.', place: "Visit St. Mary's Church" });
   });
 
-  it('marks the one stop of a day where the traveller sleeps, and never a check-out', () => {
-    const stays = (text: string) => dayStops(text, 'Jaipur', 'd').map((stop) => stop.stay);
-    expect(stays('Check out after breakfast\nCheck-in at Hotel Clarks Amer\nHawa Mahal visit')).toEqual([false, true, false]);
-    expect(stays('Lunch at Hotel Clarks Amer\nOvernight: Hotel Pine, Pahalgam')).toEqual([false, true]);
+  it('marks a check-in, a check-out and a night as the hotel, but not a night on the way', () => {
+    const marked = (lines: readonly string[]) => lines.filter((line) => dayStops(line, 'Jaipur', 'd')[0]!.stay);
+    const hotel = [
+      'Check-in at Hotel Clarks Amer',
+      'Check out after breakfast',
+      'Check out by 11:00, coach to Agra',
+      'Check in at hotel for day use',
+      'Overnight at Pahalgam',
+      'Overnight stay at the hotel after the flight',
+      'Overnight at the hotel near the bus stand',
+      'Overnight in Kyoto, coach at 08:00',
+      'Night stay in Tokyo',
+      'Stay at the Coach House hotel',
+      'Overnight train to Agra, check in at the hotel',
+      'Check-in at the hotel after the overnight flight',
+    ];
+    const onTheWay = [
+      ...['train', 'bus', 'coach', 'flight', 'ferry', 'ship', 'cruise'].flatMap((way) => [`Overnight ${way} to Varanasi`, `Overnight in the ${way}`, `Overnight on ${way}`, `Overnight stay in the ${way}`, `Overnight by AC ${way}`, `Stay on the ${way}`]),
+      'Overnight on board the ship',
+      'Overnight sleeper bus to Manali',
+      'Overnight Volvo to Manali',
+      'Overnight journey to Manali',
+      'Overnight drive to Leh',
+    ];
+    const other = ['Hawa Mahal visit', 'Back to the hotel', 'Early breakfast at the hotel', 'Night market'];
+    expect(marked(hotel)).toEqual(hotel);
+    expect(marked([...onTheWay, ...other])).toEqual([]);
   });
 
   it('searches the maps app for the named place, with the destination', () => {
@@ -215,7 +238,7 @@ describe('the Bali plan', () => {
       [{ minutes: 435, note: 'Coach leaves the lobby.', place: 'Nusa Penida day cruise', stay: false, time: '07:15' }],
       [{ minutes: null, note: 'Uluwatu temple at sunset and the Kecak dance.', place: 'Free morning', stay: false, time: null }],
       // "by 11:00" is a deadline: it stays in the words.
-      [{ minutes: null, note: null, place: 'Check out by 11:00 and fly home', stay: false, time: null }],
+      [{ minutes: null, note: null, place: 'Check out by 11:00 and fly home', stay: true, time: null }],
     ]);
     expect(stopRows(plan.rows).find((row) => row.stop.time === '09:30–13:00')?.stop.end).toBe(780);
   });
