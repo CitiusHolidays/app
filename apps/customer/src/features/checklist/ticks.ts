@@ -1,6 +1,7 @@
 import { type ChecklistItem, type ChecklistState, CUSTOMER_ERRORS } from '@citius/backend/customer';
 
 import { serverCode } from '@/features/trips/errors';
+import { isDue, later, type WaitingDeps, type WaitingRow } from '@/lib/waiting-rows';
 
 import type { ChecklistRow } from './model';
 
@@ -13,14 +14,11 @@ import type { ChecklistRow } from './model';
  * A row is sent again only when no answer came for it. The server keeps one state for each item,
  * so the same tick twice changes nothing.
  */
-export interface Tick {
+export interface Tick extends WaitingRow {
   /** What Citius said, once it has: the state it now holds, or that this row is not ours to tick. */
   answer?: { state: ChecklistState } | 'refused';
-  /** How many times in a row no answer came: to the tick, then to reading the trip again. */
-  attempts: number;
   done: boolean;
   itemId: string;
-  nextAttemptAt: number;
   travellerId: string;
   tripId: string;
 }
@@ -43,28 +41,12 @@ export function withTicks(tripId: string, items: readonly ChecklistItem[], ticks
   });
 }
 
-const BASE_DELAY_MS = 30_000;
-const MAX_DELAY_MS = 30 * 60_000;
-
-/** The wait before asking again: 30 s, doubling each time, at most 30 min. */
-export const backoff = (attempts: number) => Math.min(MAX_DELAY_MS, BASE_DELAY_MS * 2 ** Math.max(0, attempts - 1));
-
 /** The example trips of the specimen page: their ticks never leave the phone. */
 const isExample = (tick: Tick) => tick.tripId.startsWith('seed-');
 
-export interface TickDeps {
-  /** The rows as they are now; the same object for a row nobody changed. */
-  current: (key: string) => Tick | null;
-  /** False once the phone was wiped: nothing may be written after that. */
-  isCurrent: () => boolean;
-  /** The connection is back: nothing waits out its delay. */
-  hurry?: boolean;
-  log: (event: string, error?: unknown) => void;
-  now: () => number;
+export interface TickDeps extends WaitingDeps<Tick> {
   /** Reads the trip from the server and saves it on the phone. */
   refresh: (tripId: string) => Promise<void>;
-  remove: (key: string) => Promise<void>;
-  save: (key: string, tick: Tick) => Promise<void>;
   send: (tick: Tick) => Promise<{ state: ChecklistState }>;
 }
 
@@ -83,18 +65,12 @@ async function ask(tick: Tick, deps: TickDeps): Promise<Tick['answer'] | null> {
   }
 }
 
-/** The same tick, to be asked about again after a wait that grows each time. */
-function later(tick: Tick, now: number): Tick {
-  const attempts = tick.attempts + 1;
-  return { ...tick, attempts, nextAttemptAt: now + backoff(attempts) };
-}
-
 /** Sends one tick. A tick changed while it was on its way stays as it is now, to be sent next. */
 async function settle(key: string, tick: Tick, deps: TickDeps) {
   const answer = await ask(tick, deps);
   if (!deps.isCurrent() || deps.current(key) !== tick) return;
   const now = deps.now();
-  await deps.save(key, answer ? { ...tick, answer, attempts: 0, nextAttemptAt: now } : later(tick, now));
+  await deps.save(key, answer ? { ...tick, answer, attempts: 0, nextAttemptAt: now } : later(tick, now, deps.hurry));
 }
 
 /** Reads an answered trip again, then lets its ticks go. One ticked again meanwhile is a new row, still to be sent. */
@@ -108,7 +84,7 @@ async function finish(tripId: string, rows: readonly [string, Tick][], deps: Tic
   );
   if (!deps.isCurrent()) return;
   const unchanged = rows.filter(([key, tick]) => deps.current(key) === tick);
-  await Promise.all(unchanged.map(([key, tick]) => (read ? deps.remove(key) : deps.save(key, later(tick, deps.now())))));
+  await Promise.all(unchanged.map(([key, tick]) => (read ? deps.remove(key) : deps.save(key, later(tick, deps.now(), deps.hurry)))));
 }
 
 /**
@@ -117,7 +93,7 @@ async function finish(tripId: string, rows: readonly [string, Tick][], deps: Tic
  * Citius answered, so an offline screen never steps back to the older saved copy.
  */
 export async function sendTicks(keys: readonly string[], deps: TickDeps) {
-  const due = (tick: Tick) => deps.hurry === true || tick.nextAttemptAt <= deps.now();
+  const due = (tick: Tick) => isDue(tick, deps);
   await Promise.all(
     keys.map(async (key) => {
       const tick = deps.current(key);

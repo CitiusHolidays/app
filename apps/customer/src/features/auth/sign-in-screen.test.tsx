@@ -9,6 +9,7 @@ import { darkTheme, lightColoursDrawn, renderWithTheme, themed } from '@/test/re
 
 import { initialSignIn, signInBody, signInReducer } from './sign-in-flow';
 
+const mockNavigation = { addListener: jest.fn(), getState: () => undefined, removeListener: jest.fn() };
 const mockStackScreen = jest.fn((_props: { options: { statusBarStyle: string } }) => null);
 jest.mock('expo-router', () => ({
   Redirect: () => null,
@@ -16,6 +17,8 @@ jest.mock('expo-router', () => ({
   useFocusEffect: () => undefined,
   router: { back: jest.fn(), canGoBack: () => false, dismissTo: jest.fn(), replace: jest.fn(), setParams: jest.fn() },
   useLocalSearchParams: () => ({}),
+  useNavigation: () => mockNavigation,
+  useRoute: () => ({ key: 'sign-in' }),
 }));
 jest.mock('@/features/session/session', () => ({
   PENDING_INVITE_KEY: 'session:pendingInvite',

@@ -98,6 +98,16 @@ export class LiveStore {
     return this.store.setJSON(key, value).catch((error: unknown) => this.log('store.write-failed', error));
   }
 
+  /**
+   * For a row that must be on disk before anything is done about it: written there first, and only then shown. Rejects,
+   * with nothing changed, when the disk does not take it. A wipe meanwhile leaves the key empty.
+   */
+  async setOnDisk(key: string, value: unknown): Promise<void> {
+    const current = this.fence();
+    await this.store.setJSON(key, value);
+    if (current()) this.write(key, value);
+  }
+
   /** Removes the key at once (it reads as empty); the promise settles when it is gone from disk. */
   remove(key: string): Promise<void> {
     this.write(key, null);

@@ -1,4 +1,5 @@
 import type { ConsentState, TripDetail } from '@citius/backend/customer';
+import { createMemoryStore, LiveStore } from '@citius/data';
 import { customerTheme } from '@citius/ui';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { AccessibilityInfo, Alert, Dimensions, Platform, StyleSheet } from 'react-native';
@@ -41,6 +42,8 @@ jest.mock('@/lib/clients', () => ({
   },
 }));
 jest.mock('@/features/session/session', () => ({ useCustomerSession: () => ({ offline: mockOffline }) }));
+const mockApp: { live: LiveStore } = { live: new LiveStore(createMemoryStore()) };
+jest.mock('@/lib/app-store', () => ({ useAppStore: () => mockApp }));
 jest.mock('@citius/ui/src/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('@/lib/safe-log', () => ({ logEvent: jest.fn() }));
 jest.mock('@/i18n/i18n', () => {
@@ -65,7 +68,7 @@ const serverSays = (consent: ConsentState) =>
     mockReading = raviIs(consent);
     mockRead();
   });
-const redraw = (trip = detail) => screen.rerender(themed(<FamilyCard detail={trip} tripId="trip-1" />));
+const redraw = (trip = detail) => screen.rerender(themed(<FamilyCard detail={trip} live tripId="trip-1" />));
 const offline = async (now: boolean) => {
   mockOffline = now;
   await redraw();
@@ -90,6 +93,7 @@ const NOT_WITHDRAWN = 'Your consent could not be withdrawn. Try again.';
 describe('family card', () => {
   beforeEach(() => {
     dropConsentChoices();
+    mockApp.live = new LiveStore(createMemoryStore());
     mockLanguage = 'en';
     mockOffline = false;
     mockReading = null;
@@ -104,7 +108,7 @@ describe('family card', () => {
     const textSize = (fontScale: number) => act(async () => Dimensions.set({ screen: { ...window, fontScale }, window: { ...window, fontScale } }));
     try {
       await textSize(1);
-      await renderWithTheme(<FamilyCard detail={detail} tripId="trip-1" />);
+      await renderWithTheme(<FamilyCard detail={detail} live tripId="trip-1" />);
       expect(parentStyle().flexDirection).toBe('row');
       // iOS AX2 is about 1.9; Android's largest font scale is 2.0.
       await textSize(1.9);
@@ -116,7 +120,7 @@ describe('family card', () => {
 
   it('keeps each child spinning until the consent for that child is saved', async () => {
     const answers = deferred();
-    await renderWithTheme(<FamilyCard detail={detail} tripId="trip-1" />);
+    await renderWithTheme(<FamilyCard detail={detail} live tripId="trip-1" />);
     await fireEvent.press(buttons()[0]!);
     await fireEvent.press(buttons()[1]!);
     expect(buttons().map((button) => button.props.accessibilityState.busy)).toEqual([true, true]);
@@ -129,7 +133,7 @@ describe('family card', () => {
 
   it('keeps a failure in view while another child is saved', async () => {
     const answers = deferred();
-    await renderWithTheme(<FamilyCard detail={detail} tripId="trip-1" />);
+    await renderWithTheme(<FamilyCard detail={detail} live tripId="trip-1" />);
     await fireEvent.press(buttons()[0]!);
     await act(async () => answers[0]!.reject(new Error('offline')));
     expect(screen.getByText('Your consent could not be saved. Try again.')).toBeOnTheScreen();
@@ -141,7 +145,7 @@ describe('family card', () => {
 
   it('clears the failure for a child once a retry goes through', async () => {
     const answers = deferred();
-    await renderWithTheme(<FamilyCard detail={detail} tripId="trip-1" />);
+    await renderWithTheme(<FamilyCard detail={detail} live tripId="trip-1" />);
     await fireEvent.press(buttons()[0]!);
     await act(async () => answers[0]!.reject(new Error('offline')));
     await fireEvent.press(buttons()[0]!);
@@ -151,7 +155,7 @@ describe('family card', () => {
 
   it('offline, takes no consent and says so once, until the phone is online again', async () => {
     mockOffline = true;
-    await renderWithTheme(<FamilyCard detail={detail} tripId="trip-1" />);
+    await renderWithTheme(<FamilyCard detail={detail} live tripId="trip-1" />);
     expect(screen.getAllByText(OFFLINE_LINE)).toHaveLength(1);
     expect(states()).toEqual([OFF, OFF]);
     await fireEvent.press(buttons()[0]!);
@@ -171,20 +175,20 @@ describe('family card', () => {
   ])('sends nothing for a yes tapped in a question still open after %s', async (_name, happens) => {
     let yes: (() => void) | undefined;
     jest.spyOn(Alert, 'alert').mockImplementation((_title, _body, actions) => (yes = actions?.[1]?.onPress as () => void));
-    await renderWithTheme(<FamilyCard detail={detail} tripId="trip-1" />);
+    await renderWithTheme(<FamilyCard detail={detail} live tripId="trip-1" />);
     await fireEvent.press(buttons()[0]!);
     await happens();
     await act(async () => yes!());
     expect(mockSetConsent).not.toHaveBeenCalled();
     // Nothing waits for the network to come back either.
     mockOffline = false;
-    await renderWithTheme(<FamilyCard detail={detail} tripId="trip-1" />);
+    await renderWithTheme(<FamilyCard detail={detail} live tripId="trip-1" />);
     expect(mockSetConsent).not.toHaveBeenCalled();
   });
 
   it('shows a choice cut off by the network as on its way, never as one that will be sent', async () => {
     deferred();
-    await renderWithTheme(<FamilyCard detail={detail} tripId="trip-1" />);
+    await renderWithTheme(<FamilyCard detail={detail} live tripId="trip-1" />);
     await fireEvent.press(buttons()[0]!);
     await offline(true);
     expect(states()).toEqual([{ busy: true, disabled: true }, OFF]);
@@ -194,7 +198,7 @@ describe('family card', () => {
 
   it('says a withdrawal failed in its own words', async () => {
     const answers = deferred();
-    await renderWithTheme(<FamilyCard detail={raviIs('granted')} tripId="trip-1" />);
+    await renderWithTheme(<FamilyCard detail={raviIs('granted')} live tripId="trip-1" />);
     await fireEvent.press(screen.getByRole('button', { name: 'Withdraw consent' }));
     await act(async () => answers[0]!.reject(new Error('refused')));
     expect(screen.getByText('Your consent could not be withdrawn. Try again.')).toBeOnTheScreen();
@@ -210,7 +214,7 @@ describe('family card', () => {
     const ravi = (name: string) => screen.getAllByRole('button', { name })[0]!.props.accessibilityState;
     const unanswered = async ({ before, button }: typeof GIVE | typeof WITHDRAW) => {
       deferred();
-      await renderWithTheme(<FamilyCard detail={raviIs(before)} tripId="trip-1" />);
+      await renderWithTheme(<FamilyCard detail={raviIs(before)} live tripId="trip-1" />);
       await fireEvent.press(screen.getAllByRole('button', { name: button })[0]!);
       await act(async () => jest.advanceTimersByTime(CONSENT_LIMIT_MS));
       expect(mockSetConsent).toHaveBeenCalledTimes(1);
@@ -272,7 +276,7 @@ describe('family card', () => {
     const system = jest.replaceProperty(Platform, 'OS', os);
     const say = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockClear().mockImplementation(() => undefined);
     try {
-      await renderWithTheme(<FamilyCard detail={detail} tripId="trip-1" />);
+      await renderWithTheme(<FamilyCard detail={detail} live tripId="trip-1" />);
       expect(say).not.toHaveBeenCalled();
       await offline(true);
       await redraw();
@@ -289,10 +293,10 @@ describe('family card', () => {
 
   it('keeps a choice on its way in view when the trip page is left and opened again', async () => {
     deferred();
-    await renderWithTheme(<FamilyCard detail={detail} tripId="trip-1" />);
+    await renderWithTheme(<FamilyCard detail={detail} live tripId="trip-1" />);
     await fireEvent.press(buttons()[0]!);
     await screen.unmount();
-    await renderWithTheme(<FamilyCard detail={detail} tripId="trip-1" />);
+    await renderWithTheme(<FamilyCard detail={detail} live tripId="trip-1" />);
     expect(states()).toEqual([{ busy: true, disabled: true }, ON]);
   });
 
@@ -303,7 +307,7 @@ describe('family card', () => {
     const textSize = (fontScale: number) => act(async () => Dimensions.set({ screen: { ...window, fontScale }, window: { ...window, fontScale } }));
     try {
       await textSize(3.1);
-      await renderWithTheme(<FamilyCard detail={detail} tripId="trip-1" />, darkTheme);
+      await renderWithTheme(<FamilyCard detail={detail} live tripId="trip-1" />, darkTheme);
       const line = screen.getByText({ en, hi }[language]['trip.consentOffline']!);
       expect(line.props.numberOfLines).toBeUndefined();
       expect(line.props.maxFontSizeMultiplier).toBeUndefined();

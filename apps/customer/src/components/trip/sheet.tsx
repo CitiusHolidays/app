@@ -57,12 +57,15 @@ function Plan({ detail, now, schedule, tripId }: { detail: TripDetail; now: numb
  */
 export function TripSheet({
   detail,
+  live,
   now,
   offline,
   savedAt,
   tripId,
 }: {
   detail: TripDetail;
+  /** The trip is the server's own answer, not the copy saved on the phone. */
+  live: boolean;
   now: number;
   offline: boolean;
   savedAt: number | null;
@@ -141,7 +144,7 @@ export function TripSheet({
 
       {/* Hidden while this traveller has checklist rows. */}
       {detail.documents.length && !detail.checklist?.length ? <DocumentsCard documents={detail.documents} /> : null}
-      {detail.minors.length ? <FamilyCard detail={detail} tripId={tripId} /> : null}
+      {detail.minors.length ? <FamilyCard detail={detail} live={live} tripId={tripId} /> : null}
     </>
   );
 }

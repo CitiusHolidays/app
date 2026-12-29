@@ -29,7 +29,7 @@ jest.mock('@/i18n/i18n', () => {
 
 const TODAY = new Date(2026, 11, 11).getTime();
 const show = (id: string, change: (detail: TripDetail) => TripDetail = (detail) => detail) =>
-  renderWithTheme(<TripSheet detail={change(seedDetail(id, TODAY)!)} now={TODAY} offline={false} savedAt={null} tripId={id} />);
+  renderWithTheme(<TripSheet detail={change(seedDetail(id, TODAY)!)} live now={TODAY} offline={false} savedAt={null} tripId={id} />);
 
 /** The order of these words down the page. */
 function order(...words: (string | RegExp)[]) {

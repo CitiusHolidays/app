@@ -19,6 +19,7 @@ import { ActionTray } from '@/components/trip/actions';
 import { CompactBar, PinnedBack } from '@/components/trip/compact-bar';
 import { DragBack, DragBackScroll } from '@/components/trip/drag-back';
 import { ACTIONS_CLEARANCE, HERO_TOP_GAP, heroHeight } from '@/components/trip/hero-size';
+import { LineInSight, useEndInSight } from '@/components/trip/line-in-sight';
 import { PosterHero } from '@/components/trip/poster-hero';
 import { TripSheet } from '@/components/trip/sheet';
 import { useGlidingScroll, useTripScroll, useWayBack } from '@/components/trip/use-trip-scroll';
@@ -94,8 +95,10 @@ function SheetFacts({ chips, trip }: { chips: string[]; trip: TripSummary }) {
 const SHEET_RISE = 150;
 const SHEET_FROM = 0.56;
 
-/** Space between the tray and the last block above it (the tray sits `space.md` over the inset). */
-const TRAY_ROOM = space.md + space.xl;
+/** Space between the tray and the last block above it. */
+const OVER_TRAY = space.xl;
+/** The room the tray takes under that block, besides its own height (it sits `space.md` over the inset). */
+const TRAY_ROOM = space.md + OVER_TRAY;
 
 /** The sheet once the detail is here; nothing saved offline; or its placeholders on the way. */
 function SheetBody({
@@ -121,7 +124,7 @@ function SheetBody({
       skeleton={<TripSheetSkeleton label={t('common.loading')} ongoing={summary ? tripStage(summary, today).phase === 'ongoing' : false} />}
       style={SHEET_GAP}
     >
-      {detail ? <TripSheet detail={detail} now={today} offline={offline} savedAt={trip.status === 'live' ? null : trip.savedAt} tripId={tripId} /> : <NotSaved />}
+      {detail ? <TripSheet detail={detail} live={trip.status === 'live'} now={today} offline={offline} savedAt={trip.status === 'live' ? null : trip.savedAt} tripId={tripId} /> : <NotSaved />}
     </SkeletonReveal>
   );
 }
@@ -206,6 +209,7 @@ function TripPage() {
   const [trayHeight, setTrayHeight] = useState(0);
   const { glide, seen } = useGlidingScroll(flown, scrollY);
   const wordsTop = useSharedValue(0);
+  const { blocksRef, changed, onTopBar, props: endInSight } = useEndInSight(scrollY, OVER_TRAY);
   const rise = useAnimatedStyle(() => ({ transform: [{ translateY: flown ? (1 - eased(progress.get(), SHEET_FROM, 1)) * SHEET_RISE : 0 }] }));
   // A trip opened cold from a link has nothing under it to go back to: Journeys, then.
   useEffect(() => setColdTrip(!router.canGoBack()), []);
@@ -223,6 +227,7 @@ function TripPage() {
         {/* On iOS its scrolling waits for the drag-back to decide (B2). */}
         <DragBackScroll>
           <Animated.ScrollView
+            {...endInSight}
             bounces={false}
             contentInsetAdjustmentBehavior="never"
             onScroll={onScroll}
@@ -230,7 +235,7 @@ function TripPage() {
             style={{ backgroundColor: theme.color.paper }}
           >
             <TripChrome flown={flown} onSheet={onSheet} />
-            <Animated.View style={glide}>
+            <Animated.View ref={blocksRef} style={glide}>
               <View
                 onLayout={(event) => {
                   sheetTop.set(event.nativeEvent.layout.height - theme.radius.card - space.sm - insets.top);
@@ -270,7 +275,9 @@ function TripPage() {
                 ]}
               >
                 {large && summary ? <SheetFacts chips={yourChips(i18n, summary, detail)} trip={summary} /> : null}
-                <SheetBody detail={detail} offline={offline} summary={summary} today={today} trip={trip} tripId={tripId} />
+                <LineInSight value={changed}>
+                  <SheetBody detail={detail} offline={offline} summary={summary} today={today} trip={trip} tripId={tripId} />
+                </LineInSight>
               </Animated.View>
               {/* Room for the last block to clear the actions and the home indicator. */}
               <View style={{ height: insets.bottom + Math.max(ACTIONS_CLEARANCE, trayHeight + TRAY_ROOM) }} />
@@ -279,7 +286,7 @@ function TripPage() {
         </DragBackScroll>
         {/* The photo's own night under the clock as the hero scrolls up, so its words never sit under it. */}
         <StatusBarBackdrop colour={theme.color.navy} scrollY={seen} stops={veil} />
-        {summary ? <CompactBar onSheet={onSheet} scrollY={seen} sheetTop={sheetTop} title={summary.destination} /> : null}
+        {summary ? <CompactBar onHeight={onTopBar} onSheet={onSheet} scrollY={seen} sheetTop={sheetTop} title={summary.destination} /> : null}
         <ActionTray detail={detail} onHeight={setTrayHeight} revealAt={hero * 0.5} scrollY={seen} tripId={tripId} />
       </View>
     </DragBack>

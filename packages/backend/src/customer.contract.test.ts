@@ -42,6 +42,31 @@ describeWithWebsite("customer API contract with the website backend", () => {
     expect(source("lib/customerTripInvites")).toContain(`"${PARENTAL_CONSENT_TEXT_VERSION}"`);
   });
 
+  it("takes a consent choice, closes it and numbers it as the app expects", () => {
+    const consent = source("lib/customerAppConsent");
+    const functions = source("customerApp");
+    // One tap: a request id and the turn it was made at.
+    expect(consent).toMatch(/consentChoiceValidator = v\.object\(\{[^}]*requestId: v\.string\(\)[^}]*seenTurn: v\.number\(\)/s);
+    expect(functions).toContain("choice: v.optional(consentChoiceValidator)");
+    expect(functions).toMatch(/closeParentalConsentChoice = mutation\(\{\s*args: \{\s*\.\.\.consentChoiceValidator\.fields,\s*minorTravellerId: v\.id\("travellers"\),\s*tripId: v\.string\(\)/);
+    // The answer, and the turn on the trip.
+    expect(consent).toMatch(/consentAnswerValidator = v\.object\(\{[^}]*consent: consentValidator[^}]*consentTurn: v\.number\(\)[^}]*v\.literal\("counted"\), v\.literal\("not_counted"\)/s);
+    expect(functions).toContain("consentTurn: v.optional(v.number())");
+  });
+
+  it("throws the consent errors the app tells apart", () => {
+    const invites = source("lib/customerTripInvites");
+    for (const code of [
+      CUSTOMER_ERRORS.consentChoiceInvalid,
+      CUSTOMER_ERRORS.consentNotGuardian,
+      CUSTOMER_ERRORS.consentRequestReused,
+      CUSTOMER_ERRORS.consentTextVersion,
+    ]) {
+      expect(invites).toContain(`"${code}"`);
+    }
+    expect(source("lib/accountDeletionReceipts")).toContain(`ConvexError("${CUSTOMER_ERRORS.accountDeleted}")`);
+  });
+
   it("throws the invite errors the app explains", () => {
     const invites = source("lib/customerTripInvites");
     for (const code of [CUSTOMER_ERRORS.alreadyOnTrip, CUSTOMER_ERRORS.inviteInvalid, CUSTOMER_ERRORS.inviteMinor]) {

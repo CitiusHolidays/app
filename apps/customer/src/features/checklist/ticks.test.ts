@@ -107,6 +107,19 @@ describe('ticks made on the phone', () => {
     expect(keys()).toEqual([]);
   });
 
+  it('do not wait ever longer because the connection keeps coming back', async () => {
+    const { deps, keys, tick } = await phone();
+    await tick();
+    const lost = jest.fn().mockRejectedValue(new Error('server'));
+    for (let back = 0; back < 10; back += 1) await sendTicks(keys(), deps({ hurry: true, send: lost }));
+    expect(lost).toHaveBeenCalledTimes(10);
+    const send = jest.fn(async () => ({ state: 'done' as const }));
+    await sendTicks(keys(), deps({ now: () => 30_000, send }));
+    expect(send).not.toHaveBeenCalled();
+    await sendTicks(keys(), deps({ now: () => 31_000, send }));
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
   it('changed while on their way, are sent again as they are now', async () => {
     const { deps, keys, tick } = await phone();
     await tick();

@@ -34,7 +34,7 @@ jest.mock('@/i18n/i18n', () => {
 const TODAY = new Date(2026, 11, 11).getTime();
 type Change = (detail: TripDetail) => TripDetail;
 const show = (id: string, change: Change = (detail) => detail, theme?: typeof darkTheme) =>
-  renderWithTheme(<TripSheet detail={change(seedDetail(id, TODAY)!)} now={TODAY} offline={false} savedAt={null} tripId={id} />, theme);
+  renderWithTheme(<TripSheet detail={change(seedDetail(id, TODAY)!)} live now={TODAY} offline={false} savedAt={null} tripId={id} />, theme);
 
 /** What of these is on the page, from the top down. */
 const PARTS = ['Up next', 'How was Japan?', 'Before you go', 'Day-by-day plan', 'About Japan', 'Who to call', 'Updates', 'Documents'];
