@@ -8,6 +8,7 @@ import Animated, { useAnimatedReaction, useAnimatedStyle, useSharedValue } from 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { useUnderClock } from '@/components/clock-over';
 import { copyFrom } from '@/components/copy-from';
 import { flightMotion, useFlownPixelWidth } from '@/components/journeys/flight';
 import { eased } from '@/components/journeys/flight-geometry';
@@ -153,6 +154,7 @@ function TripChrome({ flown, onSheet }: { flown: boolean; onSheet: boolean }) {
     }
   );
   const surface = onSheet || (flown && !onPhoto) ? 'paper' : 'photo';
+  useUnderClock(surface);
   const { animation, animationDuration } = grownTripOptions(Platform.OS, flown);
   return <Stack.Screen options={{ animation, animationDuration, statusBarStyle: statusBarStyleOver(surface, scheme) }} />;
 }

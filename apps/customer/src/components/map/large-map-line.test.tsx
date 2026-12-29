@@ -33,6 +33,7 @@ const mockStopMap = (props: StopMapProps) => {
   mockFrom(props.from);
   return <StopMap {...props} />;
 };
+jest.mock('@/features/map/letters', () => ({ useLetters: () => null }));
 jest.mock('expo-router', () => ({ usePathname: () => '/trip/trip-1/plan' }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 59 }) }));
 let mockLanguage = 'en';
@@ -114,6 +115,14 @@ it('lies over the map, clear of the touch, so that nothing moves', async () => {
   while (holder && holder.props.accessibilityLiveRegion !== 'polite') holder = holder.parent;
   expect(holder!.props.pointerEvents).toBe('none');
   expect(StyleSheet.flatten(holder!.parent!.props.style)).toMatchObject({ alignItems: 'flex-start', position: 'absolute' });
+});
+
+it('has the band under the clock over the map, and the close button over the band', async () => {
+  await open();
+  const all = screen.getByTestId('large-map').children as { props: { testID?: string } }[];
+  const at = all.findIndex(({ props }) => props.testID === 'clock-band');
+  expect(at).toBe(1);
+  expect(all[at + 1]).toContainElement(screen.getByRole('button', { name: 'Close' }));
 });
 
 it('takes the line away when the map comes, whole or in part, and does not say it again', async () => {

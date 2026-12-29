@@ -5,6 +5,7 @@ import * as Reanimated from 'react-native-reanimated';
 
 import { customerTheme, ThemeProvider } from '@citius/ui';
 
+import { underClock } from '@/components/clock-over';
 import TripScreen from '@/app/trip/[id]/index';
 import { clearFlight, flightMotion, flightStore, openThrough, turnFlight } from '@/components/journeys/flight';
 import { leavingColdTrip, UNSEEN_FADE_MS } from '@/components/journeys/grown-trip';
@@ -322,6 +323,12 @@ describe('the trip screen', () => {
     await show();
     expect(mockHeld.on).toBe(false);
     expect(mockOptions).toHaveBeenLastCalledWith(expect.objectContaining({ animation: 'fade', statusBarStyle: 'light' }));
+    // The large map opened from here has to suit that white clock.
+    const { useFocusEffect } = jest.requireMock<{ useFocusEffect: jest.Mock<void, [() => () => void]> }>('expo-router');
+    const leave = useFocusEffect.mock.lastCall![0]();
+    expect(underClock()).toBe('photo');
+    leave();
+    expect(underClock()).toBe('paper');
   });
 
   describe('opened through its window', () => {

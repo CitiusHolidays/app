@@ -14,6 +14,7 @@ import type { TripMap } from '@/features/map/use-trip-map';
 import { useI18n } from '@/i18n/i18n';
 import { openUrl } from '@/lib/open-url';
 
+import { ClockBand } from './clock-band';
 import { LazyMap } from './lazy-map';
 import { NeedsInternet, useSheet } from './needs-internet';
 import type { MapStop } from './stop-map';
@@ -100,6 +101,7 @@ export function LargeMap({ initial, map, onClose, stops }: { initial: string; ma
             {first ? null : <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: theme.color.mapGround }]} testID="large-map-cover" />}
           </View>
         ) : null}
+        <ClockBand />
         <View pointerEvents="box-none" style={[styles.top, { paddingHorizontal: theme.frame, paddingTop: insets.top + space.sm }]}>
           <RoundButton accessibilityLabel={t('common.close')} hitSlop={8} icon={{ ios: 'xmark', md: 'close' }} onPress={() => onClose(key)} />
           <NeedsInternet shown={sheet.bare && shown !== null && shown.from === null} />
