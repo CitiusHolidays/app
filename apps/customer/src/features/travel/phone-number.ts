@@ -81,8 +81,10 @@ function latin(digit: string) {
 const OPENING = /^(?:tel|telephone|phone|ph|mobile|mob|cell|whatsapp)\s*[.:]\s*/i;
 /** "(WhatsApp)", "(Rahul)" after it: whose it is, or what kind. */
 const WHOSE = /\s*\(([\p{L}\p{M}][\p{L}\p{M}. ]*)\)$/u;
-/** Not one to ring: a fax, in the words of the places people travel to, an extension, or one no longer in use. "Harold" and "Dexter" are names. */
-const NOT_TO_RING = /fax|faks|факс|φαξ|ファッ?ク|ﾌｧ|傳真|传真|팩스|แฟ็?กซ์|[फ\u095e]\u093c?[ैे]क्स|内線|^f\.?$|\b(?:old|not|ext|extn|extension)\b/i;
+/** A fax, in the words of the places people travel to: "Telefax" and "Faxnummer", but not "Halifax". */
+const FAX = /^f[. ]*$|\b(?:tele)?fax|faks|t[ée]l[ée]copi|факс|φαξ|ファッ?ク|ﾌｧ|傳真|传真|팩스|แฟ็?กซ์|โทรสาร|[फ\u095e]\u093c?(?:[ैेॅ]|्या)क्स|فاكس|தொலைநகல்|ෆැක්ස්|ফ্যাক্স/i;
+/** An extension, or a number no longer in use. "Harold" and "Dexter" are names, "Old Delhi" is a place. */
+const OUT_OF_USE = /内線|\b(?:not|ext|extn|extension)\b|\bold(?: *$| (?:no|number)\b)/i;
 
 /** The number in plain digits, spaces, hyphens and brackets, a "+" at most in front; null when it holds anything else, such as a footnote's mark ("100¹", "①110"). A line break parts two numbers. */
 function plain(value: string): string | null {
@@ -100,7 +102,7 @@ function plain(value: string): string | null {
     ? spelled
         .replace(OPENING, '')
         .replace(/^(?:tel|telephone|phone|ph|mobile|mob|cell|whatsapp) (?=[\d+(])/i, '')
-        .replace(WHOSE, (all, whose: string) => (NOT_TO_RING.test(whose) ? all : ''))
+        .replace(WHOSE, (all, whose: string) => (FAX.test(whose.normalize('NFC')) || OUT_OF_USE.test(whose) ? all : ''))
         // "(+91)", "+(91)", "+ 91"
         .replace(/^\(\+ ?(\d{1,3})\)|^\+ ?\((\d{1,3})\)|^\+ /, (_all, one?: string, other?: string) => `+${one ?? other ?? ''}${(one ?? other) ? ' ' : ''}`)
     : '';
@@ -135,7 +137,7 @@ const FREE = /^1(?:800\d{6,7}|860\d{7}|300\d{6})$/;
 const TRUNK = /^0[1-9]\d{7,10}$/;
 /** India's. The published list shows none from 64 to 66, where a Singapore or Bangkok number with its plus missing would fall. */
 const MOBILE = /^(?:6[0-37-9]|[7-9]\d)\d{8}$/;
-/** The Maldives' code and number are ten digits too, and open as some Indian mobiles do. */
+/** The Maldives' code and number are ten digits too, and open as some Indian mobiles do; an office there writes them in one piece or 3-3-4. */
 const MALDIVES = /^960[3679]\d{6}$/;
 /** A number inside its own town or a small country: "2500 0001". */
 const LOCAL = /^[2-9]\d{5,8}$/;
@@ -151,10 +153,8 @@ function isMobile(groups: readonly string[]) {
   const number = groups.join('');
   const parts = groups.map((group) => group.length).join('-');
   if (!MOBILE.test(number) || !MOBILE_PARTS.test(parts)) return false;
-  // Five and five is how India parts them, and nobody else.
-  if (parts === '5-5') return true;
   // "911 250 0001", "998 250 0001": it may be an emergency number and a town's.
-  return !/^(?:911|99[5789])$/.test(groups[0]!) && !MALDIVES.test(number);
+  return !/^(?:911|99[5789])$/.test(groups[0]!) && !(MALDIVES.test(number) && /^(?:10|3-3-4)$/.test(parts));
 }
 
 /** "2500 0001". Not "100 101", "911 1090", "25000 245", "250 0001 24", or two services' numbers one after the other, "3030 3040". */
