@@ -1,29 +1,32 @@
 import { useToday } from '@citius/core/clock';
-import { BUTTON_MAX_RADIUS, CSS_EASE_OUT, Icon, motion, PageTitle, PressableScale, SkeletonReveal, space, Text, useAppTheme } from '@citius/ui';
+import { Banner, BUTTON_MAX_RADIUS, CSS_EASE_OUT, Icon, motion, NightPoster, NOTICE_IN, NOTICE_OUT, NoticeRoom, PageTitle, PressableScale, SkeletonReveal, space, Text, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 
-import { CoverTitle, DestinationCover } from '@/components/destination-cover';
-import { FreshnessStamp } from '@/components/freshness';
+import { PosterEdge, useCoverInset } from '@/components/destination-cover';
+import { CodeTitle, PlaceLine } from '@/components/place-line';
 import { useOutbox } from '@/features/expenses/outbox-context';
 import { useFieldSync } from '@/features/field-sync/field-sync-context';
+import { useFieldStatus } from '@/features/field-sync/status-layer';
 import { type WaitingPlace, waitingLabel, waitingWork } from '@/features/field-sync/waiting';
 import { useCanReachServer } from '@/features/gate/reach';
 import { freshnessLabel } from '@/features/trip-pack/trip-pack';
-import { dateKicker, formatDateRange } from '@/lib/dates';
+import { dateKicker, formatDateRange, midnightOf } from '@/lib/dates';
 import { useLargeText } from '@/lib/large-text';
 import { round } from '@/lib/round';
 
+import { TRIP_CARD_HEIGHT } from './accessory-metrics';
+import { namedGroups } from './plan-groups';
 import { TripHeroSkeleton } from './skeletons';
 import { phaseLabel } from './trips';
-import { tripsPending } from './trips-list';
-import { useTrips } from './trips-context';
+import { NO_TRIPS, tripsPending } from './trips-list';
+import { type TripSummary, useTrips } from './trips-context';
 
 /**
  * A fact on the poster: white in an outline (Direction A's chip). At large text a fact
- * wider than the card wraps between words ("JC-DEVAPP-" / "002", "Updated" / "03:07") instead of
+ * wider than the card wraps between words ("9 Dec –" / "16 Dec") instead of
  * being cut, and the pill's corners come in so the curve never cuts a letter of its second line.
  */
 function HeroTag({ icon, label, tone = 'plain', trailing }: { icon?: ReactNode; label: string; tone?: 'plain' | 'live' | 'waiting'; trailing?: ReactNode }) {
@@ -38,10 +41,14 @@ function HeroTag({ icon, label, tone = 'plain', trailing }: { icon?: ReactNode; 
         borderStyle: tone === 'waiting' ? 'dashed' : 'solid',
         borderWidth: 1,
         flexDirection: 'row',
+        flexShrink: 1,
         gap: 6,
+        // Never wider than the card's own words: a longer fact wraps inside its outline.
+        maxWidth: '100%',
         minHeight: 28,
         paddingHorizontal: 12,
       }}
+      testID="hero-tag"
     >
       {tone === 'live' ? (
         <View
@@ -54,7 +61,7 @@ function HeroTag({ icon, label, tone = 'plain', trailing }: { icon?: ReactNode; 
       ) : (
         icon
       )}
-      <Text numberOfLines={large ? undefined : 1} style={{ color: theme.color.onGlass, flexShrink: 1 }} tabular variant="label">
+      <Text numberOfLines={large ? undefined : 1} style={{ color: theme.color.onNavy, flexShrink: 1 }} tabular variant="label">
         {label}
       </Text>
       {trailing}
@@ -79,7 +86,10 @@ function WaitingTag({ jobCardId }: { jobCardId: string }) {
   const outbox = useOutbox();
   const waiting = waitingWork(sync.items, outbox.items, jobCardId);
   const label = waitingLabel(waiting);
+  const { orb } = useFieldStatus();
   if (!label || !waiting.place) return null;
+  // Offline, the pill beside the title already counts what waits; a refusal is still said here.
+  if (waiting.stuck === 0 && orb?.kind === 'offline') return null;
   const place = PLACES[waiting.place];
   return (
     <PressableScale
@@ -88,24 +98,25 @@ function WaitingTag({ jobCardId }: { jobCardId: string }) {
       accessibilityRole="button"
       hitSlop={{ bottom: 8, top: 8 }}
       onPress={() => router.navigate(place.href)}
+      outerStyle={styles.tagLink}
     >
-      <HeroTag label={label} tone="waiting" trailing={<Icon color={theme.color.onGlass} ios="chevron.right" md="chevron_right" size={11} />} />
+      <HeroTag label={label} tone="waiting" trailing={<Icon color={theme.color.onNavy} ios="chevron.right" md="chevron_right" size={11} />} />
     </PressableScale>
   );
 }
 
-/** The trip's facts as outlined chips on the poster: its dates, its batches, and work waiting to send. */
+/** The trip's facts as outlined chips on the poster: its dates, its coaches, and work waiting to send. */
 function HeroFacts({ dates, jobCardId }: { dates: string; jobCardId: string }) {
   const theme = useAppTheme();
   const { pack } = useTrips('pack');
-  const batches = pack?.batches ?? [];
+  const coaches = pack ? namedGroups(pack) : [];
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs + 2 }}>
       <HeroTag label={dates} />
-      {batches.length > 0 ? (
+      {coaches.length > 0 ? (
         <HeroTag
-          icon={<Icon color={theme.color.onGlass} ios="bus" md="directions_bus" size={13} />}
-          label={batches.length <= 3 ? batches.map((batch) => batch.label).join(' · ') : `${batches.length} batches`}
+          icon={<Icon color={theme.color.onNavy} ios="bus" md="directions_bus" size={13} />}
+          label={coaches.length <= 3 ? coaches.map((coach) => coach.name).join(' · ') : `${coaches.length} coaches`}
         />
       ) : null}
       <WaitingTag jobCardId={jobCardId} />
@@ -118,10 +129,12 @@ function HeroFacts({ dates, jobCardId }: { dates: string; jobCardId: string }) {
  * dot and the time it was last updated, or that the phone is offline and how much waits to be sent.
  * It keeps its place from the first frame and only fades in, so the office being reached a moment
  * after launch does not move the title. Its words wrap inside it before it is wider than the page.
- * `offline` is what the screen's own status says while there is no connection.
+ * Every page that has one gives the same words, from the phone's own status.
  */
-export function SyncPill({ offline = null }: { offline?: string | null }) {
+export function SyncPill() {
   const theme = useAppTheme();
+  const { orb } = useFieldStatus();
+  const offline = orb?.kind === 'offline' ? orb.label : null;
   const canReachServer = useCanReachServer();
   // The label only names the day when the save was on an earlier one, so it changes at midnight.
   const today = useToday();
@@ -159,78 +172,146 @@ export function SyncPill({ offline = null }: { offline?: string | null }) {
 }
 
 /**
- * The opening, after Direction A: the screen's title with the date, the trip day and a synced
- * pill, then the trip as a band on the photo of its destination (cached, so it opens offline) or
- * the Citius night poster: the client in the display serif (clear of the poster's planes), the place and job code, and its dates,
- * batches and waiting work as outlined chips. Offline or failing, the
- * notice under the card says so in words. While the trip list is still coming, a card of the same
- * size holds its place.
+ * The opening: the screen's title with the date, the trip day and how fresh it is, then the trip as
+ * a navy card with the logo's planes: the client's name, the place and job code, and its dates,
+ * coaches and waiting work as outlined chips. The card is the same with or without a destination
+ * photo; the photo is on the Trip tab. While the trip list is still coming, a card of the same size
+ * holds its place.
  */
 export function TripHero() {
   const { selected, tripsStatus } = useTrips('selected', 'tripsStatus');
   // The card crossfades in over its placeholder when the trip list lands after the screen opened.
   return (
     <SkeletonReveal loading={!selected && tripsPending(tripsStatus)} skeleton={<TripHeroSkeleton />}>
-      <HeroCard />
+      <Opening />
     </SkeletonReveal>
   );
 }
 
-/** The card itself, or the plain "Today" heading when there is no trip to show. */
-function HeroCard() {
-  const theme = useAppTheme();
+/** The title, whether this is only what the phone saved, and the trip or that there is none. */
+function Opening() {
   // The date and the trip day change at midnight, and only then does the clock re-render this.
   const today = useToday();
-  const { pack, packProblem, selected, tripsProblem, tripsSavedAt } = useTrips('pack', 'packProblem', 'selected', 'tripsProblem', 'tripsSavedAt');
-  // At large text the place wraps in full instead of being cut; the card grows.
-  const large = useLargeText();
-  const cover = pack?.cover ?? null;
-  if (!selected) {
-    return <PageTitle kicker={dateKicker(today)} title="Today" />;
-  }
-  const kicker = [dateKicker(today), phaseLabel(selected, today)].join(' · ');
-  const title = selected.clientName || selected.jobCode;
-  const place = [selected.destination || 'Destination not set', selected.jobCode].join(' · ');
-  const dates = formatDateRange(selected.travelStartDate, selected.travelEndDate);
+  const { selected, tripsStatus } = useTrips('selected', 'tripsStatus');
+  const kicker = selected ? [dateKicker(today), phaseLabel(selected, today)].join(' · ') : dateKicker(today);
   return (
-    <View style={{ gap: space.lg }}>
+    <View>
       <PageTitle kicker={kicker} title="Today" trailing={<SyncPill />} />
-      <View
-        style={{
-          borderRadius: theme.radius.card,
-          minHeight: 150,
-          overflow: 'hidden',
-        }}
-      >
-        <DestinationCover photo={cover} veil />
-        <View
-          style={{
-            flex: 1,
-            gap: space.md - 2,
-            justifyContent: 'flex-end',
-            padding: BAND_PAD,
-          }}
-        >
-          {/* The words are one heading; the chips under them stay separate, so the waiting one can be tapped. */}
-          <View accessibilityLabel={[title, place, dates].join('. ')} accessibilityRole="header" accessible style={{ gap: space.xs + 2 }}>
-            {/* The name in full, clear of the planes; a long one steps a size down. */}
-            <CoverTitle padding={BAND_PAD} photo={cover} testID="hero-title" title={title} />
-            <Text numberOfLines={large ? undefined : 1} style={{ color: cover ? theme.color.onGlassMuted : theme.color.onNavyQuiet }} variant="secondary">
-              {place}
-            </Text>
-          </View>
-          <HeroFacts dates={dates} jobCardId={selected.id} />
-        </View>
-      </View>
-      <FreshnessStamp gap={space.md} part="notice" problem={packProblem ?? tripsProblem} savedAt={pack?.savedAt ?? tripsSavedAt} />
+      {selected ? <SavedNote today={today} /> : null}
+      {selected ? <TripCard trip={selected} /> : tripsStatus.kind === 'empty' ? <NoTrips /> : null}
+      {selected ? <ProblemNote /> : null}
     </View>
   );
 }
 
-/** The band's inner margin. */
-const BAND_PAD = space.lg + 2;
+/** Without the office, the page is a saved copy and says so; one saved on an earlier day says when. */
+function SavedNote({ today }: { today: number }) {
+  const { orb } = useFieldStatus();
+  const { pack, tripsSavedAt } = useTrips('pack', 'tripsSavedAt');
+  const savedAt = pack?.savedAt ?? tripsSavedAt;
+  if (!orb) return null;
+  const when = savedAt && midnightOf(savedAt) !== midnightOf(today) ? freshnessLabel(savedAt, today).replace('Saved', '') : '';
+  return (
+    <Text tone="quiet" variant="secondary">
+      {`Showing what is saved on this phone${when}`}
+    </Text>
+  );
+}
+
+/** Why the last refresh failed, under the card, and how old the copy on show is. */
+function ProblemNote() {
+  const today = useToday();
+  const { pack, packProblem, tripsProblem, tripsSavedAt } = useTrips('pack', 'packProblem', 'tripsProblem', 'tripsSavedAt');
+  const problem = packProblem ?? tripsProblem;
+  const savedAt = pack?.savedAt ?? tripsSavedAt;
+  return (
+    <NoticeRoom gap={0} shown={Boolean(problem)}>
+      <LayoutAnimationConfig skipEntering>
+        {problem ? (
+          <Animated.View entering={NOTICE_IN} exiting={NOTICE_OUT} style={styles.problem}>
+            <Banner tone="attention">
+              <Text variant="secondary">{problem}</Text>
+              {savedAt ? (
+                <Text tabular tone="now" variant="meta">
+                  {freshnessLabel(savedAt, today)}
+                </Text>
+              ) : null}
+            </Banner>
+          </Animated.View>
+        ) : null}
+      </LayoutAnimationConfig>
+    </NoticeRoom>
+  );
+}
+
+/** Citius night with the two planes, always: words stop short of the planes, which large text drops. */
+function NavyCard({ children }: { children: ReactNode }) {
+  const theme = useAppTheme();
+  const large = useLargeText();
+  return (
+    <View style={{ backgroundColor: theme.color.navy, borderRadius: theme.radius.card, marginTop: space.lg + 2, minHeight: TRIP_CARD_HEIGHT, overflow: 'hidden' }} testID="trip-card">
+      <View importantForAccessibility="no-hide-descendants" pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: theme.color.navy }]}>
+        <NightPoster planes={large ? 0 : PLANES} />
+        <PosterEdge />
+      </View>
+      <View style={styles.cardBody}>{children}</View>
+    </View>
+  );
+}
+
+function TripCard({ trip }: { trip: TripSummary }) {
+  // At large text the words wrap in full instead of being cut; the card grows.
+  const large = useLargeText();
+  const inset = useCoverInset(null, CARD_PAD, PLANES);
+  const title = trip.clientName || trip.jobCode;
+  const place = trip.destination || 'Destination not set';
+  const dates = formatDateRange(trip.travelStartDate, trip.travelEndDate);
+  return (
+    <NavyCard>
+      {/* The words are one heading; the chips under them stay separate, so the waiting one can be tapped. */}
+      <View accessibilityLabel={[title, `${place} · ${trip.jobCode}`, dates].join('. ')} accessibilityRole="header" accessible style={styles.cardWords}>
+        {/* The name in full, clear of the planes, on as many lines as it needs. */}
+        {large && title === trip.jobCode ? (
+          <CodeTitle code={title} inset={CARD_PAD} testID="hero-title" tone="onNavy" variant="title" />
+        ) : (
+          <Text style={{ paddingRight: inset }} testID="hero-title" tone="onNavy" variant="title">
+            {title}
+          </Text>
+        )}
+        <PlaceLine code={trip.jobCode} inset={CARD_PAD} place={place} tone="onNavyQuiet" />
+      </View>
+      <HeroFacts dates={dates} jobCardId={trip.id} />
+    </NavyCard>
+  );
+}
+
+/** Nobody has assigned this tour manager a trip yet. */
+function NoTrips() {
+  const inset = useCoverInset(null, CARD_PAD, PLANES);
+  const [title, ...rest] = NO_TRIPS.split('. ');
+  return (
+    <NavyCard>
+      <View accessible style={styles.noTrips}>
+        <Text style={{ paddingRight: inset }} tone="onNavy" variant="title">
+          {title}
+        </Text>
+        <Text tone="onNavyQuiet" variant="secondary">
+          {rest.join('. ')}
+        </Text>
+      </View>
+    </NavyCard>
+  );
+}
+
+/** The planes' size on the card, and the card's inner margin. */
+const PLANES = 0.5;
+const CARD_PAD = space.lg + 2;
 
 const styles = StyleSheet.create({
+  cardBody: { flexGrow: 1, gap: space.xs + 2, padding: CARD_PAD },
+  cardWords: { flexGrow: 1, gap: space.md, justifyContent: 'space-between', marginTop: -space.xs },
+  noTrips: { gap: 10, marginTop: -space.xs },
+  problem: { paddingTop: space.md },
   sync: {
     alignItems: 'center',
     flexDirection: 'row',
@@ -240,6 +321,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: space.xs,
   },
+  tagLink: { maxWidth: '100%' },
   syncDot: { ...round(7), flexShrink: 0 },
   syncWords: { flexShrink: 1 },
 });

@@ -50,8 +50,6 @@ const MAX_TICK = 8;
 const MAX_GAP = 8;
 /** The space between two buses: a clear break, wider than any gap inside a bus. */
 export const RUN_GAP = 9;
-/** A bus's caption goes under its own run only when the run is at least this wide. */
-const CAPTION_MIN = 84;
 
 const live = (group: TickGroup) => Math.max(0, group.total);
 
@@ -93,9 +91,4 @@ export function tickFill(run: Pick<TickRun, 'marked' | 'total'>, per: number, in
   const size = Math.min(per, run.total - start);
   if (size <= 0) return 0;
   return Math.min(Math.max(run.marked - start, 0), size) / size;
-}
-
-/** Whether each bus's caption fits under its own run: two or three buses, each run wide enough. */
-export function captionsFit(layout: TickLayout) {
-  return layout.runs.length >= 2 && layout.runs.length <= 3 && layout.runs.every((run) => run.width >= CAPTION_MIN);
 }

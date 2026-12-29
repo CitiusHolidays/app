@@ -1,4 +1,4 @@
-import type { AppTheme } from '@citius/ui';
+import { type AppTheme, staffThemes } from '@citius/ui';
 import type { KeyValueStore } from '@citius/data';
 import { fireEvent, screen } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
@@ -93,7 +93,7 @@ describe('announcement detail', () => {
   it('says the announcement is not on this phone only once every trip has been searched', async () => {
     mockParams.id = 'ann_gone';
     await renderDetail();
-    expect(await screen.findByLabelText('This announcement is not on this phone.')).toBeOnTheScreen();
+    expect(await screen.findByLabelText('This message is not on this phone.')).toBeOnTheScreen();
   });
 
   it('says so when the audience had nobody in it, instead of an empty checklist', async () => {
@@ -109,6 +109,14 @@ describe('announcement detail', () => {
     await renderDetail();
     expect(await screen.findByLabelText(/^Bus at 8:15\. From Test Tour Manager · \d{1,2} \w{3}, \d{2}:\d{2}$/)).toBeOnTheScreen();
     expect(screen.getByText('Test Tour Manager')).toBeOnTheScreen();
+  });
+
+  it.each([staffThemes.light, staffThemes.dark])('draws the bubble in the main action by day and the quieter fill at night, its words at 4.5:1 ($scheme)', async (theme) => {
+    await renderDetail(theme);
+    await screen.findByLabelText(/^Bus at 8:15\. From/);
+    const words = screen.getByText('Bus at 8:15');
+    expect(StyleSheet.flatten(words.parent!.props.style).backgroundColor).toBe(theme.scheme === 'dark' ? theme.color.fill : theme.color.action);
+    expect(faintWords(theme)).toEqual([]);
   });
 
   it('counts on the tick bar, one tick a recipient, with the headcount buzzes and a success on the last', async () => {

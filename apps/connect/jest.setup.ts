@@ -72,6 +72,8 @@ jest.mock('react-native-worklets', () => ({
 require('@shopify/flash-list/jestSetup');
 // The keyboard controller's own Jest mock: plain ScrollView stand-ins, no native module.
 jest.mock('react-native-keyboard-controller', () => jest.requireActual('react-native-keyboard-controller/jest'));
+// The phone's random ids come from native code, which gives nothing here: every id would be the same.
+jest.mock('expo-crypto', () => ({ ...jest.requireActual('expo-crypto'), randomUUID: () => jest.requireActual('node:crypto').randomUUID() }));
 jest.mock('expo-haptics', () => ({
   ImpactFeedbackStyle: { Light: 'light', Medium: 'medium' },
   impactAsync: jest.fn(async () => undefined),

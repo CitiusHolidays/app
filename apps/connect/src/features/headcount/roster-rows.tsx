@@ -1,92 +1,37 @@
-import { Avatar, ListCardCell, PressableScale, space, Text, useAppTheme, WrappingTitle } from '@citius/ui';
+import { Avatar, PressableScale, space, Text, useAppTheme, WrappingTitle } from '@citius/ui';
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { MarkShape } from '@/components/shapes';
 import { useLargeText } from '@/lib/large-text';
-import type { RosterEntry } from '@/features/trip-pack/trip-pack';
 
-import { type BusTally, captionCount, type Meter as MeterValue, rosterCaption } from './roster-groups';
-
-/**
- * The headcount roster, grouped with the shape at the edge: bus captions with a status meter
- * (pick 22), and each row's state as a shape at the thumb's edge (pick 19), a filled check or a
- * dashed ring. Each row is memoized with no JS animation: a tap redraws the tapped row alone, and
- * the shape's cross-fade runs on the UI thread. Rows stay 44pt and up for a thumb in a hurry.
- */
-
-const META_SEPARATOR = ' · ';
-
-function metaOf(entry: RosterEntry) {
-  return entry.guestType || '';
-}
+import { type BusTally, type Meter as MeterValue, rosterCaption } from './roster-groups';
 
 /**
- * A bus's caption above its rows (pick 22, Direction A): its name and how many are here, one
- * quiet line ("B01 · 9 of 160 here"; the tick bar above draws the meter). On the Trip tab's
- * `roster` it reads as mockup A's ("B01 · 160 travellers · 9 here"), and the bus's departure window
- * and passport note are heard, not drawn: the one line stays one line. Headcount and the Trip tab's
- * roster draw this same caption. Without a meter (today's count not read yet) it says how many
- * travel instead, so it never shows a false 0.
+ * The Trip tab's bus captions, and the rows of an announcement's "who has seen it": each row's state
+ * is a shape at the thumb's edge (pick 19), a filled check or a dashed ring. Rows stay 44pt and up.
  */
-export const BusCaption = memo(function BusCaption({
-  first,
-  meter,
-  note,
-  roster = false,
-  tally,
-  window,
-}: {
-  first: boolean;
-  meter: MeterValue | null;
-  note?: string | null;
-  roster?: boolean;
-  tally: BusTally;
-  window?: string | null;
-}) {
-  // At large text the count goes under the bus's name, which keeps the whole width and may wrap.
-  const large = useLargeText();
-  const count = captionCount(tally, meter);
-  if (roster) return <RosterCaption first={first} meter={meter} note={note} tally={tally} window={window} />;
-  return (
-    <View
-      accessibilityLabel={[tally.label, count, window, note].filter(Boolean).join(', ')}
-      accessibilityRole="header"
-      accessible
-      style={first ? styles.captionFirst : styles.caption}
-    >
-      <View style={large ? styles.captionStack : styles.captionTop}>
-        <Text numberOfLines={large ? undefined : 1} style={styles.shrink} tabular tone="quiet" variant="label">
-          {tally.label}
-          <Text tabular tone={meter?.tone === 'all' ? 'success' : 'quiet'} variant="label">
-            {` · ${count}`}
-          </Text>
-        </Text>
-      </View>
-      {window || note ? (
-        <Text tabular tone="quiet" variant="meta">
-          {[window, note].filter(Boolean).join(' · ')}
-        </Text>
-      ) : null}
-    </View>
-  );
-});
 
-/** The Trip tab's one-line caption (see `BusCaption`). */
-function RosterCaption({ first, meter, note, tally, window }: { first: boolean; meter: MeterValue | null; note?: string | null; tally: BusTally; window?: string | null }) {
+/**
+ * A bus's caption above its rows on the Trip tab's roster, one quiet line (mockup A: "B01 · 160
+ * travellers · 9 here"). The bus's departure window and passport note are heard, not drawn: the one
+ * line stays one line. Without a meter (today's count not read yet) it says how many travel instead,
+ * so it never shows a false 0. At large text the line may wrap.
+ */
+export const BusCaption = memo(function BusCaption({ meter, note, tally, window }: { meter: MeterValue | null; note?: string | null; tally: BusTally; window?: string | null }) {
   const large = useLargeText();
   const line = rosterCaption(tally, meter);
   return (
-    <View accessibilityLabel={[line, window, note].filter(Boolean).join(', ')} accessibilityRole="header" accessible style={first ? styles.captionFirst : styles.caption}>
+    <View accessibilityLabel={[line, window, note].filter(Boolean).join(', ')} accessibilityRole="header" accessible style={styles.caption}>
       <Text numberOfLines={large ? undefined : 1} tabular tone={meter?.tone === 'all' ? 'success' : 'quiet'} variant="label">
         {line}
       </Text>
     </View>
   );
-}
+});
 
 /**
- * A row to mark (the headcount's, and an announcement's "who has seen it"): the name with its
+ * A row to mark (an announcement's "who has seen it"): the name with its
  * state in words under it, and the state as a shape at the thumb's edge. A checkbox to screen
  * readers. `animate` cross-fades the shape, for a list marked now and then (R8, F13).
  */
@@ -141,43 +86,9 @@ export function MarkRow({
   );
 }
 
-/**
- * One traveller, in its slice of its bus's card. Memoized: a tap changes `here` for the tapped
- * traveller only, so only that row draws again, however long the list.
- */
-export const TravellerCell = memo(function TravellerCell({
-  entry,
-  first,
-  here,
-  last,
-  onToggle,
-}: {
-  entry: RosterEntry;
-  first: boolean;
-  here: boolean;
-  last: boolean;
-  onToggle: (entry: RosterEntry) => void;
-}) {
-  return (
-    <ListCardCell first={first} last={last}>
-      <MarkRow
-        here={here}
-        last={last}
-        name={entry.name}
-        onPress={() => onToggle(entry)}
-        status={[here ? 'Here' : 'Not marked', metaOf(entry)].filter(Boolean).join(META_SEPARATOR)}
-      />
-    </ListCardCell>
-  );
-});
-
 const styles = StyleSheet.create({
-  caption: { gap: 2, paddingBottom: space.sm, paddingHorizontal: space.xs, paddingTop: space.xl - 4 },
-  captionFirst: { gap: 2, paddingBottom: space.sm, paddingHorizontal: space.xs },
-  captionStack: { alignItems: 'flex-start', gap: 2 },
-  captionTop: { alignItems: 'center', flexDirection: 'row', gap: space.md, justifyContent: 'space-between' },
+  caption: { paddingBottom: space.sm, paddingHorizontal: space.xs, paddingTop: space.xl - 4 },
   row: { alignItems: 'center', flexDirection: 'row', gap: space.md, minHeight: 64, paddingVertical: space.md },
-  shrink: { flexShrink: 1 },
   stacked: { gap: space.sm, minHeight: 64, paddingVertical: space.md },
   stackedTop: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
   text: { flex: 1, gap: 2 },

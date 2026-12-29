@@ -98,6 +98,19 @@ describe('field sync provider', () => {
     expect(mockMutation.mock.calls[1]?.[1]).toEqual(mockMutation.mock.calls[0]?.[1]);
   });
 
+  it('notes whom the office may have before a send goes out, so an app killed right then still knows', async () => {
+    mockMutation.mockImplementation(async () => {
+      expect((await storedRows())[0]?.office).toEqual({ held: [], maybe: ['t_1'] });
+      return new Promise(() => undefined);
+    });
+    await renderApp();
+    await screen.findByText('items:none');
+    await act(async () => handles.sync?.enqueue(stop(['t_1'], 10)));
+    await waitFor(() => expect(mockMutation).toHaveBeenCalledTimes(1));
+    await act(async () => handles.sync?.enqueue(stop([], 11)));
+    expect((await storedRows())[0]?.office).toEqual({ held: [], maybe: ['t_1'] });
+  });
+
   it('keeps a network failure queued for a later retry', async () => {
     mockMutation.mockRejectedValueOnce(new TypeError('Network request failed'));
     await renderApp();

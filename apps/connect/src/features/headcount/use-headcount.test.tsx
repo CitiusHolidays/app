@@ -4,7 +4,8 @@ import type { ReactNode } from 'react';
 
 import { AppStoreProvider } from '@/lib/app-store';
 
-import { headcountKey, headcountMarkKey, startHeadcount, togglePresent } from './headcount';
+import { tapped } from './fixtures';
+import { headcountKey, headcountMarkKey, startHeadcount } from './headcount';
 import { useHeadcount } from './use-headcount';
 
 let mockStore: KeyValueStore;
@@ -22,7 +23,7 @@ describe('useHeadcount', () => {
     const now = new Date(2026, 10, 6, 9, 0).getTime();
     jest.useFakeTimers({ advanceTimers: true, now });
     const key = headcountKey('jc_test_1', '2026-11-06');
-    await mockStore.setJSON(key, togglePresent(startHeadcount('jc_test_1', now), 't_9', now));
+    await mockStore.setJSON(key, tapped(startHeadcount('jc_test_1', now), 't_9', now));
     // The encrypted store is slow to answer for today's record.
     let release: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => {
@@ -62,7 +63,7 @@ describe('useHeadcount', () => {
     const now = new Date(2026, 10, 6, 9, 0).getTime();
     jest.useFakeTimers({ advanceTimers: true, now });
     const key = headcountKey('jc_test_1', '2026-11-06');
-    const saved = togglePresent(startHeadcount('jc_test_1', now), 't_9', now);
+    const saved = tapped(startHeadcount('jc_test_1', now), 't_9', now);
     await mockStore.setJSON(key, saved);
     const writes = jest.spyOn(mockStore, 'setJSON');
 
@@ -99,5 +100,34 @@ describe('useHeadcount', () => {
       jest.advanceTimersByTime(60_000);
     });
     expect(result.current.state?.stops[0]?.present).toEqual(['t_1', 't_2']);
+  });
+
+  it('keeps the ids and marks of stops an earlier version saved', async () => {
+    const now = new Date(2026, 10, 6, 9, 0).getTime();
+    jest.useFakeTimers({ advanceTimers: true, now });
+    const old = { id: `stop-${now}`, label: 'Start of day', present: [], startedAt: now, updatedAt: now };
+    await mockStore.setJSON(headcountKey('jc_test_1', '2026-11-06'), { day: '2026-11-06', jobCardId: 'jc_test_1', stops: [old] });
+    await mockStore.setJSON(headcountMarkKey('jc_test_1', '2026-11-06', { stopId: old.id, travellerId: 't_1' }), { at: now + 1, here: true, stopId: old.id, travellerId: 't_1' });
+    const { result } = await renderHook(() => useHeadcount('jc_test_1'), { wrapper });
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    await act(async () => result.current.newStop('Lunch'));
+    expect(result.current.state?.stops).toMatchObject([{ id: old.id, present: ['t_1'] }, { label: 'Lunch', present: [] }]);
+  });
+
+  it('writes the mark it is given from the record this instant, and nothing for none', async () => {
+    const { result } = await renderHook(() => useHeadcount('jc_test_1'), { wrapper });
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    const writes = jest.spyOn(mockStore, 'setJSON');
+    await act(async () => expect(result.current.write(() => null)).toBeNull());
+    expect(writes).not.toHaveBeenCalled();
+    await act(async () => {
+      result.current.toggle('t_1');
+      // Before the next render, the record already holds the first mark.
+      result.current.write((state) => {
+        expect(state.stops[0]?.present).toEqual(['t_1']);
+        return { at: Date.now() + 1, here: false, stopId: state.stops[0]!.id, travellerId: 't_1' };
+      });
+    });
+    expect(result.current.state?.stops[0]?.present).toEqual([]);
   });
 });

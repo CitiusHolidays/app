@@ -1,4 +1,4 @@
-import { captionsFit, layoutTicks, RUN_GAP, type TickLayout, tickFill, tickPer } from './tick-layout';
+import { layoutTicks, RUN_GAP, type TickLayout, tickFill, tickPer } from './tick-layout';
 
 const ticks = (layout: TickLayout) => layout.runs.reduce((sum, run) => sum + run.ticks, 0);
 /** The width the whole bar takes, from its runs. */
@@ -51,16 +51,5 @@ describe('tickFill', () => {
 
   it('is whole or empty at one traveller per tick', () => {
     expect([0, 1, 2].map((index) => tickFill({ marked: 2, total: 3 }, 1, index))).toEqual([1, 1, 0]);
-  });
-});
-
-describe('captionsFit', () => {
-  it("puts each bus's count under its own run for two or three wide runs only", () => {
-    expect(captionsFit(layoutTicks([{ marked: 9, total: 160 }, { marked: 5, total: 140 }], 326))).toBe(true);
-    expect(captionsFit(layoutTicks([{ marked: 9, total: 160 }], 326))).toBe(false);
-    const four = Array.from({ length: 4 }, () => ({ marked: 0, total: 75 }));
-    expect(captionsFit(layoutTicks(four, 326))).toBe(false);
-    // A tiny second bus has no room for its words under it.
-    expect(captionsFit(layoutTicks([{ marked: 0, total: 290 }, { marked: 0, total: 10 }], 326))).toBe(false);
   });
 });

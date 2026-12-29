@@ -3,12 +3,14 @@ import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import type { FieldPassports } from '@citius/backend';
+import type { FieldPassports, StaffTripPlan } from '@citius/backend';
 
 import TripPackScreen, { CallingSignal } from '@/app/(app)/trip';
 import { batches, commandCenter, jobCard, tourManagers, travellers } from '@/features/trip-pack/fixtures';
 import { buildTripPack } from '@/features/trip-pack/trip-pack';
+import { layOut, type Placed } from '@/test/lay-out';
 import { darkTheme, faintWords, lightColoursDrawn, renderWithTheme } from '@/test/render';
+import { normalPhone, pillBeside } from '@/test/title-pill';
 
 const mockPack = buildTripPack({ batches, commandCenter, complete: true, savedAt: Date.now(), tourManagers, travellers });
 const mockParams: { view?: string } = {};
@@ -31,6 +33,8 @@ const readyTrips = (): MockTrips => ({
 });
 let mockTrips = readyTrips();
 const mockPush = jest.fn();
+const mockSession = { online: true };
+const mockSync: { items: object[] } = { items: [] };
 const mockPassports: { online: boolean; passports: FieldPassports | null } = { online: true, passports: null };
 const DAY_MS = 24 * 60 * 60 * 1000;
 const IST_MS = 5.5 * 60 * 60 * 1000;
@@ -59,23 +63,29 @@ const mockAnnouncements: { body: string }[] = [];
 jest.mock('@/features/announcements/use-announcements', () => ({ useAnnouncements: () => ({ log: mockAnnouncements }) }));
 jest.mock('@/features/passports/use-field-passports', () => ({ useFieldPassports: () => mockPassports }));
 // Today's headcount at the current stop: Asha (Bus 1) is marked here; null is "not read yet".
-type MockCount = { answer: string; presentIds: ReadonlySet<string>; stopLabel: string; tallies: { here: number; id: string; label: string; total: number }[] };
+type MockCount = { answer: string; presentIds: ReadonlySet<string>; stopLabel: string };
 let mockCount: MockCount | null = null;
 const countOf = (present: string[], answer: string): MockCount => ({
   answer,
   presentIds: new Set(present),
   stopLabel: 'Hotel lobby',
-  tallies: [
-    { here: present.filter((id) => id === 't_1' || id === 't_2').length, id: 'b_1', label: 'Bus 1', total: 2 },
-    { here: 0, id: 'b_2', label: 'Bus 2', total: 1 },
-  ],
 });
 const markedAsha = () => countOf(['t_2'], '1 of 3 here');
 jest.mock('@/features/trips/use-today-count', () => ({ useTodayCount: () => mockCount }));
 jest.mock('@/features/gate/session', () => ({
   useStaff: () => ({ name: 'Test Tour Manager', roles: ['Tour Manager'], staffId: 'staff_1' }),
-  useStaffSession: () => ({ gate: { kind: 'staff', offline: false }, online: true }),
+  useStaffSession: () => ({ gate: { kind: 'staff', offline: false }, online: mockSession.online }),
 }));
+jest.mock('@/features/field-sync/field-sync-context', () => ({ useFieldSync: () => mockSync }));
+jest.mock('@/features/expenses/outbox-context', () => ({ useOutbox: () => ({ items: [] }) }));
+
+// Where the list has scrolled to is checked in use-pinned.test.tsx.
+let mockPinned = false;
+const mockPlace = jest.fn();
+jest.mock('@/features/trips/use-pinned', () => {
+  const attach = jest.fn();
+  return { usePinned: () => ({ attach, pinned: mockPinned, place: mockPlace, style: { opacity: mockPinned ? 1 : 0 } }) };
+});
 
 /** The screen as `renderWithTheme` draws it, for a rerender. */
 const trip = () => (
@@ -101,6 +111,8 @@ const nodesOf = (tree: unknown): Json[] => {
 describe('trip screen', () => {
   beforeEach(() => {
     delete mockParams.view;
+    mockSession.online = true;
+    mockSync.items = [];
     mockSetParams.mockClear();
     mockRefreshPack.mockClear();
     mockTrips = readyTrips();
@@ -109,6 +121,7 @@ describe('trip screen', () => {
     mockPassports.online = true;
     mockPassports.passports = null;
     mockCount = markedAsha();
+    mockPinned = false;
   });
 
   it('opens on the view Today links to', async () => {
@@ -286,8 +299,8 @@ describe('trip screen', () => {
       expect(screen.getByRole('button', { name: 'Passport, Zed Example' })).toBeOnTheScreen();
       expect(screen.getByRole('button', { name: 'Passport, Asha Example' })).toBeOnTheScreen();
       expect(screen.queryByRole('button', { name: 'Passport, Bina Example' })).toBeNull();
-      expect(screen.getByLabelText("Passport for Bina Example can't be opened in the app")).toBeOnTheScreen();
-      expect(screen.getAllByText("Passport can't be opened in the app")).toHaveLength(1);
+      expect(screen.getByLabelText("Passport for Bina Example can’t be opened in the app")).toBeOnTheScreen();
+      expect(screen.getAllByText("Passport can’t be opened in the app")).toHaveLength(1);
       // Nothing navigates to the viewer, so no audited read is made for a file nobody can see.
       expect(mockPush).not.toHaveBeenCalled();
 
@@ -344,6 +357,182 @@ describe('trip screen', () => {
     expect(faintWords(darkTheme)).toEqual([]);
   });
 
+  describe('day plans by group', () => {
+    const plan = (travelBatchId: string | null, place: string): StaffTripPlan => ({
+      changeNote: null,
+      content: place,
+      days: [{ date: '2026-11-06', day: 2, stops: [{ endTime: null, id: 's_1', mapPlace: null, meetingPoint: null, note: null, place, time: '15:00' }], title: null }],
+      groupCode: null,
+      title: 'Bali',
+      travelBatchId,
+      updatedAt: 1,
+      version: 1,
+    });
+    const withPlans = (plans: StaffTripPlan[]) => {
+      const pack = { ...mockPack, plans };
+      mockTrips = { ...readyTrips(), pack, packStatus: { kind: 'ready', pack } };
+      mockParams.view = 'schedule';
+    };
+    beforeEach(() => jest.spyOn(Date, 'now').mockReturnValue(new Date(2026, 10, 6, 12, 0).getTime()));
+    afterEach(() => jest.restoreAllMocks());
+
+    it('has no picker while everyone follows one plan', async () => {
+      withPlans([plan(null, 'Temple visit')]);
+      await renderWithTheme(<TripPackScreen />);
+      expect(screen.getByText('Temple visit')).toBeOnTheScreen();
+      expect(screen.queryByRole('tab', { name: /^Plan for/ })).toBeNull();
+      expect(screen.queryByTestId('pinned-picker', { includeHiddenElements: true })).toBeNull();
+    });
+
+    it('shows the plan of the group picked, and still does when the tab is opened again', async () => {
+      withPlans([plan(null, 'Temple visit'), plan('tb_2', 'Beach morning')]);
+      const view = await renderWithTheme(<TripPackScreen />);
+      expect(screen.getByText('Temple visit')).toBeOnTheScreen();
+      await fireEvent.press(screen.getByRole('tab', { name: 'Plan for Bus 2' }));
+      expect(screen.getByText('Beach morning')).toBeOnTheScreen();
+      expect(screen.queryByText('Temple visit')).toBeNull();
+      await view.unmount();
+      await renderWithTheme(<TripPackScreen />);
+      expect(screen.getByRole('tab', { name: 'Plan for Bus 2' })).toBeSelected();
+      expect(screen.getByText('Beach morning')).toBeOnTheScreen();
+    });
+
+    it('gives a screen reader the picker before the plan it changes, pinned or not, and its copy only while that shows', async () => {
+      withPlans([plan(null, 'Temple visit'), plan('tb_2', 'Beach morning')]);
+      for (const pinned of [false, true]) {
+        mockPinned = pinned;
+        const view = await renderWithTheme(<TripPackScreen />);
+        // Part of the page's opening, never a row of the list, so no scrolling takes it away.
+        const opening = within(screen.getByTestId('plan-opening')).getByRole('tab', { name: 'Plan for Bus 1' });
+        expect(within(screen.getByTestId('pinned-picker', { includeHiddenElements: true })).queryAllByRole('tab', { name: 'Plan for Bus 1' })).toHaveLength(pinned ? 1 : 0);
+        const read = screen.getAllByText(/./).map((words) => words.props.children);
+        const tab = read.indexOf(within(opening).getByText('Bus 1').props.children);
+        expect(tab).toBeGreaterThan(read.indexOf('Day-by-day plan'));
+        expect(tab).toBeLessThan(read.findIndex((words) => words === 'Temple visit' || words === 'Beach morning'));
+        await view.unmount();
+      }
+    });
+  });
+
+  it('pins the picker from where it lies now, also after something above it has grown', async () => {
+    const pack = { ...mockPack, plans: [null, 'tb_2'].map((travelBatchId): StaffTripPlan => ({ content: 'Day 1: Arrive.', groupCode: null, title: 'Bali', travelBatchId, updatedAt: 1, version: 1 })) };
+    mockTrips = { ...readyTrips(), pack, packStatus: { kind: 'ready', pack } };
+    mockParams.view = 'schedule';
+    await renderWithTheme(<TripPackScreen />);
+    const lay = (id: string, y: number) => fireEvent(screen.getByTestId(id), 'layout', { nativeEvent: { layout: { height: 50, width: 350, x: 0, y } } });
+    await lay('plan-opening', 300);
+    await lay('plan-opening-picker', 44);
+    // 8 over a tab screen's first block, and 4 over the picker.
+    expect(mockPlace).toHaveBeenLastCalledWith(8 + 300 + 44 + 4);
+    await lay('plan-opening', 427);
+    expect(mockPlace).toHaveBeenLastCalledWith(8 + 427 + 44 + 4);
+  });
+
+  it('writes its empty lines with the curly apostrophe, as everywhere else', async () => {
+    const pack = { ...mockPack, roster: [], schedule: { itineraryText: '', proposalCode: '' }, travelEndDate: '', travelStartDate: '' };
+    mockTrips = { ...readyTrips(), pack, packStatus: { kind: 'ready', pack } };
+    const view = await renderWithTheme(<TripPackScreen />);
+    expect(screen.getByText('No travellers are on this trip’s roster yet.')).toBeOnTheScreen();
+    await view.unmount();
+    mockParams.view = 'schedule';
+    await renderWithTheme(<TripPackScreen />);
+    expect(screen.getByText('No itinerary text is on the Job Card’s proposal yet.')).toBeOnTheScreen();
+  });
+
+  describe('the pinned picker’s fade', () => {
+    const window = Dimensions.get('window');
+    afterEach(() => act(async () => Dimensions.set({ screen: window, window })));
+    it.each([2, 4, 8, 12])('begins under the last row of %i coaches, at every text size', async (coaches) => {
+      const ids = Array.from({ length: coaches }, (_, index) => `K${String(index + 1).padStart(2, '0')}`);
+      const pack = {
+        ...mockPack,
+        batches: ids.map((id) => ({ id, label: id })),
+        plans: ids.map((travelBatchId): StaffTripPlan => ({ content: 'Day 1: Arrive.', groupCode: null, title: 'Bali', travelBatchId, updatedAt: 1, version: 1 })),
+        roster: ids.map((id) => ({ ...mockPack.roster[0]!, batchId: id, batchLabel: id, id: `t_${id}` })),
+      };
+      mockTrips = { ...readyTrips(), pack, packStatus: { kind: 'ready', pack } };
+      mockParams.view = 'schedule';
+      mockPinned = true;
+      for (const fontScale of [1, 3.1]) {
+        for (const width of [360, 402]) {
+          await act(async () => Dimensions.set({ screen: { ...window, fontScale, width }, window: { ...window, fontScale, width } }));
+          const view = await renderWithTheme(<TripPackScreen />);
+          const placed = await layOut(() => screen.getByTestId('pinned-picker'), { fontScale, width });
+          const bottom = ({ box: [, top, , height] }: Placed) => top + height;
+          const tabs = placed.filter(({ element }) => element.props.accessibilityRole === 'tab');
+          expect(tabs).toHaveLength(coaches);
+          const fade = placed.find(({ element }) => element.props.testID === 'pinned-fade')!;
+          expect(fade.box[1]).toBeGreaterThanOrEqual(Math.max(...tabs.map(bottom)));
+          // It takes over where the paper behind the picker ends, across the whole screen.
+          expect(fade.box.slice(0, 3)).toEqual([0, bottom(placed[0]!), width]);
+          expect(fade.box[3]).toBe(10);
+          await view.unmount();
+        }
+      }
+    });
+  });
+
+  describe('a roster row’s second line', () => {
+    const window = Dimensions.get('window');
+    afterEach(() => act(async () => Dimensions.set({ screen: window, window })));
+    /** The first row's second line on a phone this wide, and whether every word of it is drawn whole. */
+    const line = async (width: number, entry: Partial<(typeof mockPack.roster)[number]>) => {
+      const pack = { ...mockPack, roster: [{ ...mockPack.roster[0]!, ...entry }] };
+      mockTrips = { ...readyTrips(), pack, packStatus: { kind: 'ready', pack } };
+      await act(async () => Dimensions.set({ screen: { ...window, fontScale: 1, width }, window: { ...window, fontScale: 1, width } }));
+      const view = await renderWithTheme(<TripPackScreen />);
+      const row = () => {
+        let up = screen.getByLabelText(/^Asha Example, /);
+        while (StyleSheet.flatten(up.props.style)?.flexDirection !== 'row') up = up.parent!;
+        return up;
+      };
+      await layOut(row, { fontScale: 1, width: width - 40 });
+      const words = screen.getByText(/^(Client · )?Visa/);
+      const said = { cut: words.props.numberOfLines !== undefined, text: words.props.children };
+      await view.unmount();
+      return said;
+    };
+
+    it('drops the guest type beside a calling state when both do not fit, and never cuts a word', async () => {
+      const both = { callingStatus: 'No response', guestType: 'Client', passportStatus: '', visaStatus: 'Not required' };
+      for (const width of [360, 402]) expect(await line(width, both)).toEqual({ cut: false, text: 'Visa not required' });
+      // With room it stays: "Called" is shorter.
+      expect(await line(360, { ...both, callingStatus: 'Done' })).toEqual({ cut: false, text: 'Visa not required' });
+      expect(await line(402, { ...both, callingStatus: 'Done' })).toEqual({ cut: false, text: 'Client · Visa not required' });
+      // Two long statuses take a second line.
+      expect(await line(360, { ...both, passportStatus: 'Received' })).toEqual({ cut: false, text: 'Visa not required · Passport received' });
+    });
+
+    it('is heard whole, with the guest type', async () => {
+      await renderWithTheme(<TripPackScreen />);
+      expect(screen.getByLabelText(/^Asha Example, here, VIP · Visa approved · Passport received, calling/)).toBeOnTheScreen();
+    });
+  });
+
+  it('lists local contacts under the office’s, each saying whether travellers see them', async () => {
+    const pack = {
+      ...mockPack,
+      localContacts: [
+        { id: 'lc_1', name: 'Bilal Sample', phone: '+919000011111', role: 'Guide', shownToTravellers: true },
+        { id: 'lc_2', name: 'Sample Transport', phone: '', role: 'Coaches', shownToTravellers: false },
+      ],
+    };
+    mockTrips = { ...readyTrips(), pack, packStatus: { kind: 'ready', pack } };
+    mockParams.view = 'contacts';
+    await renderWithTheme(<TripPackScreen />);
+    expect(screen.getByText('Guide · Travellers see this')).toBeOnTheScreen();
+    expect(screen.getByText('Coaches · Not shown to travellers')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Call Bilal Sample' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Call Sample Transport' })).toBeNull();
+  });
+
+  it('shows the contacts as before when the server sends no local ones', async () => {
+    mockParams.view = 'contacts';
+    await renderWithTheme(<TripPackScreen />);
+    expect(screen.getByText('Ops Person')).toBeOnTheScreen();
+    expect(screen.queryByText('Local contacts')).toBeNull();
+  });
+
   describe('round 1 (#100 review)', () => {
     const window = Dimensions.get('window');
     const textSize = (fontScale: number) => act(async () => Dimensions.set({ screen: { ...window, fontScale }, window: { ...window, fontScale } }));
@@ -381,6 +570,37 @@ describe('trip screen', () => {
       expect(screen.getByTestId('hero-fresh')).toBeOnTheScreen();
     });
 
+    it('says offline once, in the pill by the title with what waits, and under it what is on show', async () => {
+      mockSession.online = false;
+      mockSync.items = [{ args: { jobCardId: jobCard.id }, kind: 'headcountStop', status: 'pending' }];
+      await renderWithTheme(<TripPackScreen />);
+      const pill = screen.getByTestId('hero-fresh');
+      expect(within(pill).getByText('Offline · 1 waiting')).toBeOnTheScreen();
+      expect(StyleSheet.flatten(pill.props.style)).toMatchObject({ opacity: 1 });
+      expect(screen.getAllByText(/offline/i)).toHaveLength(1);
+      expect(screen.getByText('Showing what is saved on this phone.')).toBeOnTheScreen();
+      expect(screen.getByText(/^Saved, updated/)).toBeOnTheScreen();
+    });
+
+    it.each([360, 402])('stands the sync pill just above the title’s baseline, as approved, %d wide', async (width) => {
+      const reset = await normalPhone(width);
+      try {
+        for (const [online, says] of [[true, /^Synced /], [false, 'Offline · 1 waiting']] as const) {
+          mockSession.online = online;
+          mockSync.items = online ? [] : [{ args: { jobCardId: jobCard.id }, kind: 'headcountStop', status: 'pending' }];
+          const view = await renderWithTheme(<TripPackScreen />);
+          const { beside, foot, words } = await pillBeside('Trip', screen.getByText(says).props.children as string, width);
+          // As approved: beside the title, its foot 2 above the title's baseline and its words 12.3.
+          expect(beside).toBe(true);
+          expect(foot).toBeCloseTo(2, 0);
+          expect(words).toBeCloseTo(12.3, 0);
+          await view.unmount();
+        }
+      } finally {
+        await reset();
+      }
+    });
+
     it('draws the count band on the poster without its planes (F2)', async () => {
       // The default text size, where the poster elsewhere has its planes.
       await textSize(1);
@@ -400,12 +620,12 @@ describe('trip screen', () => {
       expect(within(call!).getByRole('button', { name: 'Call Asha Example' })).toBeOnTheScreen();
     });
 
-    it('drops the face at large text, so the name keeps the width (F5)', async () => {
+    it('leads each row with the traveller’s seat, lit once they are here, and a dash for someone not travelling (D1)', async () => {
       await textSize(1);
-      const view = await renderWithTheme(<TripPackScreen />);
-      expect(screen.getAllByText('AE', { includeHiddenElements: true }).length).toBeGreaterThan(0);
-      await textSize(2);
-      await view.rerender(trip());
+      await renderWithTheme(<TripPackScreen />);
+      const lit = screen.getAllByTestId('seat-lit', { includeHiddenElements: true }).map((seat) => StyleSheet.flatten(seat.props.style).opacity);
+      // Asha is here; Zed and Bina are not yet; Chand is not travelling and has no seat.
+      expect(lit).toEqual([1, 0, 0]);
       expect(screen.queryAllByText('AE', { includeHiddenElements: true })).toEqual([]);
     });
 

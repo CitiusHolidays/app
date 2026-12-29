@@ -1,11 +1,14 @@
 import { buildTripPack } from '@/features/trip-pack/trip-pack';
 import { batches, commandCenter, tourManagers, travellers } from '@/features/trip-pack/fixtures';
-import { countdownLabel, dayPlan, dayRun, minutesUntil, upcomingTime } from '@/features/trips/day-plan';
+import { countdownLabel, dayPlan, dayRun, minutesUntil } from '@/features/trips/day-plan';
 
 import { fakedPresent } from './fakes';
 import { underwayPack, underwayStatus } from './underway';
 
 const pack = buildTripPack({ batches, commandCenter, complete: true, savedAt: 0, tourManagers, travellers });
+
+/** The first of today's times still to come. */
+const nextOf = (times: readonly string[], now: number) => times.find((time) => minutesUntil(time, now) !== null) ?? null;
 
 describe('the under-way specimen', () => {
   it('puts the trip on its second day, with the next stop about 40 minutes away and the day run around it', () => {
@@ -13,7 +16,7 @@ describe('the under-way specimen', () => {
     const shown = underwayPack(pack, now);
     const plan = dayPlan(shown, now);
     expect(plan.day).toBe(2);
-    const next = upcomingTime(plan.times, now);
+    const next = nextOf(plan.times, now);
     expect(next).toBe('15:30');
     expect(countdownLabel(minutesUntil(next, now)!)).toBe('in 40 min');
     expect(dayRun(plan.title).map((stop) => stop.what)).toEqual(['Coaches leave for Amber Fort', 'Lunch at the palace', 'Hawa Mahal visit', 'Bazaar walk']);
@@ -24,7 +27,7 @@ describe('the under-way specimen', () => {
     const plan = dayPlan(underwayPack(pack, now), now);
     const times = dayRun(plan.title).map((stop) => stop.time);
     expect(times).toEqual(['19:00', '21:00', '22:45', '23:55']);
-    expect(upcomingTime(plan.times, now)).toBe('22:45');
+    expect(nextOf(plan.times, now)).toBe('22:45');
     // The last stop is still to come, never read as an hour already passed.
     expect(minutesUntil('23:55', now)).not.toBeNull();
   });

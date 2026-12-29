@@ -1,6 +1,12 @@
 import type { RosterEntry } from '@/features/trip-pack/trip-pack';
+import { localId } from '@/lib/ids';
 
 export interface HeadcountStop {
+  /**
+   * Marks and the office go by it, so no two stops may ever share one. It is random: two stops can
+   * start in the same millisecond, and a clock set back gives the same time twice. Stops saved by
+   * earlier versions keep the time they were named by.
+   */
   id: string;
   label: string;
   present: string[];
@@ -94,11 +100,12 @@ export function toggleMark(state: HeadcountState, travellerId: string, now: numb
   return { at: now, here: !stop.present.includes(travellerId), stopId: stop.id, travellerId };
 }
 
-export function startHeadcount(jobCardId: string, now: number): HeadcountState {
+/** A day with its first stop. `id` is given only for a day that is shown before it is saved. */
+export function startHeadcount(jobCardId: string, now: number, id = localId('stop')): HeadcountState {
   return {
     day: localDay(now),
     jobCardId,
-    stops: [{ id: `stop-${now}`, label: 'Start of day', present: [], startedAt: now, updatedAt: now }],
+    stops: [{ id, label: 'Start of day', present: [], startedAt: now, updatedAt: now }],
   };
 }
 
@@ -110,19 +117,10 @@ function currentStop(state: HeadcountState) {
   return stop;
 }
 
-export function togglePresent(state: HeadcountState, travellerId: string, now?: number): HeadcountState {
-  const stop = currentStop(state);
-  const present = stop.present.includes(travellerId)
-    ? stop.present.filter((id) => id !== travellerId)
-    : [...stop.present, travellerId];
-  const changed = now === undefined ? { ...stop, present } : { ...stop, present, updatedAt: now };
-  return { ...state, stops: [...state.stops.slice(0, -1), changed] };
-}
-
 /** Starts a new stop with nobody marked. Earlier stops stay for the day's record. */
 export function newStop(state: HeadcountState, label: string, now: number): HeadcountState {
   const trimmed = label.trim() || `Stop ${state.stops.length + 1}`;
-  return { ...state, stops: [...state.stops, { id: `stop-${now}`, label: trimmed, present: [], startedAt: now, updatedAt: now }] };
+  return { ...state, stops: [...state.stops, { id: localId('stop'), label: trimmed, present: [], startedAt: now, updatedAt: now }] };
 }
 
 function summarizeStop(stop: HeadcountStop, roster: RosterEntry[], batchId?: string): HeadcountSummary {

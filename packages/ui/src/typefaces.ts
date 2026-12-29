@@ -165,7 +165,7 @@ interface TypeSet {
   indic: FontSet;
   steps: Record<"dayTitle" | "display" | "figure" | "head" | "hero", Step>;
   /** Sizes one screen sets for itself over a role (see `typeSteps`). */
-  overrides: { bandCount: Step; fraction: number; longName: Step; passName: Step };
+  overrides: { fraction: number; passName: Step };
   /** Letter-spacing in ems, by face: small type is spaced by the font itself. */
   tracking: { figure: number; text: number; title: number };
 }
@@ -180,7 +180,7 @@ export const typeSets: Record<TypeSetName, TypeSet> = {
     indic: { ...NOTO, display: faces.halantRegular, figure: faces.notoRegular },
     latin: { ...ALLO, display: faces.halantRegular, figure: faces.alloRegular },
     steps: { dayTitle: [50, 50], display: [40, 44], figure: [50, 56], head: [28, 32], hero: [64, 64] },
-    overrides: { bandCount: [48, 60], fraction: 30, longName: [32, 36], passName: [42, 46] },
+    overrides: { fraction: 30, passName: [42, 46] },
     tracking: { figure: -0.03, text: 0, title: -0.012 },
   },
   B: {
@@ -188,7 +188,7 @@ export const typeSets: Record<TypeSetName, TypeSet> = {
     indic: { ...NOTO, display: faces.poppinsSemiBold, figure: faces.poppinsSemiBold },
     latin: { ...INTER, display: faces.poppinsSemiBold, figure: faces.poppinsSemiBold },
     steps: { dayTitle: [44, 44], display: [34, 44], figure: [44, 50], head: [23, 29], hero: [56, 64] },
-    overrides: { bandCount: [41, 53], fraction: 26, longName: [27, 35], passName: [36, 46] },
+    overrides: { fraction: 26, passName: [36, 46] },
     tracking: { figure: -0.015, text: -0.014, title: -0.03 },
   },
 };
@@ -196,17 +196,12 @@ export const typeSets: Record<TypeSetName, TypeSet> = {
 /** The set in use. */
 export const typeSet = typeSets[TYPE_SET];
 
-const tracked = ([fontSize, lineHeight]: Step) => ({ fontSize, letterSpacing: Math.round(typeSet.tracking.title * fontSize * 100) / 100, lineHeight });
 const [passSize, passLine] = typeSet.overrides.passName;
 
 /** Text styles for the few places that set a size over their role's own. */
 export const typeSteps = {
-  /** Connect: the count on the night band, in the title face. */
-  bandCount: tracked(typeSet.overrides.bandCount),
   /** Connect: the paise after an amount set as a `figure`. */
   fraction: { fontSize: typeSet.overrides.fraction },
-  /** Connect: a long trip name on its cover, a size under `display`. */
-  longName: tracked(typeSet.overrides.longName),
   /** Customer: the destination on a pass. No tracking of its own: spaced letters break Hindi. */
   passName: { fontSize: passSize, lineHeight: passLine },
 };

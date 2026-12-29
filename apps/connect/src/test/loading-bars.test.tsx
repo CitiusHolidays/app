@@ -10,7 +10,7 @@ import { SubmittedList } from '@/features/expenses/expense-lists';
 import { SpendCard } from '@/features/expenses/spend-card';
 import { HeroSkeleton, RowsSkeleton } from '@/features/headcount/headcount-skeleton';
 import { PassportSkeleton } from '@/features/passports/passport-skeleton';
-import { HeadcountSkeleton, TripHeroSkeleton, TripSectionSkeleton } from '@/features/trips/skeletons';
+import { HeadcountSkeleton, NextSkeleton, TripHeroSkeleton, TripSectionSkeleton } from '@/features/trips/skeletons';
 
 import { contrast, hex, laidOver } from './contrast';
 import { renderWithTheme } from './render';
@@ -31,6 +31,7 @@ const JOB_CARD_NOTE = { body: 'Bus 2 leaves at 08:00.', createdAt: '2026-11-06T0
 const SCREENS: { draw: () => ReactElement; file: string; screen: string }[] = [
   { draw: () => <PassportSkeleton />, file: 'features/passports/passport-skeleton.tsx', screen: 'passport' },
   { draw: () => <TripHeroSkeleton />, file: 'features/trips/skeletons.tsx', screen: 'Today, trip' },
+  { draw: () => <NextSkeleton />, file: 'features/trips/skeletons.tsx', screen: 'Today, next' },
   { draw: () => <HeadcountSkeleton />, file: 'features/trips/skeletons.tsx', screen: 'Today, headcount' },
   { draw: () => <TripSectionSkeleton section="roster" />, file: 'features/trips/skeletons.tsx', screen: 'Trip, roster' },
   { draw: () => <TripSectionSkeleton section="schedule" />, file: 'features/trips/skeletons.tsx', screen: 'Trip, schedule' },

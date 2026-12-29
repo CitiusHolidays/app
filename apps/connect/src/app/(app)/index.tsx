@@ -1,19 +1,21 @@
-import { ListCard, Row, SectionTitle, space } from '@citius/ui';
+import { ListCard, Row, SectionTitle, space, Surface, Text } from '@citius/ui';
+import { useToday } from '@citius/core/clock';
 import { usePerfMark } from '@citius/core/perf';
 import { router } from 'expo-router';
 import { ObserveInteractiveMarker } from 'expo-observe';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Screen } from '@/components/kit';
 import { IslandRoom, type IslandRoomState, PILL_HEIGHT, StatusLayer, useIslandRoom, useIslandTop, useOrbFloats } from '@/features/field-sync/status-layer';
 import { notificationHref } from '@/features/inbox/notification-href';
 import { useInbox } from '@/features/inbox/use-inbox';
-import { ACCESSORY_CLEARANCE, DOCK_GAP, dockBottoms, NATIVE_ACCESSORY } from '@/features/trips/accessory-metrics';
+import { accessoryClearance, DOCK_GAP, dockBottoms, NATIVE_ACCESSORY } from '@/features/trips/accessory-metrics';
 import { TabDock, useBarTop } from '@/features/trips/tab-dock';
 import { type AccessoryWords, FloatingAccessory, useAccessoryWords } from '@/features/trips/today-accessory';
 import { HeadcountCard } from '@/features/trips/today-headcount';
 import { TripHero } from '@/features/trips/today-hero';
 import { TodayNext } from '@/features/trips/today-next';
+import { tripStage } from '@/features/trips/today-plan';
 import { YourTrips } from '@/features/trips/today-trips';
 import { useTrips } from '@/features/trips/trips-context';
 import { TripsStatus } from '@/features/trips/trips-status';
@@ -22,28 +24,65 @@ import { useToast } from '@/lib/toast';
 const INBOX_SHOWN = 2;
 
 function InboxPreview() {
-  const { rows } = useInbox();
+  const { rows, state } = useInbox();
+  const { selected, tripsStatus } = useTrips('selected', 'tripsStatus');
   const unread = rows.filter((row) => !row.readAt);
   const shown = (unread.length > 0 ? unread : rows).slice(0, INBOX_SHOWN);
-  if (rows.length === 0) return null;
+  // With no trip the page would end at its card, so an inbox known to be empty says that it is.
+  const quiet = rows.length === 0 && !selected && tripsStatus.kind === 'empty' && (state.kind === 'live' || state.kind === 'cached');
+  if (rows.length === 0 && !quiet) return null;
   return (
     <View style={{ gap: space.md }}>
       <SectionTitle action={{ label: 'See all', onPress: () => router.push('/inbox') }}>
         {unread.length > 0 ? `Inbox · ${unread.length} new` : 'Inbox'}
       </SectionTitle>
-      <ListCard>
-        {shown.map((row, index) => (
-          <Row
-            chevron
-            key={row.id}
-            last={index === shown.length - 1}
-            onPress={() => router.push(notificationHref(row.id))}
-            subtitle={row.body}
-            title={row.title}
-          />
-        ))}
-      </ListCard>
+      {quiet ? (
+        <Surface>
+          <Text tone="quiet" variant="secondary">
+            You’re all caught up.
+          </Text>
+        </Surface>
+      ) : (
+        <ListCard>
+          {shown.map((row, index) => (
+            <Row
+              chevron
+              key={row.id}
+              last={index === shown.length - 1}
+              onPress={() => router.push(notificationHref(row.id))}
+              subtitle={row.body}
+              title={row.title}
+            />
+          ))}
+        </ListCard>
+      )}
     </View>
+  );
+}
+
+/**
+ * The tour manager's trips and inbox. While a trip is under way the inbox comes first; before and
+ * after it, the next thing they want is often another trip.
+ */
+function Rest() {
+  const { pack, selected, tripsStatus } = useTrips('pack', 'selected', 'tripsStatus');
+  const today = useToday();
+  const trip = pack ?? selected;
+  const away = trip !== null && tripStage(trip, today) !== 'underway';
+  // The trip card itself says that there are none.
+  const status = !selected && tripsStatus.kind === 'empty' ? null : <TripsStatus />;
+  return away ? (
+    <>
+      <YourTrips />
+      {status}
+      <InboxPreview />
+    </>
+  ) : (
+    <>
+      <InboxPreview />
+      {status}
+      <YourTrips />
+    </>
   );
 }
 
@@ -59,7 +98,8 @@ function TodayDock({
   islandRoom: IslandRoomState;
   islandTop: number;
 }) {
-  const dock = dockBottoms(useBarTop(), accessoryShown);
+  const { fontScale } = useWindowDimensions();
+  const dock = dockBottoms(useBarTop(), accessoryShown, fontScale);
   return (
     <>
       {floating ? <FloatingAccessory bottom={dock.accessory} words={floating} /> : null}
@@ -71,7 +111,7 @@ function TodayDock({
 /**
  * "What's next, and is everyone here?" for the trip on tour, then the tour manager's trips. Over
  * it float the sync status (island and orb) and, where iOS does not draw it natively, the tab
- * accessory with the next departure and the count.
+ * accessory with the next time, whose it is, and the count.
  */
 export default function Today() {
   const { canRefresh, pack, refreshPack, refreshTrips, refreshing } = useTrips('canRefresh', 'pack', 'refreshPack', 'refreshTrips', 'refreshing');
@@ -84,8 +124,9 @@ export default function Today() {
   const floating = accessoryShown && !NATIVE_ACCESSORY ? words : null;
   // Room past the last block for what floats over the bottom: the drawn accessory, or the orb pill
   // where no accessory hosts it (the native accessory is inset by the system).
+  const { fontScale } = useWindowDimensions();
   const orbFloats = useOrbFloats(accessoryShown);
-  const dockRoom = floating ? ACCESSORY_CLEARANCE : orbFloats ? DOCK_GAP + PILL_HEIGHT : 0;
+  const dockRoom = floating ? accessoryClearance(fontScale) : orbFloats ? DOCK_GAP + PILL_HEIGHT : 0;
   usePerfMark('connect', 'today-ready', pack != null);
   return (
     <View style={styles.fill}>
@@ -114,9 +155,7 @@ export default function Today() {
       >
         <TodayNext />
         <HeadcountCard />
-        <InboxPreview />
-        <TripsStatus />
-        <YourTrips />
+        <Rest />
         {pack != null ? <ObserveInteractiveMarker /> : null}
       </Screen>
       <TabDock>

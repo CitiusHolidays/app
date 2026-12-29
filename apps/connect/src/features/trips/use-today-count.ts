@@ -1,14 +1,30 @@
 import { useMemo } from 'react';
 
+import { coachGroups } from '@/features/headcount/coach-groups';
 import { type HeadcountState, headcountAnswer, summarize } from '@/features/headcount/headcount';
-import { busTallies } from '@/features/headcount/roster-groups';
 import { useHeadcount } from '@/features/headcount/use-headcount';
 import { type FakeOf, fakedPresent, useFake } from '@/features/specimens/fakes';
 import type { TripPack } from '@/features/trip-pack/trip-pack';
 
+import { namedGroups } from './plan-groups';
+import type { PanelGroup } from './today-coaches-layout';
+
+const NOBODY: ReadonlySet<string> = new Set();
+
 /**
- * Today's count at the current stop for one trip, as Today's cards show it: the answer, each bus's
- * tally, and who is still to mark. Null until today's record is read, so nothing shows a false 0.
+ * Everyone travelling, by coach, under the names the day plan uses, then those with no bus. A coach
+ * nobody travels in is left out. Without marks (`present`) it says how many travel.
+ */
+export function panelGroups(pack: Pick<TripPack, 'batches' | 'roster'>, present: ReadonlySet<string> = NOBODY): PanelGroup[] {
+  const names = new Map(namedGroups(pack).map((group) => [group.id, group.name]));
+  return coachGroups(pack, present)
+    .filter((group) => group.total > 0)
+    .map(({ here, kind, label, total, value }) => ({ here, kind, name: names.get(value) ?? label, total, value }));
+}
+
+/**
+ * Today's count at the current stop for one trip, as Today's cards show it: the answer, each
+ * coach's count, and who is still to mark. Null until today's record is read, so nothing shows a false 0.
  * A count faked on the specimen screen (everyone, half, or some) is applied here, for display only.
  */
 export function useTodayCount(pack: TripPack | null, jobCardId: string | null) {
@@ -34,13 +50,13 @@ function todayCount(pack: TripPack, state: HeadcountState, fake: FakeOf<'headcou
   return {
     answer,
     everyone: answer.startsWith('All'),
+    groups: panelGroups(pack, present),
     missing: summary.missing,
     present: summary.present,
     /** Who is marked here at the current stop (with the specimen fake applied, as shown). */
     presentIds: present,
     expected: summary.expected,
     stopLabel: summary.stopLabel,
-    tallies: busTallies(pack, present),
     updatedAt: stop?.updatedAt,
   };
 }

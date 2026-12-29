@@ -1,9 +1,10 @@
-import { act, screen } from '@testing-library/react-native';
+import { baselineDrop, staffThemes } from '@citius/ui';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
 
 import { renderWithTheme } from '@/test/render';
 
-import { CountLabel } from './count-block';
+import { AnswerWords, CountLabel } from './count-block';
 import { BusCaption, MarkRow } from './roster-rows';
 
 const tally = { here: 0, id: 'b1', label: 'B01', total: 160 };
@@ -15,20 +16,19 @@ describe('BusCaption', () => {
   };
   afterEach(() => textSize(window.fontScale));
 
-  const captionRow = () => screen.getByText('B01 · 160 travelling').parent!;
-
-  it('keeps the bus and its count on one line at the default text size, in one sentence', async () => {
+  it('is one line at the default text size, and wraps at large text instead of being cut (AX5)', async () => {
     await textSize(1);
-    await renderWithTheme(<BusCaption first meter={null} tally={tally} />);
-    expect(StyleSheet.flatten(captionRow().props.style)).toMatchObject({ flexDirection: 'row' });
-    expect(screen.getByText('B01 · 160 travelling').props.numberOfLines).toBe(1);
+    await renderWithTheme(<BusCaption meter={null} tally={tally} />);
+    const line = () => screen.getByText('B01 · 160 travellers');
+    expect(line().props.numberOfLines).toBe(1);
+    await textSize(3.1);
+    expect(line().props.numberOfLines).toBeUndefined();
   });
 
-  it('puts the count under the bus at large text, so the name is never squeezed (AX5: "B01" drawn as "B")', async () => {
-    await textSize(3.1);
-    await renderWithTheme(<BusCaption first meter={null} tally={tally} />);
-    expect(StyleSheet.flatten(captionRow().props.style).flexDirection ?? 'column').toBe('column');
-    expect(screen.getByText('B01 · 160 travelling').props.numberOfLines).toBeUndefined();
+  it('is heard with the bus’s departure window and passport note, which are not drawn', async () => {
+    await renderWithTheme(<BusCaption meter={null} note="Passports · Opens on 4 Nov" tally={tally} window="Travels 5 Nov – 10 Nov" />);
+    expect(screen.getByRole('header', { name: 'B01 · 160 travellers, Travels 5 Nov – 10 Nov, Passports · Opens on 4 Nov' })).toBeOnTheScreen();
+    expect(screen.queryByText(/Travels/)).toBeNull();
   });
 });
 
@@ -45,6 +45,32 @@ describe('CountLabel', () => {
     expect(screen.getByText('Headcount · Start of day').props.numberOfLines).toBe(1);
     await textSize(3.1);
     expect(screen.getByText('Headcount · Start of day').props.numberOfLines).toBeUndefined();
+  });
+});
+
+describe('the words beside a large number', () => {
+  const window = Dimensions.get('window');
+  const textSize = (fontScale: number) => act(async () => Dimensions.set({ screen: { ...window, fontScale }, window: { ...window, fontScale } }));
+  afterEach(() => textSize(window.fontScale));
+
+  it('sit on the number’s baseline', async () => {
+    await textSize(1);
+    await renderWithTheme(<AnswerWords figure={56} text="of 42 have seen it" />);
+    const { figure, secondary } = staffThemes.light.type;
+    const raise = Math.round(baselineDrop('figure', figure.fontSize, figure.lineHeight) - baselineDrop('sans', secondary.fontSize, secondary.lineHeight));
+    expect(raise).toBeGreaterThan(0);
+    expect(StyleSheet.flatten(screen.getByText('of 42 have seen it').props.style)).toMatchObject({ paddingBottom: raise });
+  });
+
+  it('are not raised once they have wrapped under it, which left a gap (AX5)', async () => {
+    await textSize(2);
+    await renderWithTheme(<AnswerWords figure={75} text="of 42 have seen it" />);
+    const words = () => screen.getByText('of 42 have seen it');
+    const lay = (y: number) => fireEvent(words(), 'layout', { nativeEvent: { layout: { height: 42, width: 200, x: 0, y } } });
+    await lay(20);
+    expect(StyleSheet.flatten(words().props.style).paddingBottom).toBeGreaterThan(0);
+    await lay(81);
+    expect(StyleSheet.flatten(words().props.style)).toMatchObject({ paddingBottom: 0 });
   });
 });
 

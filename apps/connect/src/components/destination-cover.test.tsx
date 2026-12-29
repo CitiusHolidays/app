@@ -29,7 +29,7 @@ const fullPhoto = () => {
 
 const metrics = { frame: { height: 844, width: 390, x: 0, y: 0 }, insets: { bottom: 34, left: 0, right: 0, top: 47 } };
 function Cover({ photo }: { photo: typeof bali | null }) {
-  return <DestinationCover photo={photo} />;
+  return <DestinationCover photo={photo} shade="foot" />;
 }
 const themed = (photo: typeof bali) => (
   <SafeAreaProvider initialMetrics={metrics}>

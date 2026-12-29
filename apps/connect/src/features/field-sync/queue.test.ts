@@ -2,6 +2,7 @@ import { ConvexError } from 'convex/values';
 
 import { syncedAt as landedAt } from './fixtures';
 import {
+  changesAtOffice,
   discardRefused,
   drainSyncQueue,
   dueSyncItems,
@@ -11,6 +12,7 @@ import {
   pushOf,
   readSyncItems,
   retrySyncNow,
+  sendingItem,
   sendItem,
   settleItem,
   type SyncDeps,
@@ -182,8 +184,11 @@ describe('field sync queue', () => {
     const [changed] = enqueuePush([sent], stop(['t_1', 't_2'], NOW + 3), 'staff_1', NOW + 3);
     if (!changed) throw new Error('no item');
     const settled = settleItem(changed, sent, outcome);
-    expect(settled).toMatchObject({ landed: { at: NOW + 10 }, status: 'pending' });
+    // It remembers which state the office has: the one sent, not the one waiting.
+    expect(settled).toMatchObject({ landed: { at: NOW + 10, clientUpdatedAt: NOW }, status: 'pending' });
     expect(settled.args).toMatchObject({ presentTravellerIds: ['t_1', 't_2'] });
+    const landed = settleItem(settled, settled, await sendItem(settled, deps(applied)));
+    expect(landed).toMatchObject({ landed: { clientUpdatedAt: NOW + 3 }, status: 'synced' });
   });
 
   it('drops synced items after a few days so the queue stays small', () => {
@@ -217,6 +222,64 @@ describe('field sync queue', () => {
     expect(syncedLabel(at, Date.UTC(2026, 10, 7, 9, 0), format)).toBe('Synced to office 6 Nov, 07:12');
   });
 
+  describe('whom the office may have', () => {
+    const only = (items: SyncItem[]) => {
+      const [item] = items;
+      if (!item) throw new Error('no item');
+      return item;
+    };
+    const then = (item: SyncItem, present: string[], at: number) => only(enqueuePush([item], stop(present, at), 'staff_1', at));
+    const waits = (item: SyncItem) => changesAtOffice(item, new Set(item.kind === 'headcountStop' ? item.args.presentTravellerIds : []));
+    const first = (present: string[] = []) => only(enqueuePush([], stop(present, NOW), 'staff_1', NOW));
+    const landed: PushOutcome = { at: NOW + 50, ignored: 0, kind: 'applied' };
+
+    it('is nobody until something is sent, so a mark taken back is no change', () => {
+      const marked = first(['t_1']);
+      expect(waits(marked)).toBe(1);
+      expect(waits(then(marked, [], NOW + 2000))).toBe(0);
+    });
+
+    it.each([
+      ['no answer yet', (item: SyncItem) => item],
+      ['an answer that got lost', (item: SyncItem) => settleItem(item, item, { at: NOW + 1, kind: 'retry' })],
+    ])('counts a mark taken back after it was sent, with %s', (_, answer) => {
+      const sent = answer(sendingItem(first(['t_1']), first(['t_1'])));
+      const back = then(sent, [], NOW + 2000);
+      expect(waits(back)).toBe(1);
+      // Marked once more, the office may still lack it.
+      expect(waits(then(back, ['t_1'], NOW + 3000))).toBe(1);
+    });
+
+    it('is exactly what landed, whatever was tried before', () => {
+      const tried = then(sendingItem(first(['t_1']), first(['t_1'])), ['t_2'], NOW + 2000);
+      const going = sendingItem(tried, tried);
+      const done = settleItem(going, going, landed);
+      expect(waits(done)).toBe(0);
+      expect(waits(then(done, ['t_2', 't_3'], NOW + 4000))).toBe(1);
+      expect(waits(then(done, [], NOW + 4000))).toBe(1);
+      // Changed while it was on its way.
+      const changed = settleItem(then(going, ['t_2', 't_3'], NOW + 3000), going, landed);
+      expect(waits(changed)).toBe(1);
+    });
+
+    it('is not known when the office kept another copy, or the stop has a history this queue lacks', () => {
+      const item = first(['t_1']);
+      expect(waits(then(settleItem(item, item, { ...landed, kind: 'stale' }), [], NOW + 2000))).toBeNull();
+      // Given up, then changed: an earlier state may have landed.
+      const refused = settleItem(item, item, { at: NOW + 1, kind: 'refused', problem: 'No' });
+      const left = discardRefused([refused], [refused.key], 'staff_1');
+      expect(waits(only(enqueuePush(left, stop([], NOW + 9000), 'staff_1', NOW + 9000)))).toBeNull();
+      // Queued by an earlier version.
+      const { office: _none, ...old } = item;
+      expect(waits(then(old, [], NOW + 2000))).toBeNull();
+    });
+
+    it('writes nothing new for the same state sent again', () => {
+      const sent = sendingItem(first(['t_1']), first(['t_1']));
+      expect(sendingItem(sent, sent)).toBe(sent);
+    });
+  });
+
   describe('a run over the queue', () => {
     /** A queue that settles like the provider does: the outcome is applied to the item as it is now. */
     function queue(initial: SyncItem[]) {
@@ -224,28 +287,31 @@ describe('field sync queue', () => {
       const settle = async (sent: SyncItem, outcome: PushOutcome) => {
         state.items = state.items.map((item) => (item.key === sent.key && item.staffId === sent.staffId ? settleItem(item, sent, outcome) : item));
       };
-      return { settle, state };
+      const sending = async (going: SyncItem) => {
+        state.items = state.items.map((item) => (item.key === going.key && item.staffId === going.staffId ? sendingItem(item, going) : item));
+      };
+      return { sending, settle, state };
     }
     const presentIn = (push: FieldPush) => (push.kind === 'headcountStop' ? push.args.presentTravellerIds : []);
     const second = (present: string[], at: number): StopPush => ({ ...stop(present, at), args: { ...stop(present, at).args, clientStopId: 'stop-2' } });
 
     it("sends this staff member's due items one at a time and settles each", async () => {
       const mine = enqueuePush(enqueuePush([], stop(['t_1'], NOW), 'staff_1', NOW), second(['t_2'], NOW), 'staff_1', NOW);
-      const { settle, state } = queue(enqueuePush(mine, stop(['t_9'], NOW), 'staff_2', NOW));
+      const { sending, settle, state } = queue(enqueuePush(mine, stop(['t_9'], NOW), 'staff_2', NOW));
       const fake = deps(applied);
-      await drainSyncQueue({ deps: fake, isCurrent: () => true, queued: () => state.items, settle, staffId: 'staff_1' });
+      await drainSyncQueue({ deps: fake, isCurrent: () => true, queued: () => state.items, sending, settle, staffId: 'staff_1' });
       expect(fake.sent.map(presentIn)).toEqual([['t_1'], ['t_2']]);
       expect(state.items.map((item) => `${item.staffId}:${item.status}`)).toEqual(['staff_1:synced', 'staff_1:synced', 'staff_2:pending']);
     });
 
     it('stops without settling anything once the store is wiped', async () => {
-      const { settle, state } = queue(enqueuePush(enqueuePush([], stop(['t_1'], NOW), 'staff_1', NOW), second(['t_2'], NOW), 'staff_1', NOW));
+      const { sending, settle, state } = queue(enqueuePush(enqueuePush([], stop(['t_1'], NOW), 'staff_1', NOW), second(['t_2'], NOW), 'staff_1', NOW));
       let current = true;
       const fake = deps(async () => {
         current = false;
         return applied();
       });
-      await drainSyncQueue({ deps: fake, isCurrent: () => current, queued: () => state.items, settle, staffId: 'staff_1' });
+      await drainSyncQueue({ deps: fake, isCurrent: () => current, queued: () => state.items, sending, settle, staffId: 'staff_1' });
       expect(fake.sent).toHaveLength(1);
       expect(state.items.map((item) => item.status)).toEqual(['pending', 'pending']);
     });

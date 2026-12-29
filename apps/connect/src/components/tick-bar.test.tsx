@@ -62,24 +62,15 @@ describe('TickBar', () => {
   });
 
   it('draws 300 travellers as 30 tall ticks, each filled from the bottom by its share marked (mockup A)', async () => {
-    await renderWithTheme(<TickBar groups={[{ marked: 14, total: 160 }, { marked: 0, total: 140 }]} night />);
+    await renderWithTheme(<TickBar groups={[{ marked: 14, total: 160 }, { marked: 0, total: 140 }]} />);
     await fireEvent(screen.getByLabelText('14 of 300 marked here'), 'layout', { nativeEvent: { layout: { height: 24, width: 326 } } });
     const runs = screen.getByLabelText('14 of 300 marked here').children as Node[];
     expect(runs).toHaveLength(2);
     expect(runs.map((run) => (run.children as Node[]).length)).toEqual([16, 14]);
     const heights = fills('14 of 300 marked here').map((fill) => style(fill).height);
     expect(heights).toEqual(['100%', '40%']);
-    // On the poster: white fill on the faint white track.
-    expect(style(fills('14 of 300 marked here')[0]!).backgroundColor).toBe(staffThemes.light.color.onNavy);
-    expect(style((runs[0]!.children as Node[])[0]!).backgroundColor).toBe(staffThemes.light.color.onNavyOff);
-  });
-
-  it("puts each bus's count under its own run when asked and they fit", async () => {
-    await renderWithTheme(<TickBar captions={['B01 · 14 of 160', 'B02 · 0 of 140']} groups={[{ marked: 14, total: 160 }, { marked: 0, total: 140 }]} />);
-    expect(screen.queryByTestId('tick-captions', { includeHiddenElements: true })).toBeNull();
-    await fireEvent(screen.getByLabelText('14 of 300 marked here'), 'layout', { nativeEvent: { layout: { height: 24, width: 326 } } });
-    const captions = screen.getByTestId('tick-captions', { includeHiddenElements: true }).children as Node[];
-    expect(captions.map((caption) => style(caption).textAlign)).toEqual(['left', 'right']);
-    expect(screen.getByText('B02 · 0 of 140', { includeHiddenElements: true })).toBeOnTheScreen();
+    // The link colour on the unlit track.
+    expect(style(fills('14 of 300 marked here')[0]!).backgroundColor).toBe(staffThemes.light.color.link);
+    expect(style((runs[0]!.children as Node[])[0]!).backgroundColor).toBe(staffThemes.light.color.tickOff);
   });
 });

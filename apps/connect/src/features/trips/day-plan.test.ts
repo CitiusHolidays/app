@@ -1,4 +1,4 @@
-import { clockTimes, countdownLabel, dayPlan, dayRun, firstTime, minutesUntil, programmeLine, upcomingTime, withoutLeadingTime } from './day-plan';
+import { clockTimes, countdownLabel, dayPlan, dayRun, minutesUntil, programmeLine, withoutLeadingTime } from './day-plan';
 
 const ITINERARY = 'Day 1: Arrive Jaipur, hotel check-in.\nDay 2: City Palace.\nDay 3: Amber Fort, bus 7:30 pm from the lobby.\nDay 4-5: Udaipur';
 const pack = (itineraryText: string, note?: string) => ({
@@ -37,16 +37,16 @@ describe('dayPlan', () => {
   });
 });
 
-describe('firstTime', () => {
+describe('clockTimes', () => {
   it.each([
-    ['Bus 07:30 from gate 2', '07:30'],
-    ['meet at 7.05', '07:05'],
-    ['12:10 am check-out', '00:10'],
-    ['dinner 8:00 p.m.', '20:00'],
-    ['Room 1203', null],
-    ['Flight AI 2430', null],
-  ])('%s → %s', (text, time) => {
-    expect(firstTime(text)).toBe(time);
+    ['Bus 07:30 from gate 2', ['07:30']],
+    ['meet at 7.05', ['07:05']],
+    ['12:10 am check-out', ['00:10']],
+    ['dinner 8:00 p.m.', ['20:00']],
+    ['Room 1203', []],
+    ['Flight AI 2430', []],
+  ])('%s → %s', (text, times) => {
+    expect(clockTimes(text)).toEqual(times);
   });
 });
 
@@ -98,12 +98,13 @@ describe('the test server programme', () => {
     expect(programmeLine('Day 2 (Monday): Fort', 2, at(6))).toBe('Fort');
   });
 
-  it('moves to the next time as each one passes, and has none once the day is done', () => {
+  it('has a time still to come until it has passed, and none once the day is done', () => {
     const { times } = dayPlan(trip(SERVER), at(6));
-    expect(upcomingTime(times, at(6))).toBe('07:30');
-    expect(upcomingTime(times, at(7, 30))).toBe('07:30');
-    expect(upcomingTime(times, at(9))).toBe('16:00');
-    expect(upcomingTime(times, at(17))).toBeNull();
+    const toCome = (now: number) => times.filter((time) => minutesUntil(time, now) !== null);
+    expect(toCome(at(6))).toEqual(['07:30', '16:00']);
+    expect(toCome(at(7, 30))).toEqual(['07:30', '16:00']);
+    expect(toCome(at(9))).toEqual(['16:00']);
+    expect(toCome(at(17))).toEqual([]);
   });
 });
 
@@ -147,6 +148,8 @@ describe('minutesUntil and countdownLabel', () => {
     expect(countdownLabel(0)).toBe('now');
     expect(countdownLabel(24)).toBe('in 24 min');
     expect(countdownLabel(65)).toBe('in 1 h 05');
+    expect(countdownLabel(60)).toBe('in 1 h');
+    expect(countdownLabel(180)).toBe('in 3 h');
   });
 });
 

@@ -1,5 +1,6 @@
 import { Button, haptic, Icon, ListCard, PageTitle, QuietState, SectionTitle, space, Surface, Text, Ticker } from '@citius/ui';
 import { useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { Share, StyleSheet, View } from 'react-native';
 
 import { EveryoneSeal, Screen } from '@/components/kit';
@@ -12,7 +13,7 @@ import { announcementPush } from '@/features/field-sync/pushes';
 import { syncKey } from '@/features/field-sync/queue';
 import { SyncLine } from '@/features/field-sync/sync-line';
 import { useStaff } from '@/features/gate/session';
-import { AnswerWords, useWordsRaise } from '@/features/headcount/count-block';
+import { AnswerWords } from '@/features/headcount/count-block';
 import { MarkRow } from '@/features/headcount/roster-rows';
 import { APP_LOCALE, CLOCK_OPTIONS } from '@/lib/dates';
 import { logEvent } from '@/lib/safe-log';
@@ -30,7 +31,7 @@ const SHARED_AT = new Intl.DateTimeFormat(APP_LOCALE, { ...CLOCK_OPTIONS, day: '
  * the last one to confirm gets the headcount's everyone-here moment (seal, success buzz, sheen).
  */
 export default function AnnouncementDetail() {
-  const raise = useWordsRaise();
+  const [figure, setFigure] = useState(0);
   // `trip` names the trip the announcement was shared on; older links carry only the id.
   const { id, trip } = useLocalSearchParams<{ id: string; trip?: string }>();
   const staff = useStaff();
@@ -44,7 +45,7 @@ export default function AnnouncementDetail() {
     return (
       <Screen tabBar={false}>
         <Surface>
-          <QuietState text="This announcement is not on this phone." />
+          <QuietState text="This message is not on this phone." />
         </Surface>
       </Screen>
     );
@@ -74,8 +75,8 @@ export default function AnnouncementDetail() {
       <Surface style={{ gap: space.lg }} variant="hero">
         <View accessibilityLabel={answer} accessibilityLiveRegion="polite" accessible style={{ gap: space.md }}>
           <View style={styles.answer}>
-            <Ticker accessible={false} value={String(acks.acknowledged)} variant="figure" />
-            <AnswerWords raise={raise} text={`of ${acks.total} have seen it`} />
+            <Ticker accessible={false} onLayout={(event) => setFigure(event.nativeEvent.layout.height)} value={String(acks.acknowledged)} variant="figure" />
+            <AnswerWords figure={figure} text={`of ${acks.total} have seen it`} />
             <EveryoneSeal shown={acks.total > 0 && acks.acknowledged >= acks.total} />
           </View>
           <TickBar animate groups={[{ marked: acks.acknowledged, total: acks.total }]} label="have seen it" />

@@ -1,62 +1,66 @@
-import { ListCard, PlaceholderBar, SkeletonBlock, SkeletonCircle, space, Surface, useAppTheme } from '@citius/ui';
+import { PlaceholderBar, SkeletonBlock, space, useAppTheme } from '@citius/ui';
 import { StyleSheet, View } from 'react-native';
 
+import { PANEL_WIDTH, ROW_LEAST } from './headcount-layout';
+
 /**
- * Stand-ins for the headcount hero and the traveller list while today's record is read from the
- * phone, at their real sizes, drawn with the kit's own loading bars. The batch chips and the Show switch need only the trip pack, so they
- * are real from the start and sit between these two, as they do once the record is read.
+ * Stand-ins for the coach's panel and the names while today's record is read from the phone, at
+ * their real places and sizes. The coaches' names need only the saved trip, so they are real from
+ * the start, with a bar where each count goes.
  */
 
 /** Rows drawn while the record loads: enough to fill the first screen. */
 const MAX_ROWS = 8;
 
-/** The hero's label, count, tick bar and bus line. */
-export function HeroSkeleton() {
+/** Where "4 to mark" goes under a coach's name in the picker. */
+export function CountPlaceholder() {
   return (
-    <Surface style={{ gap: space.lg }} variant="hero">
-      <View accessibilityLabel="Loading today's headcount" accessible style={{ gap: space.lg }}>
-        {/* The label line holds an 18pt icon. */}
-        <View style={{ justifyContent: 'center', minHeight: 18 }}>
-          <PlaceholderBar role="label" width="45%" />
-        </View>
-        <View style={{ gap: space.md }}>
-          <PlaceholderBar role="figure" width="40%" />
-          {/* The tick bar's own height. */}
-          <SkeletonBlock style={{ height: 24 }} />
-        </View>
-        <PlaceholderBar role="meta" width="35%" />
-      </View>
-    </Surface>
+    <View style={styles.count}>
+      <PlaceholderBar role="meta" width="100%" />
+    </View>
   );
 }
 
-/** The first rows of the list: avatar, name and batch line, in the screen's 64pt row box. */
+/** The navy panel: standing beside the names, or the strip above them. */
+export function HeroSkeleton({ strip = false }: { strip?: boolean }) {
+  const theme = useAppTheme();
+  return (
+    <View
+      accessibilityLabel="Loading today's headcount"
+      accessible
+      style={[strip ? styles.strip : styles.panel, { backgroundColor: theme.color.panel, borderRadius: theme.radius.card }]}
+    >
+      <SkeletonBlock dark style={strip ? styles.lying : styles.standing} />
+      <SkeletonBlock dark style={styles.figure} />
+    </View>
+  );
+}
+
+/** The first names, each with its seat. */
 export function RowsSkeleton({ rows }: { rows: number }) {
   const theme = useAppTheme();
-  const shown = Math.min(rows, MAX_ROWS);
-  if (shown === 0) {
-    return null;
-  }
   return (
-    <ListCard>
-      {Array.from({ length: shown }, (_, index) => (
-        <View
-          importantForAccessibility="no-hide-descendants"
-          key={index}
-          style={[styles.row, { borderBottomColor: theme.color.line, borderBottomWidth: index === shown - 1 ? 0 : StyleSheet.hairlineWidth }]}
-        >
-          <SkeletonCircle size={40} />
-          <View style={{ flex: 1, gap: 2 }}>
-            <PlaceholderBar role="body" width="55%" />
-            <PlaceholderBar role="secondary" width="30%" />
+    <View importantForAccessibility="no-hide-descendants">
+      {Array.from({ length: Math.min(rows, MAX_ROWS) }, (_, index) => (
+        <View key={index} style={[styles.row, { borderBottomColor: theme.color.line }]}>
+          <SkeletonBlock style={styles.seat} />
+          <View style={styles.name}>
+            <PlaceholderBar role="rowTitle" width="65%" />
           </View>
         </View>
       ))}
-    </ListCard>
+    </View>
   );
 }
 
-/** The same row box as the screen's TravellerRow. */
 const styles = StyleSheet.create({
-  row: { alignItems: 'center', flexDirection: 'row', gap: space.md, minHeight: 64, paddingVertical: space.md },
+  count: { paddingVertical: 2, width: 56 },
+  figure: { height: 40, width: 64 },
+  lying: { height: 58, width: 190 },
+  name: { flex: 1 },
+  panel: { alignItems: 'center', justifyContent: 'space-between', paddingBottom: space.xl, paddingTop: space.xxl, width: PANEL_WIDTH },
+  row: { alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', gap: space.sm + 1, minHeight: ROW_LEAST },
+  seat: { height: 40, width: 29 },
+  standing: { flexShrink: 1, height: 340, width: 96 },
+  strip: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', minHeight: 94, paddingHorizontal: space.lg },
 });
