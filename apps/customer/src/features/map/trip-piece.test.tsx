@@ -40,6 +40,8 @@ jest.mock('expo-network', () => ({
 }));
 /** The phone: what it has, and how a save goes. */
 const mockHas = new Map<string, string>();
+/** So many saves go well, and what they wrote is not found: enough to see a fetch without end, and to end it. */
+let mockLoses = 0;
 let mockNotes = { rest: 0, unread: [] as string[] };
 let mockSaves: () => Promise<Saved> = async () => 'saved';
 const mockSave = jest.fn();
@@ -58,7 +60,8 @@ jest.mock('./saved-map', () => ({
       return 'failed';
     }
     const came = await mockSaves();
-    if (came === 'saved') mockHas.set(`${tripId} ${name.squares}`, name.version);
+    if (came === 'saved' && mockLoses > 0) mockLoses -= 1;
+    else if (came === 'saved') mockHas.set(`${tripId} ${name.squares}`, name.version);
     return came;
   },
 }));
@@ -95,6 +98,7 @@ beforeEach(async () => {
   mockFetch.mockImplementation(async () => ({ arrayBuffer: mockFile, ok: true, status: 200 }));
   globalThis.fetch = mockFetch as unknown as typeof fetch;
   mockHas.clear();
+  mockLoses = 0;
   mockNotes = { rest: 0, unread: [] };
   wiped();
   Object.assign(mockServer, { answer: PIECE, key: 'k1', refuses: null, refusesHeights: null });
@@ -475,6 +479,35 @@ describe('a trip’s map from our own server', () => {
     await wait();
     await say({ ...PIECE });
     expect(mockFetch).toHaveBeenCalledTimes(4);
+    expect(result.current.state).toBe('saved');
+  });
+
+  it('counts a save that is not found afterwards as a try that failed, and is not fetched without end', async () => {
+    mockLoses = 25;
+    const { result } = await open();
+    await wait(60_000);
+    for (let turn = 0; turn < 5; turn += 1) await say({ ...PIECE });
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(result.current.state).toBe('ready');
+    // By hand it is one more, and the button says that it did not come.
+    await act(async () => result.current.save());
+    await wait(60_000);
+    expect(mockFetch).toHaveBeenCalledTimes(3);
+    expect(result.current.state).toBe('failed');
+    mockLoses = 0;
+    await act(async () => result.current.save());
+    expect(result.current.state).toBe('saved');
+  });
+
+  it('is not fetched without end when only an older one is found after the save of a newer', async () => {
+    const { result } = await open();
+    await wait();
+    mockLoses = 25;
+    await say({ bytes: 7_000_000, version: 'v2' });
+    for (let turn = 0; turn < 5; turn += 1) await say({ bytes: 7_000_000, version: 'v2' });
+    await wait(60_000);
+    expect(mockFetch).toHaveBeenCalledTimes(3);
+    // The old one is still good.
     expect(result.current.state).toBe('saved');
   });
 

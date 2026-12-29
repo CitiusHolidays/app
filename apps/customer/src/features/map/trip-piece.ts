@@ -255,11 +255,15 @@ async function bringPiece(entry: Entry) {
       throw error;
     }
   };
-  const came = await savePiece(tripId, squares, { squares: short, version: found.version }, bring, underWay);
+  const said = await savePiece(tripId, squares, { squares: short, version: found.version }, bring, underWay);
+  // One that cannot be found again is not saved, whatever the reason: it is a try that failed, or it would be fetched without end.
+  const lost = said === 'saved' && savedPiece(tripId, short) !== found.version;
+  const came = lost ? 'failed' : said;
   const { asked } = entry;
   Object.assign(entry, { asked: false, busy: false, came: false });
   // Signed out.
   if (entries.get(nameOf(entry)) !== entry) return;
+  if (lost) logEvent('map.piece-lost', new Error('PieceLost'));
   if (came === 'failed') {
     if (!asked) entry.tries += 1;
     entry.failed = asked || refused === ENOUGH;

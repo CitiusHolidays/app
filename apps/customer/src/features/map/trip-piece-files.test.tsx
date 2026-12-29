@@ -198,6 +198,23 @@ describe('a map asked for by hand', () => {
   });
 });
 
+describe('a phone with what the last version of the app left', () => {
+  it('fetches a trip’s map once, and keeps the one it had, whatever letters lie there', async () => {
+    const left = 'file:///app/saved-map';
+    for (const font of ['Noto Sans Bold', 'Noto Sans Regular']) phoneFiles.disk.set(`${left}/letters/${font}/0-255.pbf`, new Uint8Array(9));
+    phoneFiles.disk.set(`${left}/letters/all-there`, Uint8Array.from([121]));
+    const old = `${left}/trips/trip2/1700000000000`;
+    for (const square of PLAN) phoneFiles.disk.set(`${old}/${square}.pbf`, new Uint8Array(9));
+    phoneFiles.disk.set(`${old}/whole.json`, Uint8Array.from(JSON.stringify({ squares: shortOf(PLAN.join()), version: 'v1' }), (letter) => letter.charCodeAt(0)));
+    const pages = [await open('trip1'), await open('trip2')];
+    await settle();
+    await settle();
+    expect(pages.map(({ result }) => result.current.state)).toEqual(['saved', 'saved']);
+    expect(requests.map(({ trip }) => trip)).toEqual(['trip1']);
+    expect([onPhone('trip1'), onPhone('trip2')]).toEqual([true, true]);
+  });
+});
+
 describe('a map with hills', () => {
   const tiles = [{ x: 1, y: 1, z: 12 }, { x: 1, y: 2, z: 12 }];
 
