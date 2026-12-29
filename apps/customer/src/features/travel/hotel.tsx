@@ -25,11 +25,30 @@ function hotelParts(stay: TripStay) {
   return { address: written(stay.address), map: written(stay.mapPlace), note: written(stay.note), number, /** A number the phone cannot dial is still there to read. */ phone: number ? null : phone };
 }
 
-/** The address in reading size, to show a driver, what Citius wrote, then Map and Call. */
-function HotelDetails({ name, parts }: { name: string; parts: ReturnType<typeof hotelParts> }) {
+/** Map and Call, side by side; at a large text size each on a line. */
+function HotelActions({ map, name, number }: { map: string | null; name: string; number: string | null }) {
   const theme = useAppTheme();
   const { t } = useI18n();
   const large = useLargeText();
+  return (
+    <View style={large ? styles.actionsLarge : styles.actions}>
+      {map ? (
+        <View style={large ? null : styles.action}>
+          <Button accessibilityLabel={t('plan.mapLabel', { place: name })} icon={<Icon color={theme.color.link} ios="map" md="map" scaleWithText />} label={t('plan.map')} onPress={() => openUrl(mapUrl(Platform.OS, map))} variant="secondary" />
+        </View>
+      ) : null}
+      {number ? (
+        <View style={large ? null : styles.action}>
+          <Button accessibilityLabel={t('common.call', { name })} icon={<Icon color={theme.color.link} ios="phone" md="call" scaleWithText />} label={t('trip.actionCall')} onPress={() => openUrl(`tel:${number}`)} variant="secondary" />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** The address in reading size, to show a driver, what Citius wrote, then Map and Call. */
+function HotelDetails({ name, parts }: { name: string; parts: ReturnType<typeof hotelParts> }) {
+  const theme = useAppTheme();
   const { address, map, note, number, phone } = parts;
   return (
     <View style={styles.details}>
@@ -46,20 +65,7 @@ function HotelDetails({ name, parts }: { name: string; parts: ReturnType<typeof 
           </WholeText>
         </View>
       ) : null}
-      {map || number ? (
-        <View style={large ? styles.actionsLarge : styles.actions}>
-          {map ? (
-            <View style={large ? null : styles.action}>
-              <Button accessibilityLabel={t('plan.mapLabel', { place: name })} icon={<Icon color={theme.color.link} ios="map" md="map" scaleWithText />} label={t('plan.map')} onPress={() => openUrl(mapUrl(Platform.OS, map))} variant="secondary" />
-            </View>
-          ) : null}
-          {number ? (
-            <View style={large ? null : styles.action}>
-              <Button accessibilityLabel={t('common.call', { name })} icon={<Icon color={theme.color.link} ios="phone" md="call" scaleWithText />} label={t('trip.actionCall')} onPress={() => openUrl(`tel:${number}`)} variant="secondary" />
-            </View>
-          ) : null}
-        </View>
-      ) : null}
+      {map || number ? <HotelActions map={map} name={name} number={number} /> : null}
     </View>
   );
 }
