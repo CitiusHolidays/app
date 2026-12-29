@@ -111,6 +111,9 @@ describe('the day of a flight', () => {
     expect(screen.queryByText(/not live/)).toBeNull();
     const list = words();
     expect(list.indexOf('11 Dec"')).toBeLessThan(list.indexOf('Mon, 14 Dec'));
+    // Shown as written, never called today.
+    expect(screen.getByLabelText(/^11 Dec, 20:00, 6E 1/)).toBeOnTheScreen();
+    expect(screen.queryByLabelText(/^Today, /)).toBeNull();
   });
 
   it('never says a flight lands the next day, or that it is next or live', async () => {
