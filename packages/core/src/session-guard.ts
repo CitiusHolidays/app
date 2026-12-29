@@ -1,6 +1,6 @@
 import type { expoClient } from "@better-auth/expo/client";
 
-import { failReads, forgetWrites } from "./steady-keychain";
+import { failReads, forgetWrites, giveUp } from "./steady-keychain";
 
 /** Marks a request with the time on this phone it belongs to; aborted once the phone is cleared or someone signs in. */
 export interface Dated {
@@ -34,12 +34,10 @@ async function within(work: Promise<unknown>, ms: number) {
   }
 }
 
-/** Waits for answers being saved; past the limit, whatever keychain read holds them up is given up. */
+/** Waits for answers being saved; past the limit they are given up. */
 async function finished(saves: Set<Promise<void>>) {
   if (saves.size === 0 || (await within(settled(saves), SAVE_LIMIT_MS))) return;
-  failReads();
-  // The keychain puts its own limit on writes, so these end now.
-  await settled(saves);
+  await giveUp(settled(saves));
 }
 
 /**

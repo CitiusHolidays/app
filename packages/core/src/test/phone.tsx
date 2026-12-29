@@ -1,3 +1,4 @@
+import { storageAdapter } from "@better-auth/expo/client";
 import { clearLocalAuthSession, sessionStorageKeys } from "@citius/data/auth-storage";
 import { signOutDevice } from "@citius/data/src/session/sign-out";
 import { act, render } from "@testing-library/react-native";
@@ -24,6 +25,8 @@ const wire = {
   /** How long the auth server's answers take. */
   answerMs: 50,
   asked: [] as { at: number; path: string }[],
+  /** Added to each Convex cookie: a real one is long enough for the cookies to be saved in pieces. */
+  cookiePad: "",
   /** Whose token Convex was last given. */
   convexAs: null as string | null,
   ended: new Set<string>(),
@@ -84,7 +87,7 @@ function answer(path: string, cookie: string | null) {
     return path.endsWith("/get-session") ? reply(null, token ? [signedOut] : []) : reply({ code: "UNAUTHORIZED" }, [], 401);
   }
   const person = token[0] as Person;
-  const cookies = [`better-auth.convex_jwt=${person}; Max-Age=900; Path=/`, ...(wire.renewalDue ? [signedIn(token)] : [])];
+  const cookies = [`better-auth.convex_jwt=${person}${wire.cookiePad}; Max-Age=900; Path=/`, ...(wire.renewalDue ? [signedIn(token)] : [])];
   if (path.endsWith("/get-session")) return reply(session(person, token), cookies);
   wire.tokenAt = Date.now();
   return reply({ token: jwt(person) }, cookies);
@@ -196,7 +199,8 @@ export const mockKeychain = {
   ms: 0,
   deleteItemAsync: async (key: string) => {
     // The slowest of the three, so that a read that starts after a delete can still find the key.
-    for (let i = 0; i < 3; i++) await mockKeychain.pause();
+    await mockKeychain.begin();
+    for (let i = 0; i < 2; i++) await mockKeychain.pause();
     items.delete(key);
   },
   /** Stops the next write of this text; what it leaves in `land` lets it through. */
@@ -208,17 +212,33 @@ export const mockKeychain = {
   land: null as (() => void) | null,
   getItem: (key: string) => items.get(key) ?? null,
   getItemAsync: async (key: string) => {
-    await mockKeychain.pause();
+    await mockKeychain.begin();
     if (mockKeychain.holdRead) {
       mockKeychain.holdRead = false;
       await new Promise<void>((resolve) => (mockKeychain.land = resolve));
     }
     return items.get(key) ?? null;
   },
+  /** Hangs one call, or that one and every later one, once `after` more calls have been made. */
+  stops: null as { after: number; every: boolean } | null,
+  /** Lets each hanging call go on. */
+  hanging: [] as (() => void)[],
+  begin: () => {
+    const { stops } = mockKeychain;
+    if (!stops || stops.after-- > 0) return mockKeychain.pause();
+    if (!stops.every) mockKeychain.stops = null;
+    return new Promise<void>((resolve) => mockKeychain.hanging.push(resolve));
+  },
+  /** The keychain answers again: what hangs goes on, one call after the other, in any `order`. */
+  revive: (order: () => number) => {
+    mockKeychain.stops = null;
+    const calls = mockKeychain.hanging.splice(0).map((goOn) => ({ goOn, place: order() }));
+    calls.sort((a, b) => a.place - b.place).forEach(({ goOn }, turn) => setTimeout(goOn, turn * 100));
+  },
   pause: () => mockKeychain.dead ? new Promise<void>(() => undefined) : (mockKeychain.ms ? new Promise<void>((resolve) => setTimeout(resolve, mockKeychain.ms)) : Promise.resolve()),
   setItem: (key: string, value: string) => void items.set(key, value),
   setItemAsync: async (key: string, value: string) => {
-    await mockKeychain.pause();
+    await mockKeychain.begin();
     if (mockKeychain.hold && value.includes(mockKeychain.hold)) {
       mockKeychain.hold = null;
       await new Promise<void>((resolve) => (mockKeychain.land = resolve));
@@ -245,6 +265,8 @@ type AuthClient = BetterAuthForConvex & {
 export interface Start {
   answerMs?: number;
   children?: ReactNode;
+  /** The session cookies are long, so the phone saves them in pieces. */
+  longCookies?: boolean;
   /** How long the saved session cookie is still good for. */
   cookieMs?: number;
   createClient: (options: AuthClientOptions) => AuthClient;
@@ -273,6 +295,7 @@ export async function openPhone({
   createClient,
   keychainMs = 0,
   link,
+  longCookies = false,
   online,
   platform = "ios",
   queries = {},
@@ -283,10 +306,10 @@ export async function openPhone({
 }: Start) {
   // A test that failed may have left its phone open.
   wire.underWay.forEach((end) => end());
-  Object.assign(wire, { answerMs, asked: [], convexAs: null, link, queries, renewalDue, server, tokenAt: null, underWayMost: 0 });
+  Object.assign(wire, { answerMs, asked: [], convexAs: null, cookiePad: longCookies ? "x".repeat(2_500) : "", link, queries, renewalDue, server, tokenAt: null, underWayMost: 0 });
   wire.sockets.clear();
   wire.ended.clear();
-  Object.assign(mockKeychain, { dead: false, hold: null, holdRead: false, land: null, ms: keychainMs });
+  Object.assign(mockKeychain, { dead: false, hanging: [], hold: null, holdRead: false, land: null, ms: keychainMs, stops: null });
   fillKeychain(signedIn, sessionSaved, cookieMs);
   mockNativeNetwork.listeners.clear();
   mockNativeNetwork.state = { isConnected: online, isInternetReachable: online };
@@ -325,8 +348,10 @@ export async function openPhone({
   }
   const screen = await render(<App />);
 
+  // Read as the app's next start would, pieces and all.
+  const kept = (name: string) => storageAdapter({ ...mockKeychain }).getItem(`${SCHEME}_${name}`);
   const cookieOf = () => {
-    const held = JSON.parse(items.get(`${SCHEME}_cookie`) || "{}") as Record<string, { expires: string; value: string } | undefined>;
+    const held = JSON.parse(kept("cookie") || "{}") as Record<string, { expires: string; value: string } | undefined>;
     const cookie = held["better-auth.session_token"];
     return cookie && new Date(cookie.expires).getTime() > Date.now() ? cookie.value[0]! : null;
   };
@@ -357,7 +382,7 @@ export async function openPhone({
     people: () => ({
       convex: signedInNow ? wire.convexAs : null,
       cookie: cookieOf(),
-      saved: (JSON.parse(items.get(`${SCHEME}_session_data`) || "null") as { user?: { id: string } } | null)?.user?.id.slice(-1) ?? null,
+      saved: (JSON.parse(kept("session_data") || "null") as { user?: { id: string } } | null)?.user?.id.slice(-1) ?? null,
       session: (phone.session().data as { user?: { id: string } } | null)?.user?.id.slice(-1) ?? null,
     }),
     /** Whoever signs in from now on. */

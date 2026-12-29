@@ -73,7 +73,7 @@ async function run(seed: number) {
       <Headcount />
     </AppStoreProvider>
   );
-  await screen.findByRole('checkbox', { name: 'Ann 00' });
+  await screen.findByRole('checkbox', { name: 'Ann 13' });
   for (const heard of [...felt, said, moved]) heard.mockClear();
   jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
   const start = Date.now();

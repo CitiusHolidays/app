@@ -233,7 +233,8 @@ export function createMarkedFold(clock: Clock = phoneClock): MarkedFold {
       // React Native gives a press to the first finger on a view, after the last on the screen lifts.
       const first = own?.gesture === gesture ? own : { gesture, id, refused: justMoved(id) };
       const aim = first.id === id ? first : { ...first, refused: true };
-      if (aim !== own) owed = (owed && !alone) || aim.refused;
+      // While rows still move, the phone may drop the press of any row: a mark that comes clears this.
+      if (aim !== own) owed = (owed && !alone) || aim.refused || [...moving].some(justMoved);
       return aim;
     },
     dragged: () => {

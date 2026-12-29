@@ -39,7 +39,7 @@ const MAX_ANNOUNCEMENT_LENGTH = 4000;
 export default function Announce() {
   const theme = useAppTheme();
   const staff = useStaff();
-  const { pack, selected } = useTrips('pack', 'selected');
+  const { pack, packReading, selected } = useTrips('pack', 'packReading', 'selected');
   const { add, log } = useAnnouncements(selected?.id ?? null);
   const sync = useFieldSync();
   // Announcements the office refused: each row says so, so the one to open is easy to find.
@@ -69,9 +69,12 @@ export default function Announce() {
   if (!pack || !selected) {
     return (
       <Screen tabBar={false} {...SHEET_INSET}>
-        <Surface>
-          <QuietState text="Save the trip pack first (Trip tab), then write an announcement." />
-        </Surface>
+        {/* Reading the saved pack takes a moment; nothing is drawn rather than a wrong answer. */}
+        {packReading ? null : (
+          <Surface>
+            <QuietState text="Save the trip pack first (Trip tab), then write an announcement." />
+          </Surface>
+        )}
       </Screen>
     );
   }

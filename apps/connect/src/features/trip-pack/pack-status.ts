@@ -23,6 +23,8 @@ export type PackStatus =
 export type PackAction =
   /** The saved copy was read from the phone (null when there is none). */
   | { pack: TripPack | null; type: 'read' }
+  /** The phone could not read its saved copy. */
+  | { type: 'readFailed' }
   | { type: 'fetch' }
   | { pack: TripPack; type: 'fetched' }
   | { type: 'fetchFailed' }
@@ -39,6 +41,9 @@ export function packReducer(status: PackStatus = LOADING, action: PackAction): P
       }
       // Reading the same copy again keeps the note that its refresh failed.
       return status.kind === 'stale' && status.pack.savedAt === action.pack.savedAt ? status : { kind: 'ready', pack: action.pack };
+    case 'readFailed':
+      // That says nothing about a pack already shown, or a download under way.
+      return status.kind === 'loading' ? { kind: 'none' } : status;
     case 'fetch':
       // A saved copy stays on screen while it refreshes.
       return status.kind === 'ready' || status.kind === 'stale' ? status : { kind: 'fetching' };

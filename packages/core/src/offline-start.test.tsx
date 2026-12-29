@@ -40,6 +40,17 @@ async function comeBack(phone: Phone) {
   await phone.report(true, true);
 }
 
+/** Mulberry32: the same orders on every run. */
+function random(seed: number) {
+  let state = seed;
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
+  };
+}
+
 beforeEach(() => jest.useFakeTimers());
 afterEach(() => jest.useRealTimers());
 
@@ -332,6 +343,62 @@ describe("a keychain call that never ends", () => {
   });
 });
 
+describe("signing out on a keychain that stops answering", () => {
+  /**
+   * Signs out while an answer for A is being saved, or on a sign-out's own calls, on a keychain that
+   * stops after `step` more calls.
+   */
+  async function signOutStoppedAt(step: number, { every, longCookies }: { every: boolean; longCookies: boolean }) {
+    const phone = await openPhone({ answerMs: 3_000, createClient, keychainMs: 20, link: "ok", longCookies, online: true, renewalDue: true });
+    await phone.wait(2_750);
+    mockKeychain.stops = { after: step, every };
+    await phone.wait(500);
+    let endedAfter: number | null = null;
+    const start = Date.now();
+    void phone.signOut().then(() => (endedAfter = Date.now() - start));
+    return { ended: () => endedAfter, phone };
+  }
+  const STOPS = [true, false].flatMap((every) => [true, false].map((longCookies) => ({ calls: every ? "every call from" : "only", every, longCookies })));
+
+  it.each(STOPS)("ends, on a keychain that never answers $calls one step on (long cookies: $longCookies)", async (stop) => {
+    const wrong: object[] = [];
+    let slowest = 0;
+    let step = 0;
+    for (let reached = true; reached; step++) {
+      const { ended, phone } = await signOutStoppedAt(step, stop);
+      await phone.wait(60_000);
+      reached = mockKeychain.hanging.length > 0;
+      slowest = Math.max(slowest, ended() ?? Infinity);
+      // What the keychain will not delete is still in it; this run of the app no longer reads it.
+      const { convex, session } = phone.people();
+      if (ended() === null || convex || session) wrong.push({ convex, ended: ended(), session, step });
+      await phone.close();
+    }
+    expect(wrong).toEqual([]);
+    expect(slowest).toBeLessThanOrEqual(25_000);
+    expect(step).toBeGreaterThan(10);
+  }, 60_000);
+
+  it.each(STOPS)("brings nobody back when $calls one step on ends late (long cookies: $longCookies)", async (stop) => {
+    const wrong: object[] = [];
+    for (const round of [0, 1, 2]) {
+      for (let step = 0, reached = true; reached; step++) {
+        const next = random(round * 1_000 + step);
+        const lateMs = 500 + Math.floor(next() * 30_000);
+        const { ended, phone } = await signOutStoppedAt(step, stop);
+        await phone.wait(lateMs);
+        reached = mockKeychain.hanging.length > 0;
+        mockKeychain.revive(next);
+        await phone.wait(60_000);
+        const people = phone.people();
+        if (ended() === null || JSON.stringify(people) !== JSON.stringify(NOBODY)) wrong.push({ ended: ended(), lateMs, people, round, step });
+        await phone.close();
+      }
+    }
+    expect(wrong).toEqual([]);
+  }, 60_000);
+});
+
 it.each([null, "B"] as const)("saves nothing of an answer still being read at the sign-out (then signs in: %s)", async (next) => {
   const phone = await openPhone({ createClient, link: "ok", online: true, renewalDue: true });
   const send = globalThis.fetch;
@@ -378,17 +445,6 @@ it("repeats the requests of the next person as before", async () => {
   expect(phone.people()).toEqual(holds("B"));
   await phone.close();
 });
-
-/** Mulberry32: the same orders on every run. */
-function random(seed: number) {
-  let state = seed;
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
-  };
-}
 
 describe("any order of network, reports, visits to the home screen and people", () => {
   it.each(Array.from({ length: 40 }, (_, seed) => seed))("ends up live as whoever signed in last, or as nobody, order %i", async (seed) => {
