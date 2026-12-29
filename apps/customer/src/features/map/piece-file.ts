@@ -1,4 +1,4 @@
-import { Gunzip, Unzip, UnzipInflate } from 'fflate';
+import { Gunzip } from 'fflate';
 
 /**
  * The file a trip's map comes in from our own server, and how it is taken apart: 4 bytes with the length of the index, the
@@ -133,26 +133,4 @@ export async function unzipSquare(zipped: Uint8Array, pace: Pace): Promise<Uint8
   const end = new DataView(buffer, byteOffset + length - 8, 8);
   if (end.getUint32(0, true) !== (sum ^ 0xffffffff) >>> 0 || end.getUint32(4, true) !== size) throw new Error('SquareBroken');
   return joined(parts, size);
-}
-
-/** The files in a zip, by name. */
-export async function unzipAll(zipped: Uint8Array, pace: Pace): Promise<Map<string, Uint8Array>> {
-  const files = new Map<string, Uint8Array>();
-  let failed: Error | null = null;
-  const unzip = new Unzip((file) => {
-    const parts: Uint8Array[] = [];
-    let size = 0;
-    file.ondata = (error, part, last) => {
-      failed ??= error;
-      if (error) return;
-      size += part.length;
-      parts.push(part);
-      if (last) files.set(file.name, joined(parts, size));
-    };
-    file.start();
-  });
-  unzip.register(UnzipInflate);
-  await inBites(zipped, pace, (bite, last) => unzip.push(bite, last));
-  if (failed) throw failed;
-  return files;
 }

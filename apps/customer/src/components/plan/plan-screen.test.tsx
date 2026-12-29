@@ -370,7 +370,7 @@ describe('the day plan', () => {
   });
 
   it('draws the large map from the network while there is one, and else from what the phone holds, no further than that goes', async () => {
-    const kept: SavedMap = { letters: 'l', tiles: 't' };
+    const kept: SavedMap = { tiles: 't' };
     mockKept.mockReturnValue(kept);
     const large = async (online: boolean) => {
       mockTripMap = { ...mockNoMap, from: kept, online, places: PLACES };
@@ -558,7 +558,7 @@ describe('the day plan', () => {
 
   it('draws the whole trip from the phone’s own copy with no line, and no town under the words on it', async () => {
     const UDAIPUR = { lat: 24.5833, lng: 73.6833, name: 'Udaipur' };
-    const from = { letters: 'l', tiles: 't' };
+    const from = { tiles: 't' };
     mockTripMap = { ...mockNoMap, from, online: false, piece: { bytes: null, save: jest.fn(), state: 'saved' }, places: { 'day-1-0-0': JAIPUR, 'day-3-2-0': UDAIPUR }, whole: [JAIPUR, UDAIPUR] };
     await show();
     await layCards();
@@ -571,7 +571,7 @@ describe('the day plan', () => {
   });
 
   describe('the page', () => {
-    const kept: SavedMap = { letters: 'l', tiles: 't' };
+    const kept: SavedMap = { tiles: 't' };
     const inTree = (id: string) => screen.queryByTestId(id, { includeHiddenElements: true });
     /** Where the panel, its cards, its clear buttons and what is under it are. */
     const places = () => {
@@ -852,7 +852,7 @@ describe('the day plan', () => {
 
   it('turns the large map to the phone’s own copy when the wifi has nothing behind it', async () => {
     jest.useFakeTimers();
-    const kept: SavedMap = { letters: 'l', tiles: 't' };
+    const kept: SavedMap = { tiles: 't' };
     mockKept.mockReturnValue(kept);
     const large = async () => {
       mockTripMap = { ...mockNoMap, from: kept, places: PLACES };
@@ -887,7 +887,7 @@ describe('the day plan', () => {
 
   it('goes back to the network when it answers after all, and not to and fro', async () => {
     jest.useFakeTimers();
-    const kept: SavedMap = { letters: 'l', tiles: 't' };
+    const kept: SavedMap = { tiles: 't' };
     mockKept.mockReturnValue(kept);
     const pass = (ms: number) => act(async () => jest.advanceTimersByTimeAsync(ms));
     const before = globalThis.fetch;
@@ -1058,7 +1058,7 @@ describe('the day plan', () => {
 
     it('offer the map with its size, say that it is coming, and then that it works, one at a time', async () => {
       const open = async (piece: (typeof PIECES)[number], online = true) => {
-        mockTripMap = { ...mockNoMap, from: { letters: 'l', tiles: 't' }, online, piece: { ...piece, save }, places: PLACES };
+        mockTripMap = { ...mockNoMap, from: { tiles: 't' }, online, piece: { ...piece, save }, places: PLACES };
         await screen.rerender(page());
       };
       await showMap();

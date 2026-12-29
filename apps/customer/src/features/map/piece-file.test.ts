@@ -1,10 +1,8 @@
-import { gzipSync, strToU8, zipSync } from 'fflate';
+import { gzipSync, strToU8 } from 'fflate';
 
 import { heightOf } from '@/test/phone-files';
 
-import { makePace, readPiece, STEP_MS, unzipAll, unzipSquare } from './piece-file';
-
-const { readFileSync } = jest.requireActual<{ readFileSync: (path: string) => Uint8Array }>('node:fs');
+import { makePace, readPiece, STEP_MS, unzipSquare } from './piece-file';
 
 /** The file as the server makes it. */
 function pieceOf(tiles: unknown, squares: readonly Uint8Array[] = [], v: unknown = 1, heights?: unknown) {
@@ -152,27 +150,5 @@ describe('the file a trip’s map comes in', () => {
     turns.mockRestore();
     expect(clock).toBeGreaterThan(STEP_MS * 3);
     expect(longest).toBe(STEP_MS);
-  });
-});
-
-describe('the letters the app carries', () => {
-  it('are the four files of each weight the map’s names use, whole', async () => {
-    const files = await unzipAll(new Uint8Array(readFileSync('assets/map-letters.zip')), pace);
-    expect([...files.keys()].sort()).toEqual(['Allo Medium', 'Allo SemiBold'].flatMap((font) => ['0-255', '256-511', '7680-7935', '8192-8447'].map((range) => `${font}/${range}.pbf`)));
-    for (const [name, letters] of files) {
-      expect(letters.length).toBeGreaterThan(10_000);
-      // Each says of itself which font and range it is.
-      const [font, range] = name.replace('.pbf', '').split('/');
-      const start = String.fromCharCode(...letters.subarray(0, 4000));
-      expect(start).toContain(font);
-      expect(start).toContain(range);
-    }
-  });
-
-  it('are refused when their file is cut short or damaged', async () => {
-    const whole = zipSync({ 'a.pbf': noise(5000) });
-    expect((await unzipAll(whole, pace)).get('a.pbf')).toEqual(noise(5000));
-    const cut = await unzipAll(whole.subarray(0, 3000), pace).catch(() => new Map());
-    expect(cut.size).toBe(0);
   });
 });

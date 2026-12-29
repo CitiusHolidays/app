@@ -52,9 +52,6 @@ export class File {
   delete() {
     phoneFiles.disk.delete(this.uri);
   }
-  async bytes() {
-    return new Uint8Array(jest.requireActual('node:fs').readFileSync('assets/map-letters.zip'));
-  }
   textSync() {
     return String.fromCharCode(...phoneFiles.disk.get(this.uri)!);
   }

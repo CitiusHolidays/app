@@ -36,7 +36,7 @@ describe('the map takes no side on where a country ends', () => {
   it.each([
     ['by day', customerTheme.color, null],
     ['by night', customerDarkTheme.color, null],
-    ['from the phone', customerTheme.color, { letters: 'l', tiles: 't' }],
+    ['from the phone', customerTheme.color, { tiles: 't' }],
   ])('draws no border of any kind, %s: its lines are shores, rivers, roads and railways', (_, color, saved) => {
     const all = mapStyle(color, LETTERS, saved).layers as Layer[];
     expect(all.filter((layer) => /bound|admin|disput/i.test(JSON.stringify(layer)))).toEqual([]);
@@ -83,7 +83,7 @@ const LOOKS = [['by day', customerTheme.color], ['by night', customerDarkTheme.c
 
 describe('the look', () => {
   it.each(LOOKS)('is a style MapLibre can read, with the hills laid into it, %s', (_, color) => {
-    for (const saved of [null, { hills: 'file:///{z}/{x}/{y}.png', letters: LETTERS, tiles: 'file:///{z}/{x}/{y}.pbf' }]) {
+    for (const saved of [null, { hills: 'file:///{z}/{x}/{y}.png', tiles: 'file:///{z}/{x}/{y}.pbf' }]) {
       const style = mapStyle(color, LETTERS, saved, 12);
       const { layer: { beforeId, ...layer }, source: { id, ...heights } } = hillsOf(color, saved)!;
       const under = style.layers.findIndex((one) => one.id === beforeId);
@@ -98,7 +98,7 @@ describe('the look', () => {
     const style = JSON.stringify(mapStyle(color, LETTERS));
     expect(style.match(/https?:[^"]+/g)).toEqual(['https://tiles.openfreemap.org/planet']);
     expect(new Set(layers.flatMap(({ layout }) => (layout?.['text-font'] as string[] | undefined) ?? []))).toEqual(new Set(MAP_FONTS));
-    expect(JSON.stringify(mapStyle(color, LETTERS, { letters: LETTERS, tiles: 'file:///{z}/{x}/{y}.pbf' }))).not.toMatch(/https?:/);
+    expect(JSON.stringify(mapStyle(color, LETTERS, { tiles: 'file:///{z}/{x}/{y}.pbf' }))).not.toMatch(/https?:/);
   });
 
   it('has one switch that turns the hills off, and has them no closer than their heights go', () => {

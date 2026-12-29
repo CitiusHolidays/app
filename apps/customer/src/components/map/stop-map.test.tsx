@@ -172,7 +172,7 @@ describe('the hills', () => {
   });
 
   it('are read from the phone for a saved map that has the heights, and else not there: never from the network', async () => {
-    const saved = { letters: LETTERS, tiles: 'file:///trip/{z}/{x}/{y}.pbf' };
+    const saved = { tiles: 'file:///trip/{z}/{x}/{y}.pbf' };
     const { unmount } = await show(saved);
     await draw();
     expect(drawn).toHaveBeenCalledTimes(1);

@@ -5,6 +5,7 @@ import { dayStops, type PlanStep, type PlanStop } from '@/features/plan/day-plan
 import { lookAt, lookOver, middleOf, onScreen, type Point, roamOf, type Tile, tileName, tilesOf, type View, zoomFor } from './camera';
 import { type LineToPlace, type Names, type Placed, placeTrip, type TripToPlace } from './place';
 import { offered, type PlaceToOpen, TOWN_REACH } from './links';
+import { HILLS_MAX_ZOOM } from './style';
 import { join } from './words';
 
 /** What the map knows of a trip: the place of each stop that has one, by the stop's key. */
@@ -160,8 +161,6 @@ export function squaresOfTrip(steps: readonly PlanStep[], places: TripPlaces): s
   return names;
 }
 
-/** The deepest heights that are kept, and the deepest the map reads (`HILLS_MAX_ZOOM` in `style.ts`): closer in, it draws these larger. */
-export const HEIGHTS_MAX_ZOOM = 12;
 /** More heights than this the server cuts for nobody. */
 export const MOST_HEIGHTS = 400;
 
@@ -172,7 +171,7 @@ export const MOST_HEIGHTS = 400;
  * is not there, the map draws the one above it, larger.
  */
 export function heightsOf(squares: readonly string[]): string[] {
-  for (let deepest = HEIGHTS_MAX_ZOOM; ; deepest -= 1) {
+  for (let deepest = HILLS_MAX_ZOOM; ; deepest -= 1) {
     const names = new Set<string>();
     for (const square of squares) {
       const [z = 0, x = 0, y = 0] = square.split('/').map(Number);

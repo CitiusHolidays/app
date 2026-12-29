@@ -10,7 +10,6 @@ import { tellTrips, useTripPiece } from './trip-piece';
 /** The piece as it goes from our own server to the phone's files, both sides of it at once: whose line it uses, and that what is said of it is true. */
 
 jest.mock('./seen-maps', () => ({ filesGone: () => undefined, forgetSeenMaps: () => undefined, mapsDown: async () => undefined, wipeDue: () => 1, wipeLeft: () => ({ files: false, store: false }) }));
-jest.mock('expo-asset', () => ({ Asset: { fromModule: () => ({ downloadAsync: async () => ({ localUri: 'file:///carried/map-letters.zip' }) }) } }));
 jest.mock('expo-file-system', () => jest.requireActual('@/test/phone-files'));
 jest.mock('@/lib/env', () => ({ publicConfig: { ok: true, siteUrl: 'https://site.test' } }));
 jest.mock('@/lib/safe-log', () => ({ logEvent: jest.fn() }));

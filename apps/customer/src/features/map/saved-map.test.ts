@@ -1,3 +1,4 @@
+import { customerTheme } from '@citius/ui';
 import { strToU8 } from 'fflate';
 
 import type * as PhoneFiles from '@/test/phone-files';
@@ -6,13 +7,13 @@ import { heightOf, phoneFiles, pieceOf } from '@/test/phone-files';
 import { type Tile, tileName } from './camera';
 import type * as SavedMaps from './saved-map';
 import { choosePiece, deleteSavedMaps, lastMap, notePiece, pieceNotes, savedMap, savedPiece, savePiece } from './saved-map';
+import { hillsOf } from './style';
 
 const mockForget = jest.fn();
 let mockDown: Promise<void> = Promise.resolve();
 const mockGone = jest.fn();
 jest.mock('./seen-maps', () => ({ filesGone: () => mockGone(), forgetSeenMaps: () => mockForget(), mapsDown: () => mockDown, wipeDue: () => 1, wipeLeft: () => ({ files: false, store: false }) }));
 jest.mock('@/lib/safe-log', () => ({ logEvent: jest.fn() }));
-jest.mock('expo-asset', () => ({ Asset: { fromModule: () => ({ downloadAsync: async () => ({ localUri: 'file:///carried/map-letters.zip' }) }) } }));
 jest.mock('expo-file-system', () => jest.requireActual('@/test/phone-files'));
 const { disk } = phoneFiles;
 
@@ -55,7 +56,6 @@ describe('the map kept on the phone', () => {
     expect(savedMap('trip-1', TILES)).toBeNull();
     expect(await keep()).toBe('saved');
     const from = savedMap('trip-1', TILES)!;
-    expect(from.letters).toBe(`${ROOT}/letters/{fontstack}/{range}.pbf`);
     for (const tile of NAMES) expect(drawn(from, tile)).toBe(`town ${tile}`);
     expect(savedPiece('trip-1', 'plan')).toBe('v1');
     expect(savedPiece('trip-1', 'another plan')).toBeNull();
@@ -66,20 +66,8 @@ describe('the map kept on the phone', () => {
     expect(savedMap('trip-1', [])).toBeNull();
   });
 
-  it('has a file for every letter there is, those of the app’s own names with letters in them', async () => {
-    await keep();
-    const letters = [...disk].filter(([path]) => /\/letters\/.*\.pbf$/.test(path));
-    expect(letters).toHaveLength(512);
-    expect(letters.filter(([, { length }]) => length > 1000)).toHaveLength(8);
-    // An empty one still says which it is.
-    const arabic = String.fromCharCode(...disk.get(`${ROOT}/letters/Allo SemiBold/1536-1791.pbf`)!);
-    expect(arabic).toBe('\n\u001a\n\rAllo SemiBold\u0012\u00091536-1791');
-  });
-
   it.each([
     ['a square', /12\/2895\/1635\.pbf$/],
-    ['a file of letters', /Allo SemiBold\/256-511\.pbf$/],
-    ['the word that there is a file for every letter', /all-there$/],
     ['the word that the last square was written', /whole\.json$/],
   ])('is not whole without %s', async (_, file) => {
     await keep();
@@ -293,6 +281,15 @@ describe('the map kept on the phone', () => {
     expect(await savePiece('trip-2', NAMES, name(), async () => pieceOf(NAMES, 'town', 1, { '7/90/51': strToU8('AccessDenied') }))).toBe('saved');
     expect(savedMap('trip-2', TILES)).not.toHaveProperty('hills');
     expect(heightsOnDisk()).toEqual([]);
+  });
+
+  it('has its hills drawn from the phone and nowhere else, and none where it has no heights', async () => {
+    await keepHilly('trip-1');
+    await keep('trip-2');
+    const [hilly, flat] = [savedMap('trip-1', TILES)!, savedMap('trip-2', TILES)!];
+    expect(hillsOf(customerTheme.color, hilly)!.source.tiles).toEqual([hilly.hills]);
+    expect(hilly.hills).toMatch(/^file:/);
+    expect(hillsOf(customerTheme.color, flat)).toBeNull();
   });
 
   it('stays whole when a height is lost', async () => {

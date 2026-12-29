@@ -1,33 +1,19 @@
-import { Asset } from 'expo-asset';
 import { Directory, File, Paths } from 'expo-file-system';
 
 import { logEvent } from '@/lib/safe-log';
 
 import { type Tile, tileName } from './camera';
-import { makePace, type Pace, readPiece, unzipAll, unzipSquare } from './piece-file';
+import { makePace, readPiece, unzipSquare } from './piece-file';
 import { filesGone, forgetSeenMaps, mapsDown, wipeDue, wipeLeft } from './seen-maps';
-import { MAP_FONTS } from './style';
 
 export { wipeDue } from './seen-maps';
 
 /**
  * The map of a trip, kept on the phone: a folder with the few files its stops' views are drawn from, read straight from
  * here with no line. They come in one file from our own server (`trip-piece.ts`), never from the maps' own: that allows a
- * map to be taken away only when its user asks for it. The letters are in the app itself.
+ * map to be taken away only when its user asks for it. The letters are in the app itself (`letters.ts`).
  */
 
-/** Latin letters with their marks (Tōkyō, Firá), dashes and quotes. Names on the map are in Latin letters. */
-const LETTERS = ['0-255', '256-511', '7680-7935', '8192-8447'];
-/** Every file of letters MapLibre may ask for. */
-const ALL_LETTERS = Array.from({ length: 256 }, (_, index) => `${index * 256}-${index * 256 + 255}`);
-/**
- * Says that there is a file for all letters there are, in the 256 files a font MapLibre may ask for, those beside `LETTERS`
- * with no letter in them. One it cannot have stops the whole map: it waits for it for good, and nothing is ever drawn. And no
- * style can rule one out, for the tiles have Arabic, Korean and hearts in names they call English.
- */
-const ALL_THERE = 'all-there';
-/** How many small files are written at once. */
-const AT_A_TIME = 32;
 /** Trips kept at once; the one saved longest ago goes first, but never one that is under way. */
 const MOST_TRIPS = 3;
 /** In each piece's folder, written when the last square is: without it the folder is half made, and counts for nothing. */
@@ -42,14 +28,12 @@ const tripsFolder = () => new Directory(root(), 'trips');
 /** Each piece that comes has a folder of its own in here, named by when it came: a map that is up goes on drawing from the last. */
 const folderName = (tripId: string) => tripId.replace(/[^\w-]/g, '_');
 const tripFolder = (tripId: string) => new Directory(tripsFolder(), folderName(tripId));
-const lettersFolder = () => new Directory(root(), 'letters');
 const fileOf = (folder: Directory, name: string) => new File(folder, `${name}.pbf`);
 const heightOf = (folder: Directory, name: string) => new File(folder, `${name}.png`);
 
 export interface SavedMap {
   /** The heights its hills are drawn from; none: the piece came without, and is flat. */
   hills?: string;
-  letters: string;
   tiles: string;
 }
 
@@ -58,8 +42,6 @@ export interface PieceName {
   squares: string;
   version: string;
 }
-
-const lettersOf = () => MAP_FONTS.flatMap((font) => LETTERS.map((range) => new File(lettersFolder(), font, `${range}.pbf`)));
 
 const foldersIn = (folder: Directory) => (folder.exists ? folder.list().filter((entry): entry is Directory => entry instanceof Directory) : []);
 /** When a piece came, or its plan was last gone back to. */
@@ -77,8 +59,6 @@ const isWhole = (piece: Directory) => new File(piece, WHOLE).exists;
 const lastTime = (trip: Directory) => Math.max(0, ...foldersIn(trip).map(timeOf));
 
 function wholePieces(tripId: string): Directory[] {
-  // Letters first: a map without its names is not whole.
-  if (!new File(lettersFolder(), ALL_THERE).exists || !lettersOf().every((file) => file.exists)) return [];
   return piecesOf(tripFolder(tripId)).filter(isWhole);
 }
 /** What a small file of our own says; null: nothing that can be read. */
@@ -93,12 +73,11 @@ function mapIn(piece: Directory): SavedMap {
   const plain = (uri: string) => uri.replace(/\/$/, '');
   return {
     ...(new File(piece, HILLY).exists ? { hills: `${plain(piece.uri)}/{z}/{x}/{y}.png` } : {}),
-    letters: `${plain(lettersFolder().uri)}/{fontstack}/{range}.pbf`,
     tiles: `${plain(piece.uri)}/{z}/{x}/{y}.pbf`,
   };
 }
 
-/** Where the trip's map is read from, when every one of `tiles` and every letter is on the phone; else null. */
+/** Where the trip's map is read from, when every one of `tiles` is on the phone; else null. */
 export function savedMap(tripId: string, tiles: readonly Tile[]): SavedMap | null {
   try {
     if (!tiles.length) return null;
@@ -171,36 +150,14 @@ export function notePiece(more: Partial<PieceNotes>) {
   }
 }
 
-/** A letter file (protocol buffer: field 1 a font, in it field 1 its name and field 2 its range) with no letter in it. */
-function emptyLetters(font: string, range: string) {
-  const field = (number: number, text: string) => String.fromCharCode(number * 8 + 2, text.length) + text;
-  return field(1, field(1, font) + field(2, range));
-}
-
-/** Runs `work` on each of `items`, `atOnce` at a time. */
-async function inTurn<T>(items: readonly T[], atOnce: number, work: (item: T) => Promise<unknown>, from = 0): Promise<void> {
+/** Runs `work` on each of `items`, one after another. */
+async function inTurn<T>(items: readonly T[], work: (item: T) => Promise<unknown>, from = 0): Promise<void> {
   if (from >= items.length) return;
-  await Promise.all(items.slice(from, from + atOnce).map(work));
-  return inTurn(items, atOnce, work, from + atOnce);
+  await work(items[from]!);
+  return inTurn(items, work, from + 1);
 }
 
 const makeFolder = (folder: Directory) => folder.create({ idempotent: true, intermediates: true });
-
-/** Puts the letters the app carries where the map reads them, and an empty file for all others. */
-async function putLetters(pace: Pace) {
-  const done = new File(lettersFolder(), ALL_THERE);
-  if (done.exists) return;
-  const { localUri } = await Asset.fromModule(require('@/assets/map-letters.zip')).downloadAsync();
-  if (!localUri) throw new Error('NoLetters');
-  const carried = await unzipAll(await new File(localUri).bytes(), pace);
-  const files = MAP_FONTS.flatMap((font) => ALL_LETTERS.map((range) => ({ font, letters: LETTERS.includes(range) ? carried.get(`${font}/${range}.pbf`) : emptyLetters(font, range), range })));
-  for (const font of MAP_FONTS) makeFolder(new Directory(lettersFolder(), font));
-  await inTurn(files, AT_A_TIME, async ({ font, letters, range }) => {
-    if (!letters) throw new Error('NoLetters');
-    await new File(lettersFolder(), font, `${range}.pbf`).write(letters);
-  });
-  await done.write('yes');
-}
 
 /** The word that it is whole goes first: one cut short is not taken for a map. */
 function drop(piece: Directory) {
@@ -281,23 +238,21 @@ async function save({ bring, name, squares, tripId, underWay }: Order, signal: A
     const here = new Set(found.squares.flatMap(({ names }) => names));
     if (!squares.every((square) => here.has(square))) throw new Error('PieceNotWhole');
     const pace = makePace();
-    await putLetters(pace);
-    goOn(signal);
     // After every other, also on a phone whose clock was put back.
     const folder = new Directory(trip, String(Math.max(Date.now(), lastTime(trip) + 1)));
     piece = folder;
     const columns = [...new Set([...here, ...heights.flatMap(({ names }) => names)].map((square) => square.slice(0, square.lastIndexOf('/'))))];
     // One after another: the page has its turn between.
-    await inTurn(columns, 1, (column) => {
+    await inTurn(columns, (column) => {
       makeFolder(new Directory(folder, column));
       return pace();
     });
-    await inTurn(found.squares, 1, async ({ names, zipped }) => {
+    await inTurn(found.squares, async ({ names, zipped }) => {
       const square = await unzipSquare(zipped, pace);
       goOn(signal);
       await Promise.all(names.map((at) => fileOf(folder, at).write(square)));
     });
-    await inTurn(heights, 1, async ({ names, png }) => {
+    await inTurn(heights, async ({ names, png }) => {
       goOn(signal);
       // Its own bytes, and not a look into the whole file's.
       const height = png.slice();

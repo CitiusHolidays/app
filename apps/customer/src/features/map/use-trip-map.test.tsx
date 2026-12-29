@@ -109,7 +109,7 @@ describe('the map of a trip', () => {
     await wait(400);
     expect(result.current).toMatchObject({ from: null, ready: true });
     // The copy is whole now, and the clock makes the steps anew each minute.
-    jest.mocked(savedMap).mockReturnValue({ letters: 'l', tiles: 't' });
+    jest.mocked(savedMap).mockReturnValue({ tiles: 't' });
     for (let minute = 0; minute < 3; minute += 1) {
       await rerender({ plan: steps('Hawa Mahal visit, Jaipur') });
       expect(result.current.from).toBeNull();
@@ -136,7 +136,7 @@ describe('the map of a trip', () => {
     expect((await open()).result.current).toMatchObject({ from: null, ready: true });
     mockNet = { online: false, type: 'NONE' };
     expect((await open()).result.current).toMatchObject({ check: true, from: null, ready: false });
-    jest.mocked(savedMap).mockReturnValue({ letters: 'l', tiles: 't' });
+    jest.mocked(savedMap).mockReturnValue({ tiles: 't' });
     expect((await open()).result.current).toMatchObject({ check: false, from: { tiles: 't' }, ready: true });
   });
 
@@ -150,7 +150,7 @@ describe('the map of a trip', () => {
       expect(result.current.from).toBeNull();
     }
     // It came while the page was open.
-    jest.mocked(savedMap).mockReturnValue({ letters: 'l', tiles: 't' });
+    jest.mocked(savedMap).mockReturnValue({ tiles: 't' });
     await rerender({});
     expect(result.current.from).toBeNull();
     mockNet = { online: false, type: 'NONE' };
@@ -167,7 +167,7 @@ describe('the map of a trip', () => {
     const first = await open();
     await wait(400);
     await first.unmount();
-    jest.mocked(lastMap).mockReturnValue({ letters: 'l', tiles: 'older' });
+    jest.mocked(lastMap).mockReturnValue({ tiles: 'older' });
     expect((await open()).result.current).toMatchObject({ check: false, from: null, ready: true });
     mockNet = { online: false, type: 'NONE' };
     expect((await open()).result.current).toMatchObject({ check: true, from: { tiles: 'older' }, ready: true });
@@ -215,7 +215,7 @@ describe('the map of a trip', () => {
     expect((await open()).result.current.check).toBe(false);
     mockNet = { online: false, type: 'NONE' };
     expect((await open()).result.current.check).toBe(true);
-    jest.mocked(savedMap).mockReturnValue({ letters: 'l', tiles: 't' });
+    jest.mocked(savedMap).mockReturnValue({ tiles: 't' });
     expect((await open()).result.current.check).toBe(false);
   });
 });
