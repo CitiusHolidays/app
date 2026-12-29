@@ -19,6 +19,8 @@ jest.mock('@/features/map/places-list', () => {
   const { KASHMIR, namesOf, SRINAGAR } = jest.requireActual('@/test/places');
   return { findNames: async () => namesOf([KASHMIR, SRINAGAR]) };
 });
+jest.mock('@/features/session/session', () => ({}));
+jest.mock('@/features/map/trip-piece', () => ({}));
 jest.mock('@/i18n/i18n', () => {
   const { createI18n } = jest.requireActual('@/i18n/create-i18n');
   const { languageFor } = jest.requireActual('@/i18n/languages');

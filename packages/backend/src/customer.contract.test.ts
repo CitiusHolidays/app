@@ -12,6 +12,7 @@ import {
   customerFunctionManifest,
   PARENTAL_CONSENT_TEXT_VERSION,
   SIGN_IN_DEVICE_HEADER,
+  TRIP_MAP_PATH,
 } from "./customer";
 
 const websiteDir = process.env.CITIUS_WEBSITE_DIR;
@@ -37,6 +38,11 @@ describeWithWebsite("customer API contract with the website backend", () => {
       expect(source(fn.module)).toMatch(new RegExp(`export const ${fn.name}\\s*=\\s*${fn.kind}\\(`));
     }
   );
+
+  it("serves a trip's map where the app asks for it, once it is there", () => {
+    if (!existsSync(join(convexDir, "customerTripMap.ts"))) return;
+    expect(source("http")).toContain(`"${TRIP_MAP_PATH}"`);
+  });
 
   it("accepts the consent wording version the app shows", () => {
     expect(source("lib/customerTripInvites")).toContain(`"${PARENTAL_CONSENT_TEXT_VERSION}"`);
@@ -108,8 +114,8 @@ describe("customer API manifest", () => {
     }
   });
 
-  it("waits only on the website's checklist and feedback functions", () => {
-    expect([...CUSTOMER_FUNCTIONS_PENDING_ON_WEBSITE].sort()).toEqual(["sendFeedback", "setMyChecklistItem"]);
+  it("waits only on the website's checklist, feedback and trip map functions", () => {
+    expect([...CUSTOMER_FUNCTIONS_PENDING_ON_WEBSITE].sort()).toEqual(["askForTripMap", "getTripMap", "sendFeedback", "setMyChecklistItem"]);
   });
 
   it("keeps the staff list out of the customer entry", () => {

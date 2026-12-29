@@ -1,6 +1,8 @@
 import { families } from '@citius/ui';
 import { FAMILY_NOTICES, OFL_TEXT } from '@citius/ui/src/licences';
 
+import { MAP_FONTS } from '@/features/map/style';
+
 import { CUSTOMER_FONT_NOTICES, FONT_USE, MAP_NOTICES, MIT_TEXT } from './notices';
 
 // Node's file reading, for this test alone: the app's own types leave Node out. Jest runs in the app's folder.
@@ -56,7 +58,10 @@ describe('the map’s notices', () => {
   });
 
   it('names every source of the map and its places, with the licence', () => {
-    expect(MAP_NOTICES.map(({ name }) => name)).toEqual(expect.arrayContaining(['OpenStreetMap', 'OpenMapTiles', 'GeoNames', 'Wikidata']));
+    expect(MAP_NOTICES.map(({ name }) => name)).toEqual(expect.arrayContaining(['OpenStreetMap', 'OpenMapTiles', 'Noto Sans', 'GeoNames', 'Wikidata']));
     expect(MAP_NOTICES.find(({ name }) => name === 'GeoNames')!.lines.join(' ')).toMatch(/shortened.*Attribution 4\.0/);
+    // The letters of the map without a line are in the app itself; the OFL is shown in full on the same page.
+    expect(MAP_FONTS.every((font) => font.startsWith('Noto Sans '))).toBe(true);
+    expect(MAP_NOTICES.find(({ name }) => name === 'Noto Sans')!.lines.join(' ')).toMatch(/^Copyright .*SIL Open Font License 1\.1/);
   });
 });

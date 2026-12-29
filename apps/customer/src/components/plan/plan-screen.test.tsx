@@ -65,7 +65,7 @@ jest.mock('@/features/trips/use-trips', () => ({ useTrip: () => mockTrip, useTri
 // The map itself is native: what it is told stands in for it.
 const mockMap = jest.fn();
 const mockKept = jest.fn((): SavedMap | null => null);
-const mockNoMap: TripMap = { check: false, from: null, keptAt: mockKept, known: false, online: true, places: {}, ready: true, whole: [] };
+const mockNoMap: TripMap = { check: false, from: null, keptAt: mockKept, known: false, online: true, piece: { bytes: null, save: jest.fn(), state: 'none' }, places: {}, ready: true, whole: [] };
 let mockTripMap = mockNoMap;
 jest.mock('@/features/map/map-built', () => ({ MAP_BUILT: true }));
 jest.mock('@/features/map/use-trip-map', () => ({ useTripMap: () => mockTripMap }));
@@ -984,6 +984,123 @@ describe('the day plan', () => {
     };
     const [bar] = layOut([{ drawn: over(screen.toJSON() as unknown as Drawn)!, fontScale: phone.fontScale, width: phone.width }]);
     expect(phone.height - header - bar!.box[3]).toBeGreaterThanOrEqual(phone.height / 2);
+  });
+
+  describe('the words on the map’s copy', () => {
+    const PIECES = [
+      { bytes: null, state: 'none' },
+      { bytes: 6_640_000, state: 'ready' },
+      { bytes: 6_640_000, state: 'saving' },
+      { bytes: 6_640_000, state: 'failed' },
+      { bytes: 6_640_000, state: 'saved' },
+    ] as const;
+    const save = jest.fn();
+    const told = () => ({ button: screen.queryByRole('button', { name: /^(Save map|Saving map|Map not saved)/ }), line: screen.queryByLabelText('The map works without internet') });
+
+    it.each([
+      [402, 1],
+      [320, 1],
+      [320, 1.3],
+      [402, 3.1],
+      [440, 2],
+    ])('come and go with nothing on the page moved, clear of the page’s own pin and cards, %i wide at %sx', async (width, fontScale) => {
+      await atPhone({ fontScale, height: 956, width });
+      const pictures: Drawn[] = [];
+      let tall = 0;
+      for (const piece of PIECES) {
+        mockTripMap = { ...mockNoMap, piece: { ...piece, save }, places: PLACES };
+        const { unmount } = await show();
+        await layCards();
+        await act(async () => mapNow().onDrawn!());
+        const words = screen.queryByTestId('map-piece');
+        expect(words !== null).toBe(piece.state !== 'none');
+        pictures.push(screen.toJSON() as unknown as Drawn);
+        tall = mapHeight();
+        await unmount();
+      }
+      const roots = layOut(pictures.map((drawn) => ({ drawn, fontScale, width })));
+      const mine = (root: (typeof roots)[number]) => all(root).find(({ drawn }) => drawn.props.testID === 'map-piece');
+      const others = roots.map((root) => {
+        const words = mine(root);
+        const own = new Set(words ? all(words) : []);
+        return all(root).filter((view) => !own.has(view)).map(({ box, drawn }) => [drawn.type, drawn.props.testID, ...box]);
+      });
+      for (const other of others.slice(1)) expect(other).toEqual(others[0]);
+      const { at, stops, view } = mapNow();
+      for (const root of roots.slice(1)) {
+        const { box, drawn } = mine(root)!;
+        const map = all(root).find((one) => one.drawn.props.testID === 'stop-map')!.box;
+        const card = all(root).find((one) => one.drawn.props.testID === 'pager-card')!.box;
+        expect(box[0]).toBeGreaterThanOrEqual(map[0]);
+        expect(box[0] + box[2]).toBeLessThanOrEqual(map[0] + map[2]);
+        expect(box[1] + box[3]).toBeLessThanOrEqual(card[1]);
+        // A thumb's size, for what takes one.
+        if (drawn.props.pointerEvents !== 'none') expect(box[3]).toBeGreaterThanOrEqual(customerTheme.minTarget);
+        const pin = onScreen(stops.find(({ key }) => key === at)!, view, map[2], tall);
+        const beside = map[0] + pin.x - 20 >= box[0] + box[2];
+        expect(beside || map[1] + pin.y - 20 >= box[1] + box[3]).toBe(true);
+      }
+    });
+
+    it('offer the map with its size, say that it is coming, and then that it works, one at a time', async () => {
+      const open = async (piece: (typeof PIECES)[number], online = true) => {
+        mockTripMap = { ...mockNoMap, from: { letters: 'l', tiles: 't' }, online, piece: { ...piece, save }, places: PLACES };
+        await screen.rerender(page());
+      };
+      await showMap();
+      expect(told()).toEqual({ button: null, line: null });
+      await open(PIECES[1]);
+      expect(told().line).toBeNull();
+      expect(told().button).toHaveProp('accessibilityLabel', 'Save map, 6.6 MB');
+      expect(screen.getByText('Save map · 6.6 MB')).toBeOnTheScreen();
+      await fireEvent.press(told().button!);
+      expect(save).toHaveBeenCalledTimes(1);
+      // The map itself did not take the finger.
+      expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+      await open(PIECES[2]);
+      expect(told().button).toHaveProp('accessibilityLabel', 'Saving map…');
+      expect(told().button).toBeDisabled();
+      await open(PIECES[3]);
+      await fireEvent.press(told().button!);
+      expect(screen.getByText('Map not saved · Try again')).toBeOnTheScreen();
+      expect(save).toHaveBeenCalledTimes(2);
+      await open(PIECES[4]);
+      expect(told().button).toBeNull();
+      expect(told().line).toBeOnTheScreen();
+      expect(screen.getByText('Works without internet')).toBeOnTheScreen();
+      // With no line it still says so, and offers nothing that could only fail.
+      await open(PIECES[4], false);
+      expect(told().line).toBeOnTheScreen();
+      for (const piece of [PIECES[1], PIECES[3]]) {
+        await open(piece, false);
+        expect(told()).toEqual({ button: null, line: null });
+      }
+    });
+
+    it('have no pin under them, and leave every other where it is', async () => {
+      // Lunch in the corner of the small map.
+      const corner = { lat: 26.9859 + 0.02, lng: 75.8507 - 0.058, name: 'Lunch place' };
+      mockTripMap = { ...mockNoMap, places: { ...PLACES, 'day-2-1-1': corner } };
+      await show();
+      await layCards();
+      const keys = () => mapNow().stops.map(({ key }) => key);
+      const spot = onScreen(corner, mapNow().view, MAP_SIZE.width, mapHeight());
+      expect(keys()).toContain('day-2-1-1');
+      const before = keys();
+      mockTripMap = { ...mockTripMap, piece: { ...PIECES[1], save } };
+      await screen.rerender(page());
+      const lay = (width: number, height: number) => fireEvent(screen.getByTestId('map-piece'), 'layout', { nativeEvent: { layout: { height, width, x: 0, y: 0 } } });
+      await lay(spot.x + 5, spot.y + 5);
+      expect(keys()).toEqual(before.filter((key) => key !== 'day-2-1-1'));
+      await lay(1, 1);
+      expect(keys()).toEqual(before);
+    });
+
+    it('are not there where the page has no map', async () => {
+      mockTripMap = { ...mockNoMap, piece: { ...PIECES[1], save } };
+      await show();
+      expect(told()).toEqual({ button: null, line: null });
+    });
   });
 
   it('keeps the offline note in the bar', async () => {

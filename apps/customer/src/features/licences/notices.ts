@@ -20,6 +20,7 @@ export interface MapNotice {
 export const MAP_NOTICES: readonly MapNotice[] = [
   { lines: ['© OpenStreetMap contributors, openstreetmap.org/copyright', 'Open Database License 1.0'], name: 'OpenStreetMap' },
   { lines: ['© OpenMapTiles, openmaptiles.org', 'Served by OpenFreeMap, openfreemap.org'], name: 'OpenMapTiles' },
+  { lines: ['Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)', 'SIL Open Font License 1.1', 'Drawn for maps by OpenMapTiles'], name: 'Noto Sans' },
   { lines: ['Place names and positions from geonames.org, shortened for this app', 'Creative Commons Attribution 4.0, creativecommons.org/licenses/by/4.0'], name: 'GeoNames' },
   { lines: ['Place names and positions from wikidata.org', 'Creative Commons CC0 1.0'], name: 'Wikidata' },
   { lines: ['Copyright (c) 2021 MapLibre contributors', 'Copyright (c) 2018-2021 MapTiler.com', 'Copyright (c) 2014-2020 Mapbox', 'BSD 2-Clause License'], name: 'MapLibre Native' },

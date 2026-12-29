@@ -28,7 +28,7 @@ jest.mock('@/i18n/i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }
 jest.mock('@/features/map/links', () => ({ openPlace: jest.fn() }));
 jest.mock('@/lib/open-url', () => ({ openUrl: jest.fn() }));
 
-const MAP: TripMap = { check: false, from: null, keptAt: () => null, known: true, online: true, places: {}, ready: true, whole: [] };
+const MAP: TripMap = { check: false, from: null, keptAt: () => null, known: true, online: true, piece: { bytes: null, save: jest.fn(), state: 'none' }, places: {}, ready: true, whole: [] };
 const STOPS: LargeMapStop[] = [{ key: 'a', label: 'Stop 1 of 1: Amber Fort', lat: 26.9859, lng: 75.8507, look: 'ahead', name: 'Amber Fort', number: 1, open: null, title: 'Amber Fort' }];
 
 let mockPhone: 'dark' | 'light' = 'light';

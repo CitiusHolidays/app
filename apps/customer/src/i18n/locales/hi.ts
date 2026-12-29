@@ -105,6 +105,13 @@ export const hi: Messages = {
 
   'countdown.today': 'आज शुरू',
   'countdown.tomorrow': 'कल शुरू',
+  'map.notSaved': 'सेव नहीं हुआ',
+  'map.save': 'नक्शा सेव करें',
+  'map.saveHint': 'फिर नक्शा बिना इंटरनेट भी चलेगा',
+  'map.saved': 'बिना इंटरनेट भी चलेगा',
+  'map.savedSpoken': 'नक्शा बिना इंटरनेट भी चलेगा',
+  'map.saving': 'नक्शा सेव हो रहा है…',
+  'map.size': '{size} MB',
   'plan.day': 'दिन\u00a0{day}',
   'plan.map': 'नक्शा',
   'plan.mapLabel': '{place} नक्शे में देखें',

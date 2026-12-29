@@ -3,7 +3,8 @@ import { act, renderHook } from '@testing-library/react-native';
 import type { PlanStep } from '@/features/plan/day-plan';
 
 import type { Names } from './place';
-import { savedMap } from './saved-map';
+import { lastMap, savedMap } from './saved-map';
+import { squaresOfTrip } from './trip-map';
 import { useTripMap } from './use-trip-map';
 
 const mockStore = new Map<string, unknown>();
@@ -30,9 +31,13 @@ jest.mock('@/lib/network', () => ({ useOnline: () => mockNet.online, wasOnline: 
 jest.mock('expo-network', () => ({ useNetworkState: () => (mockNet.type === 'UNKNOWN' ? {} : { isConnected: mockNet.online, type: mockNet.type }) }));
 jest.mock('@/lib/safe-log', () => ({ logEvent: jest.fn() }));
 jest.mock('./places-list', () => ({ findNames: () => mockFind(), PLACES_VERSION: 'list-1' }));
-/** Whatever would bring a map to the phone. */
-const mockTaken = jest.fn(async () => true);
-jest.mock('./saved-map', () => ({ savedMap: jest.fn(() => null), saveMap: () => mockTaken() }));
+jest.mock('./saved-map', () => ({ lastMap: jest.fn(() => null), savedMap: jest.fn(() => null) }));
+let mockLive = true;
+jest.mock('@/features/session/session', () => ({ useCustomerSession: () => ({ live: mockLive }) }));
+/** The piece from our own server, by the trip, its squares, and whether the server may be asked. */
+const mockPiece = jest.fn();
+const mockPieceNow = { bytes: null, save: () => {}, state: 'none' };
+jest.mock('./trip-piece', () => ({ useTripPiece: (...asked: unknown[]) => (mockPiece(...asked), mockPieceNow) }));
 
 const place = (name: string, lat: number, lng: number, kind: 'area' | 'sight' | 'town', plain: string) => ({ area: '24', country: 'IN', id: lat, kind, lat, lng, name, plain, rank: 60, short: null, sorts: 2048, sure: true }) as const;
 const NAMES: Names = new Map([
@@ -52,7 +57,9 @@ beforeEach(() => {
   mockStore.clear();
   mockNames = NAMES;
   mockNet = { online: true, type: 'WIFI' };
+  mockLive = true;
   jest.mocked(savedMap).mockReturnValue(null);
+  jest.mocked(lastMap).mockReturnValue(null);
 });
 afterEach(() => jest.useRealTimers());
 
@@ -94,7 +101,7 @@ describe('the map of a trip', () => {
     expect(changed.result.current.places).toEqual({});
   });
 
-  it('draws from the same place for as long as it is open: not the clock, not a copy saved meanwhile, not a lost line changes it', async () => {
+  it('draws from the same place for as long as it is open: not the clock, not a copy saved meanwhile changes it', async () => {
     const { rerender, result } = await renderHook(({ plan }: { plan: PlanStep[] }) => useTripMap(TRIP, plan), { initialProps: { plan: PLAN } });
     await wait(400);
     expect(result.current).toMatchObject({ from: null, ready: true });
@@ -104,9 +111,6 @@ describe('the map of a trip', () => {
       await rerender({ plan: steps('Hawa Mahal visit, Jaipur') });
       expect(result.current.from).toBeNull();
     }
-    mockNet = { online: false, type: 'NONE' };
-    await rerender({ plan: steps('Hawa Mahal visit, Jaipur') });
-    expect(result.current.from).toBeNull();
     // Opened again, it draws from the copy, from the first frame.
     const again = await open();
     expect(again.result.current).toMatchObject({ from: { tiles: 't' }, ready: true });
@@ -133,31 +137,66 @@ describe('the map of a trip', () => {
     expect((await open()).result.current).toMatchObject({ check: false, from: { tiles: 't' }, ready: true });
   });
 
-  it('brings no map to the phone by itself: not at a start, not once it was seen, not on wifi, not when the line comes back', async () => {
-    const before = globalThis.fetch;
-    const fetched = jest.fn(async () => Promise.reject(new TypeError('Network request failed')));
-    globalThis.fetch = fetched as unknown as typeof fetch;
-    try {
-      for (const type of ['WIFI', 'CELLULAR']) {
-        mockNet = { online: true, type };
-        const { rerender, result, unmount } = await open();
-        await wait(400);
-        // As the page says it, if there is anyone to tell.
-        await act(async () => (result.current as { onDrawn?: () => void }).onDrawn?.());
-        await wait(60_000);
-        mockNet = { online: false, type: 'NONE' };
-        await rerender({});
-        await wait(1000);
-        mockNet = { online: true, type };
-        await rerender({});
-        await wait(600_000);
-        await unmount();
-      }
-      expect(mockTaken).not.toHaveBeenCalled();
-      expect(fetched).not.toHaveBeenCalled();
-    } finally {
-      globalThis.fetch = before;
+  it('goes on from the copy when the line is lost, for the days not seen yet, and stays there', async () => {
+    const { rerender, result } = await open();
+    await wait(400);
+    // No copy, and the line goes and comes.
+    for (const online of [false, true]) {
+      mockNet = { online, type: online ? 'CELLULAR' : 'NONE' };
+      await rerender({});
+      expect(result.current.from).toBeNull();
     }
+    // It came while the page was open.
+    jest.mocked(savedMap).mockReturnValue({ letters: 'l', tiles: 't' });
+    await rerender({});
+    expect(result.current.from).toBeNull();
+    mockNet = { online: false, type: 'NONE' };
+    await rerender({});
+    const { from } = result.current;
+    expect(from).toMatchObject({ tiles: 't' });
+    expect(result.current.check).toBe(false);
+    mockNet = { online: true, type: 'WIFI' };
+    await rerender({});
+    expect(result.current.from).toBe(from);
+  });
+
+  it('draws a plan that has changed from the copy of the last only with no line, and then looks for places that are not in it', async () => {
+    const first = await open();
+    await wait(400);
+    await first.unmount();
+    jest.mocked(lastMap).mockReturnValue({ letters: 'l', tiles: 'older' });
+    expect((await open()).result.current).toMatchObject({ check: false, from: null, ready: true });
+    mockNet = { online: false, type: 'NONE' };
+    expect((await open()).result.current).toMatchObject({ check: true, from: { tiles: 'older' }, ready: true });
+  });
+
+  it('asks for the one list of squares of the trip, and draws from no other', async () => {
+    const { result } = await open();
+    await wait(400);
+    const [trip, squares, asks] = mockPiece.mock.lastCall!;
+    expect([trip, asks]).toEqual(['t1', true]);
+    expect(squares.length).toBeGreaterThan(5);
+    expect(squares).toEqual(squaresOfTrip(PLAN, result.current.places));
+    const drawnFrom = jest.mocked(savedMap).mock.lastCall![1];
+    expect(drawnFrom.length).toBeGreaterThan(0);
+    for (const { x, y, z } of drawnFrom) expect(squares).toContain(`${z}/${x}/${y}`);
+    expect(result.current.piece).toBe(mockPieceNow);
+  });
+
+  it('asks nobody with no line, no sign-in, or for a trip that is over', async () => {
+    const asks = () => mockPiece.mock.lastCall![2];
+    mockNet = { online: false, type: 'NONE' };
+    await open();
+    expect(asks()).toBe(false);
+    mockNet = { online: true, type: 'WIFI' };
+    mockLive = false;
+    await open();
+    expect(asks()).toBe(false);
+    mockLive = true;
+    await open(steps('Hawa Mahal visit', 'done'));
+    expect(asks()).toBe(false);
+    await open();
+    expect(asks()).toBe(true);
   });
 
   it('asks whether there is a map to see only with no line and nothing kept', async () => {

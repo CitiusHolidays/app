@@ -92,31 +92,65 @@ export function onePerSpot<T extends Point>(points: readonly T[]): T[] {
 /** The view of the whole trip: all its towns, none in the middle. */
 export const wholeView = (towns: readonly Point[], room: { height: number; open: number; width: number }) => lookOver(towns, room, { x: 60, y: Math.min(54, room.open * 0.36) });
 
+/** The large map over all of the phone, over `part` of it, or not at all, and the least height of the small one. */
+interface Cut {
+  /** The most height of the small map; its open part alone, where all of it would be too much. */
+  small: number;
+  part: number;
+}
+const WHOLE: Cut = { part: 1, small: MAP_HEIGHT };
+
 /** The files the trip's views are drawn from, small and large: each day among the days, each stop among its day's, and the whole trip. */
-export function tilesOfTrip(steps: readonly PlanStep[], places: TripPlaces, phone: { height: number; width: number }, width: number): Tile[] {
-  const room = { height: MAP_HEIGHT, open: MAP_OPEN.usual, width };
+export function tilesOfTrip(steps: readonly PlanStep[], places: TripPlaces, phone: { height: number; width: number }, width: number, { part, small }: Cut = WHOLE): Tile[] {
   const dated = steps.filter((step) => step.dayLabel);
   const days = dated.flatMap((step) => placeOfDay(step, places) ?? []);
   const groups = [days, ...dated.map((step) => Object.keys(places).flatMap((key) => (key.startsWith(`${step.key}-`) && key !== titleKey(step) ? [places[key]!] : [])))];
   const tiles = new Map<string, Tile>();
   const towns = townsOf(steps, places);
-  if (towns.length) for (const tile of tilesOf(wholeView(towns, room), width, MAP_HEIGHT)) tiles.set(tileName(tile), tile);
+  if (towns.length) for (const tile of tilesOf(wholeView(towns, { height: small, open: MAP_OPEN.usual, width }), width, small)) tiles.set(tileName(tile), tile);
   for (const group of groups) {
     for (const point of group) {
-      const large = LARGE_FOOT.map((foot) => viewOf(point, group, { ...phone, open: phone.height - foot }));
-      for (const tile of [...tilesOf(viewOf(point, group, room), width, MAP_HEIGHT), ...large.flatMap((view) => tilesOf(view, phone.width, phone.height))]) tiles.set(tileName(tile), tile);
+      const large = part === 0 ? [] : LARGE_FOOT.map((foot) => viewOf(point, group, { ...phone, open: phone.height - foot }));
+      const views = [
+        ...tilesOf(viewOf(point, group, { height: small, open: MAP_OPEN.usual, width }), width, small),
+        ...large.flatMap((view) => tilesOf(view, phone.width * part, phone.height * part)),
+      ];
+      for (const tile of views) tiles.set(tileName(tile), tile);
     }
   }
   return [...tiles.values()];
 }
 
-/** A short name for what was asked, so an answer kept on the phone is used only for the same plan. */
-export function askedOf(trip: TripToPlace, version: string) {
-  const text = JSON.stringify([version, trip]);
+/**
+ * The largest phone the kept map is made for. A view's files lie inside those of the same view on a wider and taller
+ * screen, whatever its words cover, so the list made for this one holds that of every smaller phone (`trip-map.test.ts`).
+ * One still larger draws what there is, closer in (`keptView`).
+ */
+export const LARGEST_PHONE = { height: 956, width: 440 } as const;
+/** More than this the server cuts for nobody. */
+export const MOST_SQUARES = 400;
+/** What is left out, a step at a time, until the list is short enough: the large map's outer squares. Never a day, never a stop. */
+const CUTS: readonly Cut[] = [WHOLE, { part: 0.75, small: MAP_HEIGHT }, { part: 0.5, small: MAP_HEIGHT }, { part: 0, small: MAP_HEIGHT }, { part: 0, small: MAP_OPEN.usual }];
+
+/** The one list of files kept for a trip: the same on every phone, and saying nothing of the phone. */
+export function squaresOfTrip(steps: readonly PlanStep[], places: TripPlaces): string[] {
+  let names: string[] = [];
+  for (const cut of CUTS) {
+    names = tilesOfTrip(steps, places, LARGEST_PHONE, LARGEST_PHONE.width, cut).map(tileName).sort();
+    if (names.length <= MOST_SQUARES) return names;
+  }
+  return names;
+}
+
+/** A few letters that stand for a text. */
+export function shortOf(text: string) {
   let hash = 5381;
   for (let index = 0; index < text.length; index += 1) hash = (Math.imul(hash, 33) ^ text.charCodeAt(index)) >>> 0;
   return `${text.length}-${hash.toString(36)}`;
 }
+
+/** A short name for what was asked, so an answer kept on the phone is used only for the same plan. */
+export const askedOf = (trip: TripToPlace, version: string) => shortOf(JSON.stringify([version, trip]));
 
 /**
  * With no line, the large map of one stop: only as far out, and as far to each side, as the files on the phone go. Its

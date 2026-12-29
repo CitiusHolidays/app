@@ -12,11 +12,13 @@ import type { MapStop, StopLook, StopMapProps } from '@/components/map/stop-map'
 import { onScreen, type View as MapView } from '@/features/map/camera';
 import type { PlaceToOpen } from '@/features/map/links';
 import type { Placed } from '@/features/map/place';
+import { pieceShows } from '@/features/map/piece-words';
 import { MAP_CREDIT } from '@/features/map/style';
 import { hasPins, MAP_OPEN, onePerSpot, viewOf, wholeView, wordsOf } from '@/features/map/trip-map';
 import type { TripMap } from '@/features/map/use-trip-map';
 import { useI18n } from '@/i18n/i18n';
 
+import { MapPiece, type PieceBox } from './map-piece';
 import { onPage, pageAt, releaseCorrection, trailingRoom } from './pager-dots';
 import { PinDots, PinWords } from './pin-words';
 
@@ -113,7 +115,9 @@ export function MapPager<T>({ bodyKey, everyPage, initialIndex, low = false, map
   const room = useRoom(map, box);
   const streets = useStreets(map);
   const [large, setLarge] = useState(false);
-  const { above, foot, height, seen, view, width } = usePanel(ring === null ? undefined : current, pins, map?.whole ?? NOWHERE, { cards, low, mapped: room });
+  const [corner, setCorner] = useState<PieceBox | null>(null);
+  const words = map && room && pieceShows(map.piece, map.online) ? map.piece : null;
+  const { above, foot, height, seen, view, width } = usePanel(ring === null ? undefined : current, pins, map?.whole ?? NOWHERE, { cards, corner: words ? corner : null, low, mapped: room });
   useImperativeHandle(ref, () => ({ show: (to, key) => pager.current?.show(to, key) ?? false }));
   const showStop = (key: string) => {
     if (key !== at) pager.current?.show(body.pageStops.indexOf(stops.findIndex((stop) => stop.key === key)), id);
@@ -146,6 +150,7 @@ export function MapPager<T>({ bodyKey, everyPage, initialIndex, low = false, map
           )}
         </Turning>
       </View>
+      {words && map ? <MapPiece low={low} onBox={setCorner} online={map.online} piece={words} width={width} /> : null}
       {everyPage ? <Tallest cardWidth={cardOf(width).card} onHeight={taller} pageKey={body.pageKey} pages={everyPage} renderCard={body.renderCard} /> : null}
       <LargeWhen initial={large ? current?.key : undefined} map={map} onClose={(left) => {
         setLarge(false);
@@ -232,7 +237,7 @@ function roomOf(low: boolean, mapped: boolean) {
 }
 
 /** The panel's size, where its map looks, and the pins drawn on it. */
-function usePanel(current: LargeMapStop | undefined, pins: readonly LargeMapStop[], whole: readonly Placed[], { cards, low, mapped }: { cards: number; low: boolean; mapped: boolean }) {
+function usePanel(current: LargeMapStop | undefined, pins: readonly LargeMapStop[], whole: readonly Placed[], { cards, corner, low, mapped }: { cards: number; /** What the words on the copy take of the top left. */ corner: PieceBox | null; low: boolean; mapped: boolean }) {
   const theme = useAppTheme();
   const { width: phone } = useWindowDimensions();
   const { above, foot, open } = roomOf(low, mapped);
@@ -246,10 +251,10 @@ function usePanel(current: LargeMapStop | undefined, pins: readonly LargeMapStop
   }, [current, height, mapped, open, pins, towns, width]);
   const seen = useMemo((): readonly MapStop[] => {
     if (!view) return pins;
-    if (current) return pinsInSight(current, onePerSpot([current, ...pins]), view, { height, low, open, width });
+    if (current) return pinsInSight(current, onePerSpot([current, ...pins]), view, { corner, height, low, open, width });
     const all = towns.map(({ lat, lng, name }, index) => ({ key: `whole-${index}`, lat, lng, look: 'ahead' as const, name, number: 0 }));
-    return pinsInSight(all[0]!, all, view, { height, low, open, width });
-  }, [current, height, low, open, pins, towns, view, width]);
+    return pinsInSight(all.find((pin) => !isUnder(corner, onScreen(pin, view, width, height))) ?? all[0]!, all, view, { corner, height, low, open, width });
+  }, [corner, current, height, low, open, pins, towns, view, width]);
   return { above, foot, height, open, seen, view, width };
 }
 
@@ -263,16 +268,19 @@ function pinAt(finger: { x: number; y: number }, pins: readonly MapStop[], view:
   return closest.apart <= PIN_REACH ? closest.pin : null;
 }
 
+/** Whether a pin there would lie under the words in the map's top left corner. */
+const isUnder = (corner: PieceBox | null, { x, y }: { x: number; y: number }) => corner !== null && x < space.xs + corner.width + PIN && y < space.xs + corner.height + PIN;
+
 /**
  * The pins to draw, the page's own first. No pin and no name lies under a card, or half under it: a pin is drawn where it
- * is whole, and its name where that is.
+ * is whole, and its name where that is. Nor under the words on the map's copy, in its corner.
  */
-function pinsInSight(current: MapStop, pins: readonly MapStop[], view: MapView, { height, low, open, width }: { height: number; low: boolean; open: number; width: number }) {
+function pinsInSight(current: MapStop, pins: readonly MapStop[], view: MapView, { corner, height, low, open, width }: { corner: PieceBox | null; height: number; low: boolean; open: number; width: number }) {
   const others = pins.flatMap((pin) => {
     if (pin === current) return [];
-    const { y } = onScreen(pin, view, width, height);
-    if (y < PIN || y > open - PIN) return [];
-    return [low || y <= open - PIN - NAME ? pin : { ...pin, name: '' }];
+    const spot = onScreen(pin, view, width, height);
+    if (spot.y < PIN || spot.y > open - PIN || isUnder(corner, spot)) return [];
+    return [low || spot.y <= open - PIN - NAME ? pin : { ...pin, name: '' }];
   });
   const pinned = [current, ...others];
   // The map keeps its own names off what is written here, so it is told of no other.

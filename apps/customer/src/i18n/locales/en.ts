@@ -104,6 +104,13 @@ export const en = {
 
   'countdown.today': 'Starts today',
   'countdown.tomorrow': 'Starts tomorrow',
+  'map.notSaved': 'Map not saved',
+  'map.save': 'Save map',
+  'map.saveHint': 'The map then works without internet',
+  'map.saved': 'Works without internet',
+  'map.savedSpoken': 'The map works without internet',
+  'map.saving': 'Saving map…',
+  'map.size': '{size} MB',
   'plan.day': 'Day\u00a0{day}',
   'plan.map': 'Map',
   'plan.mapLabel': 'Find {place} in Maps',

@@ -90,7 +90,7 @@ describe('the days on the map', () => {
 
   it('pins each day where it is spent, numbered as the days are, and leaves out one with no place', async () => {
     const srinagar = { lat: 34.084, lng: 74.797, name: 'Srinagar' };
-    mockTripMap = { check: false, from: null, keptAt: () => null, known: true, online: true, ready: true, places: { 'day-1-1-0': srinagar }, whole: [] };
+    mockTripMap = { check: false, from: null, keptAt: () => null, known: true, online: true, piece: { bytes: null, save: jest.fn(), state: 'none' }, ready: true, places: { 'day-1-1-0': srinagar }, whole: [] };
     await renderWithTheme(<DayPager initialIndex={0} steps={days} trip={{ destination: 'Kashmir', hotels: '', tripId: 't' }} />);
     expect(told().map).toBe(mockTripMap);
     expect(told().stops).toEqual([

@@ -7,6 +7,7 @@ import { renderWithTheme } from '@/test/render';
 
 import { TripSheet } from './sheet';
 
+jest.mock('@/features/map/use-trip-map', () => ({}));
 jest.mock('@/lib/env', () => ({ WEBSITE_URL: 'https://www.citiusholidays.com' }));
 // Each place says its name and the trip it was given.
 jest.mock('./sheet-places', () => {

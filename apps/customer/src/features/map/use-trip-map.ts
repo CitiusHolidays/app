@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 
 import type { PlanStep } from '@/features/plan/day-plan';
+import { useCustomerSession } from '@/features/session/session';
 import { useStoredValue } from '@/lib/app-store';
 import { useOnline, wasOnline } from '@/lib/network';
 import { logEvent } from '@/lib/safe-log';
@@ -11,10 +12,11 @@ import { MAP_PLACES_KEY } from '@/lib/store-keys';
 
 import { keysOf, type Placed } from './place';
 import { findNames, PLACES_VERSION } from './places-list';
-import { type SavedMap, savedMap } from './saved-map';
+import { lastMap, type SavedMap, savedMap } from './saved-map';
 import { type Tile, tileName } from './camera';
 import { RULES } from './rules';
-import { askedOf, NO_PLACES, placesOf, tilesOfTrip, townsOf, type TripPlaces, tripToPlace } from './trip-map';
+import { askedOf, NO_PLACES, placesOf, squaresOfTrip, tilesOfTrip, townsOf, type TripPlaces, tripToPlace } from './trip-map';
+import { type TripPiece, useTripPiece } from './trip-piece';
 
 /** The places found for a plan, kept with the trip (and deleted with it on sign-out). */
 interface Kept {
@@ -33,7 +35,7 @@ const AFTER_PAGE = 350;
 export type TripMapTrip = Pick<TripSummary, 'destination' | 'tripId'> & { hotels: string };
 
 export interface TripMap {
-  /** Another map would be drawn from the network, and there is no line: whether a place can be seen is looked at after each move. */
+  /** There is no line, and the phone may not have the whole of it: whether a place can be seen is looked at after each move. */
   check: boolean;
   /** The phone's own copy to draw from; null: from the network (and what the map keeps of that itself). */
   from: SavedMap | null;
@@ -42,6 +44,8 @@ export interface TripMap {
   /** The places and towns have been looked up. */
   known: boolean;
   online: boolean;
+  /** Its copy on the phone: whether it is there, or can be fetched. */
+  piece: TripPiece;
   places: TripPlaces;
   /** There is something to draw it from: the network, or a whole copy on the phone. */
   ready: boolean;
@@ -80,6 +84,21 @@ export function useTripPlaces(trip: TripMapTrip, steps: readonly PlanStep[]): Pi
   return useMemo(() => (current && kept ? { known: true, places: kept.places } : NOTHING), [current, kept]);
 }
 
+/** What the maps are drawn from. `partly`: a copy made for the plan as it was, which may not have every stop. */
+interface Source {
+  from: SavedMap | null;
+  partly: boolean;
+}
+const NETWORK: Source = { from: null, partly: false };
+
+/** The phone's copy when it has all of `tiles`; with no line, whatever it has. */
+function sourceOf(tripId: string, tiles: readonly Tile[], online: boolean): Source {
+  const whole = savedMap(tripId, tiles);
+  if (whole || online || !tiles.length) return { from: whole, partly: false };
+  const last = lastMap(tripId);
+  return { from: last, partly: last !== null };
+}
+
 /** For a build with the map in it (`MAP_BUILT`): where the trip's stops are, and what is known of its map. */
 export function useTripMap(trip: TripMapTrip, steps: readonly PlanStep[]): TripMap {
   const { tripId } = trip;
@@ -88,16 +107,25 @@ export function useTripMap(trip: TripMapTrip, steps: readonly PlanStep[]): TripM
   const told = useOnline();
   const online = network.isConnected === undefined ? wasOnline() : told;
   const { known, places } = useTripPlaces(trip, steps);
-  const tiles = useMemo(() => tilesOfTrip(steps, places, { height, width }, width), [height, places, steps, width]);
-  // Chosen once for these files, as the page opens: a map that is up goes on drawing from where it does when a copy
-  // comes, and the clock, which makes the steps anew each minute, makes neither the files nor the map anew.
+  // The same list on every phone; this one draws from its part of it.
+  const squares = useMemo(() => squaresOfTrip(steps, places), [places, steps]);
+  const tiles = useMemo(() => {
+    const kept = new Set(squares);
+    return tilesOfTrip(steps, places, { height, width }, width).filter((tile) => kept.has(tileName(tile)));
+  }, [height, places, squares, steps, width]);
+  const over = steps.every((step) => step.state === 'done');
+  const { live } = useCustomerSession();
+  const piece = useTripPiece(tripId, squares, live && online && !over);
+  // Chosen as the page opens: a map that is up goes on drawing from where it does when a copy comes, and the clock, which
+  // makes the steps anew each minute, makes neither the files nor the map anew. Only when the line goes is a map from the
+  // network changed for the copy, once: the days not seen yet could not come from anywhere else.
   const files = `${tripId} ${tiles.map(tileName).join()}`;
-  const [source, setSource] = useState(() => ({ files, from: savedMap(tripId, tiles) }));
-  if (source.files !== files) setSource({ files, from: savedMap(tripId, tiles) });
-  const { from } = source;
+  const [source, setSource] = useState(() => ({ files, line: online, ...sourceOf(tripId, tiles, online) }));
+  if (source.files !== files || (source.from === null && source.line !== online)) setSource({ files, line: online, ...(source.files !== files || !online ? sourceOf(tripId, tiles, online) : NETWORK) });
+  const { from, partly } = source;
   const whole = useMemo(() => townsOf(steps, places), [places, steps]);
   const keptAt = useCallback((some: readonly Tile[]) => savedMap(tripId, some), [tripId]);
-  const check = !online && from === null;
+  const check = !online && (from === null || partly);
   const ready = online || from !== null;
-  return useMemo(() => ({ check, from, keptAt, known, online, places, ready, whole }), [check, from, keptAt, known, online, places, ready, whole]);
+  return useMemo(() => ({ check, from, keptAt, known, online, piece, places, ready, whole }), [check, from, keptAt, known, online, piece, places, ready, whole]);
 }

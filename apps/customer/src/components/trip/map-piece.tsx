@@ -1,0 +1,124 @@
+import { Icon, PressableScale, space, Text, useAppTheme } from '@citius/ui';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { corners } from '@/components/corners';
+import { inMegabytes, pieceShows } from '@/features/map/piece-words';
+import type { TripPiece } from '@/features/map/trip-piece';
+import { useI18n } from '@/i18n/i18n';
+import { useAnnounce } from '@/lib/use-announce';
+
+/** At a large text size the open part of the map is one button high. Two lines fit it at this scale, set this close, in Hindi too. */
+const LOW_SCALE = 1.15;
+const LOW_LINE = 1.4;
+const USUAL_SCALE = 1.4;
+/** From the middle of the low map to its own pin's edge. */
+const RING = 20;
+
+export interface PieceBox {
+  height: number;
+  width: number;
+}
+
+/**
+ * On the map's top corner: that it works without internet, or the button that makes it so, or neither. It lies over the map,
+ * so nothing on the page moves as it comes and goes, and no pin is drawn under it (`onBox`). The pin of the page is below it,
+ * or at a large text size beside it.
+ */
+export function MapPiece({ low, onBox, online, piece, width }: { low: boolean; onBox: (box: PieceBox) => void; online: boolean; piece: TripPiece; /** The panel's. */ width: number }) {
+  const { t } = useI18n();
+  // Only who asked is told how it goes: a copy that comes by itself is not worth a word in the middle of another.
+  const [asked, setAsked] = useState(false);
+  const { save, state } = piece;
+  const spoken = { failed: t('map.notSaved'), none: null, ready: null, saved: t('map.savedSpoken'), saving: t('map.saving') }[state];
+  useAnnounce(asked ? spoken : null);
+  if (!pieceShows(piece, online)) return null;
+  const live = asked ? 'polite' : 'none';
+  const saved = state === 'saved';
+  const onSave = () => {
+    setAsked(true);
+    save();
+  };
+  return (
+    <View
+      onLayout={({ nativeEvent: { layout } }) => onBox({ height: layout.height, width: layout.width })}
+      pointerEvents={saved ? 'none' : 'box-none'}
+      style={[styles.place, low ? { maxWidth: width / 2 - RING - space.xs, top: 0 } : { maxWidth: width - space.xs * 2 }]}
+      testID="map-piece"
+    >
+      {saved ? <SavedLine live={live} low={low} /> : <SaveButton live={live} low={low} onSave={onSave} piece={piece} />}
+    </View>
+  );
+}
+
+interface Words {
+  /** Whether a change of it is spoken on Android. */
+  live: 'none' | 'polite';
+  low: boolean;
+}
+
+/** How the words are set, in the room there is. */
+function useSetting(low: boolean) {
+  const { fontSize } = useAppTheme().type.label;
+  return { maxFontSizeMultiplier: low ? LOW_SCALE : USUAL_SCALE, style: low ? { lineHeight: fontSize * LOW_LINE } : null };
+}
+
+function SavedLine({ live, low }: Words) {
+  const theme = useAppTheme();
+  const { t } = useI18n();
+  const setting = useSetting(low);
+  return (
+    <View accessibilityLabel={t('map.savedSpoken')} accessibilityLiveRegion={live} accessible style={[styles.line, low && styles.lowLine, { backgroundColor: theme.color.mapGround }]}>
+      <Text {...setting} numberOfLines={low ? 2 : 1} variant="label">
+        {t('map.saved')}
+      </Text>
+    </View>
+  );
+}
+
+function useButtonWords({ bytes, state }: TripPiece): string[] {
+  const { t } = useI18n();
+  if (state === 'saving') return [t('map.saving')];
+  if (state === 'failed') return [t('map.notSaved'), t('common.retry')];
+  return bytes === null ? [t('map.save')] : [t('map.save'), t('map.size', { size: inMegabytes(bytes) })];
+}
+
+function SaveButton({ live, low, onSave, piece }: Words & { onSave: () => void; piece: TripPiece }) {
+  const theme = useAppTheme();
+  const { t } = useI18n();
+  const words = useButtonWords(piece);
+  const { style, ...scale } = useSetting(low);
+  const saving = piece.state === 'saving';
+  const color = saving ? theme.color.quiet : theme.color.link;
+  const icon = piece.state === 'failed' ? ({ ios: 'arrow.clockwise', md: 'refresh' } as const) : ({ ios: 'arrow.down.to.line', md: 'download' } as const);
+  return (
+    <PressableScale
+      accessibilityHint={saving ? undefined : t('map.saveHint')}
+      accessibilityLabel={words.join(', ')}
+      accessibilityLiveRegion={live}
+      accessibilityRole="button"
+      accessibilityState={{ busy: saving, disabled: saving }}
+      disabled={saving}
+      onPress={onSave}
+      style={[styles.button, { backgroundColor: theme.color.raised, borderColor: theme.color.line, minHeight: theme.minTarget }, low && styles.low]}
+    >
+      {low || saving ? null : <Icon color={color} {...icon} size={16} />}
+      <View style={styles.words}>
+        {(low ? words : [words.join(' · ')]).map((line) => (
+          <Text {...scale} key={line} numberOfLines={low && words.length === 1 ? 2 : 1} style={[style, { color }]} variant="label">
+            {line}
+          </Text>
+        ))}
+      </View>
+    </PressableScale>
+  );
+}
+
+const styles = StyleSheet.create({
+  button: { alignItems: 'center', borderRadius: corners.pill, borderWidth: 1, flexDirection: 'row', gap: 6, paddingHorizontal: 12 },
+  line: { borderRadius: corners.pill, paddingHorizontal: space.sm, paddingVertical: 3 },
+  low: { borderRadius: corners.small, paddingHorizontal: 5 },
+  lowLine: { paddingVertical: 1 },
+  place: { left: space.xs, position: 'absolute', top: space.xs },
+  words: { flexShrink: 1 },
+});

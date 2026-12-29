@@ -1,7 +1,8 @@
-import type { PlanStep } from '@/features/plan/day-plan';
+import { dayPlan, type PlanStep } from '@/features/plan/day-plan';
+import { planSchedule } from '@/features/plan/plan-schedule';
 
 import { onScreen, type Tile, tileName, tilesOf } from './camera';
-import { askedOf, keptView, MAP_OPEN, openingOf, placeOfDay, tilesOfTrip, townsOf, tripToPlace, viewOf, wholeView, wordsOf } from './trip-map';
+import { askedOf, keptView, LARGEST_PHONE, MAP_OPEN, MOST_SQUARES, openingOf, placeOfDay, squaresOfTrip, tilesOfTrip, townsOf, tripToPlace, viewOf, wholeView, wordsOf } from './trip-map';
 
 const DAL = { lat: 34.114, lng: 74.87, name: 'Dal Lake' };
 const NISHAT = { lat: 34.125, lng: 74.88, name: 'Nishat Bagh' };
@@ -115,6 +116,89 @@ describe('a trip on the map', () => {
   it('offers no search on an iPhone for a place whose town is not certain', () => {
     expect(openingOf({ mapQuery: 'Mehtab Bagh' }, null, 'ios')).toBeNull();
     expect(openingOf({ mapQuery: 'Mehtab Bagh' }, null, 'android')).toEqual({ query: 'Mehtab Bagh' });
+  });
+});
+
+describe('the one list of squares asked of the server', () => {
+  /** The same draws every run. */
+  const drawsFrom = (seed: number) => {
+    let state = seed;
+    return () => {
+      state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
+      return state / 2 ** 32;
+    };
+  };
+  /** A trip anywhere, its stops from next door to a country apart. */
+  function anyTrip(draw: () => number, days: number, stops: number) {
+    const from = { lat: draw() * 130 - 60, lng: draw() * 360 - 180 };
+    const places: Record<string, typeof DAL> = {};
+    const steps = Array.from({ length: days }, (_, day) => {
+      const at = { lat: from.lat + (draw() - 0.5) * 8, lng: from.lng + (draw() - 0.5) * 8 };
+      const spread = 10 ** (-draw() * 3);
+      for (let stop = 0; stop < 1 + Math.floor(draw() * stops); stop += 1) places[`day-${day + 1}-${day}-${stop}`] = { lat: at.lat + (draw() - 0.5) * spread, lng: at.lng + (draw() - 0.5) * spread, name: 'Somewhere' };
+      return text(day + 1, '');
+    });
+    return { places, steps };
+  }
+  // iPhone SE to Pro Max, and Android's usual sizes between.
+  const PHONES = [[320, 568], [360, 640], [360, 800], [375, 667], [384, 854], [390, 844], [393, 873], [402, 874], [411, 731], [412, 915], [412, 956], [430, 932], [440, 760], [440, 956]] as const;
+
+  it('holds every square any phone draws from, for any trip, at every text size', () => {
+    const draw = drawsFrom(11);
+    const missing: string[] = [];
+    for (let turn = 0; turn < 150; turn += 1) {
+      const { places, steps } = anyTrip(draw, 1 + Math.floor(draw() * 6), 5);
+      const asked = new Set(squaresOfTrip(steps, places));
+      // And one of any size between.
+      const between = [320 + draw() * 120, 568 + draw() * 388] as const;
+      for (const [width, height] of [...PHONES, between]) for (const tile of tilesOfTrip(steps, places, { height, width }, width)) if (!asked.has(tileName(tile))) missing.push(`${turn}: ${tileName(tile)} on ${width}x${height}`);
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it('would not, made for any smaller phone', () => {
+    const lacks = ([width, height]: readonly [number, number]) => {
+      const draw = drawsFrom(11);
+      return Array.from({ length: 150 }, () => anyTrip(draw, 3, 5)).some(({ places, steps }) => {
+        const made = new Set(tilesOfTrip(steps, places, { height, width }, width).map(tileName));
+        return tilesOfTrip(steps, places, LARGEST_PHONE, LARGEST_PHONE.width).some((tile) => !made.has(tileName(tile)));
+      });
+    };
+    expect(PHONES.filter((phone) => !lacks(phone))).toEqual([[LARGEST_PHONE.width, LARGEST_PHONE.height]]);
+  });
+
+  it('is the same whatever order the places were found in, and names squares and nothing else', () => {
+    const asked = squaresOfTrip(STEPS, PLACES);
+    expect(squaresOfTrip(STEPS, Object.fromEntries(Object.entries(PLACES).reverse()))).toEqual(asked);
+    expect(asked.every((name) => /^\d+\/\d+\/\d+$/.test(name))).toBe(true);
+    expect(squaresOfTrip(STEPS, {})).toEqual([]);
+  });
+
+  it('is the same from the trip’s page and from its plan’s, or each would take the other’s place', () => {
+    const content = ['Day 1 (2026-12-06): Arrival. 11:00 Dal Lake, 15:00 Nishat Bagh.', 'Day 2 (2026-12-07): 08:30 Gulmarg; 13:00 Lunch at the hotel'].join('\n');
+    const trip = { destination: 'Kashmir', travelEndDate: '2026-12-07', travelStartDate: '2026-12-06' };
+    const today = new Date(2026, 11, 7).getTime();
+    const { steps } = planSchedule({ content, title: '', updatedAt: 0, version: 1 } as never, trip as never, today);
+    const { days } = dayPlan(steps, { destination: trip.destination, minutes: 600, phase: 'ongoing' } as never);
+    const keys = tripToPlace(steps, trip.destination).days.flat().map(({ key }) => key);
+    expect(tripToPlace(days, trip.destination)).toEqual(tripToPlace(steps, trip.destination));
+    const places = Object.fromEntries(keys.map((key, index) => [key, [DAL, NISHAT, GULMARG][index % 3]!]));
+    expect(keys.length).toBeGreaterThan(3);
+    expect(squaresOfTrip(days, places)).toEqual(squaresOfTrip(steps, places));
+  });
+
+  it('stays under what the server cuts, on a long tour by leaving out the far edges of the large map, never a stop', () => {
+    const draw = drawsFrom(5);
+    // Forty days, each with up to eight stops: far beyond any trip there is.
+    const { places, steps } = anyTrip(draw, 40, 8);
+    expect(tilesOfTrip(steps, places, LARGEST_PHONE, LARGEST_PHONE.width).length).toBeGreaterThan(MOST_SQUARES);
+    const asked = new Set(squaresOfTrip(steps, places));
+    expect(asked.size).toBeLessThanOrEqual(MOST_SQUARES);
+    // Around each stop, among its day's, there is still a map to see.
+    for (const step of steps) {
+      const day = Object.keys(places).filter((key) => key.startsWith(`${step.key}-`)).map((key) => places[key]!);
+      for (const point of day) for (const tile of tilesOf(viewOf(point, day, { height: 148, open: 148, width: 390 }), 390, 148)) expect(asked).toContain(tileName(tile));
+    }
   });
 });
 
