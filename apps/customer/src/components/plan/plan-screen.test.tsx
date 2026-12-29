@@ -196,6 +196,17 @@ describe('the day plan', () => {
     expect(list.getByText('elephant ride optional')).toBeOnTheScreen();
   });
 
+  it.each([
+    ['Japan', 'Rao family · Japan', 'Rao family'],
+    ['', 'Rao family · Japan', 'Rao family'],
+    ['Cherry blossom tour', 'Rao family · Japan', 'Rao family · Japan'],
+  ])('says over the title "%s" of %s what the title does not', async (title, groupName, shown) => {
+    mockTrip = { data: { ...DETAIL, plan: { ...DETAIL.plan!, title }, trip: { ...DETAIL.trip, destination: 'Japan', groupName } }, savedAt: null, status: 'live' };
+    await show();
+    expect(screen.getByText(title || 'Japan')).toBeOnTheScreen();
+    expect(screen.getByText(/^Rao family/)).toHaveTextContent(shown);
+  });
+
   it("draws the plan's own days: titles, meeting points, and the maps words as sent", async () => {
     const stop = { endTime: null, id: 's', mapPlace: null, meetingPoint: null, note: null, time: null };
     mockTrip = {

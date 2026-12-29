@@ -78,7 +78,7 @@ function Plan({ detail, offline, savedAt }: { detail: TripDetail; offline: boole
       footer={<Freshness gap={DAY_BAR_GAP} offline={offline} savedAt={savedAt} />}
       header={
         <View style={{ gap: space.md, paddingBottom: space.xl }}>
-          <PageTitle kicker={(programme?.title ? trip.groupName : groupUnder(trip.groupName, trip.destination)) ?? undefined} meta={tripDates(i18n, trip) ?? undefined} title={programme?.title || trip.destination} />
+          <PageTitle kicker={groupUnder(trip.groupName, programme?.title || trip.destination) ?? undefined} meta={tripDates(i18n, trip) ?? undefined} title={programme?.title || trip.destination} />
           {!schedule.published ? <Text tone="quiet">{i18n.t('trip.planEmpty')}</Text> : null}
           {schedule.summary ? <Text>{schedule.summary}</Text> : null}
         </View>
