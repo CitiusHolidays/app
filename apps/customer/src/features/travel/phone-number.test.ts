@@ -6,7 +6,7 @@ const WRITTEN: [value: string, number: string | null][] = [
   ['+91-98200-00000', '+919820000000'],
   ['+919820000000', '+919820000000'],
   ['98200 00000', '+919820000000'],
-  ['098200 00000', '09820000000'],
+  ['098200 00000', '+919820000000'],
   ['9820 000 000', null],
   ['(+91) 98200 00000', '+919820000000'],
   ['+(91) 98200 00000', '+919820000000'],
@@ -146,7 +146,7 @@ const ABOUT_THE_WORLD: [value: string, number: string | null][] = [
   ['+91 9820 00 0000', '+919820000000'],
   ['Mobile 98200 00000', '+919820000000'],
   ['022-2500 0001 (F)', null],
-  ['0 98200 00000', '09820000000'],
+  ['0 98200 00000', '+919820000000'],
   ['98200-00000/01', null],
   ['+91 22 6600 0001 Extn: 212', null],
   ['100¹', null],
@@ -491,7 +491,8 @@ const INDIAN: [value: string, number: string][] = [
   ...['98200 00000', '98200-00000', '98200 000 00', '98200 00 000'].map((value): [string, string] => [value, '+919820000000']),
   ...['99300 12345', '9930012345', '9930 012 345', '9930-012-345', '9930 012345'].map((value): [string, string] => [value, '+919930012345']),
   ...['70000 12345', '7000012345', '7000 012 345'].map((value): [string, string] => [value, '+917000012345']),
-  ...['098200 00000', '09820000000', '0 98200 00000', '0-9820000000'].map((value): [string, string] => [value, '09820000000']),
+  ...['098200 00000', '098200-00000', '0 98200 00000', '0-98200-00000', '(0)98200 00000', '098200 00 000'].map((value): [string, string] => [value, '+919820000000']),
+  ...['09820000000', '0-9820000000', '0982 000 0000'].map((value): [string, string] => [value, '09820000000']),
   ...['+91 22 2500 0001', '+91-22-25000001', '+91 (22) 2500 0001', '+91 (0)22 2500 0001', '+912225000001'].map((value): [string, string] => [value, '+912225000001']),
   ...['022 2500 0001', '022-25000001', '(022) 2500 0001', '(022) 25000001', '02225000001'].map((value): [string, string] => [value, '02225000001']),
   ...['0194 250 0001', '0194-2500001', '(0194) 250 0001', '0194-250-0001'].map((value): [string, string] => [value, '01942500001']),
@@ -503,12 +504,23 @@ const INDIAN: [value: string, number: string][] = [
 
 it('dials every usual way of writing an Indian number, but the few that are also another country’s', () => {
   expect(INDIAN.map(([value]) => [value, dialled(value)])).toEqual(INDIAN);
-  expect(INDIAN).toHaveLength(64);
+  expect(INDIAN).toHaveLength(69);
 });
 
 it('puts +91 before an Indian mobile, whichever phone it is rung from', () => {
   // Without it a phone on an American network rings New York for the first.
   for (const value of ['91755 50123', '9175 550 123', '9175 550123', '91755 50 123', '9175550123']) expect([value, dialled(value)]).toEqual([value, '+919175550123']);
+});
+
+it('leaves the numbers other countries write with a zero as they are, eleven digits like India’s with one', () => {
+  for (const value of [
+    // Japan, Britain (one of them with the longest area code), Korea and China.
+    '090-1234-5678', '080 1234 5678', '070-1234-5678', '09012345678', '08012345678', '07700 900123', '07700 900 123', '020 7946 0000', '0117 496 0000', '01632 960123', '015396 20123', '07700900123', '070-1234-5678', '0755 8123 4567',
+    // The Philippines, Indonesia, Nigeria, Pakistan, Iran, Germany.
+    '0917 123 4567', '0917-1234567', '0812 3456 789', '0812-345-6789', '0803 123 4567', '0300 1234567', '0912 345 6789', '0171 1234567', '089 12345678', '06421 123456',
+    // India's own, not parted after five, and its landlines.
+    '09820 000000', '0 9820000000', '080 4719 4000', '0484 2668221',
+  ]) expect([value, dialled(value)]).toEqual([value, value.replace(/\D/g, '')]);
 });
 
 it('never puts +91 before a number that another country writes the same way', () => {

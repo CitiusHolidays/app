@@ -186,6 +186,9 @@ function fromInside(written: string) {
   if (/^91[6-9]\d{9}$/.test(number) && (groups.length === 1 || groups[0] === '91')) return `+${number}`;
   // With its country code it reaches the same person from any country.
   if (isMobile(groups)) return `+91${number}`;
+  // So with the zero for calls inside India, but only parted after five: "09820000000" may be Japan's.
+  const own = number.startsWith('0') ? groupsOf(text.replace('0', '')) : [];
+  if (own[0]?.length === 5 && isMobile(own)) return `+91${own.join('')}`;
   // "001" and "007" open a call abroad by themselves in Singapore, Hong Kong and Indonesia.
   if (/^00[17]/.test(number)) return null;
   // "0091 98200 00000". Shorter ones may be ordinary numbers in Japan ("0088-22-1234").
