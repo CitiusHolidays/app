@@ -9,8 +9,11 @@ import { DayPlanList } from './day-plan-list';
 /**
  * Which day the bar over the plan names, on every day of trips of every length. Jest lays nothing out, so the list here is
  * a stand-in that scrolls as FlashList 2.3 does on a phone: it opens on its first row, goes no further than its content,
- * is sent to a row no further than its rows reach, and says which rows are in sight.
+ * is sent to a row no further than its rows reach, and says how long it is, where it stands and which rows are in sight.
  */
+const reanimated = jest.requireMock<{ useAnimatedScrollHandler: (read: (event: unknown) => void) => unknown }>('react-native-reanimated');
+beforeEach(() => jest.spyOn(reanimated, 'useAnimatedScrollHandler').mockImplementation((read) => read));
+afterEach(() => jest.restoreAllMocks());
 
 const mockPhone = { from: 0, list: null as any, sent: null as number | null, to: 0 };
 jest.mock('@/components/journeys/animated-list', () => {
@@ -79,28 +82,40 @@ function tripOf(counts: readonly number[], today: number) {
 async function phoneWith(plan: ReturnType<typeof tripOf>, { heights, high, title }: { heights: readonly number[]; high: number; title: number }) {
   const { rows } = plan;
   let offset = 0;
+  let told = 0;
   let tail = 0;
+  let most = 0;
+  let room = high;
   const padding = (side: 'paddingBottom' | 'paddingTop') => Number(StyleSheet.flatten(mockPhone.list.contentContainerStyle)[side] ?? 0);
   const heightOf = (row: number) => heights[row]! + (row === rows.length - 1 ? tail : 0);
   const topOf = (row: number) => padding('paddingTop') + title + rows.slice(0, row).reduce((sum, _, index) => sum + heightOf(index), 0);
+  const length = () => topOf(rows.length) + padding('paddingBottom');
+  const say = async () => {
+    await act(async () => mockPhone.list.onContentSizeChange(402, length()));
+    if (offset === told) return;
+    told = offset;
+    await act(async () => mockPhone.list.onScroll({ contentOffset: { x: 0, y: offset }, contentSize: { height: length(), width: 402 }, layoutMeasurement: { height: room, width: 402 } }));
+  };
   /** Goes to `where` once the rows there are drawn and measured, as each pass of the list does. */
   const goTo = async (where: () => number, rerender: () => Promise<unknown>) => {
     for (let pass = 0; pass < 4; pass += 1) {
-      const inSight = rows.flatMap((_, row) => (topOf(row) < offset + high && topOf(row) + heightOf(row) > offset ? [row] : []));
+      const inSight = rows.flatMap((_, row) => (topOf(row) < offset + room && topOf(row) + heightOf(row) > offset ? [row] : []));
       mockPhone.from = pass === 0 && inSight.length === 0 ? 0 : (inSight[0] ?? 0);
       mockPhone.to = (inSight.at(-1) ?? 0) + 1;
       await rerender();
       await act(async () => {
-        mockPhone.list.onLayout?.({ nativeEvent: { layout: { height: high } } });
+        mockPhone.list.onLayout?.({ nativeEvent: { layout: { height: room } } });
         for (let row = mockPhone.from; row < mockPhone.to; row += 1) screen.queryByTestId(`last-day ${row}`)?.props.onLayout({ nativeEvent: { layout: { height: heights[row] } } });
       });
-      const room = screen.queryByTestId('plan-tail');
-      if (room) tail = Number(StyleSheet.flatten(room.props.style).height);
-      offset = Math.min(Math.max(0, topOf(rows.length) + padding('paddingBottom') - high), where());
+      const under = screen.queryByTestId('plan-tail');
+      if (under) tail = Number(StyleSheet.flatten(under.props.style).height);
+      most = Math.max(most, tail);
+      offset = Math.min(Math.max(0, length() - room), where());
+      await say();
     }
     const viewableItems = rows.flatMap((item, index) => {
       const [top, tall] = [topOf(index) - offset, heightOf(index)];
-      const seen = Math.min(top + tall, high) - Math.max(top, 0);
+      const seen = Math.min(top + tall, room) - Math.max(top, 0);
       return seen > 0 && (seen === tall || seen / tall >= 0.01) ? [{ index, isViewable: true, item }] : [];
     });
     if (viewableItems.length) await act(async () => mockPhone.list.onViewableItemsChanged({ viewableItems }));
@@ -118,11 +133,24 @@ async function phoneWith(plan: ReturnType<typeof tripOf>, { heights, high, title
   // The rows from the one it opens on are drawn first, wherever that will be.
   offset = plan.open === null ? 0 : topOf(plan.open);
   return {
-    end: () => goTo(() => Infinity, again),
+    /** By hand: a little up, and as far down as it goes. */
+    end: async () => {
+      const from = offset;
+      await goTo(() => from - 40, again);
+      return goTo(() => Infinity, again);
+    },
+    /** The bar over the list grows, or shrinks, by `by`: nothing is scrolled, but a list with nothing more under it is held at its end. */
+    barGrows: (by: number) => {
+      room -= by;
+      const from = offset;
+      return goTo(() => from, again);
+    },
+    /** The most empty room there ever was under the last row. */
+    most: () => most,
     named: () => screen.getByTestId('bar').props.children as string,
     open: () => goTo(() => (plan.open === null ? 0 : topOf(plan.open)), again),
     /** Where the list goes when it is sent to a row: `scrollToIndex` with the app's own 12 points, and FlashList's own end. */
-    sentTo: (row: number) => goTo(() => Math.min(topOf(row) + 12, Math.max(0, topOf(rows.length) - high)), again),
+    sentTo: (row: number) => goTo(() => Math.min(topOf(row) + 12, Math.max(0, topOf(rows.length) - room)), again),
     /** Empty room at the very end, under the last row. */
     tail: () => tail,
     unmount,
@@ -148,6 +176,7 @@ describe.each([
     const met = { bare: 0, lastTwo: 0, next: 0, short: 0, tapped: 0 };
     const wrong: string[] = [];
     let least = Infinity;
+    let most = 0;
     for (let length = 1; length <= 20; length += 1) {
       for (let today = 0; today < length; today += 1) {
         const counts = Array.from({ length }, () => roll(9));
@@ -181,6 +210,11 @@ describe.each([
         }
         await phone.end();
         say('at the end', length - 1);
+        for (const by of [24, -48]) {
+          await phone.barGrows(by);
+          say(`at the end, the bar ${by} higher`, length - 1);
+        }
+        most = Math.max(most, phone.most());
         least = Math.min(least, phone.tail());
         await phone.unmount();
       }
@@ -188,6 +222,8 @@ describe.each([
     expect(wrong).toEqual([]);
     // The room there is under any list, clear of the phone's own bar.
     expect(least).toBeGreaterThanOrEqual(34 + 32);
+    // And never more than half a screen.
+    expect(most).toBeLessThanOrEqual(height / 2);
     expect(met.lastTwo).toBe(39);
     expect(met.bare).toBeGreaterThan(5);
     expect(met.short).toBeGreaterThan(5);

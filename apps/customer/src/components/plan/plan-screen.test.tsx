@@ -95,7 +95,7 @@ jest.mock('@/components/journeys/animated-list', () => {
   const { View } = jest.requireActual('react-native');
   const { useEffect, useImperativeHandle, useState } = jest.requireActual('react');
   return {
-    AnimatedFlashList: ({ ListHeaderComponent, contentContainerStyle, data, horizontal, keyExtractor, onLoad, onViewableItemsChanged, ref, renderItem }: any) => {
+    AnimatedFlashList: ({ ListHeaderComponent, contentContainerStyle, data, horizontal, initialScrollIndex, keyExtractor, onLoad, onViewableItemsChanged, ref, renderItem }: any) => {
       const [empty, setEmpty] = useState(horizontal && mockNewListEmpty);
       if (horizontal) mockFill = () => setEmpty(false);
       else mockList = { data, onViewableItemsChanged };
@@ -104,6 +104,12 @@ jest.mock('@/components/journeys/animated-list', () => {
         if (!empty) onLoad?.();
         // eslint-disable-next-line react-hooks/exhaustive-deps
       }, [empty]);
+      // The plan's list says which row is in sight as it opens.
+      useEffect(() => {
+        const index = initialScrollIndex ?? 0;
+        if (!horizontal && data[index]) onViewableItemsChanged({ viewableItems: [{ index, isViewable: true, item: data[index] }] });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
       useImperativeHandle(ref, () => ({ scrollToIndex: mockScrollToIndex, scrollToOffset: mockScrollToOffset }));
       if (horizontal) mockStarts.push(contentContainerStyle.paddingLeft);
       return (
