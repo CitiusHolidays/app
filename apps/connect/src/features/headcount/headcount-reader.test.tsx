@@ -103,14 +103,14 @@ describe.each(['ios', 'android'] as const)('a headcount with a screen reader on 
   };
 
   /** Opens the count, then turns the clock by hand. */
-  async function count(reading: boolean, run: (wait: (ms: number) => Promise<void>, view: Awaited<ReturnType<typeof renderWithTheme>>) => Promise<void>) {
+  async function count(reading: boolean, run: (wait: (ms: number) => Promise<void>, view: Awaited<ReturnType<typeof renderWithTheme>>) => Promise<void>, first = 'Ann') {
     jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(reading);
     const view = await renderWithTheme(
       <AppStoreProvider fallback={null}>
         <Headcount />
       </AppStoreProvider>
     );
-    await screen.findByRole('checkbox', { name: 'Ann' });
+    await screen.findByRole('checkbox', { name: first });
     jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
     try {
       await run((ms) => act(async () => jest.advanceTimersByTime(ms)), view);
@@ -149,6 +149,26 @@ describe.each(['ios', 'android'] as const)('a headcount with a screen reader on 
       await wait(LONG);
       expect(focus).toHaveBeenCalledTimes(1);
       expect(names()).toEqual(['Ann', 'Ben', 'Cy']);
+    });
+  });
+
+  describe('Undo in a long list, scrolled to its end', () => {
+    const long = Array.from({ length: 60 }, (_, index) => `Ann ${String(index).padStart(2, '0')}`);
+    const toEnd = () =>
+      fireEvent.scroll(screen.getByTestId('people-list'), { nativeEvent: { contentOffset: { x: 0, y: 5400 }, contentSize: { height: 6300, width: 400 }, layoutMeasurement: { height: 900, width: 400 } } });
+
+    it.each(['Ann 00', 'Ann 01', 'Ann 02'])('puts the reader on %s, who is no longer drawn', async (name) => {
+      mockPack = { ...mockPack, roster: long.map((id) => someoneOn('tb_1', id)) };
+      await count(true, async (wait) => {
+        await fireEvent.press(person(name));
+        await toEnd();
+        await wait(LONG);
+        expect(names()).not.toContain(name);
+        await press('Undo');
+        await wait(3000);
+        expect(focus.mock.calls.map(([view]) => (view as { props: { accessibilityLabel?: string } }).props.accessibilityLabel)).toEqual([name]);
+        expect(person(name)).not.toBeChecked();
+      }, 'Ann 00');
     });
   });
 

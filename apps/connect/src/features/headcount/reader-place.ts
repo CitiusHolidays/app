@@ -51,7 +51,8 @@ export function useReaderPlace({ day, list, loaded, reading, roster, rows }: { d
   useEffect(() => {
     if (!wanted) return;
     const view = list.current;
-    const place = latest.current > 0 ? view?.getLayout(latest.current) : undefined;
+    // Who opens a list from its start has scrolled it there.
+    const place = wanted.row !== null && latest.current >= 0 ? view?.getLayout(latest.current) : undefined;
     if (view && place) {
       const top = view.getFirstItemOffset() + place.y - view.getAbsoluteLastScrollOffset();
       if (top < 0 || top + place.height > view.getWindowSize().height) void view.scrollToIndex({ animated: false, index: latest.current, viewPosition: 0.5 });

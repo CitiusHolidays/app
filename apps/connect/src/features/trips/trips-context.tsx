@@ -42,6 +42,8 @@ interface TripsValue {
   pack: TripPack | null;
   /** Derived from `packStatus`: still reading the saved copy or downloading the first one. */
   packLoading: boolean;
+  /** The phone is still reading its trips or the selected one's pack: whether there is a pack is not known yet. */
+  packReading: boolean;
   /** Derived from `packStatus`: set only when a saved pack is shown after its refresh failed. */
   packProblem: string | null;
   /** The selected trip's pack on this phone. */
@@ -221,7 +223,7 @@ export function TripsProvider({ children }: { children: ReactNode }) {
         })
         .catch((error: unknown) => {
           logEvent('pack.load-failed', error);
-          if (active) updatePack({ action: { pack: null, type: 'read' }, jobCardId: selectedTripId });
+          if (active) updatePack({ action: { type: 'readFailed' }, jobCardId: selectedTripId });
         });
     };
     check();
@@ -253,6 +255,7 @@ export function TripsProvider({ children }: { children: ReactNode }) {
     canRefresh: canReachServer,
     pack: packOf(packStatus),
     packLoading: packPending(packStatus),
+    packReading: selected ? packStatus.kind === 'loading' : !tripsLoaded,
     packProblem: packStatus.kind === 'stale' ? STALE_PACK_PROBLEM : null,
     packStatus,
     refreshPack,

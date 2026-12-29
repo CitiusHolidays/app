@@ -1,4 +1,4 @@
-import { AIM_MS, type Aim, type Clock, createMarkedFold, FOLD_WAIT_MS, foldRows } from './marked-fold';
+import { AIM_MS, type Aim, type Clock, createMarkedFold, FOLD_WAIT_MS, foldRows, MOVING_MS } from './marked-fold';
 
 /**
  * React Native's own responder and Pressability, given native touch events, on rows wired as the
@@ -170,6 +170,33 @@ describe.each(['ios', 'android'] as const)('fingers on the names, on %s', (syste
     expect(drawn()[0]).toBe('p0');
     lift(1);
     expect(presses).toEqual([{ marked: 'p0', view: 0 }]);
+  });
+
+  it.each([['alone', false], ['with another finger beside the rows', true]])('on a name that stands still while others leave, %s: a press marks and nothing is told; without one it is told once', (_, second) => {
+    const { fold, lift, pass, presses, put } = phone(system, PEOPLE, 3);
+    const told = jest.fn();
+    fold.onRefused(told);
+    const others = new Set(['p1', 'p2']);
+    fold.moved(others);
+    put(0, 0);
+    if (second) put(1, 'page');
+    lift(0);
+    if (second) lift(1);
+    expect(presses).toEqual([{ marked: 'p0', view: 0 }]);
+    expect(told).not.toHaveBeenCalled();
+    // The phone hears the finger, and gives no press.
+    fold.moved(others);
+    fold.touch(true);
+    expect(fold.down('p0', true, null).refused).toBe(false);
+    expect(told).not.toHaveBeenCalled();
+    fold.touch(false);
+    expect(told).toHaveBeenCalledTimes(1);
+    // Rows that were never said to have stopped are not waited for longer than that.
+    pass(MOVING_MS);
+    fold.touch(true);
+    fold.down('p0', true, null);
+    fold.touch(false);
+    expect(told).toHaveBeenCalledTimes(1);
   });
 
   it('leave a screen reader’s press alone, also when one was on a row that was taken away', () => {

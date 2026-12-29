@@ -136,7 +136,7 @@ describe('a finger that lands as the marked rows leave', () => {
     await probe.tap(people > 1 ? 1 : 0, 'delivered');
     while (!probe.left()) await probe.pass(10);
     const leave = probe.left()!.at - start;
-    const seen = { marked: 0, refused: 0 };
+    const seen = { marked: 0, refused: 0, told: 0 };
     for (let landing = -100; landing <= 600; landing += 10) {
       const phone = await screenOf(people);
       const from = Date.now();
@@ -154,10 +154,13 @@ describe('a finger that lands as the marked rows leave', () => {
       const where = `${landing} ms after they left`;
       const still = !guarded || (on === aimed && gone.rows.indexOf(on) === phone.rows().indexOf(on));
       if (still) {
-        // The phone dropping the press of a row that stands still is not this screen's to know.
         expect([where, ...phone.marks]).toEqual(press === 'dropped' ? [where] : [where, aimed]);
-        expect([where, phone.refused()]).toEqual([where, false]);
+        // While others still move, a dropped press is told; at any other time it is not this screen's to know.
+        const told = press === 'dropped' && gone !== null && landing < DRAWN_MS ? 1 : 0;
+        if (press !== 'late') expect([where, buzz.mock.calls.length, spoken.mock.calls.length]).toEqual([where, told, told]);
+        expect([where, phone.refused()]).toEqual([where, told === 1]);
         seen.marked += 1;
+        seen.told += told;
       } else {
         expect([where, ...phone.marks]).toEqual([where]);
         expect([where, buzz.mock.calls]).toEqual([where, [[Haptics.NotificationFeedbackType.Warning]]]);
@@ -166,6 +169,7 @@ describe('a finger that lands as the marked rows leave', () => {
       }
     }
     expect(seen.marked).toBeGreaterThan(20);
+    if (place === 0 && people > 1 && press === 'dropped') expect(seen.told).toBeGreaterThan(2);
     if (place > 0 || people === 1) expect(seen.refused).toBeGreaterThan(40);
     else expect(seen.refused).toBe(0);
   });

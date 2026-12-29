@@ -40,11 +40,13 @@ function useStillMine() {
  */
 export default function Headcount() {
   const { batch } = useLocalSearchParams<{ batch?: string }>();
-  const { pack, selected } = useTrips('pack', 'selected');
+  const { pack, packReading, selected } = useTrips('pack', 'packReading', 'selected');
   const stillMine = useStillMine();
   const headcount = useHeadcount(selected?.id ?? null);
   const { state } = headcount;
   if (!pack || !state) {
+    // Reading the saved pack takes a moment; nothing is drawn rather than a wrong answer.
+    if (packReading) return <NothingToCount text={null} />;
     return <NothingToCount text="Save the trip pack first (Trip tab), then take a headcount." />;
   }
   if (nobodyTravelling(pack.roster)) {
@@ -62,8 +64,8 @@ export default function Headcount() {
   return <Count asked={batch} headcount={headcount} key={pack.jobCardId} onLeave={leave} pack={pack} state={state} stillMine={stillMine} />;
 }
 
-/** Why there is no list to mark yet, and what to do about it. */
-function NothingToCount({ children, text }: { children?: ReactNode; text: string }) {
+/** Why there is no list to mark yet, and what to do about it; no `text` while that is not known. */
+function NothingToCount({ children, text }: { children?: ReactNode; text: string | null }) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   return (
@@ -75,9 +77,11 @@ function NothingToCount({ children, text }: { children?: ReactNode; text: string
       <HeadcountTop onBack={leave}>
         <StopTitle line={null} stop="Headcount" style={styles.fill} />
       </HeadcountTop>
-      <Surface>
-        <QuietState text={text} />
-      </Surface>
+      {text === null ? null : (
+        <Surface>
+          <QuietState text={text} />
+        </Surface>
+      )}
       {children}
       <Spacer height={insets.bottom + space.lg} />
     </ScrollView>
