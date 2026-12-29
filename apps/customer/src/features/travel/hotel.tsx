@@ -5,7 +5,8 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { useCardRoom, WholeText } from '@/features/checklist/whole-text';
-import { openSearch } from '@/features/map/search';
+import { openPlace, type PlaceToOpen } from '@/features/map/links';
+import { useSearches } from '@/features/map/search';
 import { useI18n } from '@/i18n/i18n';
 import { openUrl } from '@/lib/open-url';
 
@@ -18,16 +19,14 @@ import { stayWords, written } from './words';
 const CHEVRON_ROOM = Math.round(18 * ICON_TEXT_SCALE_MAX) + space.md;
 
 /** What a hotel opens to. */
-function hotelParts(stay: TripStay) {
+function hotelParts(stay: TripStay, map: PlaceToOpen | null) {
   const phone = written(stay.phone);
   const number = phone && dialled(phone);
-  return { address: written(stay.address), map: written(stay.mapPlace), note: written(stay.note), number, /** A number the phone cannot dial is still there to read. */ phone: number ? null : phone };
+  return { address: written(stay.address), map, note: written(stay.note), number, /** A number the phone cannot dial is still there to read. */ phone: number ? null : phone };
 }
 
-type Find = (query: string) => void;
-
 /** Map and Call, side by side; at a large text size each on a line. */
-function HotelActions({ find, map, name, number }: { find: Find; map: string | null; name: string; number: string | null }) {
+function HotelActions({ map, name, number }: { map: PlaceToOpen | null; name: string; number: string | null }) {
   const theme = useAppTheme();
   const { t } = useI18n();
   const large = useLargeText();
@@ -35,7 +34,7 @@ function HotelActions({ find, map, name, number }: { find: Find; map: string | n
     <View style={large ? styles.actionsLarge : styles.actions}>
       {map ? (
         <View style={large ? null : styles.action}>
-          <Button accessibilityLabel={t('plan.mapLabel', { place: name })} icon={<Icon color={theme.color.link} ios="map" md="map" scaleWithText />} label={t('plan.map')} onPress={() => find(map)} variant="secondary" />
+          <Button accessibilityLabel={t('plan.mapLabel', { place: name })} icon={<Icon color={theme.color.link} ios="map" md="map" scaleWithText />} label={t('plan.map')} onPress={() => openPlace(map)} variant="secondary" />
         </View>
       ) : null}
       {number ? (
@@ -48,7 +47,7 @@ function HotelActions({ find, map, name, number }: { find: Find; map: string | n
 }
 
 /** The address in reading size, to show a driver, what Citius wrote, then Map and Call. */
-function HotelDetails({ find, name, parts }: { find: Find; name: string; parts: ReturnType<typeof hotelParts> }) {
+function HotelDetails({ name, parts }: { name: string; parts: ReturnType<typeof hotelParts> }) {
   const theme = useAppTheme();
   const { address, map, note, number, phone } = parts;
   return (
@@ -66,7 +65,7 @@ function HotelDetails({ find, name, parts }: { find: Find; name: string; parts: 
           </WholeText>
         </View>
       ) : null}
-      {map || number ? <HotelActions find={find} map={map} name={name} number={number} /> : null}
+      {map || number ? <HotelActions map={map} name={name} number={number} /> : null}
     </View>
   );
 }
@@ -86,7 +85,8 @@ export function Hotel({ destination, stay, today }: { destination: string; stay:
   const fits = wholeWordScale(stay.name.replace(/[-\u2010]/g, '$& '), useCardRoom(CHEVRON_ROOM), 1);
   const nameSize = Math.max(theme.type.body.fontSize, Math.min(section.fontSize, fits));
   const nameScale = Math.max(1, Math.min(section.maxFontSizeMultiplier ?? fits, fits / nameSize));
-  const parts = hotelParts(stay);
+  const [map = null] = useSearches([{ destination, query: stay.mapPlace ?? '', said: [stay.city, stay.address] }]);
+  const parts = hotelParts(stay, map);
   const opens = Object.values(parts).some(Boolean);
   const open = opens && (chosen ?? tonight);
   const over = (localDay(stay.checkOutDate) ?? Infinity) < today;
@@ -122,7 +122,7 @@ export function Hotel({ destination, stay, today }: { destination: string; stay:
         <LayoutAnimationConfig skipEntering>
           {open ? (
             <Animated.View entering={NOTICE_IN} exiting={NOTICE_OUT}>
-              <HotelDetails find={(query) => openSearch({ destination, query, said: [stay.city, stay.address] })} name={stay.name} parts={parts} />
+              <HotelDetails name={stay.name} parts={parts} />
             </Animated.View>
           ) : null}
         </LayoutAnimationConfig>

@@ -34,14 +34,15 @@ jest.mock('./places-list', () => ({ findNames: () => mockFind(), PLACES_VERSION:
 const mockTaken = jest.fn(async () => true);
 jest.mock('./saved-map', () => ({ savedMap: jest.fn(() => null), saveMap: () => mockTaken() }));
 
-const place = (name: string, lat: number, lng: number, kind: 'area' | 'sight', plain: string) => ({ area: '24', country: 'IN', id: lat, kind, lat, lng, name, plain, rank: 60, short: null, sorts: 2048, sure: true }) as const;
+const place = (name: string, lat: number, lng: number, kind: 'area' | 'sight' | 'town', plain: string) => ({ area: '24', country: 'IN', id: lat, kind, lat, lng, name, plain, rank: 60, short: null, sorts: 2048, sure: true }) as const;
 const NAMES: Names = new Map([
   ['rjstn', [place('Rajasthan', 26, 74, 'area', 'rajasthan')]],
+  ['jpr', [place('Jaipur', 26.915, 75.82, 'town', 'jaipur')]],
   ['hvml', [place('Hawa Mahal', 26.924, 75.8267, 'sight', 'hawamahal')]],
 ]);
 const steps = (text: string, state: PlanStep['state'] = 'upcoming'): PlanStep[] => [{ date: 0, dayLabel: 'Day 1', key: 'day-1-0', state, text }];
 const TRIP = { destination: 'Rajasthan', tripId: 't1' };
-const PLAN = steps('Hawa Mahal visit');
+const PLAN = steps('Hawa Mahal visit, Jaipur');
 const open = (plan = PLAN) => renderHook(() => useTripMap(TRIP, plan));
 const wait = (ms: number) => act(async () => jest.advanceTimersByTimeAsync(ms));
 
@@ -60,13 +61,27 @@ describe('the map of a trip', () => {
     const first = await open();
     expect(mockFind).not.toHaveBeenCalled();
     await wait(400);
-    expect(first.result.current.places['day-1-0-0']).toMatchObject({ lat: 26.924, name: 'Hawa Mahal' });
+    // The sight has no pin, and its button looks for it in the town it is in.
+    expect(first.result.current.places['day-1-0-0']).toMatchObject({ loose: true, name: 'Jaipur' });
+    expect(first.result.current.towns['day-1-0-0']).toMatchObject({ lat: 26.915, name: 'Jaipur', region: 'Rajasthan' });
     await first.unmount();
     const again = await open();
     // There from the first frame, offline too.
-    expect(again.result.current.places['day-1-0-0']).toMatchObject({ name: 'Hawa Mahal' });
+    expect(again.result.current.places['day-1-0-0']).toMatchObject({ name: 'Jaipur' });
     await wait(400);
     expect(mockFind).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows nothing that an earlier version of the app kept: a sight’s pin by other rules, or a plan with no towns', async () => {
+    const first = await open();
+    await wait(400);
+    const [kept] = Object.values(mockStore.get('trips:places') as Record<string, { asked: string }>);
+    await first.unmount();
+    mockStore.set('trips:places', { t1: { asked: `${kept!.asked}0`, places: { 'day-1-0-0': { lat: 26.924, lng: 75.8267, name: 'Hawa Mahal' } } } });
+    const later = await open();
+    expect(later.result.current).toMatchObject({ places: {}, towns: {} });
+    await wait(400);
+    expect(later.result.current.places['day-1-0-0']).toMatchObject({ name: 'Jaipur' });
   });
 
   it('shows no old pin for a plan that has changed', async () => {
@@ -86,11 +101,11 @@ describe('the map of a trip', () => {
     // The copy is whole now, and the clock makes the steps anew each minute.
     jest.mocked(savedMap).mockReturnValue({ letters: 'l', tiles: 't' });
     for (let minute = 0; minute < 3; minute += 1) {
-      await rerender({ plan: steps('Hawa Mahal visit') });
+      await rerender({ plan: steps('Hawa Mahal visit, Jaipur') });
       expect(result.current.from).toBeNull();
     }
     mockNet = { online: false, type: 'NONE' };
-    await rerender({ plan: steps('Hawa Mahal visit') });
+    await rerender({ plan: steps('Hawa Mahal visit, Jaipur') });
     expect(result.current.from).toBeNull();
     // Opened again, it draws from the copy, from the first frame.
     const again = await open();

@@ -3,8 +3,9 @@ import type { ScheduleStep } from '@citius/core/src/schedule';
 import { dayStops, type PlanStep, type PlanStop } from '@/features/plan/day-plan';
 
 import { lookAt, onScreen, type Point, roamOf, type Tile, tileName, tilesOf, type View, zoomFor } from './camera';
-import type { LineToPlace, Placed, TripToPlace } from './place';
-import type { PlaceToOpen } from './links';
+import { type LineToPlace, type Names, type Placed, placeTrip, type TripToPlace } from './place';
+import { offered, type PlaceToOpen, TOWN_REACH } from './links';
+import { join } from './words';
 
 /** What the map knows of a trip: the place of each stop that has one, by the stop's key. */
 export type TripPlaces = Readonly<Record<string, Placed>>;
@@ -13,19 +14,27 @@ export const NO_PLACES: TripPlaces = {};
 
 const titleKey = (step: ScheduleStep) => `${step.key}-title`;
 
-function linesOf(step: PlanStep, destination: string): LineToPlace[] {
-  const stops = step.stops ?? dayStops(step.text, destination, step.key);
+function linesOf(step: PlanStep): LineToPlace[] {
+  const stops = step.stops ?? dayStops(step.text, step.key);
   // Only the server's own days say what to search for; read out of the text, the line itself says more.
   const lines = stops.map((stop) => ({ key: stop.key, map: step.stops ? stop.mapQuery : null, words: stop.place }));
-  return step.title ? [{ key: titleKey(step), map: null, words: step.title }, ...lines] : lines;
+  return step.title ? [{ key: titleKey(step), map: null, title: true, words: step.title }, ...lines] : lines;
 }
 
 /** The trip's lines, a list for each dated day, as both pagers show them. */
 export function tripToPlace(steps: readonly PlanStep[], destination: string): TripToPlace {
-  return { days: steps.filter((step) => step.dayLabel).map((step) => linesOf(step, destination)), destination };
+  return { days: steps.filter((step) => step.dayLabel).map(linesOf), destination };
 }
 
-/** Where a day is on the trip's own map: where its title says, else its first stop that has a place. */
+/** What is known of the trip's stops: their pins, with each day's own town under its title, and the town each stop is in. */
+export function placesOf(trip: TripToPlace, steps: readonly PlanStep[], names: Names): { places: TripPlaces; towns: TripPlaces } {
+  const { days, pins, towns } = placeTrip(trip, names);
+  const dated = steps.filter((step) => step.dayLabel);
+  const own = days.flatMap((town, index) => (town ? [[titleKey(dated[index]!), town] as const] : []));
+  return { places: Object.fromEntries([...own, ...pins]), towns: Object.fromEntries(towns) };
+}
+
+/** Where a day is on the trip's own map: where its title says or its town is, else its first stop that has a place. */
 export function placeOfDay(step: PlanStep, places: TripPlaces): Placed | null {
   const title = places[titleKey(step)];
   if (title) return title;
@@ -89,11 +98,11 @@ export function keptView(point: Point, all: readonly Point[], room: { height: nu
   return null;
 }
 
-/** What a stop's map button opens: its own spot when that is known, else a search. A pin that is only the town is no spot. */
-export function openingOf(stop: Pick<PlanStop, 'mapQuery' | 'place'>, at: Placed | null | undefined): PlaceToOpen | null {
+/** What a stop's map button opens: the town it is about, else a search in the town it is in. Null: it has no button. */
+export function openingOf({ mapQuery }: Pick<PlanStop, 'mapQuery'>, at: Placed | null | undefined, os?: string): PlaceToOpen | null {
   if (at && !at.loose) return { at, query: at.name };
-  const query = at ? stop.place : stop.mapQuery;
-  return query ? { query } : null;
+  if (!mapQuery) return null;
+  return offered(at ? { near: { lat: at.lat, lng: at.lng, reach: TOWN_REACH }, query: join(join(mapQuery, at.written ?? at.name), at.region ?? '') } : { query: mapQuery }, os);
 }
 
 /** The least of a pin that the pager needs to write on it. */

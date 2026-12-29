@@ -1,9 +1,10 @@
-import { Linking } from 'react-native';
+import { renderHook, waitFor } from '@testing-library/react-native';
+import { Platform } from 'react-native';
 
 import { mapsAppUrl, webMapUrl } from './links';
 import { kilometres, type Names } from './place';
 import { findNames, namesFrom, placesQuery } from './places-list';
-import { aimed, openSearch, searchKeys, type Sought } from './search';
+import { aimed, searchKeys, type Sought, useSearches } from './search';
 
 jest.mock('expo-sqlite', () => ({}));
 jest.mock('expo-asset', () => ({ Asset: { fromModule: () => ({ hash: null }) } }));
@@ -28,14 +29,13 @@ describe('a search for a place no maps app knows', () => {
   // Towns of one name, in one country and across the world: the trip says which.
   it.each([
     ['Kashmir', 'Srinagar', 34.09, 74.81],
-    ['India', 'Srinagar', 34.09, 74.81],
+    ['India', 'Jaipur', 26.92, 75.82],
     ['Rajasthan', 'Udaipur', 24.58, 73.69],
     ['Tripura', 'Udaipur', 23.53, 91.49],
     ['Maharashtra', 'Aurangabad', 19.88, 75.33],
     ['Bihar', 'Aurangabad', 24.75, 84.37],
     ['Hyderabad', 'Hyderabad', 17.37, 78.47],
     ['Kerala', 'Kochi', 9.94, 76.26],
-    ['Japan', 'Kochi', 33.56, 133.53],
     ['Malaysia', 'Georgetown', 5.41, 100.33],
     ['Guyana', 'Georgetown', 6.8, -58.16],
     ['Canada', 'Victoria', 48.43, -123.37],
@@ -63,22 +63,46 @@ describe('a search for a place no maps app knows', () => {
   });
 
   it.each([
-    // The hotel's own city, out of the trip: a stopover's, most often.
-    ['Kashmir', 'ITC Maurya', 'New Delhi', 28.63, 77.22],
-    ['Bali', 'Hilton Orchard', 'Singapore', 1.29, 103.85],
-    ['Bali', 'Ibis', 'Bangkok', 13.75, 100.52],
-    ['Andhra Pradesh', HOTEL, 'Srinagar', 34.09, 74.81],
-  ])('starts in the hotel’s own city when that is out of the trip: %s, %s, %s', (destination, query, city, lat, lng) => {
-    const aimedAt = aim({ destination, query, said: [city] });
+    // A town outside the trip, only with its state or country beside it.
+    ['Kashmir', 'ITC Maurya', ['New Delhi', 'Sardar Patel Marg, New Delhi, Delhi'], 28.63, 77.22],
+    ['Bali', 'Ibis', ['Bangkok', 'Sukhumvit, Bangkok, Thailand'], 13.75, 100.52],
+    ['Andhra Pradesh', HOTEL, ['Srinagar', 'Boulevard Road, Srinagar, Kashmir 190001'], 34.09, 74.81],
+    ['Kerala', HOTEL, ['Srinagar', 'NH 7, Srinagar, Uttarakhand'], 30.22, 78.79],
+    ['Delhi', 'Radisson Blu', ['Dwarka', 'Dwarka, Gujarat'], 22.24, 68.97],
+  ])('starts in the hotel’s own city out of the trip when its state or country is written: %s, %s, %s', (destination, query, said, lat, lng) => {
+    const aimedAt = aim({ destination, query, said });
     expect(kilometres(aimedAt.near!, { lat, lng })).toBeLessThan(6);
     // Not a word of the trip.
-    expect(aimedAt.query).toBe(`${query}, ${city}`);
+    expect(aimedAt.query).toBe(`${query}, ${said[0]}`);
+  });
+
+  it.each([
+    ['Kashmir', 'ITC Maurya', 'New Delhi'],
+    ['Bali', 'Hilton Orchard', 'Singapore'],
+    // Dwarka is a part of Delhi too, and Boston is in England.
+    ['Delhi', 'Radisson Blu', 'Dwarka'],
+    ['Delhi, Agra, Jaipur', 'Radisson Blu', 'Dwarka'],
+    ['England', 'Hotel', 'Boston'],
+  ])('starts nowhere for a town outside the trip by its name alone: %s, %s, %s', (destination, query, city) => {
+    expect(aim({ destination, query, said: [city] })).toEqual({ near: null, query: `${query}, ${city}` });
+    expect(aim({ destination, query: `${query}, ${city}` })).toEqual({ near: null, query: `${query}, ${city}` });
+  });
+
+  it('goes by the last town of an address, and by no other when that one is not certain', () => {
+    // Dwarka of Gujarat is in this trip; this one is a part of Delhi.
+    expect(aim({ destination: 'Gujarat', query: 'Radisson Blu, Dwarka, New Delhi' }).near).toBeNull();
+    expect(aim({ destination: 'Gujarat', query: 'Radisson Blu, Dwarka, Delhi' }).near).toBeNull();
+    expect(kilometres(aim({ destination: 'Gujarat', query: 'Hotel Dwarkadhish, Dwarka' }).near!, { lat: 22.24, lng: 68.97 })).toBeLessThan(6);
   });
 
   it.each([
     // The list cannot tell which town this is.
     ['Pakistan', HOTEL, 'Hyderabad'],
     ['United Kingdom', HOTEL, 'Richmond'],
+    // Several towns of the country have the name.
+    ['India', HOTEL, 'Srinagar'],
+    ['Japan', HOTEL, 'Kochi'],
+    ['North India', HOTEL, 'Bilaspur'],
     ['Santorini and Athens', HOTEL, 'Quexley'],
     // A name in letters the list does not have is a city all the same.
     ['कश्मीर', 'होटल हीवन', 'श्रीनगर'],
@@ -88,10 +112,9 @@ describe('a search for a place no maps app knows', () => {
   });
 
   it.each([
-    ['Japan', 'Kyoto Station', 35.01, 135.77],
     ['Rajasthan and Agra', 'ITC Mughal, Agra', 27.18, 78.02],
-    ['Thailand', 'Novotel Bangkok', 13.75, 100.52],
-    ['Kerala', 'Taj Hotel, MG Road, Bangalore', 12.98, 77.59],
+    ['Thailand', 'Bangkok Hospital, Pattaya', 12.95, 100.89],
+    ['Kerala', 'Taj Hotel, MG Road, Bangalore, Karnataka', 12.98, 77.59],
   ])('adds nothing to a name that holds its town, and starts there: %s, %s', (destination, query, lat, lng) => {
     const aimedAt = aim({ destination, query });
     expect(aimedAt.query).toBe(query);
@@ -99,7 +122,11 @@ describe('a search for a place no maps app knows', () => {
   });
 
   it.each([
-    // Of another place, a name alone is no address; nor is a town that is only the hotel's name.
+    // A town in a name is no address, of the trip or not.
+    ['Italy: Florence', 'Trattoria Napoli'],
+    ['Italy', 'Trattoria Napoli'],
+    ['Thailand', 'Novotel Bangkok'],
+    ['Japan', 'Kyoto Station'],
     ['Bali', 'Novotel Bangkok'],
     ['Japan', 'AIIMS New Delhi'],
     ['Himachal Pradesh', 'Hotel Shimla'],
@@ -120,49 +147,32 @@ describe('a search for a place no maps app knows', () => {
   });
 });
 
-describe('the tap', () => {
-  beforeEach(() => jest.useFakeTimers());
+describe('the buttons of a page', () => {
+  const os = Platform.OS;
   afterEach(() => {
-    jest.runAllTimers();
-    jest.useRealTimers();
+    Platform.OS = os;
   });
-  const opened = async (sought: Sought) => {
-    const openURL = jest.spyOn(Linking, 'openURL').mockClear().mockResolvedValue(undefined);
-    const done = openSearch(sought);
-    await jest.advanceTimersByTimeAsync(1000);
-    await done;
-    // The finger is long gone.
-    await jest.advanceTimersByTimeAsync(1000);
-    return decodeURIComponent(openURL.mock.calls[0]![0]);
-  };
-  const SOUGHT = { destination: 'Kashmir', query: HOTEL, said: ['Srinagar'] };
+  const CERTAIN: Sought = { destination: 'Kashmir', query: 'SMHS Hospital, Srinagar' };
+  const BARE: Sought = { destination: 'Rajasthan and Agra', query: 'Mehtab Bagh' };
+  const buttons = async (places: readonly (Sought | null)[]) => (await renderHook(() => useSearches(places))).result;
 
-  it('opens the maps app at the town', async () => {
+  it('has none on an iPhone for a place whose town is not certain, which it may look for anywhere in the world', async () => {
+    Platform.OS = 'ios';
     jest.mocked(findNames).mockImplementation(async (keys) => find(keys));
-    expect(await opened(SOUGHT)).toMatch(/34\.0911\d,74\.8061\d/);
+    const found = await buttons([CERTAIN, BARE, null, { ...BARE, query: ' ' }]);
+    await waitFor(() => expect(found.current[0]).toMatchObject({ near: { lat: 34.0911 }, query: 'SMHS Hospital, Srinagar' }));
+    expect(found.current.slice(1)).toEqual([null, null, null]);
   });
 
-  it('opens it with the words alone when the list fails, or takes too long', async () => {
-    jest.mocked(findNames).mockRejectedValue(new Error('No list of places'));
-    expect(await opened(SOUGHT)).toContain(`${HOTEL}, Srinagar`);
+  it('sends the words as they are written on Android, from the first frame', async () => {
+    Platform.OS = 'android';
     jest.mocked(findNames).mockReturnValue(new Promise(() => undefined));
-    expect(await opened(SOUGHT)).toContain(`${HOTEL}, Srinagar`);
+    expect((await buttons([CERTAIN, BARE, null])).current).toEqual([{ near: null, query: 'SMHS Hospital, Srinagar' }, { near: null, query: 'Mehtab Bagh' }, null]);
   });
 
-  it('opens once for two quick taps, and again for a later one', async () => {
-    let answer = (_names: Names) => {};
-    jest.mocked(findNames).mockImplementation(() => new Promise((resolve) => (answer = resolve)));
-    const openURL = jest.spyOn(Linking, 'openURL').mockClear().mockResolvedValue(undefined);
-    void openSearch(SOUGHT);
-    await jest.advanceTimersByTimeAsync(200);
-    void openSearch(SOUGHT);
-    answer(new Map());
-    await jest.advanceTimersByTimeAsync(100);
-    void openSearch(SOUGHT);
-    await jest.advanceTimersByTimeAsync(1000);
-    expect(openURL).toHaveBeenCalledTimes(1);
-    void openSearch(SOUGHT);
-    await jest.advanceTimersByTimeAsync(1000);
-    expect(openURL).toHaveBeenCalledTimes(2);
+  it('knows no town when the list fails', async () => {
+    Platform.OS = 'ios';
+    jest.mocked(findNames).mockRejectedValue(new Error('No list of places'));
+    expect((await buttons([CERTAIN])).current).toEqual([null]);
   });
 });

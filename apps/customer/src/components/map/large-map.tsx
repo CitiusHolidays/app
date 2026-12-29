@@ -6,9 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { corners } from '@/components/corners';
 import { tilesOf } from '@/features/map/camera';
-import { openPlace } from '@/features/map/links';
+import { openPlace, type PlaceToOpen } from '@/features/map/links';
 import { whenMapsAnswer } from '@/features/map/maps-answer';
-import { openSearch } from '@/features/map/search';
 import { MAP_CREDIT, MAP_CREDIT_URL } from '@/features/map/style';
 import { keptView, viewOf } from '@/features/map/trip-map';
 import type { TripMap } from '@/features/map/use-trip-map';
@@ -21,8 +20,8 @@ import type { MapStop } from './stop-map';
 export interface LargeMapStop extends MapStop {
   /** The stop as read out: "Stop 2 of 5: Hawa Mahal". */
   label: string;
-  /** What the maps app is to look for, where the pin is only the town. */
-  search: string | null;
+  /** What the maps app opens for it, where the pin is only the town; null: the pin. */
+  open: PlaceToOpen | null;
   title: string;
 }
 
@@ -137,7 +136,7 @@ export function LargeMap({ initial, map, onClose, stops }: { initial: string; ma
               <Text numberOfLines={2} variant="section">
                 {stop.title}
               </Text>
-              <Button label={t('about.openMaps')} onPress={() => void (stop.search ? openSearch({ destination: map.destination, query: stop.search }) : openPlace({ at: stop, query: stop.name }))} />
+              <Button label={t('about.openMaps')} onPress={() => openPlace(stop.open ?? { at: stop, query: stop.name })} />
             </View>
           </View>
         </View>

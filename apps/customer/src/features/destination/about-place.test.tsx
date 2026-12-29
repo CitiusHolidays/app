@@ -31,6 +31,10 @@ jest.mock('@/i18n/i18n', () => {
   const i18n = createI18n(languageFor('en'));
   return { useI18n: () => i18n };
 });
+jest.mock('@/features/map/places-list', () => {
+  const { KYOTO, namesOf } = jest.requireActual('@/test/places');
+  return { findNames: async () => namesOf([KYOTO]) };
+});
 jest.mock('@/specimens/use-seeded-data', () => ({ useTripData: () => ({ offline: mockOffline, summary: mockTrip.data?.trip, trip: mockTrip }) }));
 
 const seed = seedDetail('seed-japan', new Date(2026, 11, 8, 12).getTime())!;
@@ -123,19 +127,21 @@ describe('the page about the place', () => {
     expect(screen.queryByRole('button', { name: /^Call/ })).toBeNull();
   });
 
-  it('shows places under an empty body and opens each in maps', async () => {
-    await show(only({ kind: 'places', places: [{ mapQuery: 'Kyoto Station', name: 'Kyoto Station' }], title: 'Places' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Find Kyoto Station in Maps' }));
-    await waitFor(() => expect(opened).toHaveBeenCalledWith(expect.stringMatching(/Kyoto%20Station$/)));
+  it('shows places under an empty body and opens each in maps, but for one whose town is not certain', async () => {
+    await show(only({ kind: 'places', places: [{ mapQuery: 'Nishiki Market, Kyoto', name: 'Nishiki Market' }, { mapQuery: 'Kyoto Station', name: 'Kyoto Station' }], title: 'Places' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Find Nishiki Market in Maps' }));
+    await waitFor(() => expect(opened).toHaveBeenCalledWith(expect.stringMatching(/=Nishiki%20Market%2C%20Kyoto&\w+=35\.01160,135\.76810/)));
+    expect(screen.getByText('Kyoto Station')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Find Kyoto Station in Maps' })).toBeNull();
   });
 
   it('draws the places of an emergency section too, with nothing else in it', async () => {
-    await show(only({ kind: 'emergencyNumbers', places: [{ mapQuery: 'AIIMS New Delhi', name: 'AIIMS hospital' }, { mapQuery: ' ', name: 'The hotel desk' }], title: 'Nearest help' }));
-    expect(screen.getByText('AIIMS hospital')).toBeOnTheScreen();
+    await show(only({ kind: 'emergencyNumbers', places: [{ mapQuery: 'University Hospital, Kyoto', name: 'University hospital' }, { mapQuery: ' ', name: 'The hotel desk' }], title: 'Nearest help' }));
+    expect(screen.getByText('University hospital')).toBeOnTheScreen();
     expect(screen.getByText('The hotel desk')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: /hotel desk/ })).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: 'Find AIIMS hospital in Maps' }));
-    await waitFor(() => expect(opened).toHaveBeenCalledWith(expect.stringMatching(/AIIMS%20New%20Delhi$/)));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Find University hospital in Maps' }));
+    await waitFor(() => expect(opened).toHaveBeenCalledWith(expect.stringMatching(/University%20Hospital%2C%20Kyoto&/)));
   });
 
   it('shows two numbers in one value as text, with nothing to call', async () => {

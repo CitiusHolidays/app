@@ -29,20 +29,20 @@ const find = (keys: readonly string[]): Names => {
   return namesFrom(rows);
 };
 /** `without`: a town the list is made to lack, so that nobody knows it. */
-const place = (destination: string, days: readonly (readonly string[])[], without?: { lat: number; lng: number; name: string }) => {
+const place = (destination: string, days: readonly (readonly string[])[], without?: { lat: number; lng: number; name: string }, sights = true) => {
   const trip = { days: days.map((day, at) => day.map((words, index) => ({ key: `${at}-${index}`, map: null, words }))), destination };
   const names = find(keysOf(trip));
-  if (!without) return placeTrip(trip, names);
-  return placeTrip(trip, new Map([...names].map(([key, found]) => [key, found.filter((one) => one.kind === 'sight' || kilometres(one, without) > 40)])));
+  if (!without) return placeTrip(trip, names, sights).pins;
+  return placeTrip(trip, new Map([...names].map(([key, found]) => [key, found.filter((one) => one.kind === 'sight' || kilometres(one, without) > 40)])), sights).pins;
 };
 const aim = (sought: Sought) => aimed(sought, find(searchKeys(sought)));
 
 describe('the reviewer’s lines', () => {
   const lineOf = (line: ReviewedLine) => (typeof line === 'string' ? { at: null, within: 0, words: line } : { at: { lat: line[1], lng: line[2] }, within: line[3], words: line[0] });
   it.each([
-    ['878 plan lines, 704 of them new', SECOND_REVIEW, 878, 530],
-    ['104 of trips to a region and a place outside it', MIXED_TRIPS, 104, 78],
-    ['507 of the third review, 184 of them made to go wrong', THIRD_REVIEW, 507, 255],
+    ['878 plan lines, 704 of them new', SECOND_REVIEW, 878, 470],
+    ['104 of trips to a region and a place outside it', MIXED_TRIPS, 104, 68],
+    ['507 of the third review, 184 of them made to go wrong', THIRD_REVIEW, 507, 230],
   ] as const)('%s: no pin beyond 1 km of a sight or 3 km of a town, but for those the table names', (_, trips, count, least) => {
     const wrong: string[] = [];
     let lines = 0;

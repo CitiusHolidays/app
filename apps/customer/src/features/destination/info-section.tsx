@@ -5,7 +5,8 @@ import { StyleSheet, View } from 'react-native';
 
 import { corners } from '@/components/corners';
 import { copyable, dialled } from '@/features/travel/phone-number';
-import { openSearch } from '@/features/map/search';
+import { openPlace } from '@/features/map/links';
+import { useSearches } from '@/features/map/search';
 import { useI18n } from '@/i18n/i18n';
 import { openUrl } from '@/lib/open-url';
 
@@ -62,14 +63,15 @@ function Places({ destination, places }: { destination: string; places: readonly
   const { t } = useI18n();
   const large = useLargeText();
   const keys = placeKeys(places);
+  const opens = useSearches(places.map(({ mapQuery }) => ({ destination, query: mapQuery })));
   return (
     <View style={styles.places}>
       <ListCard>
         {places.map((place, index) => {
-          const query = place.mapQuery.trim();
+          const open = opens[index];
           return (
             <Row
-              accessibilityLabel={query ? t('plan.mapLabel', { place: place.name }) : undefined}
+              accessibilityLabel={open ? t('plan.mapLabel', { place: place.name }) : undefined}
               key={keys[index]}
               last={index === places.length - 1}
               leading={
@@ -79,10 +81,10 @@ function Places({ destination, places }: { destination: string; places: readonly
                   </View>
                 )
               }
-              onPress={query ? () => void openSearch({ destination, query }) : undefined}
-              subtitle={query ? t('about.openMaps') : undefined}
+              onPress={open ? () => openPlace(open) : undefined}
+              subtitle={open ? t('about.openMaps') : undefined}
               title={place.name}
-              trailing={query && !large ? <Icon color={theme.color.quiet} ios="arrow.up.right" md="arrow_outward" size={18} /> : null}
+              trailing={open && !large ? <Icon color={theme.color.quiet} ios="arrow.up.right" md="arrow_outward" size={18} /> : null}
             />
           );
         })}
@@ -135,9 +137,9 @@ function EmergencyNumber({ first, row }: { first: boolean; row: Pair }) {
 /** A place to go in an emergency, a hospital say, with a button that finds it in maps. */
 function EmergencyPlace({ destination, first, place }: { destination: string; first: boolean; place: Place }) {
   const { t } = useI18n();
-  const query = place.mapQuery.trim();
+  const [open] = useSearches([{ destination, query: place.mapQuery }]);
   return (
-    <PanelLine button={query ? { icon: { ios: 'map', md: 'map' }, label: t('plan.mapLabel', { place: place.name }), onPress: () => void openSearch({ destination, query }) } : null} first={first}>
+    <PanelLine button={open ? { icon: { ios: 'map', md: 'map' }, label: t('plan.mapLabel', { place: place.name }), onPress: () => openPlace(open) } : null} first={first}>
       <Text tone="onNavy" variant="rowTitle">
         {place.name}
       </Text>

@@ -14,8 +14,11 @@ import { runLayout } from '@/test/run-layout';
 import type { Box, Drawn } from '@/test/touch';
 
 let mockLanguage: 'en' | 'hi' = 'en';
-// No list of places here: the search goes by its words alone.
-jest.mock('@/features/map/places-list', () => ({ findNames: async () => new Map() }));
+// A list of places with one town in it.
+jest.mock('@/features/map/places-list', () => {
+  const { KASHMIR, namesOf, SRINAGAR } = jest.requireActual('@/test/places');
+  return { findNames: async () => namesOf([KASHMIR, SRINAGAR]) };
+});
 jest.mock('@/i18n/i18n', () => {
   const { createI18n } = jest.requireActual('@/i18n/create-i18n');
   const { languageFor } = jest.requireActual('@/i18n/languages');
@@ -141,9 +144,9 @@ describe('the hotels', () => {
     expect(screen.getByText('Hotels')).toBeOnTheScreen();
     expect(open(/^Tonight, Lake View Houseboats, Srinagar · 9 to 12 Dec · 3/)).toBe(true);
     expect(screen.getByText('Ghat 9, Dal Lake, Srinagar')).toBeOnTheScreen();
-    await fireEvent.press(button(translate('en', 'plan.mapLabel', { place: 'Lake View Houseboats' })));
+    await fireEvent.press(await screen.findByRole('button', { name: translate('en', 'plan.mapLabel', { place: 'Lake View Houseboats' }) }));
     await fireEvent.press(button('Call Lake View Houseboats'));
-    expect(jest.mocked(Linking.openURL).mock.calls).toEqual([[mapsAppUrl(Platform.OS, { query: 'Lake View Houseboats, Dal Lake, Srinagar' }, String(Platform.Version))], ['tel:+911940000001']]);
+    expect(jest.mocked(Linking.openURL).mock.calls).toEqual([[mapsAppUrl(Platform.OS, { near: { lat: 34.0911, lng: 74.8061, reach: 20 }, query: 'Lake View Houseboats, Dal Lake, Srinagar, Kashmir' }, String(Platform.Version))], ['tel:+911940000001']]);
   });
 
   it('open and close with a tap, and say which they are', async () => {

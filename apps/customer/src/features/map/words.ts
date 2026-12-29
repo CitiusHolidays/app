@@ -105,8 +105,6 @@ const SORT_BITS = new Map(SORT_WORDS.flatMap((words, bit) => words.split(' ').ma
 /** The sort a word says, as a bit; 0 for any other word. */
 export const sortOf = (word: string) => SORT_BITS.get(word) ?? 0;
 const sorts = (...words: string[]) => words.reduce((all, word) => all | sortOf(word), 0);
-/** What one goes out on the water from. */
-export const ON_WATER = sorts('lake', 'beach', 'island');
 /** Sights commonly called without the word for what they are, at the very place: Pashupatinath, Mehrangarh, Shalimar. */
 export const OWN_NAMED = sorts('temple', 'church', 'mosque', 'fort', 'garden', 'cave');
 /** Sights whose name without that word is another thing: the Bosphorus is not its bridge, Penang not its hill. */
@@ -117,3 +115,10 @@ export const WIDE = sorts('lake', 'island');
 
 /** Words that say what a place is, and no more: "Fushimi Inari" is the shrine, "Mehrangarh" the fort. */
 export const KIND_WORDS: ReadonlySet<string> = new Set([...SORT_BITS.keys(), 'bastion', 'opera', 'point', 'ropeway', 'terrace', 'terraces', 'town', 'village', 'wall']);
+
+/** Whether `text` says `part` already, in any script. */
+export function says(text: string, part: string) {
+  const plain = plainName(part);
+  return plain ? plainName(text).includes(plain) : text.normalize('NFC').toLowerCase().includes(part.normalize('NFC').toLowerCase());
+}
+export const join = (text: string, part: string) => (part && !says(text, part) ? `${text}, ${part}` : text);

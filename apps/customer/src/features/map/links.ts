@@ -46,12 +46,22 @@ export function mapsAppUrl(os: string, { at, near, query }: PlaceToOpen, version
   return near ? `geo:${spot(near)}?z=${near.reach > 50 ? 7 : 11}&q=${words}` : `geo:0,0?q=${words}`;
 }
 
+/** How far round its town a place may be, in km. */
+export const TOWN_REACH = 20;
+
+/**
+ * What a map button may open, for every one of them. An iPhone's maps app takes a bare name to any place in the world that
+ * has it ("Mehtab Bagh", of Agra, to a street in Lucknow), so there a place whose town is not known for certain has no
+ * button. Google's app finds it by its name, as it is written.
+ */
+export const offered = (place: PlaceToOpen | null, os: string = Platform.OS) => (place && (place.at || place.near || os !== 'ios') ? place : null);
+
 /** The same in the browser, for a phone with no maps app. Google's search link takes no centre, so its words say where. */
 export function webMapUrl({ at, query }: PlaceToOpen) {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(at ? spot(at) : query)}`;
 }
 
-/** Opens a place in the phone's maps app, and in the browser when it has none: the button always leads somewhere. A search goes through `openSearch`, which knows where the trip is. */
+/** Opens a place in the phone's maps app, and in the browser when it has none: the button always leads somewhere. */
 export function openPlace(place: PlaceToOpen) {
   openUrl(mapsAppUrl(Platform.OS, place, String(Platform.Version)), webMapUrl(place));
 }

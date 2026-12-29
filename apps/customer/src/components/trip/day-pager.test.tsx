@@ -90,12 +90,12 @@ describe('the days on the map', () => {
 
   it('pins each day where it is spent, numbered as the days are, and leaves out one with no place', async () => {
     const srinagar = { lat: 34.084, lng: 74.797, name: 'Srinagar' };
-    mockTripMap = { check: false, destination: 'Kashmir', from: null, keptAt: () => null, online: true, ready: true, places: { 'day-1-1-0': srinagar } };
+    mockTripMap = { check: false, from: null, keptAt: () => null, known: true, online: true, ready: true, places: { 'day-1-1-0': srinagar }, towns: {} };
     await renderWithTheme(<DayPager initialIndex={0} steps={days} trip={{ destination: 'Kashmir', tripId: 't' }} />);
     expect(told().map).toBe(mockTripMap);
     expect(told().stops).toEqual([
-      { at: srinagar, key: 'day-1-1', label: 'Day\u00a01, Srinagar', look: 'done', search: null, title: 'Srinagar' },
-      { at: null, key: 'day-2-2', label: 'Day\u00a02', look: 'live', search: null, title: '' },
+      { at: srinagar, key: 'day-1-1', label: 'Day\u00a01, Srinagar', look: 'done', open: null, title: 'Srinagar' },
+      { at: null, key: 'day-2-2', label: 'Day\u00a02', look: 'live', open: null, title: '' },
     ]);
     // The line before the first day belongs to it.
     expect(told().pageStops).toEqual([0, 0, 1]);

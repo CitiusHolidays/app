@@ -10,7 +10,7 @@ import { useScrollY } from '@/components/journeys/top-backdrop';
 import type { MapPagerHandle } from '@/components/trip/map-pager';
 import { MAP_BUILT } from '@/features/map/map-built';
 import { NO_PLACES, type TripPlaces } from '@/features/map/trip-map';
-import { type TripMap, useTripMap } from '@/features/map/use-trip-map';
+import { type TripMap, useTripMap, useTripPlaces } from '@/features/map/use-trip-map';
 import type { DayPlan, PlanRow } from '@/features/plan/day-plan';
 import { focusOfRow, type PagerFocus, pagerFocus, stopsByDay } from '@/features/plan/stop-pager';
 import { dayAndDate } from '@/features/trips/card-text';
@@ -38,7 +38,8 @@ const VIEWABILITY = { itemVisiblePercentThreshold: 1 };
  */
 export function DayPlanList(props: DayPlanListProps) {
   const { id } = useLocalSearchParams<{ id: string }>();
-  return MAP_BUILT && id ? <MappedList {...props} tripId={id} /> : <PlanList {...props} map={null} />;
+  if (!id) return <PlanList {...props} known map={null} places={NO_PLACES} towns={NO_PLACES} />;
+  return MAP_BUILT ? <MappedList {...props} tripId={id} /> : <UnmappedList {...props} tripId={id} />;
 }
 
 interface DayPlanListProps {
@@ -49,11 +50,20 @@ interface DayPlanListProps {
 
 function MappedList({ tripId, ...props }: DayPlanListProps & { tripId: string }) {
   const { days, destination } = props.plan;
-  return <PlanList {...props} map={useTripMap({ destination, tripId }, days)} />;
+  const map = useTripMap({ destination, tripId }, days);
+  return <PlanList {...props} known={map.known} map={map} places={map.places} towns={map.towns} />;
 }
 
-function PlanList({ footer, header, map, plan }: DayPlanListProps & { map: TripMap | null }) {
+/** The map buttons go by the stops' towns in a build without the map too. */
+function UnmappedList({ tripId, ...props }: DayPlanListProps & { tripId: string }) {
+  const { days, destination } = props.plan;
+  return <PlanList {...props} map={null} {...useTripPlaces({ destination, tripId }, days)} />;
+}
+
+function PlanList({ footer, header, known, map, places, plan, towns }: DayPlanListProps & { known: boolean; map: TripMap | null; places: TripPlaces; towns: TripPlaces }) {
   const theme = useAppTheme();
+  // The first time a plan is ever opened its towns are found when it is up: for that visit every card keeps the place of its map button, and nothing moves.
+  const [holds] = useState(() => !known);
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
   const list = useRef<FlashListRef<PlanRow>>(null);
@@ -106,13 +116,11 @@ function PlanList({ footer, header, map, plan }: DayPlanListProps & { map: TripM
     scrollToRow(next.row);
     showOnPager(next.row);
   }, [next, scrollToRow, showOnPager]);
-  const places = map?.places ?? NO_PLACES;
-  const { destination } = plan;
   const lastRow = plan.rows.length - 1;
   const lastDay = plan.days.length - 1;
   const renderRow = useCallback(
     ({ index, item }: { index: number; item: PlanRow }) => {
-      const row = <Row destination={destination} index={index} onShow={showOnPager} places={places} row={item} />;
+      const row = <Row holds={holds} index={index} onShow={showOnPager} places={places} row={item} towns={towns} />;
       if (index !== lastRow && (item.kind === 'text' || item.day !== lastDay)) return row;
       return (
         <>
@@ -124,7 +132,7 @@ function PlanList({ footer, header, map, plan }: DayPlanListProps & { map: TripM
         </>
       );
     },
-    [destination, lastDay, lastRow, onRowLayout, places, showOnPager, tail],
+    [holds, lastDay, lastRow, onRowLayout, places, showOnPager, tail, towns],
   );
   return (
     <View style={[styles.fill, { backgroundColor: theme.color.paper }]}>
@@ -191,7 +199,7 @@ function itemType(row: PlanRow) {
   return row.kind === 'stop' && (row.state === 'now' || row.state === 'next') ? 'lead' : row.kind;
 }
 
-function Row({ destination, index, onShow, places, row }: { destination: string; index: number; onShow: (row: number) => void; places: TripPlaces; row: PlanRow }) {
+function Row({ holds, index, onShow, places, row, towns }: { holds: boolean; index: number; onShow: (row: number) => void; places: TripPlaces; row: PlanRow; towns: TripPlaces }) {
   if (row.kind === 'day') return <DayHeading first={index === 0} row={row} />;
   if (row.kind === 'text') {
     return (
@@ -202,7 +210,7 @@ function Row({ destination, index, onShow, places, row }: { destination: string;
   }
   return (
     <View style={styles.stop}>
-      <StopCard at={places[row.stop.key]} destination={destination} onShow={onShow} row={index} state={row.state} stop={row.stop} />
+      <StopCard at={places[row.stop.key] ?? towns[row.stop.key]} holds={holds} onShow={onShow} row={index} state={row.state} stop={row.stop} />
     </View>
   );
 }

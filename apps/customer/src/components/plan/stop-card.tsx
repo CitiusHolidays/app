@@ -4,7 +4,6 @@ import { StyleSheet, View } from 'react-native';
 
 import { corners } from '@/components/corners';
 import { openPlace } from '@/features/map/links';
-import { openSearch } from '@/features/map/search';
 import type { Placed } from '@/features/map/place';
 import { openingOf } from '@/features/map/trip-map';
 import type { PlanStop, StopState } from '@/features/plan/day-plan';
@@ -14,7 +13,8 @@ import { useI18n } from '@/i18n/i18n';
 /** Where a stop is, as far as it is known. */
 interface Where {
   at?: Placed | null;
-  destination?: string;
+  /** The place of its map button is kept when it has none. */
+  holds?: boolean;
 }
 
 /**
@@ -25,10 +25,10 @@ interface Where {
  * orange with its dot, the time as the figure, and a Citius-blue edge. Stops already done are muted. With
  * `onShow`, the card's words are a button that brings the stop to the map pager above.
  */
-export const StopCard = memo(function StopCard({ at, destination = '', onShow, row, state, stop }: Where & { onShow?: (row: number) => void; row?: number; state: StopState; stop: PlanStop }) {
+export const StopCard = memo(function StopCard({ at, holds, onShow, row, state, stop }: Where & { onShow?: (row: number) => void; row?: number; state: StopState; stop: PlanStop }) {
   const show = onShow && row !== undefined ? () => onShow(row) : undefined;
-  if (state === 'now' || state === 'next') return <LeadStopCard at={at} destination={destination} now={state === 'now'} onShow={show} stop={stop} />;
-  return <PlainStopCard at={at} destination={destination} done={state === 'done'} onShow={show} stop={stop} />;
+  if (state === 'now' || state === 'next') return <LeadStopCard at={at} holds={holds} now={state === 'now'} onShow={show} stop={stop} />;
+  return <PlainStopCard at={at} holds={holds} done={state === 'done'} onShow={show} stop={stop} />;
 });
 
 /** The card's words: a button showing the stop on the map pager when there is one, else one line for a screen reader. */
@@ -133,23 +133,24 @@ function StayMark() {
 }
 
 /** The maps app at the place, or searching for it: only when the place names somewhere. */
-function MapAction({ at, destination = '', stop }: Where & { stop: PlanStop }) {
+function MapAction({ at, holds = false, stop }: Where & { stop: PlanStop }) {
   const { t } = useI18n();
   const place = openingOf(stop, at);
-  if (!place) return null;
+  if (!place && !(holds && stop.mapQuery)) return null;
   return (
-    <View style={styles.action}>
+    <View accessibilityElementsHidden={!place} importantForAccessibility={place ? 'auto' : 'no-hide-descendants'} pointerEvents={place ? 'auto' : 'none'} style={[styles.action, place ? null : styles.held]}>
       <ActionPill
         accessibilityLabel={t('plan.mapLabel', { place: stop.place })}
         icon={{ ios: 'map', md: 'map' }}
         label={t('plan.map')}
-        onPress={() => void (place.at ? openPlace(place) : openSearch({ destination, query: place.query }))}
+        onPress={() => (place ? openPlace(place) : undefined)}
       />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  held: { opacity: 0 },
   action: { alignItems: 'flex-start', paddingTop: space.sm },
   card: { padding: space.lg },
   dot: { borderRadius: corners.pill, height: 9, width: 9 },

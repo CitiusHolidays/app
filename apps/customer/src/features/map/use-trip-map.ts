@@ -9,18 +9,22 @@ import { useOnline, wasOnline } from '@/lib/network';
 import { logEvent } from '@/lib/safe-log';
 import { MAP_PLACES_KEY } from '@/lib/store-keys';
 
-import { keysOf, placeTrip } from './place';
+import { keysOf } from './place';
 import { findNames, PLACES_VERSION } from './places-list';
 import { type SavedMap, savedMap } from './saved-map';
 import { type Tile, tileName } from './camera';
 import { RULES } from './rules';
-import { askedOf, NO_PLACES, tilesOfTrip, type TripPlaces, tripToPlace } from './trip-map';
+import { askedOf, NO_PLACES, placesOf, tilesOfTrip, type TripPlaces, tripToPlace } from './trip-map';
 
 /** The places found for a plan, kept with the trip (and deleted with it on sign-out). */
 interface Kept {
   asked: string;
   places: TripPlaces;
+  /** The town each stop is in, for its map button. */
+  towns: TripPlaces;
 }
+/** Not looked up yet. */
+const NOTHING = { known: false, places: NO_PLACES, towns: NO_PLACES };
 const NO_TRIPS: Readonly<Record<string, Kept>> = {};
 /** Trips whose places are kept, the last looked up first: they are read as the app starts, so that a page knows from its first frame whether it has a map. */
 const MOST_TRIPS = 3;
@@ -32,19 +36,21 @@ export type TripMapTrip = Pick<TripSummary, 'destination' | 'tripId'>;
 export interface TripMap {
   /** Another map would be drawn from the network, and there is no line: whether a place can be seen is looked at after each move. */
   check: boolean;
-  destination: string;
   /** The phone's own copy to draw from; null: from the network (and what the map keeps of that itself). */
   from: SavedMap | null;
   /** Where the phone's own copy is, when it holds all of these files. */
   keptAt: (tiles: readonly Tile[]) => SavedMap | null;
+  /** The places and towns have been looked up. */
+  known: boolean;
   online: boolean;
   places: TripPlaces;
   /** There is something to draw it from: the network, or a whole copy on the phone. */
   ready: boolean;
+  towns: TripPlaces;
 }
 
-/** The places of the trip's stops: kept from last time, else looked up once the page stands. */
-function useTripPlaces(trip: TripMapTrip, steps: readonly PlanStep[]): TripPlaces {
+/** The places of the trip's stops, with the map in this build or without: kept from last time, else looked up once the page stands. */
+export function useTripPlaces(trip: TripMapTrip, steps: readonly PlanStep[]): Pick<Kept, 'places' | 'towns'> & { known: boolean } {
   const [all, keep, loaded] = useStoredValue<Readonly<Record<string, Kept>>>(MAP_PLACES_KEY, NO_TRIPS);
   const { tripId } = trip;
   const kept = all[tripId];
@@ -59,9 +65,8 @@ function useTripPlaces(trip: TripMapTrip, steps: readonly PlanStep[]): TripPlace
     const timer = setTimeout(() => {
       findNames(keysOf(lines))
         .then((names) => {
-          const pins = placeTrip(lines, names);
           if (!active) return undefined;
-          const found = { asked, places: Object.fromEntries(pins) };
+          const found = { asked, ...placesOf(lines, steps, names) };
           return keep((now) => Object.fromEntries([[tripId, found], ...Object.entries(now).filter(([id]) => id !== tripId)].slice(0, MOST_TRIPS)));
         })
         .catch((error: unknown) => logEvent('map.places-failed', error));
@@ -70,19 +75,19 @@ function useTripPlaces(trip: TripMapTrip, steps: readonly PlanStep[]): TripPlace
       active = false;
       clearTimeout(timer);
     };
-  }, [asked, keep, lines, tripId, wanted]);
+  }, [asked, keep, lines, steps, tripId, wanted]);
   // A plan that changed keeps no old pin.
-  return current && kept ? kept.places : NO_PLACES;
+  return useMemo(() => (current && kept ? { known: true, places: kept.places, towns: kept.towns } : NOTHING), [current, kept]);
 }
 
 /** For a build with the map in it (`MAP_BUILT`): where the trip's stops are, and what is known of its map. */
 export function useTripMap(trip: TripMapTrip, steps: readonly PlanStep[]): TripMap {
-  const { destination, tripId } = trip;
+  const { tripId } = trip;
   const { height, width } = useWindowDimensions();
   const network = useNetworkState();
   const told = useOnline();
   const online = network.isConnected === undefined ? wasOnline() : told;
-  const places = useTripPlaces(trip, steps);
+  const { known, places, towns } = useTripPlaces(trip, steps);
   const tiles = useMemo(() => tilesOfTrip(steps, places, { height, width }, width), [height, places, steps, width]);
   // Chosen once for these files, as the page opens: a map that is up goes on drawing from where it does when a copy
   // comes, and the clock, which makes the steps anew each minute, makes neither the files nor the map anew.
@@ -93,5 +98,5 @@ export function useTripMap(trip: TripMapTrip, steps: readonly PlanStep[]): TripM
   const keptAt = useCallback((some: readonly Tile[]) => savedMap(tripId, some), [tripId]);
   const check = !online && from === null;
   const ready = online || from !== null;
-  return useMemo(() => ({ check, destination, from, keptAt, online, places, ready }), [check, destination, from, keptAt, online, places, ready]);
+  return useMemo(() => ({ check, from, keptAt, known, online, places, ready, towns }), [check, from, keptAt, known, online, places, ready, towns]);
 }

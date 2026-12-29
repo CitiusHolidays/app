@@ -65,7 +65,7 @@ jest.mock('@/features/trips/use-trips', () => ({ useTrip: () => mockTrip, useTri
 // The map itself is native: what it is told stands in for it.
 const mockMap = jest.fn();
 const mockKept = jest.fn((): SavedMap | null => null);
-const mockNoMap: TripMap = { check: false, destination: 'Jaipur', from: null, keptAt: mockKept, online: true, places: {}, ready: true };
+const mockNoMap: TripMap = { check: false, from: null, keptAt: mockKept, known: false, online: true, places: {}, ready: true, towns: {} };
 let mockTripMap = mockNoMap;
 jest.mock('@/features/map/map-built', () => ({ MAP_BUILT: true }));
 jest.mock('@/features/map/use-trip-map', () => ({ useTripMap: () => mockTripMap }));
@@ -146,6 +146,7 @@ const page = () => (
   </ThemeProvider>
 );
 const show = () => render(page());
+const JAIPUR = { lat: 26.915, lng: 75.82, loose: true, name: 'Jaipur' } as const;
 
 afterAll(() => atPhone(jestWindow));
 beforeEach(async () => {
@@ -204,13 +205,14 @@ describe('the day plan', () => {
           ...DETAIL.plan!,
           days: [
             { date: '2026-12-06', day: 1, stops: [], title: 'Arrival' },
-            { date: '2026-12-07', day: 2, stops: [{ ...stop, mapPlace: 'Amer Fort, Rajasthan', meetingPoint: 'Hotel lobby', place: 'Fort visit', time: '11:00' }, { ...stop, id: 't', place: 'Hawa Mahal' }], title: 'Amer' },
+            { date: '2026-12-07', day: 2, stops: [{ ...stop, mapPlace: 'Amer Fort', meetingPoint: 'Hotel lobby', place: 'Fort visit', time: '11:00' }, { ...stop, id: 't', place: 'Hawa Mahal' }], title: 'Amer' },
           ],
         },
       },
       savedAt: null,
       status: 'live',
     };
+    mockTripMap = { ...mockNoMap, towns: { 'day-2-1-s': JAIPUR } };
     await show();
     const list = within(screen.getByTestId('list'));
     for (const words of ['Arrival', 'Amer', 'Fort visit', 'Meet at: Hotel lobby']) expect(list.getByText(words)).toBeOnTheScreen();
@@ -221,7 +223,7 @@ describe('the day plan', () => {
     expect(screen.queryByRole('button', { name: 'Find Hawa Mahal in Maps' })).toBeNull();
     const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     fireEvent.press(screen.getByRole('button', { name: 'Find Fort visit in Maps' }));
-    await waitFor(() => expect(openURL).toHaveBeenCalledWith(expect.stringMatching(/q=Amer%20Fort%2C%20Rajasthan$/)));
+    await waitFor(() => expect(openURL).toHaveBeenCalledWith(expect.stringMatching(/query=Amer%20Fort%2C%20Jaipur&center=26\.91500,75\.82000|q=Amer%20Fort%2C%20Jaipur&sll=26\.91500,75\.82000/)));
     openURL.mockRestore();
   });
 
@@ -235,6 +237,7 @@ describe('the day plan', () => {
       savedAt: null,
       status: 'live',
     };
+    mockTripMap = { ...mockNoMap, towns: { 'day-3-2-0': { lat: -8.7, lng: 115.4, loose: true, name: 'Sampalan', region: 'Bali' } } };
     await show();
     const list = within(screen.getByTestId('list'));
     expect(list.getByText('Dealers conference at the hotel ballroom')).toBeOnTheScreen();
@@ -245,13 +248,15 @@ describe('the day plan', () => {
     expect(screen.queryByRole('button', { name: 'Find Evening beach dinner in Maps' })).toBeNull();
     const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     fireEvent.press(screen.getByRole('button', { name: 'Find Nusa Penida day cruise in Maps' }));
-    await waitFor(() => expect(openURL).toHaveBeenCalledWith(expect.stringMatching(/q=Nusa%20Penida%2C%20Bali$/)));
+    await waitFor(() => expect(openURL).toHaveBeenCalledWith(expect.stringMatching(/Nusa%20Penida%2C%20Sampalan%2C%20Bali/)));
     openURL.mockRestore();
   });
 
-  it('offers the maps app only for a stop that names a place', async () => {
+  it('offers the maps app only for a stop that names a place, in a town that is certain', async () => {
     const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    mockTripMap = { ...mockNoMap, towns: { 'day-2-1-1': JAIPUR, 'day-2-1-2': JAIPUR } };
     await show();
+    expect(screen.queryByRole('button', { name: 'Find Amber Fort in Maps' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Find Lunch at the hotel in Maps' })).toBeNull();
     fireEvent.press(screen.getByRole('button', { name: 'Find Hawa Mahal visit in Maps' }));
     await waitFor(() => expect(openURL).toHaveBeenCalledWith(expect.stringContaining('Hawa%20Mahal%2C%20Jaipur')));

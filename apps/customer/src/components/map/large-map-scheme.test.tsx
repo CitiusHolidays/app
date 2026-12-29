@@ -26,11 +26,10 @@ jest.mock('expo-router', () => ({ usePathname: () => '/trip/trip-1/plan' }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
 jest.mock('@/i18n/i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 jest.mock('@/features/map/links', () => ({ openPlace: jest.fn() }));
-jest.mock('@/features/map/search', () => ({ openSearch: jest.fn() }));
 jest.mock('@/lib/open-url', () => ({ openUrl: jest.fn() }));
 
-const MAP: TripMap = { check: false, destination: 'Jaipur', from: null, keptAt: () => null, online: true, places: {}, ready: true };
-const STOPS: LargeMapStop[] = [{ key: 'a', label: 'Stop 1 of 1: Amber Fort', lat: 26.9859, lng: 75.8507, look: 'ahead', name: 'Amber Fort', number: 1, search: null, title: 'Amber Fort' }];
+const MAP: TripMap = { check: false, from: null, keptAt: () => null, known: true, online: true, places: {}, ready: true, towns: {} };
+const STOPS: LargeMapStop[] = [{ key: 'a', label: 'Stop 1 of 1: Amber Fort', lat: 26.9859, lng: 75.8507, look: 'ahead', name: 'Amber Fort', number: 1, open: null, title: 'Amber Fort' }];
 
 let mockPhone: 'dark' | 'light' = 'light';
 let told: 'dark' | 'light' = 'light';

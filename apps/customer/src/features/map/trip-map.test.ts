@@ -16,7 +16,7 @@ describe('a trip on the map', () => {
     expect(tripToPlace([{ ...text(0, 'Welcome'), dayLabel: null }, STEPS[1]!, own], 'Kashmir').days).toEqual([
       [{ key: 'day-2-1-0', map: null, words: 'Drive to Gulmarg' }],
       [
-        { key: 'day-3-2-title', map: null, words: 'Srinagar' },
+        { key: 'day-3-2-title', map: null, title: true, words: 'Srinagar' },
         { key: 'day-3-2-a', map: 'Nishat Bagh, Srinagar', words: 'Mughal gardens' },
       ],
     ]);
@@ -81,13 +81,21 @@ describe('a trip on the map', () => {
     expect(closer).toBeLessThan(20);
   });
 
-  it('opens a stop’s own spot, and has the maps app look for one that is not known, by the office’s words and the town', () => {
-    const stop = { mapQuery: 'Mughal gardens, Kashmir', place: 'Mughal gardens' };
-    expect(openingOf(stop, DAL)).toEqual({ at: DAL, query: 'Dal Lake' });
-    expect(openingOf(stop, null)).toEqual({ query: 'Mughal gardens, Kashmir' });
-    expect(openingOf({ mapQuery: null, place: 'Free time' }, null)).toBeNull();
-    // The pin is only the town: the button still looks for the beach.
-    expect(openingOf({ mapQuery: null, place: 'Seminyak beach' }, { ...DAL, loose: true, name: 'Seminyak' })).toEqual({ query: 'Seminyak beach' });
+  it('opens the town a line is about, and has the maps app look for any other place in the town it is in', () => {
+    const near = { lat: DAL.lat, lng: DAL.lng, reach: 20 };
+    const town = { ...DAL, loose: true, name: 'Srinagar', region: 'Kashmir' } as const;
+    expect(openingOf({ mapQuery: 'Gulmarg' }, GULMARG)).toEqual({ at: GULMARG, query: 'Gulmarg' });
+    expect(openingOf({ mapQuery: 'Mughal gardens' }, town)).toEqual({ near, query: 'Mughal gardens, Srinagar, Kashmir' });
+    // What the name says already is not said twice, and the town is called as the plan calls it.
+    expect(openingOf({ mapQuery: 'Srinagar Golf Club' }, town)).toEqual({ near, query: 'Srinagar Golf Club, Kashmir' });
+    expect(openingOf({ mapQuery: 'Zoo, Trivandrum' }, { ...town, name: 'Thiruvananthapuram', region: 'Kerala', written: 'Trivandrum' })?.query).toBe('Zoo, Trivandrum, Kerala');
+    // "Breakfast" names nothing to look for.
+    expect(openingOf({ mapQuery: null }, town)).toBeNull();
+  });
+
+  it('offers no search on an iPhone for a place whose town is not certain', () => {
+    expect(openingOf({ mapQuery: 'Mehtab Bagh' }, null, 'ios')).toBeNull();
+    expect(openingOf({ mapQuery: 'Mehtab Bagh' }, null, 'android')).toEqual({ query: 'Mehtab Bagh' });
   });
 });
 

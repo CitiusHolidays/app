@@ -10,6 +10,7 @@ import { LargeMap, type LargeMapStop } from '@/components/map/large-map';
 import { LazyMap } from '@/components/map/lazy-map';
 import type { StopLook, StopMapProps } from '@/components/map/stop-map';
 import { onScreen, type View as MapView } from '@/features/map/camera';
+import type { PlaceToOpen } from '@/features/map/links';
 import type { Placed } from '@/features/map/place';
 import { MAP_CREDIT } from '@/features/map/style';
 import { MAP_OPEN, viewOf, wordsOf } from '@/features/map/trip-map';
@@ -26,8 +27,8 @@ export interface PagerMapStop {
   /** The stop as read out: "Stop 2 of 5: Hawa Mahal". */
   label: string;
   look: StopLook;
-  /** What the maps app is to look for, where `at` is only the town it is in. */
-  search: string | null;
+  /** What the maps app opens for it; null: `at`. */
+  open: PlaceToOpen | null;
   /** Its name on the large map. */
   title: string;
 }
