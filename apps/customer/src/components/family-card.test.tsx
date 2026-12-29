@@ -99,20 +99,20 @@ describe('family card', () => {
     await fireEvent.press(buttons()[0]!);
     // Convex holds the call until the phone is back online.
     expect(mockSetConsent).toHaveBeenCalledTimes(1);
-    expect(screen.getByText("Will send when you're online.")).toBeOnTheScreen();
+    expect(screen.getByText('Will send when you’re online.')).toBeOnTheScreen();
     expect(buttons()[0]!.props.accessibilityState).toEqual({ busy: false, disabled: true });
     expect(buttons()[1]!.props.accessibilityState).toEqual({ busy: false, disabled: false });
 
     // Back online, the held call goes out: the note gives way to the spinner.
     mockOffline = false;
     await screen.rerender(themed(<FamilyCard detail={detail} tripId="trip-1" />));
-    expect(screen.queryByText("Will send when you're online.")).toBeNull();
+    expect(screen.queryByText('Will send when you’re online.')).toBeNull();
     expect(buttons()[0]!.props.accessibilityState.busy).toBe(true);
 
     // The server answers: the row is at rest again.
     await act(async () => answers[0]!.resolve());
     expect(buttons()[0]!.props.accessibilityState).toEqual({ busy: false, disabled: false });
-    expect(screen.queryByText("Will send when you're online.")).toBeNull();
+    expect(screen.queryByText('Will send when you’re online.')).toBeNull();
   });
 
   it('draws from the dark tokens alone in the dark, the offline note included', async () => {
@@ -120,7 +120,7 @@ describe('family card', () => {
     mockOffline = true;
     await renderWithTheme(<FamilyCard detail={detail} tripId="trip-1" />, darkTheme);
     await fireEvent.press(buttons()[0]!);
-    expect(screen.getByText("Will send when you're online.")).toBeOnTheScreen();
+    expect(screen.getByText('Will send when you’re online.')).toBeOnTheScreen();
     expect(lightColoursDrawn()).toEqual([]);
   });
 });

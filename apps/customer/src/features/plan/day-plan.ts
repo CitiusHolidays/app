@@ -21,6 +21,8 @@ export interface PlanStop {
   end: number | null;
   /** What happens, or where: the words before the first full stop or colon. */
   place: string;
+  /** Where to meet for it ("Hotel lobby"): only from the plan's own days, never read out of the text. */
+  meetingPoint?: string | null;
   /** The rest of what the office wrote for it, or null. */
   note: string | null;
   /** A hotel stop: the place says check-in, check-out or overnight. */
@@ -29,19 +31,25 @@ export interface PlanStop {
   mapQuery: string | null;
 }
 
+/** A day of the plan. `title` and `stops` are there only when the server sent the plan's days (`planSchedule`). */
+export interface PlanStep extends ScheduleStep {
+  stops?: PlanStop[];
+  title?: string | null;
+}
+
 /** Done, happening now, the next one, or still to come. */
 export type StopState = 'done' | 'now' | 'next' | 'ahead';
 
 export type PlanRow =
   | { kind: 'text'; key: string; text: string }
-  | { kind: 'day'; key: string; day: number; step: ScheduleStep }
+  | { kind: 'day'; key: string; day: number; step: PlanStep }
   | { kind: 'stop'; key: string; day: number; stop: PlanStop; state: StopState; timed: boolean; today: boolean };
 
 export interface NextStop {
   /** The stop's row in `rows`. */
   row: number;
   stop: PlanStop;
-  step: ScheduleStep;
+  step: PlanStep;
   /** On today's day (false: the first stop of a day still to come). */
   today: boolean;
 }
@@ -49,7 +57,7 @@ export interface NextStop {
 export interface DayPlan {
   rows: PlanRow[];
   /** The days, in order: the bar names the one at the top of the list. */
-  days: ScheduleStep[];
+  days: PlanStep[];
   /** The stop happening now, on today's day. */
   now: NextStop | null;
   next: NextStop | null;
@@ -82,6 +90,12 @@ const GENERIC = new Set(
     'walk we welcome with you your'
   ).split(' '),
 );
+
+/** A hotel stop, by its words: a check-in, a check-out or a night. */
+export function isStay(place: string) {
+  return STAY.test(place);
+}
+
 const CAPITAL = /^[A-ZÀ-Þ]/;
 
 function clockMinutes(hourText: string, minuteText: string | undefined, meridiem: string | undefined) {
@@ -107,15 +121,17 @@ interface Clock {
 }
 
 /**
- * The time the up-next card leads with ("11:00"): the day's first start time, or else a deadline
- * its first line names ("Check out by 11:00 and fly home"). A deadline later in the day ("back by
- * 5 pm") is not what comes next, so a day with only that gives none. Null when nothing fits.
+ * The time the up-next card leads with ("11:00"), for a plan written as text: one said of the first
+ * thing the day names, as the card's title opens with it. Its start, or else a deadline ("Check out
+ * by 11:00 and fly home"). A time further on belongs to something else ("Mughal gardens", then
+ * "Coach leaves 16:30"), so a day with only that gives none.
  */
 export function firstClock(text: string): string | null {
-  const start = clocks(text)[0];
+  const [line = ''] = text.split('\n');
+  const first = pieces(sentences(line)[0] ?? '')[0] ?? '';
+  const start = clocks(first)[0];
   if (start) return start.time.split('–')[0]!;
-  const [title = ''] = text.split('\n');
-  const match = new RegExp(CLOCK.source, 'i').exec(title);
+  const match = new RegExp(CLOCK.source, 'i').exec(first);
   // "8 pm." ends a sentence: the full stop is not part of the time ("8 a.m." keeps its own).
   return match ? match[0].trim().replace(/(\d\s*[ap]m)\.$/i, '$1') : null;
 }
@@ -351,7 +367,7 @@ export function dayStops(text: string, destination: string, keyPrefix: string): 
         minutes: clock?.minutes ?? null,
         note: place ? note : null,
         place: shown,
-        stay: STAY.test(shown),
+        stay: isStay(shown),
         time: place || note ? (clock?.time ?? null) : null,
       });
     }
@@ -378,7 +394,7 @@ export function minuteOfDay(now: number) {
  * first one after it, in the order written, that is not done. A day with no times cannot be read
  * against the clock: nothing is done, now or next.
  */
-function todayStates(stops: PlanStop[], minutes: number) {
+export function todayStates(stops: readonly PlanStop[], minutes: number) {
   const states: StopState[] = stops.map(() => 'ahead');
   if (!stops.some((stop) => stop.minutes !== null)) return { next: -1, now: -1, states };
   const begun = (stop: PlanStop | undefined) => stop !== undefined && stop.minutes !== null && stop.minutes <= minutes;
@@ -404,7 +420,7 @@ function todayStates(stops: PlanStop[], minutes: number) {
 
 interface Day {
   stops: PlanStop[];
-  step: ScheduleStep;
+  step: PlanStep;
   states: StopState[];
 }
 
@@ -439,11 +455,11 @@ function pickNext(days: Day[], minutes: number) {
  * The whole plan as list rows, now and the next stop, and where the list opens. `minutes` is the
  * time of day now; the steps' own `state` carries the date.
  */
-export function dayPlan(steps: readonly ScheduleStep[], options: { destination: string; minutes: number; phase: TripStage['phase'] }): DayPlan {
+export function dayPlan(steps: readonly PlanStep[], options: { destination: string; minutes: number; phase: TripStage['phase'] }): DayPlan {
   const days: Day[] = [];
   for (const step of steps) {
     if (!step.dayLabel) continue;
-    const stops = dayStops(step.text, options.destination, step.key);
+    const stops = step.stops ?? dayStops(step.text, options.destination, step.key);
     days.push({ states: stops.map(() => (step.state === 'done' ? 'done' : 'ahead')), step, stops });
   }
   const { next, now } = pickNext(days, options.minutes);

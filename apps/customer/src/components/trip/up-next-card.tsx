@@ -1,17 +1,19 @@
 import type { TripSummary } from '@citius/backend/customer';
-import { space, Text, UpNextCard as FieldUpNext } from '@citius/ui';
+import { useClock } from '@citius/core/clock';
+import { space, Text, UpNextCard as FieldUpNext, useLargeText } from '@citius/ui';
 
 import { useOneLine } from '@/components/one-line';
-import { upNextText } from '@/features/trips/card-text';
+import { minuteOfDay, type PlanStep } from '@/features/plan/day-plan';
+import { upNextWords } from '@/features/plan/up-next-words';
 import type { UpNext } from '@/features/trips/up-next';
 import { useI18n } from '@/i18n/i18n';
 
 /**
- * The trip screen's lead moment (board pick 23, "Up next", as Direction A draws it): the label and
- * a clock at the top, the day's first time as the light hero figure ("11:00", or the day when the
- * plan names no time) with its note on the baseline, the day's first line as the title, the day
- * and date with the traveller's group, the rest of the day, then the party's faces and a pill to
- * the whole day. Its label is orange with the dot, today and on a trip to come.
+ * The trip screen's lead moment (board pick 23, "Up next", as R4 draws it): the label and a clock at
+ * the top, the time as the large figure ("11:00", or the day when there is none) with its note on
+ * the baseline, what happens, the day and date with the traveller's group, where to meet and the
+ * note, what follows, then the party's faces and a pill to the whole day. With the plan's own days
+ * it moves on from stop to stop, and to the day once its last time has passed.
  */
 export function UpNextCard({
   choice,
@@ -19,7 +21,7 @@ export function UpNextCard({
   party,
   trip,
 }: {
-  choice: UpNext;
+  choice: UpNext<PlanStep>;
   onSeeDay: () => void;
   /** The traveller and the children with them, by name, for their faces. */
   party: readonly string[];
@@ -27,7 +29,11 @@ export function UpNextCard({
 }) {
   const i18n = useI18n();
   const oneLine = useOneLine('body');
-  const words = upNextText(i18n, choice);
+  const large = useLargeText();
+  // Only a plan with its own times follows the clock through the day.
+  const timed = choice.kind === 'today' && choice.step.stops !== undefined;
+  const minutes = useClock('minute', (now) => (timed ? minuteOfDay(now) : 0));
+  const words = upNextWords(i18n, choice, minutes);
   const group = trip.groupCode ? i18n.t('trip.group', { code: trip.groupCode }) : null;
   return (
     <FieldUpNext
@@ -42,13 +48,14 @@ export function UpNextCard({
       testID="up-next"
       title={words.title}
     >
+      {words.meeting ? <Text variant="secondary">{words.meeting}</Text> : null}
       {words.rest ? (
-        <Text numberOfLines={2} variant="secondary">
+        <Text numberOfLines={large ? undefined : 2} variant="secondary">
           {words.rest}
         </Text>
       ) : null}
       {words.after ? (
-        <Text numberOfLines={1} style={oneLine} tone="quiet" variant="secondary">
+        <Text numberOfLines={large ? undefined : 1} style={large ? undefined : oneLine} tone="quiet" variant="secondary">
           {words.after}
         </Text>
       ) : null}

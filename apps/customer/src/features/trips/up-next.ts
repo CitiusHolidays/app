@@ -9,16 +9,16 @@ import type { TripStage } from './model';
  *   many calendar days away it is.
  * Null for a finished trip, or a plan with no dated days left: nothing is invented.
  */
-export type UpNext =
-  | { kind: 'today'; next: ScheduleStep | null; step: ScheduleStep }
-  | { daysAway: number; kind: 'next'; step: ScheduleStep };
+export type UpNext<Step extends ScheduleStep = ScheduleStep> =
+  | { kind: 'today'; next: Step | null; step: Step }
+  | { daysAway: number; kind: 'next'; step: Step };
 
 function todayStart(now: number) {
   const date = new Date(now);
   return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
 }
 
-export function upNext(steps: readonly ScheduleStep[], stage: Pick<TripStage, 'phase'>, now: number): UpNext | null {
+export function upNext<Step extends ScheduleStep>(steps: readonly Step[], stage: Pick<TripStage, 'phase'>, now: number): UpNext<Step> | null {
   if (stage.phase === 'past') return null;
   const dated = steps.filter((step) => step.date !== null && step.dayLabel !== null);
   const today = dated.findIndex((step) => step.state === 'current');

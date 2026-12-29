@@ -1,5 +1,4 @@
 import type { TripDetail } from '@citius/backend/customer';
-import { tripSchedule } from '@citius/core/src/schedule';
 import { Banner, Icon, ListCard, Row, SectionTitle, space, Surface, Text, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
 import { View } from 'react-native';
@@ -7,6 +6,7 @@ import { View } from 'react-native';
 import { FamilyCard } from '@/components/family-card';
 import { Freshness } from '@/components/freshness';
 import { AnnouncementItem, ContactRow, DocumentsCard } from '@/components/trip-sections';
+import { planSchedule } from '@/features/plan/plan-schedule';
 import { CITIUS_EMAIL } from '@/features/support/contacts';
 import { tripStage } from '@/features/trips/model';
 import { planStart, upNext } from '@/features/trips/up-next';
@@ -14,14 +14,16 @@ import { useI18n } from '@/i18n/i18n';
 import { openUrl } from '@/lib/open-url';
 
 import { DayPager } from './day-pager';
+import { AboutPlace } from './sheet-places';
 import { UpNextCard } from './up-next-card';
 
 const openPlan = (tripId: string) => router.push({ params: { id: tripId }, pathname: '/trip/[id]/plan' });
 
 /** The day plan as the map-palette pager (board picks 16 and 17), with the way to the whole plan. */
-function Plan({ detail, now, tripId }: { detail: TripDetail; now: number; tripId: string }) {
+function Plan({ detail, now, schedule, tripId }: { detail: TripDetail; now: number; schedule: ReturnType<typeof planSchedule>; tripId: string }) {
   const { date, t } = useI18n();
-  if (!detail.plan?.content.trim()) {
+  const { plan } = detail;
+  if (!plan || !schedule.published) {
     return (
       <Surface>
         <SectionTitle>{t('trip.plan')}</SectionTitle>
@@ -31,22 +33,26 @@ function Plan({ detail, now, tripId }: { detail: TripDetail; now: number; tripId
       </Surface>
     );
   }
-  const { steps } = tripSchedule(detail.plan.content, detail.trip.travelStartDate ?? '', detail.trip.travelEndDate ?? '', now);
+  const { steps } = schedule;
+  const changed = plan.changeNote?.trim();
   return (
     <View style={{ gap: space.sm }}>
       <SectionTitle action={{ label: t('trip.planFull'), onPress: () => openPlan(tripId) }}>{t('trip.plan')}</SectionTitle>
       <DayPager initialIndex={planStart(steps, tripStage(detail.trip, now).phase)} steps={steps} />
-      <Text tone="quiet" variant="label">
-        {t('trip.planUpdated', { date: date(detail.plan.updatedAt, true), version: detail.plan.version })}
-      </Text>
+      <View accessible style={{ gap: 2 }}>
+        <Text tone="quiet" variant="label">
+          {t('trip.planUpdated', { date: date(plan.updatedAt, true), version: plan.version })}
+        </Text>
+        {changed ? <Text variant="secondary">{changed}</Text> : null}
+      </View>
     </View>
   );
 }
 
 /**
  * The trip's sheet, in the order a traveller needs it: how fresh it is, the one thing up next
- * (board pick 23), the day plan, who to call, the latest updates, then
- * documents and the traveller's children.
+ * (board pick 23), the day plan, about the place, who to call, the latest updates, then documents
+ * and the traveller's children.
  */
 export function TripSheet({
   detail,
@@ -64,8 +70,9 @@ export function TripSheet({
   const theme = useAppTheme();
   const { t } = useI18n();
   const latest = detail.announcements.slice(0, 2);
-  const { steps } = tripSchedule(detail.plan?.content ?? '', detail.trip.travelStartDate ?? '', detail.trip.travelEndDate ?? '', now);
-  const choice = upNext(steps, tripStage(detail.trip, now), now);
+  const stage = tripStage(detail.trip, now);
+  const schedule = planSchedule(detail.plan, detail.trip, now);
+  const choice = upNext(schedule.steps, stage, now);
   return (
     <>
       <Freshness edge="bottom" gap={space.lg + 4} offline={offline} savedAt={savedAt} />
@@ -82,7 +89,8 @@ export function TripSheet({
           trip={detail.trip}
         />
       ) : null}
-      <Plan detail={detail} now={now} tripId={tripId} />
+      <Plan detail={detail} now={now} schedule={schedule} tripId={tripId} />
+      <AboutPlace detail={detail} />
 
       <View style={{ gap: space.sm }}>
         <SectionTitle>{t('trip.contacts')}</SectionTitle>

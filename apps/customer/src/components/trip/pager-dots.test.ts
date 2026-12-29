@@ -1,6 +1,6 @@
 import { customerTheme, space } from '@citius/ui';
 
-import { androidSnapPage, dottedPath, onPage, pageAt, PIN_BORDER, pinNumberSize, pinSize, releaseCorrection, releasePage, ringTrack, routeY, stopCentres, stopForPage, stopTarget, trailingRoom } from './pager-dots';
+import { androidSnapPage, dottedPath, onPage, pageAt, pageCentres, PIN_BORDER, pinNumberSize, pinSize, releaseCorrection, releasePage, ringCentre, routeY, stopCentres, stopForPage, stopTarget, trailingRoom } from './pager-dots';
 
 describe('the day pager route', () => {
   it('gives each page its day stop, and a page with no day the day before it', () => {
@@ -90,11 +90,43 @@ describe('the map pager frame', () => {
     expect(trailingRoom(200, 20, 279)).toBe(20);
   });
 
-  it('puts the ring on each page\'s stop at that page\'s offset, pages sharing a stop waiting at it', () => {
-    expect(ringTrack([0, 1, 2], [25, 170, 315], 300)).toEqual({ offsets: [0, 300, 600], xs: [25, 170, 315] });
-    expect(ringTrack([0, 0, 1], [25, 315], 300)).toEqual({ offsets: [0, 300, 600], xs: [25, 25, 315] });
+  it("gives each page the middle of its stop, pages sharing a stop the same one", () => {
+    expect(pageCentres([0, 1, 2], [25, 170, 315])).toEqual([25, 170, 315]);
+    expect(pageCentres([0, 0, 1], [25, 315])).toEqual([25, 25, 315]);
     // Before the route is laid out there are no centres, and no ring.
-    expect(ringTrack([0, 1], [], 300)).toEqual({ offsets: [], xs: [] });
+    expect(pageCentres([0, 1], [])).toEqual([]);
+    expect(ringCentre({ centres: [], interval: 300, moving: false, offset: 0, page: 0 })).toBeNull();
+  });
+
+  it('follows the scroll from stop to stop only while the pager moves', () => {
+    const ring = { centres: [25, 170, 315], interval: 300, page: 1 };
+    expect(ringCentre({ ...ring, moving: true, offset: 450 })).toBe(242.5);
+    expect(ringCentre({ ...ring, moving: true, offset: 9000 })).toBe(315);
+    expect(ringCentre({ ...ring, moving: true, offset: -40 })).toBe(25);
+    expect(ringCentre({ ...ring, moving: false, offset: 450 })).toBe(170);
+  });
+
+  it('rests the ring on the middle of the pin that is open, for 1 to 20 stops, any pin size, on any phone', () => {
+    const off: string[] = [];
+    for (let width = 320; width <= 430; width += 1) {
+      const column = width - customerTheme.frame * 2;
+      const route = column + space.xs * 2;
+      const interval = Math.round(column * 0.84) + space.md;
+      for (let stops = 1; stops <= 20; stops += 1) {
+        for (const size of [18, pinSize(stops, column - space.lg), 26]) {
+          const centres = stopCentres(stops, route, customerTheme.frame, stopTarget(stops, route, customerTheme.frame, size));
+          // How far the list can scroll, every page as wide as the next.
+          const most = customerTheme.frame + stops * interval + trailingRoom(route, customerTheme.frame, interval) - route;
+          for (let page = 0; page < stops; page += 1) {
+            const pin = centres[page]!;
+            const rested = ringCentre({ centres, interval, moving: false, offset: page * interval - 50, page })!;
+            const arrived = ringCentre({ centres, interval, moving: true, offset: Math.min(most, page * interval), page })!;
+            if (rested !== pin || Math.abs(arrived - pin) > 0.01) off.push(`${width} wide, stop ${page + 1} of ${stops}, pins ${size}: ${rested - pin}, ${arrived - pin}`);
+          }
+        }
+      }
+    }
+    expect(off).toEqual([]);
   });
 
   it('reads the last page from its own offset', () => {

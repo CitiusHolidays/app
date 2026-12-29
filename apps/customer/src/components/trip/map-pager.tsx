@@ -3,8 +3,6 @@ import type { FlashListRef } from '@shopify/flash-list';
 import { type ReactElement, type Ref, useImperativeHandle, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
-  Extrapolation,
-  interpolate,
   LayoutAnimationConfig,
   useAnimatedScrollHandler,
   useAnimatedStyle,
@@ -15,19 +13,19 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { corners } from '@/components/corners';
 import { AnimatedFlashList } from '@/components/journeys/animated-list';
 
-import { dottedPath, onPage, pageAt, PIN_BORDER, pinNumberSize, pinSize, releaseCorrection, ringTrack, routeY, stopCentres, stopTarget, trailingRoom } from './pager-dots';
+import { dottedPath, onPage, pageAt, PIN_BORDER, pinNumberSize, pinSize, releaseCorrection, pageCentres, ringCentre, routeY, stopCentres, stopTarget, trailingRoom } from './pager-dots';
 
-/** The route's height: its curve swings through it, the pins on the curve. */
-const ROUTE_HEIGHT = 92;
-/** What the curve keeps clear above and below, so a pin and its ring stay inside the route. */
-const ROUTE_PAD = 20;
+/**
+ * The route's height, its curve swinging through it with the pins on it, and what the curve keeps
+ * clear above and below, so a pin and its ring stay inside. Low, where the map must leave the room
+ * to the list: as tall as a finger needs.
+ */
+const ROUTE = { low: { height: 44, pad: 17 }, usual: { height: 92, pad: 20 } } as const;
 /** The dotted path: dots this far apart along the curve, this big. */
 const DOT_SPACING = 9;
 const DOT_SIZE = 4;
 /** How far the ring around the page's stop stands out from the stop. */
 const RING_GAP = 4;
-/** A stop's touch area is 44 pt tall, centred on its pin. */
-const TARGET_HEIGHT = 44;
 
 /** How a stop on the route looks: happening (Citius orange), done, or still to come. */
 export type RouteStopLook = 'live' | 'done' | 'ahead';
@@ -56,6 +54,8 @@ export interface MapPagerProps<T> {
   initialIndex: number;
   /** A new key swaps in a new route and pager (they fade in); the panel stays. */
   bodyKey?: string;
+  /** A low map: a flatter route close over its cards. */
+  low?: boolean;
   /** The route read as one line; for a route whose stops are not buttons. */
   routeLabel?: string;
   /** With it, each stop is a button, named by it, that pages to the stop's first page. */
@@ -81,14 +81,14 @@ const OS = Platform.OS;
  *
  * The trip's day pager pages through its days; the day plan's pages through one day's stops.
  */
-export function MapPager<T>({ bodyKey, ref, ...body }: MapPagerProps<T>) {
+export function MapPager<T>({ bodyKey, low = false, ref, ...body }: MapPagerProps<T>) {
   const theme = useAppTheme();
   return (
-    <View style={[styles.panel, { backgroundColor: theme.color.mapGround, borderRadius: theme.radius.card, marginHorizontal: -space.xs }]}>
+    <View style={[styles.panel, low && styles.lowPanel, { backgroundColor: theme.color.mapGround, borderRadius: theme.radius.card, marginHorizontal: -space.xs }]}>
       <MapBackdrop />
       <LayoutAnimationConfig skipEntering>
-        <Animated.View entering={FADE_IN} key={bodyKey} style={styles.body}>
-          <PagerBody {...body} handle={ref} id={bodyKey ?? ''} />
+        <Animated.View entering={FADE_IN} key={bodyKey} style={low ? styles.lowBody : styles.body}>
+          <PagerBody {...body} low={low} handle={ref} id={bodyKey ?? ''} />
         </Animated.View>
       </LayoutAnimationConfig>
     </View>
@@ -99,6 +99,7 @@ function PagerBody<T>({
   handle,
   id,
   initialIndex,
+  low,
   pageKey,
   pageStops,
   pages,
@@ -108,6 +109,7 @@ function PagerBody<T>({
   stops,
 }: Omit<MapPagerProps<T>, 'bodyKey' | 'ref'> & { handle?: Ref<MapPagerHandle>; id: string }) {
   const theme = useAppTheme();
+  const route = low ? ROUTE.low : ROUTE.usual;
   const { width } = useWindowDimensions();
   const reduced = useReducedMotion();
   const list = useRef<FlashListRef<T>>(null);
@@ -121,16 +123,18 @@ function PagerBody<T>({
   const size = pinSize(stops.length, column - space.lg);
   const target = stopLabel ? stopTarget(stops.length, routeWidth, theme.frame, size) : size;
   const centres = stopCentres(stops.length, routeWidth, theme.frame, target);
-  const { offsets, xs } = ringTrack(pageStops, centres, interval);
-  const ys = xs.map((x) => routeY(x, routeWidth, ROUTE_HEIGHT, ROUTE_PAD));
+  const xs = pageCentres(pageStops, centres);
+  const ys = xs.map((x) => routeY(x, routeWidth, route.height, route.pad));
   const ring = size + RING_GAP * 2;
   const first = centres[0] ?? 0;
   const last = centres.at(-1) ?? 0;
   // The React Compiler keeps this until the pins or the width change.
-  const dots = dottedPath(first, last, (x) => routeY(x, routeWidth, ROUTE_HEIGHT, ROUTE_PAD), DOT_SPACING);
+  const dots = dottedPath(first, last, (x) => routeY(x, routeWidth, route.height, route.pad), DOT_SPACING);
 
   const scrollX = useSharedValue(initialIndex * interval);
   const settled = useSharedValue(initialIndex);
+  // A finger, or the page turn it or a tap began, is moving the list: only then the ring follows it.
+  const moving = useSharedValue(false);
   const settle = (offset: number) => {
     'worklet';
     const page = pageAt(offset, interval, pageCount);
@@ -142,7 +146,10 @@ function PagerBody<T>({
   const begun = useSharedValue(initialIndex);
   const turnTo = (page: number) => list.current?.scrollToOffset({ animated: !reduced, offset: page * interval });
   const onScroll = useAnimatedScrollHandler({
-    onBeginDrag: (event) => begun.set(pageAt(event.contentOffset.x, interval, pageCount)),
+    onBeginDrag: (event) => {
+      begun.set(pageAt(event.contentOffset.x, interval, pageCount));
+      moving.set(true);
+    },
     onEndDrag: (event) => {
       const x = event.contentOffset.x;
       // Android's snap turns the page for any speed, however slight the drag: a slow nudge goes
@@ -154,17 +161,22 @@ function PagerBody<T>({
         return;
       }
       // Let go without a fling, right on a card: no momentum follows, so it has settled here.
-      if (onPage(x, interval)) settle(x);
+      if (onPage(x, interval)) {
+        settle(x);
+        moving.set(false);
+      }
     },
-    onMomentumEnd: (event) => settle(event.contentOffset.x),
+    onMomentumEnd: (event) => {
+      settle(event.contentOffset.x);
+      moving.set(false);
+    },
     onScroll: (event) => scrollX.set(event.contentOffset.x),
   });
   const ringStyle = useAnimatedStyle(() => {
-    if (!xs.length) return { opacity: 0 };
-    const still = reduced || xs.length < 2;
-    const page = settled.get();
-    const x = still ? (xs[page] ?? xs[0]!) : interpolate(scrollX.get(), offsets, xs, Extrapolation.CLAMP);
-    const y = still ? (ys[page] ?? ys[0]!) : interpolate(scrollX.get(), offsets, ys, Extrapolation.CLAMP);
+    const at = { interval, moving: moving.get() && !reduced, offset: scrollX.get(), page: settled.get() };
+    const x = ringCentre({ ...at, centres: xs });
+    const y = ringCentre({ ...at, centres: ys });
+    if (x === null || y === null) return { opacity: 0 };
     return { opacity: 1, transform: [{ translateX: x - ring / 2 }, { translateY: y - ring / 2 }] };
   });
 
@@ -175,6 +187,7 @@ function PagerBody<T>({
     if (to !== settled.get()) {
       settled.set(to);
       haptic('selection');
+      if (!reduced) moving.set(true);
     }
     list.current?.scrollToOffset({ animated: !reduced, offset: to * interval });
   };
@@ -192,7 +205,7 @@ function PagerBody<T>({
         accessibilityLabel={stopLabel ? undefined : routeLabel}
         accessible={!stopLabel}
         onLayout={(event) => setMeasured(event.nativeEvent.layout.width)}
-        style={[styles.route, { paddingHorizontal: theme.frame }]}
+        style={[{ height: route.height, paddingHorizontal: theme.frame }]}
       >
         {/* The route: orange dots along the curve from the first stop to the last. */}
         <View importantForAccessibility="no-hide-descendants" pointerEvents="none" style={StyleSheet.absoluteFill} testID="route-path">
@@ -203,11 +216,13 @@ function PagerBody<T>({
         <Animated.View pointerEvents="none" style={[styles.ring, { borderColor: theme.color.ink, borderRadius: ring / 2, height: ring, width: ring }, ringStyle]} />
         {stops.map((stop, index) => {
           const x = centres[index] ?? 0;
-          const place = { left: x - target / 2, top: routeY(x, routeWidth, ROUTE_HEIGHT, ROUTE_PAD) - TARGET_HEIGHT / 2, width: target };
+          // The whole height of the route, its pin where the curve is: screen readers go by where a
+          // button starts, from the top, and buttons scattered along the curve were read 3, 4, 2, 1.
+          const place = { left: x - target / 2, paddingTop: routeY(x, routeWidth, route.height, route.pad) - size / 2, width: target };
           const pin = <StopPin look={stop.look} number={index + 1} size={size} />;
           if (!stopLabel) {
             return (
-              <View key={stop.key} style={[styles.target, place]}>
+              <View key={stop.key} style={[styles.target, { height: route.height }, place]}>
                 {pin}
               </View>
             );
@@ -218,7 +233,7 @@ function PagerBody<T>({
               accessibilityRole="button"
               key={stop.key}
               onPress={() => show(pageStops.indexOf(index))}
-              style={[styles.target, place]}
+              style={[styles.target, { height: route.height }, place]}
             >
               {pin}
             </Pressable>
@@ -226,10 +241,9 @@ function PagerBody<T>({
         })}
       </View>
       {/* Open map between the route and the cards, so the panel reads as a map (Direction A). */}
-      <View style={styles.open} />
+      {low ? null : <View style={styles.open} />}
       <AnimatedFlashList
-        ItemSeparatorComponent={Gap}
-        contentContainerStyle={{ paddingLeft: theme.frame, paddingRight: trailingRoom(routeWidth, theme.frame, cardWidth) }}
+        contentContainerStyle={{ paddingLeft: theme.frame, paddingRight: trailingRoom(routeWidth, theme.frame, interval) }}
         data={pages}
         decelerationRate="fast"
         disableIntervalMomentum
@@ -242,7 +256,9 @@ function PagerBody<T>({
         keyExtractor={pageKey}
         onScroll={onScroll}
         ref={list}
-        renderItem={({ item }) => renderCard(item, cardWidth)}
+        // Every page the same width, its gap included, the last too: the list takes the pages it has not
+        // drawn to be as wide as those it has, so one narrower page put its later ones short of their place.
+        renderItem={({ item }) => <View style={{ paddingRight: space.md }}>{renderCard(item, cardWidth)}</View>}
         scrollEventThrottle={16}
         showsHorizontalScrollIndicator={false}
         snapToAlignment="start"
@@ -270,10 +286,6 @@ function StopPin({ look, number, size }: { look: RouteStopLook; number: number; 
   );
 }
 
-function Gap() {
-  return <View style={styles.gap} />;
-}
-
 /** The palette as shapes: a river across the panel, two parks and a road grid. Decoration only. */
 function MapBackdrop() {
   const theme = useAppTheme();
@@ -296,7 +308,8 @@ const styles = StyleSheet.create({
   avenue: { height: 10, left: -20, position: 'absolute', right: -20, top: '58%', transform: [{ rotate: '-6deg' }] },
   block: { borderRadius: corners.small, height: 46, opacity: 0.7, position: 'absolute', width: 64 },
   body: { gap: space.md },
-  gap: { width: space.md },
+  lowBody: { gap: space.sm },
+  lowPanel: { paddingBottom: space.sm, paddingTop: space.sm },
   open: { height: space.sm },
   panel: { overflow: 'hidden', paddingBottom: space.lg + 4, paddingTop: space.lg },
   park: { borderRadius: corners.inner, height: 84, opacity: 0.85, position: 'absolute', width: 120 },
@@ -304,8 +317,7 @@ const styles = StyleSheet.create({
   pathDot: { borderRadius: DOT_SIZE / 2, height: DOT_SIZE, position: 'absolute', width: DOT_SIZE },
   pinNumber: { textAlign: 'center' },
   ring: { borderWidth: 2, left: 0, position: 'absolute', top: 0 },
-  route: { height: ROUTE_HEIGHT },
   stop: { alignItems: 'center', borderWidth: PIN_BORDER, justifyContent: 'center' },
   street: { bottom: -20, position: 'absolute', top: -20, transform: [{ rotate: '12deg' }], width: 8 },
-  target: { alignItems: 'center', height: TARGET_HEIGHT, justifyContent: 'center', position: 'absolute' },
+  target: { alignItems: 'center', position: 'absolute', top: 0 },
 });

@@ -1,14 +1,17 @@
 import { useClock } from '@citius/core/clock';
 import { usePerfMark } from '@citius/core/perf';
 import { Banner, Button, EASE_OUT, face, haptic, Icon, type IconNames, motion, PressableScale, space, Surface, Text, TextField, useAppTheme, useLargeText, useProblemIn, useShake } from '@citius/ui';
-import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, ScrollView, View } from 'react-native';
-import Animated, { FadeIn, FadeOut, LayoutAnimationConfig, ReduceMotion } from 'react-native-reanimated';
+import { ActivityIndicator, KeyboardAvoidingView, type NativeScrollEvent, type NativeSyntheticEvent, ScrollView, View } from 'react-native';
+import Animated, { FadeIn, FadeOut, LayoutAnimationConfig, ReduceMotion, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useLaunchEntrance } from '@/components/launch-entrance';
+import { StatusBarBackdrop } from '@/components/journeys/top-backdrop';
+import { OwnInsets } from '@/components/own-insets';
 import { SignInHero } from '@/components/sign-in-hero';
+import { photoBand, statusBarStyleOver, veilIn } from '@/components/status-veil';
 import { SHEET_OVERLAP } from '@/features/auth/sign-in-artwork';
 import { isEmail, requestEmailLink, type RequestResult, SIGN_IN_METHODS, type SignInMethodId, verifyEmailLink } from '@/features/auth/methods';
 import { initialSignIn, type SendProblem, signInBody, signInReducer } from '@/features/auth/sign-in-flow';
@@ -68,7 +71,7 @@ function MethodPill({
   const words = (
     <>
       <View style={{ alignItems: 'center', flexDirection: 'row', flexShrink: 1, gap: space.sm }}>
-        <Icon color={ink} ios={icon.ios} md={icon.md} size={17} />
+        <Icon color={ink} ios={icon.ios} md={icon.md} scaleWithText size={17} />
         <Text style={[{ color: ink, flexShrink: 1 }, weight]} variant="bodyStrong">
           {label}
         </Text>
@@ -300,6 +303,32 @@ function EmailForm({
  * handles a link that arrives while signed in (confirming it's you before deleting the account).
  */
 export default function SignIn() {
+  return (
+    <OwnInsets>
+      <SignInPage />
+    </OwnInsets>
+  );
+}
+
+/**
+ * What stands behind the clock as sign-in scrolls: the photo's own night over the photo, from the
+ * first points, so its title never runs under the clock; then the sheet's ground, once the sheet is
+ * there, with the icons that suit it. `edge` is the scroll at which the sheet reaches the clock.
+ */
+function useClockGround(topInset: number) {
+  const scrollY = useSharedValue(0);
+  const [hero, setHero] = useState<number | null>(null);
+  const [onSheet, setOnSheet] = useState(false);
+  const edge = hero === null ? null : Math.max(space.xl, hero - SHEET_OVERLAP - topInset);
+  const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { y } = event.nativeEvent.contentOffset;
+    scrollY.set(y);
+    setOnSheet(edge !== null && y >= edge);
+  };
+  return { edge, onScroll, onSheet, scrollY, setHero };
+}
+
+function SignInPage() {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const { t } = useI18n();
@@ -316,6 +345,7 @@ export default function SignIn() {
   /** The link arrived while the traveller was already in the app, on top of another screen. */
   const openedSignedIn = useRef(false);
   const { props: reveal } = useRevealEndOnKeyboard();
+  const clock = useClockGround(insets.top);
   usePerfMark('customer', 'sign-in-visible', true);
   // The sheet rises 8pt just behind the photograph's title (CH3: 40 to 290 ms after the launch
   // screen leaves), so the form can be used by 290 ms. Reduced motion: a 150 ms fade.
@@ -430,19 +460,24 @@ export default function SignIn() {
         keyboardShouldPersistTaps="handled"
         overScrollMode="never"
         {...reveal}
+        onScroll={(event) => {
+          reveal.onScroll(event);
+          clock.onScroll(event);
+        }}
+        scrollEventThrottle={16}
       >
-        <SignInHero intro={pendingInvite ? t('signIn.inviteWaiting') : t('signIn.intro')} />
+        <View onLayout={(event) => clock.setHero(event.nativeEvent.layout.height)}>
+          <SignInHero intro={pendingInvite ? t('signIn.inviteWaiting') : t('signIn.intro')} />
+        </View>
         <Surface
           style={{
-            borderBottomLeftRadius: 0,
-            borderBottomRightRadius: 0,
-            borderRadius: theme.radius.card,
             flexGrow: 1,
             marginTop: -SHEET_OVERLAP,
             padding: theme.frame,
             paddingBottom: insets.bottom + space.xxl,
             paddingTop: space.xl,
           }}
+          variant="sheet"
         >
           <Animated.View style={sheetStyle}>
             {/* The sheet's rise is the entrance; the crossfade is for the states that follow. */}
@@ -454,6 +489,13 @@ export default function SignIn() {
           </Animated.View>
         </Surface>
       </ScrollView>
+      <Stack.Screen options={{ statusBarStyle: statusBarStyleOver(clock.onSheet ? 'paper' : 'photo', theme.scheme) }} />
+      {clock.edge === null ? null : (
+        <>
+          <StatusBarBackdrop colour={theme.color.navy} scrollY={clock.scrollY} stops={photoBand(space.md, clock.edge)} />
+          <StatusBarBackdrop colour={theme.scheme === 'dark' ? theme.color.raised : theme.color.paper} scrollY={clock.scrollY} stops={veilIn([clock.edge - space.md, clock.edge])} />
+        </>
+      )}
     </KeyboardAvoidingView>
   );
 }

@@ -1,12 +1,11 @@
-import type { Rect } from '../journeys/flight';
-
 /**
- * The drag-back's maths, apart from the gesture so it can be tested (all UI thread). The page
+ * The drag-back's maths for a trip that did not come through a window (one that did goes back
+ * through it: `flight-pull.ts`), apart from the gesture so it can be tested (all UI thread). The page
  * follows the finger 1:1 down the screen and shrinks around the point it was grabbed at, so the
  * pixel under the finger stays under it; above where it was grabbed it resists (rubber band).
  */
 
-/** Past this, by distance or by where the fling was going, the trip goes back into its card. */
+/** Past this, by distance or by where the fling was going, the trip goes back to Journeys. */
 export const LET_GO = 140;
 /** Pull this far down before the page takes the touch from the scroll (iOS). */
 export const SLOP = 12;
@@ -77,18 +76,6 @@ export function pageTransform(drag: number, grabY: number, screen: number) {
   'worklet';
   const scale = scaleFor(drag, screen);
   return { scale, translateY: drag + (grabY - screen / 2) * (1 - scale) };
-}
-
-/** Where the hero (the page's top `heroHeight` points) is on screen for that transform. */
-export function heroRectAt(drag: number, grabY: number, screen: { height: number; width: number }, heroHeight: number): Rect {
-  'worklet';
-  const { scale, translateY } = pageTransform(drag, grabY, screen.height);
-  return {
-    height: heroHeight * scale,
-    width: screen.width * scale,
-    x: (screen.width / 2) * (1 - scale),
-    y: (screen.height / 2) * (1 - scale) + translateY,
-  };
 }
 
 /**

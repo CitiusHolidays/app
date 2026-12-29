@@ -1,4 +1,4 @@
-import { crossLine, follow, heroRectAt, LET_GO, pageTransform, pastLine, project, REARM_BY, rubberBand, scaleFor, slopFor, unfollow } from './drag-back-motion';
+import { crossLine, follow, LET_GO, pageTransform, pastLine, project, REARM_BY, rubberBand, scaleFor, slopFor, unfollow } from './drag-back-motion';
 
 /** Whether the page has crossed the line after these drags, and how many times the haptic played on the way. */
 function walk(drags: number[]) {
@@ -54,17 +54,6 @@ describe('the drag-back gesture', () => {
     expect(large).toBeLessThan(small);
     expect(large - small).toBeGreaterThan(-180 * 0.55);
     expect(rubberBand(-SCREEN.height * 10, SCREEN.height)).toBeGreaterThan(-SCREEN.height);
-  });
-
-  it('puts the hero where it is drawn, so the photo flying home starts exactly there', () => {
-    const drag = 200;
-    const grab = 300;
-    const transform = pageTransform(drag, grab, SCREEN.height);
-    const rect = heroRectAt(drag, grab, SCREEN, 600);
-    expect(rect.y).toBeCloseTo(drawnAt(0, transform), 6);
-    expect(rect.y + rect.height).toBeCloseTo(drawnAt(600, transform), 6);
-    expect(rect.width).toBeCloseTo(SCREEN.width * transform.scale, 6);
-    expect(rect.x + rect.width / 2).toBeCloseTo(SCREEN.width / 2, 6);
   });
 
   it('counts a drag past the line, or flung past it, as sending the trip home', () => {

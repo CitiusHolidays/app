@@ -59,20 +59,27 @@ export function trailingRoom(viewport: number, inset: number, card: number) {
 }
 
 /**
- * Where the ring marking the page on screen sits for each scroll offset: page `i` rests at
- * `i * interval` (see `trailingRoom`), its ring at its stop's centre. Pages that share a stop
- * share its x, so the ring waits there while those pages pass.
+ * The middle of the stop each page belongs to, by page. Pages that share a stop share its x, so the
+ * ring waits there while those pages pass. Empty before the route is laid out.
  */
-export function ringTrack(pageStops: readonly number[], centres: readonly number[], interval: number) {
-  const offsets: number[] = [];
-  const xs: number[] = [];
-  pageStops.forEach((stop, page) => {
-    const x = centres[stop];
-    if (x === undefined) return;
-    offsets.push(page * interval);
-    xs.push(x);
-  });
-  return { offsets, xs };
+export function pageCentres(pageStops: readonly number[], centres: readonly number[]) {
+  return pageStops.map((stop) => centres[stop]).filter((x) => x !== undefined);
+}
+
+/**
+ * The ring's centre on the route. At rest it is the middle of the settled page's stop, whatever the
+ * list last said of its offset: a list that opens on a late page can report itself short of it, and
+ * its last report can be lost. While the pager moves it follows the offset, from stop to stop.
+ */
+export function ringCentre({ centres, interval, moving, offset, page }: { centres: readonly number[]; interval: number; moving: boolean; offset: number; page: number }) {
+  'worklet';
+  const last = centres.length - 1;
+  if (last < 0) return null;
+  const at = Math.min(last, Math.max(0, moving && interval > 0 ? offset / interval : page));
+  const before = Math.floor(at);
+  const from = centres[before]!;
+  const to = centres[Math.min(last, before + 1)]!;
+  return from + (to - from) * (at - before);
 }
 
 /**

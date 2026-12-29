@@ -1,7 +1,7 @@
-import { space, StatusPill, Text, useAppTheme, useReducedMotion } from '@citius/ui';
+import { space, StatusPill, Text, useAppTheme, useLargeText, useReducedMotion } from '@citius/ui';
 import type { FlashListRef, ViewToken } from '@shopify/flash-list';
 import { type ReactElement, type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AnimatedFlashList } from '@/components/journeys/animated-list';
@@ -62,6 +62,10 @@ export function DayPlanList({ footer, header, plan }: { footer?: ReactNode; head
     (row: number) => void list.current?.scrollToIndex({ animated: !reduced, index: row, viewOffset: space.md, viewPosition: 0 }),
     [reduced],
   );
+  // At a large text size the list keeps at least half the screen: on a short phone that leaves none for the map.
+  const large = useLargeText();
+  const { height } = useWindowDimensions();
+  const mapped = !large || height >= MAP_FROM;
   const showOnPager = useCallback(
     (row: number) => {
       const target = focusOfRow(days, row);
@@ -90,7 +94,7 @@ export function DayPlanList({ footer, header, plan }: { footer?: ReactNode; head
         next={next}
         onNext={showNext}
         panel={
-          focus && focusStep ? (
+          mapped && focus && focusStep ? (
             <StopPager day={focus.day} initialIndex={focus.page} onShowRow={scrollToRow} ref={pager} step={focusStep} stops={days[focus.day]!} />
           ) : null
         }
@@ -115,6 +119,9 @@ export function DayPlanList({ footer, header, plan }: { footer?: ReactNode; head
     </View>
   );
 }
+
+/** The least height of a screen that holds the map over half a screen of list, at a large text size. */
+const MAP_FROM = 780;
 
 function rowKey(row: PlanRow) {
   return row.key;
@@ -141,24 +148,34 @@ function Row({ index, onShow, row }: { index: number; onShow: (row: number) => v
   );
 }
 
-/** "Day 3 · Tue, 8 Dec", with a Today pill; a day gone by is muted. */
+/** "Day 3 · Tue, 8 Dec", with a Today pill and the day's own title under it; a day gone by is muted. */
 function DayHeading({ first, row }: { first: boolean; row: Extract<PlanRow, { kind: 'day' }> }) {
   const i18n = useI18n();
   const { step } = row;
+  const tone = step.state === 'done' ? 'quiet' : 'ink';
   return (
-    <View style={[styles.heading, { paddingTop: first ? 0 : space.xl }]}>
-      <Text accessibilityRole="header" style={styles.headingText} tone={step.state === 'done' ? 'quiet' : 'ink'} variant="section">
-        {dayAndDate(i18n, step)}
-      </Text>
-      {step.state === 'current' ? <StatusPill kind="live" label={i18n.t('trip.today')} /> : null}
+    <View style={[styles.headingBlock, { paddingTop: first ? 0 : space.xl }]}>
+      <View style={styles.heading}>
+        <Text accessibilityRole="header" style={styles.headingText} tone={tone} variant="section">
+          {dayAndDate(i18n, step)}
+        </Text>
+        {step.state === 'current' ? <StatusPill kind="live" label={i18n.t('trip.today')} /> : null}
+      </View>
+      {step.title ? (
+        <Text tone={tone} variant="rowTitle">
+          {step.title}
+        </Text>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  heading: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingBottom: space.md },
-  headingText: { flexShrink: 1 },
+  heading: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  headingBlock: { gap: space.xs, paddingBottom: space.md },
+  // A title stretches on its own; here it is centred on its line, beside the pill.
+  headingText: { alignSelf: 'center', flexShrink: 1 },
   stop: { paddingBottom: space.sm },
   text: { paddingBottom: space.lg },
 });

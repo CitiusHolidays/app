@@ -29,6 +29,8 @@ const mockStored: Record<string, unknown> = {};
 // The router's test helpers swap in Reanimated's own mock, which throws under this suite's Jest
 // (jest.setup.ts); keep the suite's stand-in, and their linking stub.
 jest.mock('expo-router/build/testing-library/mocks', () => ({}));
+// The layer over the app has its own tests.
+jest.mock('@/components/journeys/flight-overlay', () => ({ FlightOverlay: () => null }));
 jest.mock('expo-linking', () => ({
   ...jest.requireActual('expo-linking'),
   addEventListener: () => ({ remove: () => undefined }),

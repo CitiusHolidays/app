@@ -11,6 +11,7 @@ import {
   space,
   Surface,
   useAppTheme,
+  useLargeText,
 } from '@citius/ui';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -20,6 +21,7 @@ import { corners } from '@/components/corners';
 import { DESTINATION_TYPE } from '@/components/destination-type';
 import { useOneLine } from '@/components/one-line';
 import { TRIP_PASS_WINDOW } from '@/components/journeys/sizes';
+import { HERO_FACE } from '@/components/trip/hero-size';
 
 /**
  * The customer app's loading states, each drawn as the screen it stands in for from the shared
@@ -51,12 +53,14 @@ function AnnouncementRow({ last }: { last?: boolean }) {
 
 /**
  * The trip screen's photo header, for a trip the phone knows nothing about yet (opened from a link
- * before the trip list arrived). The back button is the real one, in its real place. At night it is
- * the lifted navy, as the photo's own ground is the page's colour there.
+ * before the trip list arrived): the pill, the place, its group and dates and the party's faces, each
+ * where `PosterHero` puts it. The back button is the real one, in its real place. At night it is the
+ * lifted navy, as the photo's own ground is the page's colour there.
  */
 export function TripHeroSkeleton({ back, height }: { back: ReactNode; height?: number }) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
+  const large = useLargeText();
   return (
     <Pulse>
       <View style={{ backgroundColor: theme.color.panel, minHeight: height ?? insets.top + 470 }}>
@@ -64,23 +68,27 @@ export function TripHeroSkeleton({ back, height }: { back: ReactNode; height?: n
           style={{
             flex: 1,
             justifyContent: 'space-between',
-            paddingBottom: space.xxl + space.xl,
+            paddingBottom: theme.radius.card + space.xl,
             paddingHorizontal: theme.frame,
             paddingTop: insets.top + space.sm,
           }}
         >
           {back}
           <View style={{ gap: space.sm }}>
-            <Pill dark width={130} />
-            <View style={{ gap: space.xs }}>
-              <Line dark variant="hero" width="55%" />
-              <Line dark variant="meta" width="55%" />
-              <Line dark width="75%" />
-            </View>
-            <View style={{ flexDirection: 'row', gap: space.sm, paddingTop: space.xs }}>
-              <Pill dark paddingVertical={5} width={150} />
-              <Pill dark paddingVertical={5} width={90} />
-            </View>
+            <Pill dark width={100} />
+            <Line dark variant="hero" width="60%" />
+            {large ? null : (
+              <>
+                <View style={{ paddingTop: 2 }}>
+                  <Line dark variant="secondary" width="65%" />
+                </View>
+                <Line dark width="78%" />
+                <View style={{ alignItems: 'center', flexDirection: 'row', gap: space.md - 2, paddingTop: space.lg }}>
+                  <Circle dark size={HERO_FACE + 4} />
+                  <Line dark variant="label" width="45%" />
+                </View>
+              </>
+            )}
           </View>
         </View>
       </View>
@@ -198,15 +206,15 @@ export function PlanSkeleton({ label }: { label: string }) {
   );
 }
 
-/** The invite: kicker and greeting, the destination card and the paragraph under it. */
+/** The invite: the greeting and the line under it, the destination card and the paragraph under it. */
 export function InviteSkeleton({ label }: { label: string }) {
   const theme = useAppTheme();
   return (
     <Pulse>
       <View accessibilityLabel={label} accessible style={{ gap: space.xl }}>
-        <View style={{ gap: space.sm }}>
-          <Line variant="meta" width={90} />
+        <View style={{ gap: 2 }}>
           <Line variant="display" width="60%" />
+          <Line variant="secondary" width={90} />
         </View>
         {/* The trip pass: its paper, the photo window with the destination, the chips and the rule. */}
         <View style={[styles.pass, { backgroundColor: theme.color.raised, borderRadius: theme.radius.card, boxShadow: theme.elevation.rest }]}>
@@ -240,7 +248,7 @@ export function DeletionStepSkeleton({ label }: { label: string }) {
 }
 
 const styles = StyleSheet.create({
-  pass: { gap: space.md, padding: space.lg + 4 },
+  pass: { gap: space.md, padding: space.lg },
   passSlot: { alignSelf: 'center', borderBottomLeftRadius: corners.small, borderBottomRightRadius: corners.small, height: 10, position: 'absolute', top: 0, width: 46 },
   passChips: { flexDirection: 'row', gap: space.sm },
   passWindow: { height: TRIP_PASS_WINDOW, justifyContent: 'flex-end', padding: space.lg },

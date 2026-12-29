@@ -7,7 +7,7 @@ import { Text, type TextProps, useAppTheme } from "./primitives";
 import { useReducedMotion } from "./reduced-motion";
 import { motion } from "./tokens";
 
-/** One character of a ticker and the key that keeps it in place while its neighbours change. */
+/** One piece of a ticker (see `tickerPieces`) and the key that keeps it in place while its neighbours change. */
 export interface TickerGlyph {
   char: string;
   key: string;
@@ -20,12 +20,32 @@ export type TickerDirection = "up" | "down";
 export type TickerPreset = "default" | "frequent";
 
 /**
+ * First what rolls by itself: a figure, a Latin letter, a space, or the punctuation written with
+ * them, each with the accents and joiners that lean on it. Then a run of anything else.
+ */
+const PIECES = /[ -~\u00a0-\u00bf\u2010-\u205e\p{Script=Latin}][\p{M}\u200c\u200d]*|[^ -~\u00a0-\u00bf\u2010-\u205e\p{Script=Latin}]+/gu;
+/** Scripts read from the right, whose words would stand in the wrong order side by side. */
+const FROM_THE_RIGHT = /[\p{Script=Arabic}\p{Script=Hebrew}]/u;
+
+/**
+ * A value as the pieces a ticker draws, each a text of its own. Figures and Latin letters come one
+ * by one. In other scripts letters join, and a vowel sign torn from its letter draws on a dotted
+ * circle ("दिन" as "द", "ि", "न"), so a run of them is one piece and changes whole; so is an emoji.
+ * A line read from the right is one piece altogether. By rule, not `Intl.Segmenter`: the phones'
+ * engine is not known to have it.
+ */
+export function tickerPieces(value: string): string[] {
+  if (FROM_THE_RIGHT.test(value)) return [value];
+  return value.match(PIECES) ?? [];
+}
+
+/**
  * A changing value as glyphs keyed from the right (board pick 36, a numericText-style morph):
  * "Day 3 of 8" → "Day 4 of 8" keeps every glyph but the 3, which rolls to a 4. Keyed from the
  * right, a count growing a digit on the left ("9" → "10") rolls only the digits that changed.
  */
 export function tickerGlyphs(value: string): TickerGlyph[] {
-  const chars = Array.from(value);
+  const chars = tickerPieces(value);
   return chars.map((char, index) => ({ char, key: `${chars.length - 1 - index}:${char}` }));
 }
 
@@ -134,6 +154,9 @@ function roll(direction: TickerDirection, travel: number, reduced: boolean, pres
  * - `preset="default"`: 180 ms in, 150 ms out, travelling 0.6 of the line height.
  * - `preset="frequent"` (counts tapped tens of times a day): 120 ms in, 100 ms out, 4 pt of travel.
  * - Reduced motion: no travel; the digits cross-fade over 120 ms.
+ *
+ * In a script whose letters join, a run of letters is one piece and changes whole; the figures beside
+ * it still roll one by one (`tickerPieces`).
  *
  * A value too wide for its line (a large text size) wraps between words, never inside one. A bar of
  * fixed height has room for one line only: it caps the glyphs (`maxFontSizeMultiplier`) and keeps

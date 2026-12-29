@@ -91,7 +91,7 @@ export function CallButton({ label, phone }: { label: string; phone: string }) {
     <RoundButton
       accessibilityLabel={label}
       hitSlop={4}
-      icon={{ ios: 'phone.fill', md: 'call' }}
+      icon={{ ios: 'phone', md: 'call' }}
       onPress={() => openUrl(`tel:${phone.replace(/[^\d+]/g, '')}`)}
       tint="link"
     />

@@ -1,10 +1,10 @@
 import { FADE_IN, NOTICE_IN, NOTICE_OUT, ROW_OUT, TEXT_SWAP_IN, TEXT_SWAP_OUT } from '@citius/ui';
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { AccessibilityInfo, StyleSheet } from 'react-native';
+import { AccessibilityInfo, StyleSheet, Text } from 'react-native';
 
 import { renderWithTheme, themed } from '@/test/render';
 
-import { Freshness, SAVED_LINE_AFTER_MS } from './freshness';
+import { Freshness, SAVED_LINE_AFTER_MS, TitleFreshness } from './freshness';
 
 jest.mock('@/lib/env', () => ({ WEBSITE_URL: 'https://example.com' }));
 jest.mock('@/components/destination-cover', () => ({ DestinationCover: () => null }));
@@ -16,7 +16,9 @@ jest.mock('@/i18n/i18n', () => {
   const tn = (key: string, count: number) => fill(en[`${key}_${count === 1 ? 'one' : 'other'}`] as string, { count });
   const { formatMoment } = jest.requireActual('@/i18n/format');
   const moment = (value: number, at: number) => formatMoment('en-GB', value, at);
-  return { useI18n: () => ({ dayRange: () => '15–20 Nov', formatDate: () => 'date', locale: 'en', moment, t, tn }) };
+  const { formatTime } = jest.requireActual('@/i18n/format');
+  const time = (value: number) => formatTime('en-GB', value);
+  return { useI18n: () => ({ dayRange: () => '15–20 Nov', formatDate: () => 'date', locale: 'en', moment, t, time, tn }) };
 });
 
 const reanimated = jest.requireMock('react-native-reanimated') as { useReducedMotion: () => boolean };
@@ -119,7 +121,7 @@ describe('freshness line for a saved copy, online', () => {
 
   it('keeps the saved time up when signal comes back before the live answer, then closes the line once it lands (F-4)', async () => {
     const { rerender } = await renderWithTheme(<Freshness edge="bottom" gap={28} offline savedAt={savedAt} />);
-    expect(screen.getByText(/^You're offline\..* Updated 07:51$/)).toBeOnTheScreen();
+    expect(screen.getByText(/^You’re offline\..* Updated 07:51$/)).toBeOnTheScreen();
     // Signal is back, the copy on screen is still the saved one: only "Offline" goes.
     await rerender(themed(<Freshness edge="bottom" gap={28} offline={false} savedAt={savedAt} />));
     expect(screen.getByText('Updated 07:51')).toBeOnTheScreen();
@@ -215,5 +217,43 @@ describe('freshness line under reduced motion', () => {
       await phoneSets(false);
       expect(line().props.exiting).toBe(TEXT_SWAP_OUT);
     });
+  });
+});
+
+describe("the line under Journeys' title", () => {
+  const savedAt = new Date(2026, 11, 7, 7, 12).getTime();
+  const line = (offline: boolean, saved: number | null) => (
+    <TitleFreshness offline={offline} savedAt={saved}>
+      <Text>Monday, 7 December</Text>
+    </TitleFreshness>
+  );
+  afterEach(() => {
+    jest.restoreAllMocks();
+    jest.useRealTimers();
+  });
+
+  it('is the date while the trips are live', async () => {
+    await renderWithTheme(line(false, null));
+    expect(screen.getByText('Monday, 7 December')).toBeOnTheScreen();
+  });
+
+  it.each([
+    ['saved today', new Date(2026, 11, 7, 18, 0), savedAt, 'Offline. Saved today at 07:12'],
+    ['saved on an earlier day', new Date(2026, 11, 12, 9, 0), savedAt, 'Offline. Saved 7 Dec, 07:12'],
+    ['with nothing saved', new Date(2026, 11, 7, 18, 0), null, 'Offline'],
+  ] as const)('says it is offline in place of the date: %s', async (_case, moment, saved, words) => {
+    jest.spyOn(Date, 'now').mockReturnValue(moment.getTime());
+    await renderWithTheme(line(true, saved));
+    expect(screen.getByText(words)).toBeOnTheScreen();
+    expect(screen.queryByText('Monday, 7 December')).toBeNull();
+  });
+
+  it('online, says when a saved copy is from only once the live answer is late', async () => {
+    jest.useFakeTimers({ now: new Date(2026, 11, 7, 18, 0) });
+    await renderWithTheme(line(false, savedAt));
+    expect(screen.getByText('Monday, 7 December')).toBeOnTheScreen();
+    await act(async () => jest.advanceTimersByTime(SAVED_LINE_AFTER_MS));
+    expect(screen.getByText('Updated 07:12')).toBeOnTheScreen();
+    expect(screen.queryByText('Monday, 7 December')).toBeNull();
   });
 });

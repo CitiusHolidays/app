@@ -1,5 +1,5 @@
 import { Icon, space, Text, Ticker, useAppTheme } from '@citius/ui';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { corners } from '@/components/corners';
 import type { TripTiming } from '@/features/trips/model';
@@ -10,16 +10,23 @@ import type { TripTiming } from '@/features/trips/model';
  * round glass chevron, and the day-by-day progress of a trip under way.
  */
 
-/** The trip's timing in a white pill: orange with its dot while it is under way, navy with a plane before and after. */
+/** The pill's dot and plane beside its words, and the space between them, at normal text. */
+const DOT = 8;
+const PLANE = 13;
+const PILL_GAP = 6;
+
+/** The trip's timing in a white pill: orange with its dot while it is under way, navy with a plane before and after. The mark grows with the words. */
 export function TimingPill({ live, text }: { live: boolean; text: string }) {
   const theme = useAppTheme();
+  const { fontScale } = useWindowDimensions();
   const ink = live ? theme.color.nowOnLight : theme.color.navy;
+  const dot = Math.round(DOT * fontScale);
   return (
-    <View style={[styles.pill, { backgroundColor: theme.color.light, borderRadius: theme.radius.pill }]}>
+    <View style={[styles.pill, { gap: Math.round(PILL_GAP * Math.max(1, fontScale)), backgroundColor: theme.color.light, borderRadius: theme.radius.pill }]}>
       {live ? (
-        <View style={[styles.dot, { backgroundColor: theme.color.nowMark }]} />
+        <View style={{ backgroundColor: theme.color.nowMark, borderRadius: dot / 2, height: dot, width: dot }} testID="timing-dot" />
       ) : (
-        <Icon color={ink} ios="airplane" md="flight" size={13} />
+        <Icon color={ink} ios="airplane" md="flight" size={Math.round(PLANE * fontScale)} />
       )}
       <Ticker style={{ color: ink }} value={text} variant="label" />
     </View>
@@ -88,9 +95,8 @@ export function TripProgress({ timing }: { timing: TripTiming }) {
 
 const styles = StyleSheet.create({
   chip: { borderWidth: 1, justifyContent: 'center', maxWidth: '100%', minHeight: 28, paddingHorizontal: 12, paddingVertical: 3 },
-  dot: { borderRadius: corners.pill, height: 8, width: 8 },
   fill: { alignItems: 'flex-end', borderRadius: corners.pill, height: 5 },
-  pill: { alignItems: 'center', alignSelf: 'flex-start', flexDirection: 'row', gap: 6, paddingHorizontal: 12, paddingVertical: 6 },
+  pill: { alignItems: 'center', alignSelf: 'flex-start', flexDirection: 'row', paddingHorizontal: 12, paddingVertical: 6 },
   segment: { borderRadius: corners.pill, flex: 1, height: 4 },
   segments: { flexDirection: 'row', gap: 4, marginTop: space.xs },
   round: { alignItems: 'center', borderWidth: 1, justifyContent: 'center' },

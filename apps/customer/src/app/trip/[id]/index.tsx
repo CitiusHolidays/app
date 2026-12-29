@@ -1,27 +1,30 @@
 import type { TripDetail, TripSummary } from '@citius/backend/customer';
 import { useToday } from '@citius/core/clock';
-import { SkeletonReveal, space, Tag, useAppTheme, useLargeText } from '@citius/ui';
-import { useState } from 'react';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { SkeletonReveal, space, Tag, Text, useAppTheme, useLargeText } from '@citius/ui';
+import { useEffect, useState } from 'react';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, { useAnimatedReaction, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { scheduleOnRN } from 'react-native-worklets';
 
-import { releaseFlight, type Rect, useFlight } from '@/components/journeys/flight';
+import { flightMotion, useFlownPixelWidth } from '@/components/journeys/flight';
+import { eased } from '@/components/journeys/flight-geometry';
+import { grownTripOptions, setColdTrip } from '@/components/journeys/grown-trip';
 import { StatusBarBackdrop } from '@/components/journeys/top-backdrop';
-import { revealsOnLanding } from '@/components/journeys/grown-trip';
-import { RoundBackButton } from '@/components/round-button';
 import { closeScreen } from '@/lib/navigation';
 import { TripHeroSkeleton, TripSheetSkeleton } from '@/components/skeletons';
 import { statusBarStyleOver, statusVeilRange, veilIn } from '@/components/status-veil';
 import { ActionTray } from '@/components/trip/actions';
-import { CompactBar } from '@/components/trip/compact-bar';
+import { CompactBar, PinnedBack } from '@/components/trip/compact-bar';
 import { DragBack, DragBackScroll } from '@/components/trip/drag-back';
 import { ACTIONS_CLEARANCE, HERO_TOP_GAP, heroHeight } from '@/components/trip/hero-size';
 import { PosterHero } from '@/components/trip/poster-hero';
 import { TripSheet } from '@/components/trip/sheet';
-import { useFlyHomeOnClose, useTripScroll } from '@/components/trip/use-trip-scroll';
+import { useGlidingScroll, useTripScroll, useWayBack } from '@/components/trip/use-trip-scroll';
 import { NotSaved, TripUnavailable } from '@/components/trip-states';
+import { datesAndNights } from '@/features/trips/labels';
+import { waterColours } from '@/features/trips/cover';
 import { tripStage } from '@/features/trips/model';
 import { useI18n } from '@/i18n/i18n';
 import { useTripData } from '@/specimens/use-seeded-data';
@@ -69,17 +72,27 @@ function partyNames(trip: TripSummary, detail: TripDetail | undefined) {
   return [name, ...(detail?.minors.map((minor) => minor.fullName) ?? [])].filter((item): item is string => Boolean(item));
 }
 
-/** The traveller's chips at the top of the sheet, on paper, when the text is too large for the poster. */
-function SheetChips({ chips }: { chips: string[] }) {
-  if (!chips.length) return null;
+/** The group, the dates and the traveller's chips at the top of the sheet, on paper, when the text is too large for the poster. */
+function SheetFacts({ chips, trip }: { chips: string[]; trip: TripSummary }) {
+  const i18n = useI18n();
   return (
-    <View style={styles.sheetChips}>
-      {chips.map((chip) => (
-        <Tag key={chip} label={chip} />
-      ))}
+    <View style={styles.sheetFacts}>
+      <Text variant="secondary">{trip.groupName}</Text>
+      <Text>{datesAndNights(i18n, trip)}</Text>
+      {chips.length ? (
+        <View style={styles.sheetChips}>
+          {chips.map((chip) => (
+            <Tag key={chip} label={chip} />
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }
+
+/** The sheet rises this far as the trip is opened through its window, from here in the move. */
+const SHEET_RISE = 150;
+const SHEET_FROM = 0.56;
 
 /** Space between the tray and the last block above it (the tray sits `space.md` over the inset). */
 const TRAY_ROOM = space.md + space.xl;
@@ -113,6 +126,37 @@ function SheetBody({
   );
 }
 
+const { progress } = flightMotion;
+
+/** Where in the opening the clock stops standing on the wall and stands on the photo. */
+const CLOCK_ON_PHOTO = 0.5;
+
+/**
+ * The clock and icons follow the surface under them: light over the photo and its night band, the
+ * scheme's once the paper bar is in, and the scheme's over Journeys' wall while a trip opened
+ * through its window is still, or again, short of the photo. By itself, so the page is not drawn
+ * again half way.
+ */
+function TripChrome({ flown, onSheet }: { flown: boolean; onSheet: boolean }) {
+  const { scheme } = useAppTheme();
+  const [onPhoto, setOnPhoto] = useState(false);
+  useAnimatedReaction(
+    () => progress.get() >= CLOCK_ON_PHOTO,
+    (now, before) => {
+      if (now !== before) scheduleOnRN(setOnPhoto, now);
+    }
+  );
+  const surface = onSheet || (flown && !onPhoto) ? 'paper' : 'photo';
+  const { animation, animationDuration } = grownTripOptions(Platform.OS, flown);
+  return <Stack.Screen options={{ animation, animationDuration, statusBarStyle: statusBarStyleOver(surface, scheme) }} />;
+}
+
+/** The way back (`useWayBack`), by itself so the page is not drawn again as the opening goes through its phases. */
+function WayBack({ tripId }: { tripId: string }) {
+  useWayBack(tripId);
+  return null;
+}
+
 /** The sheet's blocks keep the sheet's own spacing inside the reveal. */
 const SHEET_GAP = { gap: space.lg + 4 } as const;
 
@@ -123,11 +167,21 @@ const SHEET_GAP = { gap: space.lg + 4 } as const;
  * sheet's placeholders until the detail arrives, then the detail in their place. Nothing above the
  * sheet moves when it lands.
  *
- * The page grows from its Journeys card and can be dragged back down into it from the top of the
- * page; every way back hands the photo's rect to Journeys so the card flies home from where the
- * photo was.
+ * Opened through its Journeys window, its words rise and its sheet comes up as the layer over the
+ * app hands over to it (`flight.ts`), and every way back goes through the window again.
  */
 export default function TripScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return (
+    <>
+      {/* Beside the page, not in it: it still holds when the trip is taken away and the page says so. */}
+      <WayBack tripId={id ?? ''} />
+      <TripPage />
+    </>
+  );
+}
+
+function TripPage() {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const { height: screenHeight } = useWindowDimensions();
@@ -139,36 +193,33 @@ export default function TripScreen() {
   // below take is today's local midnight), so the screen re-renders at midnight, not every minute.
   const today = useToday();
   const detail = trip.data;
-  const flight = useFlight();
-  const heldPixelWidth = flight?.tripId === tripId ? flight.cardPixelWidth : undefined;
+  const heldPixelWidth = useFlownPixelWidth(tripId);
+  const flown = heldPixelWidth !== undefined;
   const hero = heroHeight(screenHeight);
   const veil = veilIn(statusVeilRange(HERO_TOP_GAP));
 
   const { onScroll, onSheet, scrollY, sheetTop } = useTripScroll();
-  // Large text: the traveller's chips move from the poster into the sheet and their faces leave it
+  // Large text: the group, the dates and the traveller's chips move from the poster into the sheet and their faces leave it
   // (the poster keeps its height for the grow and the drag-back, and has no room for them under
   // the sheet's lip).
   const large = useLargeText();
   const [trayHeight, setTrayHeight] = useState(0);
-  useFlyHomeOnClose(hero, scrollY, tripId);
-
-  const letGo = (rect: Rect, velocityY: number) => {
-    releaseFlight(tripId, rect, velocityY);
-    // A trip opened cold from a link has nothing under it to go back to: Journeys, then.
-    closeScreen();
-  };
+  const { glide, seen } = useGlidingScroll(flown, scrollY);
+  const wordsTop = useSharedValue(0);
+  const rise = useAnimatedStyle(() => ({ transform: [{ translateY: flown ? (1 - eased(progress.get(), SHEET_FROM, 1)) * SHEET_RISE : 0 }] }));
+  // A trip opened cold from a link has nothing under it to go back to: Journeys, then.
+  useEffect(() => setColdTrip(!router.canGoBack()), []);
 
   if (detail === null) return <TripUnavailable />;
   return (
     <DragBack
-      flying={heldPixelWidth !== undefined}
-      heroHeight={hero}
-      onRelease={letGo}
-      revealOnLanding={heldPixelWidth !== undefined && flight?.phase === 'open' && revealsOnLanding(Platform.OS)}
+      flown={flown}
+      onRelease={closeScreen}
       scrollY={scrollY}
     >
       {/* The edge swipe is off here (drag-back is the way out), so VoiceOver's escape scrub leaves too. */}
       <View onAccessibilityEscape={closeScreen} style={{ backgroundColor: theme.color.paper, flex: 1 }}>
+        <PinnedBack bar={summary !== undefined} onSheet={onSheet} scrollY={seen} sheetTop={sheetTop} wordsTop={wordsTop} />
         {/* On iOS its scrolling waits for the drag-back to decide (B2). */}
         <DragBackScroll>
           <Animated.ScrollView
@@ -178,55 +229,65 @@ export default function TripScreen() {
             scrollEventThrottle={16}
             style={{ backgroundColor: theme.color.paper }}
           >
-            {/* The icons follow the surface under them: light over the photo and its night band, the
-                scheme's once the paper bar is in (Journeys under this screen holds its own still). */}
-            <Stack.Screen options={{ statusBarStyle: statusBarStyleOver(onSheet ? 'paper' : 'photo', theme.scheme) }} />
-            <View
-              onLayout={(event) => {
-                sheetTop.set(event.nativeEvent.layout.height - theme.radius.card - space.sm - insets.top);
-              }}
-            >
-              {summary ? (
-                <PosterHero
-                  chips={large ? [] : posterLine(i18n, summary, detail)}
-                  height={hero}
-                  heldPixelWidth={heldPixelWidth}
-                  now={today}
-                  party={large ? [] : partyNames(summary, detail)}
-                  scrollY={scrollY}
-                  trip={summary}
-                />
-              ) : (
-                <TripHeroSkeleton back={<RoundBackButton />} height={hero} />
-              )}
-            </View>
-            <View
-              style={{
-                backgroundColor: theme.color.paper,
-                borderTopLeftRadius: theme.radius.card,
-                borderTopRightRadius: theme.radius.card,
-                gap: space.lg + 4,
-                marginTop: -theme.radius.card - space.sm,
-                paddingHorizontal: theme.frame,
-                paddingTop: space.xl,
-              }}
-            >
-              {large && summary ? <SheetChips chips={yourChips(i18n, summary, detail)} /> : null}
-              <SheetBody detail={detail} offline={offline} summary={summary} today={today} trip={trip} tripId={tripId} />
-            </View>
-            {/* Room for the last block to clear the actions and the home indicator. */}
-            <View style={{ height: insets.bottom + Math.max(ACTIONS_CLEARANCE, trayHeight + TRAY_ROOM) }} />
+            <TripChrome flown={flown} onSheet={onSheet} />
+            <Animated.View style={glide}>
+              <View
+                onLayout={(event) => {
+                  sheetTop.set(event.nativeEvent.layout.height - theme.radius.card - space.sm - insets.top);
+                }}
+              >
+                {summary ? (
+                  <PosterHero
+                    chips={large ? [] : posterLine(i18n, summary, detail)}
+                    height={hero}
+                    heldPixelWidth={heldPixelWidth}
+                    large={large}
+                    now={today}
+                    party={large ? [] : partyNames(summary, detail)}
+                    rise={flown ? progress : undefined}
+                    scrollY={seen}
+                    trip={summary}
+                    wordsTop={wordsTop}
+                  />
+                ) : (
+                  <TripHeroSkeleton back={<View style={{ height: theme.minTarget }} />} height={hero} />
+                )}
+              </View>
+              {/* The header's foot carries on where the sheet has yet to rise. */}
+              {flown && summary ? <View pointerEvents="none" style={[styles.foot, { backgroundColor: waterColours(theme.color, summary.cover).foot, height: screenHeight - hero + SHEET_RISE, top: hero }]} /> : null}
+              <Animated.View
+                style={[
+                  {
+                    backgroundColor: theme.color.paper,
+                    borderTopLeftRadius: theme.radius.card,
+                    borderTopRightRadius: theme.radius.card,
+                    gap: space.lg + 4,
+                    marginTop: -theme.radius.card - space.sm,
+                    paddingHorizontal: theme.frame,
+                    paddingTop: space.xl,
+                  },
+                  rise,
+                ]}
+              >
+                {large && summary ? <SheetFacts chips={yourChips(i18n, summary, detail)} trip={summary} /> : null}
+                <SheetBody detail={detail} offline={offline} summary={summary} today={today} trip={trip} tripId={tripId} />
+              </Animated.View>
+              {/* Room for the last block to clear the actions and the home indicator. */}
+              <View style={{ height: insets.bottom + Math.max(ACTIONS_CLEARANCE, trayHeight + TRAY_ROOM) }} />
+            </Animated.View>
           </Animated.ScrollView>
         </DragBackScroll>
         {/* The photo's own night under the clock as the hero scrolls up, so its words never sit under it. */}
-        <StatusBarBackdrop colour={theme.color.navy} scrollY={scrollY} stops={veil} />
-        {summary ? <CompactBar onSheet={onSheet} scrollY={scrollY} sheetTop={sheetTop} title={summary.destination} /> : null}
-        <ActionTray detail={detail} onHeight={setTrayHeight} revealAt={hero * 0.5} scrollY={scrollY} tripId={tripId} />
+        <StatusBarBackdrop colour={theme.color.navy} scrollY={seen} stops={veil} />
+        {summary ? <CompactBar onSheet={onSheet} scrollY={seen} sheetTop={sheetTop} title={summary.destination} /> : null}
+        <ActionTray detail={detail} onHeight={setTrayHeight} revealAt={hero * 0.5} scrollY={seen} tripId={tripId} />
       </View>
     </DragBack>
   );
 }
 
 const styles = StyleSheet.create({
+  foot: { left: 0, position: 'absolute', right: 0 },
   sheetChips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  sheetFacts: { gap: space.sm + 2 },
 });

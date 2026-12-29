@@ -1,10 +1,11 @@
 import type { TripDetail } from '@citius/backend/customer';
 import { customerTheme, ThemeProvider } from '@citius/ui';
 import { haptic } from '@citius/ui/src/haptics';
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
-import { Linking, StyleSheet } from 'react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { Dimensions, Linking, StyleSheet } from 'react-native';
 
 import PlanScreen from '@/app/trip/[id]/plan';
+import { type Drawn, layOut } from '@/test/touch';
 
 const PLAN = [
   'Day 1 (2026-12-06): Arrival in Jaipur. Traditional welcome.',
@@ -64,7 +65,7 @@ jest.mock('@/components/journeys/animated-list', () => {
     AnimatedFlashList: ({ ListHeaderComponent, data, horizontal, keyExtractor, ref, renderItem }: any) => {
       useImperativeHandle(ref, () => ({ scrollToIndex: mockScrollToIndex, scrollToOffset: mockScrollToOffset }));
       return (
-        <View testID={horizontal ? 'pager' : 'list'}>
+        <View style={horizontal ? { flexDirection: 'row' } : undefined} testID={horizontal ? 'pager' : 'list'}>
           {ListHeaderComponent}
           {data.map((item: unknown, index: number) => (
             <View key={keyExtractor(item)}>{renderItem({ index, item })}</View>
@@ -85,6 +86,13 @@ jest.mock('@citius/core/clock', () => {
   };
 });
 
+const jestWindow = Dimensions.get('window');
+/** A phone's window; Jest's own is at double text size. */
+const atPhone = (phone: { fontScale: number; height?: number; width?: number }) => {
+  const window = { height: 874, scale: 3, width: 402, ...phone };
+  return act(async () => Dimensions.set({ screen: window, window }));
+};
+
 type Instance = ReturnType<typeof screen.getByText>;
 
 const show = () =>
@@ -94,7 +102,9 @@ const show = () =>
     </ThemeProvider>
   );
 
-beforeEach(() => {
+afterAll(() => atPhone(jestWindow));
+beforeEach(async () => {
+  await atPhone({ fontScale: 1 });
   jest.clearAllMocks();
   mockTrip = { data: DETAIL, savedAt: null, status: 'live' };
   mockOffline = false;
@@ -113,6 +123,36 @@ describe('the day plan', () => {
     expect(list.getByText('Up next')).toBeOnTheScreen();
     expect(list.getByText('Amber Fort')).toBeOnTheScreen();
     expect(list.getByText('elephant ride optional')).toBeOnTheScreen();
+  });
+
+  it("draws the plan's own days: titles, meeting points, and the maps words as sent", async () => {
+    const stop = { endTime: null, id: 's', mapPlace: null, meetingPoint: null, note: null, time: null };
+    mockTrip = {
+      data: {
+        ...DETAIL,
+        plan: {
+          ...DETAIL.plan!,
+          days: [
+            { date: '2026-12-06', day: 1, stops: [], title: 'Arrival' },
+            { date: '2026-12-07', day: 2, stops: [{ ...stop, mapPlace: 'Amer Fort, Rajasthan', meetingPoint: 'Hotel lobby', place: 'Fort visit', time: '11:00' }, { ...stop, id: 't', place: 'Hawa Mahal' }], title: 'Amer' },
+          ],
+        },
+      },
+      savedAt: null,
+      status: 'live',
+    };
+    await show();
+    const list = within(screen.getByTestId('list'));
+    for (const words of ['Arrival', 'Amer', 'Fort visit', 'Meeting point: Hotel lobby']) expect(list.getByText(words)).toBeOnTheScreen();
+    expect(list.queryByText('Traditional welcome')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Next stop: 11:00 · Fort visit' })).toBeOnTheScreen();
+    expect(within(screen.getByTestId('pager')).getByText('Meeting point: Hotel lobby')).toBeOnTheScreen();
+    // The text names a place, but the server sent no map words for it.
+    expect(screen.queryByRole('button', { name: 'Find Hawa Mahal in Maps' })).toBeNull();
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    fireEvent.press(screen.getByRole('button', { name: 'Find Fort visit in Maps' }));
+    expect(openURL).toHaveBeenCalledWith(expect.stringMatching(/q=Amer%20Fort%2C%20Rajasthan$/));
+    openURL.mockRestore();
   });
 
   it('keeps the next stop on today while a stop with no time is still to come', async () => {
@@ -184,7 +224,7 @@ describe('the day plan', () => {
     const { mapBlock, nowMark, paper } = customerTheme.color;
     expect(looks).toEqual([[nowMark, nowMark], [paper, mapBlock], [paper, mapBlock]]);
     // The pins scatter along the curve: not all at one height.
-    const tops = pins.map((pin) => StyleSheet.flatten(pin.props.style)?.top);
+    const tops = pins.map((pin) => StyleSheet.flatten(pin.props.style)?.paddingTop);
     expect(new Set(tops).size).toBeGreaterThan(1);
     const path = screen.getByTestId('route-path', { includeHiddenElements: true });
     expect(path.children.length).toBeGreaterThan(10);
@@ -196,6 +236,16 @@ describe('the day plan', () => {
     };
     visit(screen.getByTestId('pager').parent as Instance);
     expect(ring).not.toBeNull();
+  });
+
+  it("starts the route's stops on one line, left to right, so a screen reader takes them in the day's order", async () => {
+    await show();
+    const stops = screen.getAllByRole('button', { name: /^Stop \d of 3/ }).map((stop) => StyleSheet.flatten(stop.props.style) as { height: number; left: number; paddingTop: number; top: number });
+    expect(stops.map(({ height, top }) => ({ height, top }))).toEqual(stops.map(() => ({ height: 92, top: 0 })));
+    const lefts = stops.map(({ left }) => left);
+    expect(lefts).toEqual([...lefts].sort((a, b) => a - b));
+    // The pins still stand along the curve.
+    expect(new Set(stops.map(({ paddingTop }) => Math.round(paddingTop))).size).toBe(3);
   });
 
   it('pages to a stop tapped on the route, with one tick for the change and none for the page it is on', async () => {
@@ -228,11 +278,58 @@ describe('the day plan', () => {
     expect(mockScrollToOffset).toHaveBeenCalledTimes(1);
   });
 
+  it.each([1, 1.3, 2])('keeps a place longer than its map card whole, with text at %sx on a narrow phone', async (fontScale) => {
+    await atPhone({ fontScale, height: 800, width: 360 });
+    mockTrip = { data: { ...DETAIL, plan: { ...DETAIL.plan!, content: PLAN.replace('Lunch at the hotel', 'Thiruvananthapuram temple') } }, savedAt: null, status: 'live' };
+    await show();
+    const { maxFontSizeMultiplier, style } = within(screen.getByTestId('pager')).getByText('Thiruvananthapuram temple').props;
+    const { fontSize } = StyleSheet.flatten(style);
+    // 8.668 ems as a browser draws it, in the 237 points a card has at the usual size, 245 in the low one.
+    expect(8.668 * fontSize * Math.min(fontScale, maxFontSizeMultiplier)).toBeLessThanOrEqual(fontScale === 2 ? 245 : 237);
+    expect(fontSize).toBeGreaterThanOrEqual(0.8 * customerTheme.type.section.fontSize);
+  });
+
+  it('at the largest text, gives the map card only the place and its time, clear of each other', async () => {
+    await atPhone({ fontScale: 3.1 });
+    await show();
+    const pager = within(screen.getByTestId('pager'));
+    const name = pager.getByText('Lunch at the hotel');
+    expect(name.props).toMatchObject({ maxFontSizeMultiplier: 1, numberOfLines: 3 });
+    // Kept to its box: a title is otherwise drawn unclipped, its next line over the day under it.
+    expect(StyleSheet.flatten(name.props.style).overflow).toBe('hidden');
+    expect(pager.getByText('Day 2 · 13:00')).toBeOnTheScreen();
+    expect(pager.queryByText('Up next')).toBeNull();
+    // The bar says when the next stop is, whole, and a screen reader hears where too.
+    const next = screen.getByRole('button', { name: 'Next stop: 13:00 · Lunch at the hotel' });
+    expect(within(next).getByText('13:00')).toBeOnTheScreen();
+    expect(within(next).queryByText(/Lunch/)).toBeNull();
+  });
+
+  it.each([
+    ['an iPhone at its largest text', { fontScale: 3.1, height: 874, width: 402 }, 106],
+    ['a small iPhone at its largest text', { fontScale: 3.1, height: 812, width: 375 }, 94],
+    ['an Android phone at its largest text', { fontScale: 2, height: 800, width: 360 }, 96],
+    ['a short Android phone at its largest text', { fontScale: 2, height: 640, width: 360 }, 96],
+  ])('leaves the list at least half the screen on %s', async (_name, phone, header) => {
+    await atPhone(phone);
+    // A name of three lines on the card, the most it takes.
+    const long = PLAN.replace('Lunch at the hotel', 'Pahalgam through the saffron fields of Pampore and Avantipora on the way');
+    mockTrip = { data: { ...DETAIL, plan: { ...DETAIL.plan!, content: long } }, savedAt: null, status: 'live' };
+    await show();
+    // The bar over the list, with the day, the next stop and the map.
+    const over = (node: Drawn): Drawn | undefined => {
+      const drawn = (node.children ?? []).filter((child): child is Drawn => typeof child !== 'string');
+      return drawn.some((child) => child.props.testID === 'list') ? drawn[0] : drawn.map(over).find(Boolean);
+    };
+    const [bar] = layOut([{ drawn: over(screen.toJSON() as unknown as Drawn)!, fontScale: phone.fontScale, width: phone.width }]);
+    expect(phone.height - header - bar!.box[3]).toBeGreaterThanOrEqual(phone.height / 2);
+  });
+
   it('keeps the offline note in the bar', async () => {
     mockOffline = true;
     mockTrip = { data: DETAIL, savedAt: new Date(2026, 11, 7, 7, 12).getTime(), status: 'saved' };
     await show();
-    expect(screen.getByText(/You're offline/)).toBeOnTheScreen();
+    expect(screen.getByText(/You’re offline/)).toBeOnTheScreen();
   });
 
   it("draws a specimen trip's plan from its seed, whatever the server says", async () => {

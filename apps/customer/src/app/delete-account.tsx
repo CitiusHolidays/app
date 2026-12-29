@@ -39,10 +39,12 @@ function isMissingFunction(error: unknown) {
 }
 
 function Point({ text }: { text: string }) {
-  const theme = useAppTheme();
   return (
-    <View style={{ flexDirection: 'row', gap: space.sm }}>
-      <View style={{ backgroundColor: theme.color.quiet, borderRadius: theme.radius.pill, height: 6, marginTop: 9, width: 6 }} />
+    <View style={{ flexDirection: 'row', gap: space.xs }}>
+      {/* A letter, so it grows with the words and stays level with their first line. */}
+      <Text accessibilityElementsHidden importantForAccessibility="no" tone="quiet">
+        •
+      </Text>
       <Text style={{ flex: 1 }}>{text}</Text>
     </View>
   );
