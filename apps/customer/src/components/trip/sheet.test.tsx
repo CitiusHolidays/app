@@ -51,13 +51,13 @@ describe("the trip's sheet", () => {
     expect(screen.queryByTestId('up-next')).toBeNull();
   });
 
-  it('says what changed under the version, and nothing more when the server sends no note', async () => {
+  it('says what changed in the plan, and nothing when the server sends no note', async () => {
     const view = await show('seed-planToday');
-    expect(screen.getByText('Version 3 · updated 9 Dec 2026')).toBeOnTheScreen();
     expect(screen.getByText('The gondola moved from 09:30 to 10:15.')).toBeOnTheScreen();
+    expect(screen.queryByText(/Version/)).toBeNull();
     await view.unmount();
     await show('seed-planToday', (detail) => ({ ...detail, plan: { ...detail.plan!, changeNote: null } }));
-    expect(screen.getByText('Version 3 · updated 9 Dec 2026').parent?.children).toHaveLength(1);
+    expect(screen.queryByText(/^The gondola moved/)).toBeNull();
   });
 
   it('lets what follows and the date wrap at a large text size', async () => {

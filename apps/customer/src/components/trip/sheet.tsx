@@ -1,5 +1,5 @@
 import type { TripDetail } from '@citius/backend/customer';
-import { Banner, Icon, ListCard, Row, SectionTitle, space, Surface, Text, useAppTheme } from '@citius/ui';
+import { Icon, ListCard, Row, SectionTitle, space, Surface, Text, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
@@ -26,7 +26,7 @@ const openPlan = (tripId: string) => router.push({ params: { id: tripId }, pathn
 
 /** The day plan as the map-palette pager (board picks 16 and 17), with the way to the whole plan. */
 function Plan({ detail, now, schedule, tripId }: { detail: TripDetail; now: number; schedule: ReturnType<typeof planSchedule>; tripId: string }) {
-  const { date, t } = useI18n();
+  const { t } = useI18n();
   const { plan } = detail;
   if (!plan || !schedule.published) {
     return (
@@ -44,12 +44,7 @@ function Plan({ detail, now, schedule, tripId }: { detail: TripDetail; now: numb
     <View style={{ gap: space.sm }}>
       <SectionTitle action={{ label: t('trip.planFull'), onPress: () => openPlan(tripId) }}>{t('trip.plan')}</SectionTitle>
       <DayPager initialIndex={planStart(steps, tripStage(detail.trip, now).phase)} steps={steps} />
-      <View accessible style={{ gap: 2 }}>
-        <Text tone="quiet" variant="label">
-          {t('trip.planUpdated', { date: date(plan.updatedAt, true), version: plan.version })}
-        </Text>
-        {changed ? <Text variant="secondary">{changed}</Text> : null}
-      </View>
+      {changed ? <Text variant="secondary">{changed}</Text> : null}
     </View>
   );
 }
@@ -97,11 +92,6 @@ export function TripSheet({
   return (
     <>
       <Freshness edge="bottom" gap={space.lg + 4} offline={offline} savedAt={savedAt} />
-      {detail.trip.role === 'organizer' ? (
-        <Banner>
-          <Text variant="secondary">{t('trip.organizerNote')}</Text>
-        </Banner>
-      ) : null}
       <Lead choice={choice} detail={detail} today={now} tripId={tripId} />
       {stage.phase === 'past' ? <FeedbackPlace detail={detail} /> : null}
       <ChecklistPlace detail={detail} />
