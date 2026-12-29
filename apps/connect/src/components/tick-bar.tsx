@@ -1,10 +1,10 @@
-import { CSS_EASE_IN_OUT, CSS_EASE_OUT, motion, Text, useAppTheme, useReducedMotion } from '@citius/ui';
+import { CSS_EASE_IN_OUT, CSS_EASE_OUT, motion, useAppTheme, useReducedMotion } from '@citius/ui';
 import { LinearGradient } from 'expo-linear-gradient';
 import { memo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { captionsFit, layoutTicks, TICK_CORNER, type TickGroup, type TickLayout, tickFill } from '@/features/headcount/tick-layout';
+import { layoutTicks, TICK_CORNER, type TickGroup, tickFill } from '@/features/headcount/tick-layout';
 import { clearOf } from '@/lib/clear';
 
 const SWEEP_WIDTH = 48;
@@ -65,8 +65,7 @@ const RunTicks = memo(function RunTicks({
 /**
  * The tick bar (board pick 20, mockup A): tall, separate ticks split by bus, one per traveller for
  * a small group and one per few travellers for a big one (see `layoutTicks`), each filling from
- * the bottom as its travellers are marked. `captions` puts each bus's count under its own run when
- * they fit (two or three buses). Everyone here: the ticks turn success and one sheen crosses the
+ * the bottom as its travellers are marked. Everyone here: the ticks turn success and one sheen crosses the
  * bar once, from `motion.sheenAt` after the tap, so the stop's moment ends by 600 ms (CH1, I23: a
  * single view, translateX only, none under reduced motion). Ticks fill at once by default: the
  * headcount marks 100+ a day (R8). `animate` grows the fill over 150 ms, for a bar ticked now and
@@ -74,21 +73,15 @@ const RunTicks = memo(function RunTicks({
  */
 export function TickBar({
   animate = false,
-  captions,
   groups,
   height = 24,
   label = 'marked here',
-  night = false,
 }: {
   animate?: boolean;
-  /** Each group's caption, drawn under its run when the runs are wide enough (`captionsFit`). */
-  captions?: readonly string[];
   groups: readonly TickGroup[];
   height?: number;
   /** What the count is, after "9 of 14" for screen readers. */
   label?: string;
-  /** On the night poster or a photo: white ticks on a faint white track. */
-  night?: boolean;
 }) {
   const theme = useAppTheme();
   const reduced = useReducedMotion();
@@ -104,11 +97,10 @@ export function TickBar({
     if (complete) setSweeps((count) => count + 1);
   }
   const layout = layoutTicks(groups, width);
-  const on = complete ? (night ? theme.color.onNavySuccess : theme.color.success) : night ? theme.color.onNavy : theme.color.link;
-  const off = night ? theme.color.onNavyOff : theme.color.tickOff;
-  const sheen = night ? theme.color.onGlass : theme.color.raised;
+  const on = complete ? theme.color.success : theme.color.link;
+  const off = theme.color.tickOff;
+  const sheen = theme.color.raised;
   return (
-    <View>
     <View
       accessibilityLabel={`${marked} of ${total} ${label}`}
       accessible
@@ -156,36 +148,11 @@ export function TickBar({
         </Animated.View>
       ) : null}
     </View>
-      {captions && captionsFit(layout) ? <RunCaptions captions={captions} layout={layout} night={night} /> : null}
-    </View>
-  );
-}
-
-/** Each bus's count under its own run: the first from the left, the last to the right (mockup A). */
-function RunCaptions({ captions, layout, night }: { captions: readonly string[]; layout: TickLayout; night: boolean }) {
-  const theme = useAppTheme();
-  const last = layout.runs.length - 1;
-  return (
-    <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={styles.captions} testID="tick-captions">
-      {layout.runs.map((run, index) => (
-        <Text
-          key={run.group}
-          numberOfLines={1}
-          style={[{ marginLeft: run.lead, textAlign: index === 0 ? 'left' : index === last ? 'right' : 'center', width: run.width }, night ? { color: theme.color.onGlassMuted } : null]}
-          tabular
-          tone="quiet"
-          variant="meta"
-        >
-          {captions[run.group] ?? ''}
-        </Text>
-      ))}
-    </View>
   );
 }
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', overflow: 'hidden' },
-  captions: { flexDirection: 'row', marginTop: 6 },
   fill: { bottom: 0, left: 0, position: 'absolute', right: 0 },
   run: { flexDirection: 'row' },
   track: { height: '100%', overflow: 'hidden' },

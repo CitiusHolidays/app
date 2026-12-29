@@ -37,8 +37,14 @@ const OLD_LOOK: [what: string, pattern: RegExp][] = [
   ['forced capitals', /textTransform|\.toUpperCase\(\)(?! \+)/g],
 ];
 
-/** Thin ticks and a coach's bars: the theme's smallest corner would turn them into dots. */
-const ALLOWED = ['features/headcount/tick-layout.ts: const TICK_CORNER = 2', 'features/headcount/coach-picture.tsx: const BAR_CORNER = 4'];
+/** Each a drawing or a figure the theme has no value for. */
+const ALLOWED = [
+  // Thin ticks and a coach's bars: the theme's smallest corner would turn them into dots.
+  'features/headcount/tick-layout.ts: const TICK_CORNER = 2',
+  'features/headcount/coach-picture.tsx: const BAR_CORNER = 4',
+  // The figure face is drawn closer for its own large size; at a heading's size it keeps its natural spacing.
+  'features/trips/today-count-card.tsx: letterSpacing: 0',
+];
 
 it.each([
   ['a colour name the theme does not have', 'backgroundColor: theme.color.ground'],

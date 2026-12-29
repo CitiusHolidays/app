@@ -16,8 +16,13 @@ describe('roster groups', () => {
   it('puts travellers without a known batch last, and drops empty batches', () => {
     const roster = [{ ...pack.roster[0]!, batchId: '', id: 'x' }];
     expect(groupRoster({ batches: pack.batches, roster })).toEqual([
-      { departure: '', entries: roster, id: 'no-batch', label: 'No batch', travelling: 1 },
+      { departure: '', entries: roster, id: 'no-batch', label: 'No bus', travelling: 1 },
     ]);
+  });
+
+  it('names groups as the day plan and headcount do: one "Everyone" without batches, a number for a name that says nothing', () => {
+    expect(groupRoster({ batches: [], roster: [{ ...pack.roster[0]!, batchId: '' }] })[0]!.label).toBe('Everyone');
+    expect(groupRoster({ batches: pack.batches.map((batch) => ({ ...batch, label: 'Batch' })), roster: pack.roster }).map((group) => group.label)).toEqual(['Coach 1', 'Coach 2']);
   });
 
   it('shows calling status as a shape-coded pill', () => {
@@ -65,6 +70,12 @@ describe('trip roster list', () => {
     const captions = items.filter((item) => item.kind === 'group');
     expect(captions.map((item) => item.meter)).toEqual([null, null]);
     expect(items.flatMap((item) => (item.kind === 'traveller' ? [item.here] : []))).toEqual([false, false, false, null]);
+  });
+
+  it('never says all here over a roster that came down only in part', () => {
+    const tones = (complete: boolean) => tripRosterItems(groups, new Set(['t_1', 't_2']), noNote, complete).flatMap((item) => (item.kind === 'group' ? [item.meter?.tone] : []));
+    expect(tones(true)).toEqual(['all', 'none']);
+    expect(tones(false)).toEqual(['some', 'none']);
   });
 
   it('draws no meter for a batch with nobody travelling', () => {

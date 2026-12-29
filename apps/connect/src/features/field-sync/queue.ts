@@ -17,10 +17,25 @@ export type FieldPush =
 /** What the office said about the last push of this key that landed. */
 interface OfficeCopy {
   at: number;
+  /**
+   * The `clientUpdatedAt` of what was sent: a later change is not at the office yet, even one made
+   * before the answer came. Missing from items saved before it was kept.
+   */
+  clientUpdatedAt?: number;
   /** Traveller ids the server left out of its record. */
   ignoredTravellerIds: number;
   /** The push landed with `applied: false`: the office already had a newer copy. */
   newerOnServer: boolean;
+}
+
+/**
+ * Whom the office may have as here at a stop. After a send without an answer it can hold the state
+ * before it or the one that was sent, so this covers both: `held` are in every copy it can have,
+ * `maybe` only in some.
+ */
+interface OfficePresent {
+  held: string[];
+  maybe: string[];
 }
 
 /**
@@ -42,6 +57,11 @@ type SyncStatus = SyncState['status'];
 
 interface SyncIdentity {
   key: string;
+  /**
+   * For a headcount stop. Missing when the phone cannot tell: the stop was queued by an earlier
+   * version, given up before, or the office kept another phone's copy.
+   */
+  office?: OfficePresent;
   /** The staff member who queued it; only they may send it. */
   staffId: string;
   updatedAt: number;
@@ -102,7 +122,48 @@ export function pushOf(item: FieldPush): FieldPush {
   return item.kind === 'headcountStop' ? { args: item.args, kind: item.kind } : { args: item.args, kind: item.kind };
 }
 
-const identity = (item: SyncIdentity, now: number): SyncIdentity => ({ key: item.key, staffId: item.staffId, updatedAt: now });
+const identity = (item: SyncIdentity, now: number): SyncIdentity => ({
+  key: item.key,
+  ...(item.office && { office: item.office }),
+  staffId: item.staffId,
+  updatedAt: now,
+});
+
+/** A stop's first state is queued as it starts; one changed later than this has a history. */
+const FIRST_STATE_MS = 1000;
+
+/** What the office has of a stop queued for the first time: nobody, if this is the stop's first state. */
+function officeAtFirst(push: FieldPush): OfficePresent | undefined {
+  if (push.kind !== 'headcountStop') return undefined;
+  const { clientUpdatedAt = Number.POSITIVE_INFINITY, startedAt } = push.args;
+  return clientUpdatedAt - startedAt <= FIRST_STATE_MS ? { held: [], maybe: [] } : undefined;
+}
+
+/**
+ * The item as `sent` goes out. Kept before the request, not after it: a send can reach the office
+ * and its answer never come back, or the app can be closed in between.
+ */
+export function sendingItem(current: SyncItem, sent: SyncItem): SyncItem {
+  const { office } = current;
+  if (!office || sent.kind !== 'headcountStop') return current;
+  const going = new Set(sent.args.presentTravellerIds);
+  const held = office.held.filter((id) => going.has(id));
+  const always = new Set(held);
+  const maybe = [...new Set([...office.held, ...office.maybe, ...going])].filter((id) => !always.has(id));
+  const same = held.length === office.held.length && maybe.length === office.maybe.length;
+  return same ? current : { ...current, office: { held, maybe } };
+}
+
+/**
+ * How many people will change at the office, or may, once `present` reaches it. A mark taken back
+ * before anything was sent is no change. Null when the phone cannot tell what the office has.
+ */
+export function changesAtOffice({ office }: Pick<SyncItem, 'office'>, present: ReadonlySet<string>): number | null {
+  if (!office) return null;
+  const held = new Set(office.held);
+  const arriving = [...present].filter((id) => !held.has(id)).length;
+  return arriving + [...office.held, ...office.maybe].filter((id) => !present.has(id)).length;
+}
 
 /** Due now, from the first attempt. */
 function pending(push: FieldPush, id: SyncIdentity, landed: OfficeCopy | undefined): SyncItem {
@@ -121,7 +182,8 @@ export function enqueuePush(items: SyncItem[], push: FieldPush, staffId: string,
     return items;
   }
   const kept = items.filter((item) => !mine(item) && !(item.status === 'synced' && now - item.updatedAt > KEEP_SYNCED_MS));
-  return [...kept, pending(push, { key, staffId, updatedAt: now }, existing?.landed)];
+  const office = existing ? existing.office : officeAtFirst(push);
+  return [...kept, pending(push, { key, ...(office && { office }), staffId, updatedAt: now }, existing?.landed)];
 }
 
 /** Pending items whose time has come, queued by this staff member. */
@@ -145,7 +207,7 @@ export function discardRefused(items: SyncItem[], keys: readonly string[], staff
 /** Known server refusals, in words a tour manager can act on. Server text is never shown raw. */
 const KNOWN_REFUSALS: [RegExp, string][] = [
   [/APP_PILOT_OFF/, 'This trip is not live in the app any more, so the office did not record this. Tell Operations.'],
-  [/forbidden|must belong to the selected job card/i, 'The office did not accept this: the trip or batch may no longer be assigned to you.'],
+  [/forbidden|must belong to the selected job card/i, 'The office did not accept this: the trip or coach may no longer be assigned to you.'],
   [/more travellers than|too many travellers/i, 'This trip is too large to send from the app. Tell Operations.'],
   [/1 to 4000 characters/i, 'This message is too long for the office record (4,000 characters at most).'],
   [/cannot change after it is sent|cannot move to another day/i, 'The office already holds a different version of this. Tell Operations.'],
@@ -177,10 +239,14 @@ export async function drainSyncQueue(run: {
   deps: SyncDeps;
   isCurrent: () => boolean;
   queued: () => SyncItem[];
+  /** Notes on the phone that `item` is about to go out (`sendingItem`). */
+  sending: (item: SyncItem) => Promise<void>;
   settle: (sent: SyncItem, outcome: PushOutcome) => Promise<void>;
   staffId: string;
 }) {
   for (const item of dueSyncItems(run.queued(), run.deps.now(), run.staffId)) {
+    if (!run.isCurrent()) return;
+    await run.sending(item);
     if (!run.isCurrent()) return;
     const outcome = await sendItem(item, run.deps);
     if (!run.isCurrent()) return;
@@ -205,9 +271,12 @@ export function settleItem(current: SyncItem, sent: SyncItem, outcome: PushOutco
     return { ...pushOf(current), ...identity(current, outcome.at), landed: current.landed, problem: outcome.problem, status: 'needsAttention' };
   }
   const landed: OfficeCopy = { at: outcome.at, ignoredTravellerIds: outcome.ignored, newerOnServer: outcome.kind === 'stale' };
+  if (sent.args.clientUpdatedAt !== undefined) landed.clientUpdatedAt = sent.args.clientUpdatedAt;
+  // The office has exactly what was sent, or a copy this phone does not know.
+  const office = sent.kind === 'headcountStop' && outcome.kind === 'applied' ? { held: sent.args.presentTravellerIds, maybe: [] } : undefined;
   // A newer state stays queued, and remembers what the office now holds.
-  if (changedSince) return { ...current, landed };
-  return { ...pushOf(current), ...identity(current, outcome.at), landed, status: 'synced' };
+  if (changedSince) return { ...current, landed, office };
+  return { ...pushOf(current), ...identity({ ...current, office }, outcome.at), landed, status: 'synced' };
 }
 
 /** One state for a group of items (today's stops, say): a problem first, then waiting, then synced. */

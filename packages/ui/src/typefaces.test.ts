@@ -79,7 +79,7 @@ interface Approved {
 const APPROVED: Record<TypeSetName, Approved> = {
   A: {
     figures: { figure: 'Allo-Regular', medium: 'Allo-Medium', regular: 'Allo-Regular', semibold: 'Allo-SemiBold' },
-    overrides: { bandCount: [48, 60], fraction: 30, longName: [32, 36], passName: [42, 46] },
+    overrides: { fraction: 30, passName: [42, 46] },
     roles: {
       body: ['Allo-Regular', 'NotoSansDevanagari-Regular', '400', 17, 24, 0, null],
       bodyStrong: ['Allo-SemiBold', 'NotoSansDevanagari-SemiBold', '600', 17, 24, 0, null],
@@ -96,15 +96,13 @@ const APPROVED: Record<TypeSetName, Approved> = {
     },
     tracking: { figure: -0.03, text: 0, title: -0.012 },
     typeSteps: {
-      bandCount: { fontSize: 48, letterSpacing: -0.58, lineHeight: 60 },
       fraction: { fontSize: 30 },
-      longName: { fontSize: 32, letterSpacing: -0.38, lineHeight: 36 },
       passName: { fontSize: 42, lineHeight: 46 },
     },
   },
   B: {
     figures: { figure: 'Poppins-SemiBold', medium: 'Inter-Medium', regular: 'Inter-Regular', semibold: 'Inter-SemiBold' },
-    overrides: { bandCount: [41, 53], fraction: 26, longName: [27, 35], passName: [36, 46] },
+    overrides: { fraction: 26, passName: [36, 46] },
     roles: {
       body: ['Inter-Regular', 'NotoSansDevanagari-Regular', '400', 17, 24, -0.24, null],
       bodyStrong: ['Inter-SemiBold', 'NotoSansDevanagari-SemiBold', '600', 17, 24, -0.24, null],
@@ -121,9 +119,7 @@ const APPROVED: Record<TypeSetName, Approved> = {
     },
     tracking: { figure: -0.015, text: -0.014, title: -0.03 },
     typeSteps: {
-      bandCount: { fontSize: 41, letterSpacing: -1.23, lineHeight: 53 },
       fraction: { fontSize: 26 },
-      longName: { fontSize: 27, letterSpacing: -0.81, lineHeight: 35 },
       passName: { fontSize: 36, lineHeight: 46 },
     },
   },

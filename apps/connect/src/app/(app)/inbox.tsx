@@ -8,7 +8,6 @@ import { View } from 'react-native';
 import { FieldRow } from '@/components/field-row';
 import { FreshnessStamp } from '@/components/freshness';
 import { SCREEN_GAP, ScreenList } from '@/components/kit';
-import { useFieldStatus } from '@/features/field-sync/status-layer';
 import { notificationHref } from '@/features/inbox/notification-href';
 import { OFFICE_SHOWN, OfficeHeading, OfficeMessageCell } from '@/features/inbox/office-messages';
 import { fullTime, relativeTime } from '@/features/inbox/relative-time';
@@ -123,7 +122,6 @@ export default function Inbox() {
   const office = useOfficeMessages();
   const { onRefresh, refreshing } = useRefreshSavedTrip();
   const { packProblem } = useTrips('packProblem');
-  const { orb } = useFieldStatus();
   const now = useNow();
   const today = useToday();
   const rows = state.kind === 'cached' || state.kind === 'live' ? state.rows : null;
@@ -142,7 +140,7 @@ export default function Inbox() {
         ) : null
       }
       getItemType={inboxItemType}
-      header={<PageTitle title="Inbox" trailing={<SyncPill offline={orb?.kind === 'offline' ? orb.label : null} />} />}
+      header={<PageTitle title="Inbox" trailing={<SyncPill />} />}
       keyExtractor={inboxKey}
       onRefresh={onRefresh}
       refreshing={refreshing}

@@ -1,13 +1,16 @@
-import { posterPlanesReach, space, staffThemes, typeSteps } from '@citius/ui';
+import { posterPlanesReach, space, staffThemes } from '@citius/ui';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
 
 import Today from '@/app/(app)/index';
+import type * as Headcount from '@/features/headcount/headcount';
 import { REAL, setFakes } from '@/features/specimens/fakes';
 import { batches, commandCenter, jobCard, tourManagers, travellers } from '@/features/trip-pack/fixtures';
 import { buildTripPack } from '@/features/trip-pack/trip-pack';
+import { TripHero } from '@/features/trips/today-hero';
+import { layOut } from '@/test/lay-out';
+import { normalPhone, pillBeside } from '@/test/title-pill';
 import { darkTheme, faintWords, lightColoursDrawn, renderWithTheme, withTheme } from '@/test/render';
-import { contrast, hex, laidOver } from '@/test/contrast';
 
 const mockPack = buildTripPack({ batches, commandCenter, complete: true, savedAt: Date.now(), tourManagers, travellers });
 const mockEmptyPack = buildTripPack({ batches, commandCenter, complete: true, savedAt: Date.now(), tourManagers, travellers: [] });
@@ -21,7 +24,16 @@ const mockSelectTrip = jest.fn();
 const mockSession = { gate: { kind: 'staff', offline: false }, online: true };
 const mockSync: { items: unknown[] } = { items: [] };
 const mockOutbox: { items: unknown[] } = { items: [] };
-const mockHeadcount = { loaded: true };
+const mockHeadcount: { loaded: boolean; present: string[] } = { loaded: true, present: [] };
+let mockInbox: { rows: unknown[]; state: { kind: string } } = { rows: [], state: { kind: 'live' } };
+/** 6 Nov 2026, 06:00: day 2 of the fixtures' trip (5 to 10 Nov). */
+const ON_TOUR = new Date(2026, 10, 6, 6, 0).getTime();
+const at = (time: number) => jest.spyOn(Date, 'now').mockReturnValue(time);
+
+function mockState(jobCardId: string): Headcount.HeadcountState {
+  const state = jest.requireActual<typeof Headcount>('@/features/headcount/headcount').startHeadcount(jobCardId, Date.now());
+  return { ...state, stops: state.stops.map((stop) => ({ ...stop, present: mockHeadcount.present })) };
+}
 
 type MockTrips = Record<string, unknown>;
 const readyTrips = (): MockTrips => ({
@@ -44,17 +56,18 @@ const readyTrips = (): MockTrips => ({
 let mockTrips = readyTrips();
 
 jest.mock('expo-router', () => ({
+  usePathname: () => '/',
   router: { navigate: (...args: unknown[]) => mockNavigate(...args), push: (...args: unknown[]) => mockPush(...args) },
 }));
 jest.mock('@/features/trips/trips-context', () => ({ useTrips: () => mockTrips }));
 jest.mock('@/features/gate/session', () => ({ useStaffSession: () => mockSession }));
 jest.mock('@/features/field-sync/field-sync-context', () => ({ useFieldSync: () => mockSync }));
 jest.mock('@/features/expenses/outbox-context', () => ({ useOutbox: () => mockOutbox }));
-jest.mock('@/features/inbox/use-inbox', () => ({ useInbox: () => ({ rows: [] }) }));
+jest.mock('@/features/inbox/use-inbox', () => ({ useInbox: () => mockInbox }));
 jest.mock('@/features/headcount/use-headcount', () => ({
   useHeadcount: (jobCardId: string | null) => ({
     loaded: mockHeadcount.loaded,
-    state: jobCardId ? jest.requireActual('@/features/headcount/headcount').startHeadcount(jobCardId, Date.now()) : null,
+    state: jobCardId ? mockState(jobCardId) : null,
   }),
 }));
 jest.mock('@/lib/toast', () => ({ ...jest.requireActual('@/lib/toast'), useToast: () => mockToast }));
@@ -87,7 +100,13 @@ describe('today screen', () => {
     mockSync.items = [];
     mockOutbox.items = [];
     mockHeadcount.loaded = true;
+    mockHeadcount.present = [];
+    mockInbox = { rows: [], state: { kind: 'live' } };
+    at(ON_TOUR);
     [mockNavigate, mockPush, mockToast, mockRefreshPack, mockRefreshTrips, mockSelectTrip].forEach((mock) => mock.mockClear());
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
   it("counts only the selected trip's waiting work, and opens the screen where it is", async () => {
@@ -109,7 +128,7 @@ describe('today screen', () => {
   it('does not say everyone is marked when nobody is on the roster', async () => {
     mockTrips = { ...readyTrips(), pack: mockEmptyPack, packStatus: { kind: 'ready', pack: mockEmptyPack } };
     await renderWithTheme(<Today />);
-    expect(screen.queryByText(/Everyone is marked/)).toBeNull();
+    expect(screen.queryByText(/^All \d/)).toBeNull();
     expect(screen.getByText(/^Nobody on this trip is travelling, so there is no one to count\./)).toBeOnTheScreen();
   });
 
@@ -136,14 +155,14 @@ describe('today screen', () => {
     expect(screen.queryByText(/Showing the saved copy/)).toBeNull();
   });
 
-  it('holds the trip card and headcount places while the first trip list loads, instead of saying there are no trips', async () => {
+  it('holds the trip card, next time and headcount places while the first trip list loads, instead of saying there are no trips', async () => {
     mockTrips = { ...readyTrips(), pack: null, packStatus: { kind: 'loading' }, selected: null, trips: [], tripsStatus: { kind: 'loading' } };
     await renderWithTheme(<Today />);
     expect(screen.queryByText(/^No trips yet/)).toBeNull();
-    expect(screen.getAllByLabelText('Loading')).toHaveLength(2);
+    expect(screen.getAllByLabelText('Loading')).toHaveLength(3);
     // The screen's title holds its place, and the band is the real card's least height (F6).
     expect(screen.getByRole('header', { name: 'Today' })).toBeOnTheScreen();
-    expect(StyleSheet.flatten(screen.getByTestId('hero-skeleton-band').props.style)).toMatchObject({ minHeight: 150 });
+    expect(StyleSheet.flatten(screen.getByTestId('hero-skeleton-band').props.style)).toMatchObject({ minHeight: 167 });
   });
 
   it('says when the first trip list could not be loaded', async () => {
@@ -162,20 +181,21 @@ describe('today screen', () => {
   });
 
   it('keeps the "Synced" pill\'s place while the office is not reached yet, so the title does not jump when it is', async () => {
+    // A connection, but the office has not answered yet.
     const fresh = () => StyleSheet.flatten(screen.getByTestId('hero-fresh', { includeHiddenElements: true }).props.style);
-    mockSession.online = false;
+    mockSession.gate.offline = true;
     try {
       const view = await renderWithTheme(<Today />);
       // Laid out from the first frame, unseen and unread.
       expect(fresh()).toMatchObject({ opacity: 0 });
       expect(screen.queryByText(/^Synced /)).not.toBeOnTheScreen();
-      mockSession.online = true;
+      mockSession.gate.offline = false;
       await view.rerender(withTheme(<Today />));
       // It only fades in.
       expect(fresh()).toMatchObject({ opacity: 1, transitionProperty: 'opacity' });
       expect(screen.getByText(/^Synced /)).toBeOnTheScreen();
     } finally {
-      mockSession.online = true;
+      mockSession.gate.offline = false;
     }
   });
 
@@ -206,12 +226,85 @@ describe('today screen', () => {
     expect(mockSelectTrip).toHaveBeenCalledWith('jc_other');
     expect(mockToast).toHaveBeenCalledWith('Showing Other Client');
   });
-  it('shows what is next today and the count docked over the tab bar, one tap from Headcount', async () => {
+  it('shows who is still to mark, coach by coach, and the count docked over the tab bar, one tap from Headcount', async () => {
     await renderWithTheme(<Today />);
-    expect(screen.getByText('Up next')).toBeOnTheScreen();
-    expect(screen.getByLabelText('0 of 3 here')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('button', { name: /^Start of day\. 0\/3 here/ }));
+    expect(screen.getByRole('header', { name: '3 still to mark, 0 of 3 here' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: /^[^.]+\. 0\/3 here/ }));
     expect(mockPush).toHaveBeenCalledWith('/headcount');
+  });
+
+  it('opens headcount on the coach that was tapped, and on nobody\'s coach for No bus', async () => {
+    const loose = { ...travellers[0]!, fullName: 'Lone Example', id: 't_9', travelBatchCode: '', travelBatchId: '' };
+    const pack = buildTripPack({ batches, commandCenter, complete: true, savedAt: ON_TOUR, tourManagers, travellers: [...travellers, loose] });
+    mockTrips = { ...readyTrips(), pack, packStatus: { kind: 'ready', pack } };
+    await renderWithTheme(<Today />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Bus 2, 0 of 1 here' }));
+    expect(mockPush).toHaveBeenLastCalledWith({ params: { batch: 'tb_2' }, pathname: '/headcount' });
+    await fireEvent.press(screen.getByRole('button', { name: 'No bus, 0 of 1 here' }));
+    expect(mockPush).toHaveBeenLastCalledWith({ params: { batch: 'none' }, pathname: '/headcount' });
+  });
+
+  it('never says all here over a list that came down only in part', async () => {
+    const pack = { ...mockPack, complete: false };
+    mockHeadcount.present = mockPack.roster.map((entry) => entry.id);
+    mockTrips = { ...readyTrips(), pack, packStatus: { kind: 'ready', pack } };
+    await renderWithTheme(<Today />);
+    expect(screen.getByRole('header', { name: '3 of 3 here, Start of day' })).toBeOnTheScreen();
+    expect(screen.queryByText(/\ball\b/i)).toBeNull();
+    expect(screen.getByText(/^Not every traveller could be loaded/)).toBeOnTheScreen();
+  });
+
+  describe('before and after the trip', () => {
+    it('counts the days to go, says who travels, and keeps both buttons, with no bar and nobody to mark', async () => {
+      at(new Date(2026, 9, 24, 9, 0).getTime());
+      await renderWithTheme(<Today />);
+      expect(screen.getByRole('header', { name: '12 days to go. Starts Thu 5 Nov in Bali' })).toBeOnTheScreen();
+      expect(screen.getByRole('header', { name: '3 travelling, 2 coaches' })).toBeOnTheScreen();
+      expect(screen.queryByText(/to mark|0\/3/)).toBeNull();
+      expect(screen.queryByTestId('bar-content')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Take headcount' })).toBeOnTheScreen();
+      expect(screen.getByRole('button', { name: 'Announce' })).toBeOnTheScreen();
+    });
+
+    it('says when it ended, and takes Take headcount away but not Announce', async () => {
+      at(new Date(2026, 10, 11, 9, 0).getTime());
+      const view = await renderWithTheme(<Today />);
+      expect(screen.getByRole('header', { name: 'Finished. Ended yesterday, Tue 10 Nov' })).toBeOnTheScreen();
+      expect(screen.getByRole('header', { name: '3 travelled, 2 coaches' })).toBeOnTheScreen();
+      expect(screen.queryByRole('button', { name: 'Take headcount' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Announce' })).toBeOnTheScreen();
+      expect(screen.queryByTestId('bar-content')).toBeNull();
+      await view.unmount();
+      at(new Date(2026, 10, 14, 9, 0).getTime());
+      await renderWithTheme(<Today />);
+      expect(screen.getByRole('header', { name: 'Finished. Ended Tue 10 Nov' })).toBeOnTheScreen();
+    });
+  });
+
+  it('says there are no trips on the navy card, once, and that a known empty inbox is empty', async () => {
+    mockTrips = { ...readyTrips(), pack: null, packStatus: { kind: 'none' }, selected: null, trips: [], tripsStatus: { kind: 'empty' } };
+    const view = await renderWithTheme(<Today />);
+    expect(within(screen.getByTestId('trip-card')).getByText('No trips yet')).toBeOnTheScreen();
+    expect(screen.getAllByText(/^(No trips yet|A trip shows here once Operations)/)).toHaveLength(2);
+    expect(screen.getByText('You’re all caught up.')).toBeOnTheScreen();
+    await view.unmount();
+    mockInbox = { rows: [], state: { kind: 'unreachable' } };
+    await renderWithTheme(<Today />);
+    expect(screen.queryByText('You’re all caught up.')).toBeNull();
+  });
+
+  it('says it is offline beside the title, how much waits, and that this is a saved copy', async () => {
+    mockSync.items = [{ args: { jobCardId: jobCard.id }, kind: 'headcountStop', status: 'pending' }];
+    mockSession.online = false;
+    try {
+      await renderWithTheme(<Today />);
+      expect(within(screen.getByTestId('hero-fresh')).getByText('Offline · 1 waiting')).toBeOnTheScreen();
+      // The fixtures' pack was saved on another day, so the line says which.
+      expect(screen.getByText(/^Showing what is saved on this phone, updated \d/)).toBeOnTheScreen();
+      expect(screen.queryByText(/^Synced /)).toBeNull();
+    } finally {
+      mockSession.online = true;
+    }
   });
 
   describe("today's programme", () => {
@@ -219,10 +312,13 @@ describe('today screen', () => {
     const onTour = (itineraryText: string, note?: string) => {
       const pack = {
         ...mockPack,
-        contacts: note ? [{ name: 'TM', note, role: 'Tour manager · Bus 1' }] : [],
+        contacts: note ? [{ name: 'TM', note, role: 'Tour manager' }] : [],
+        reportingNotes: note ? [{ batchId: null, text: note }] : [],
         schedule: { itineraryText, proposalCode: 'P' },
         travelEndDate: '2026-12-10',
         travelStartDate: '2026-12-06',
+        // The coaches travel the whole of this trip, not the fixtures' November.
+        batches: mockPack.batches.map(({ id, label }) => ({ id, label })),
       };
       mockTrips = { ...readyTrips(), pack, packStatus: { kind: 'ready', pack }, selected: { ...jobCard, travelEndDate: '2026-12-10', travelStartDate: '2026-12-06' } };
     };
@@ -236,30 +332,31 @@ describe('today screen', () => {
     it('counts down to the next time in a dated line', async () => {
       onTour('Day 1 (2026-12-06): Arrive.\nDay 2 (2026-12-07): 07:30 coaches leave for Amber Fort … 16:00 bazaar walk.');
       await renderWithTheme(<Today />);
-      const card = within(screen.getByTestId('up-next'));
+      const card = within(screen.getByTestId('today-next'));
       expect(card.getByText('07:30')).toBeOnTheScreen();
       expect(card.getByText('in 1 h 30')).toBeOnTheScreen();
-      // Under the time, what happens then; the day's run lists every stop with where it stands.
+      // Under the time, what happens then; the list holds the rest of the day.
       expect(card.getByText('Coaches leave for Amber Fort')).toBeOnTheScreen();
-      expect(screen.getByLabelText('07:30 Coaches leave for Amber Fort, next')).toBeOnTheScreen();
+      expect(screen.getByRole('header', { name: 'Next: 07:30, in 1 hour 30 minutes. Coaches leave for Amber Fort' })).toBeOnTheScreen();
+      expect(screen.queryByLabelText(/^07:30 .*(next|later|done)$/)).toBeNull();
       expect(screen.getByLabelText('16:00 Bazaar walk, later')).toBeOnTheScreen();
     });
 
-    it('does not repeat the hero time in the up-next card', async () => {
+    it('does not repeat the hero time in the words under it', async () => {
       onTour('Day 2 (2026-12-07): 09:00 team-building at the resort, 15:30 Hawa Mahal visit, 20:00 awards night.');
       await renderWithTheme(<Today />);
-      within(screen.getByTestId('up-next')).getByText('Team-building at the resort');
+      within(screen.getByTestId('today-next')).getByText('Team-building at the resort');
       expect(screen.queryByText(/^09:00 team-building/)).toBeNull();
     });
 
-    it('shows the whole line at large text, where the card grows (AX5: "Report at the hub…")', async () => {
+    it('shows the whole line at every text size (AX5: "Report at the hub…")', async () => {
       const window = Dimensions.get('window');
       onTour('Day 2 (2026-12-07): 09:00 team-building at the resort, 15:30 Hawa Mahal visit, 20:00 awards night.');
       try {
         await act(async () => Dimensions.set({ screen: { ...window, fontScale: 1 }, window: { ...window, fontScale: 1 } }));
         await renderWithTheme(<Today />);
-        const line = () => within(screen.getByTestId('up-next')).getByText('Team-building at the resort');
-        expect(line().props.numberOfLines).toBe(2);
+        const line = () => within(screen.getByTestId('today-next')).getByText('Team-building at the resort');
+        expect(line().props.numberOfLines).toBeUndefined();
         await act(async () => Dimensions.set({ screen: { ...window, fontScale: 3.571 }, window: { ...window, fontScale: 3.571 } }));
         expect(line().props.numberOfLines).toBeUndefined();
       } finally {
@@ -277,12 +374,12 @@ describe('today screen', () => {
     it('shows who is still to mark only while the trip is under way, never "300 to mark" on a finished trip (F3)', async () => {
       onTour('Day 2 (2026-12-07): 07:30 coaches leave … 16:00 bazaar walk.');
       const view = await renderWithTheme(<Today />);
-      expect(within(screen.getByTestId('up-next')).getByLabelText('3 still to mark')).toBeOnTheScreen();
+      expect(screen.getByRole('header', { name: /^3 still to mark/ })).toBeOnTheScreen();
       await view.unmount();
       // The trip ended on 10 Dec.
-      jest.spyOn(Date, 'now').mockReturnValue(new Date(2026, 11, 12, 9, 0).getTime());
+      at(new Date(2026, 11, 12, 9, 0).getTime());
       await renderWithTheme(<Today />);
-      expect(within(screen.getByTestId('up-next')).queryByLabelText(/still to mark/)).toBeNull();
+      expect(screen.queryByRole('header', { name: /to mark/ })).toBeNull();
       expect(screen.queryByText(/to mark$/)).toBeNull();
     });
 
@@ -290,20 +387,22 @@ describe('today screen', () => {
       // 06:00: 15:30 is listed first but both are still to come.
       onTour('Day 2 (2026-12-07): 15:30 Hawa Mahal visit, 07:30 breakfast at the hotel.');
       await renderWithTheme(<Today />);
-      expect(screen.getByLabelText('15:30 Hawa Mahal visit, next')).toBeOnTheScreen();
+      expect(screen.getByRole('header', { name: /^Next: 15:30,.* Hawa Mahal visit$/ })).toBeOnTheScreen();
       expect(screen.getByLabelText('07:30 Breakfast at the hotel, later')).toBeOnTheScreen();
     });
 
-    it('strikes every stop through once the day has run (F10)', async () => {
+    it('keeps the day\'s stops, quiet and under their own words, once the day has run (F10)', async () => {
       onTour('Day 2 (2026-12-07): 07:30 coaches leave for Amber Fort … 16:00 bazaar walk.');
-      jest.spyOn(Date, 'now').mockReturnValue(new Date(2026, 11, 7, 21, 0).getTime());
+      at(new Date(2026, 11, 7, 21, 0).getTime());
       await renderWithTheme(<Today />);
+      expect(screen.getByRole('header', { name: 'Day 2 of 5. See Schedule for today' })).toBeOnTheScreen();
+      expect(screen.queryByText(/no times left/i)).toBeNull();
       for (const [label, words] of [
         ['07:30 Coaches leave for Amber Fort, done', 'Coaches leave for Amber Fort'],
         ['16:00 Bazaar walk, done', 'Bazaar walk'],
       ] as const) {
         const what = within(screen.getByLabelText(label)).getByText(words);
-        expect(StyleSheet.flatten(what.props.style)).toMatchObject({ textDecorationLine: 'line-through' });
+        expect(StyleSheet.flatten(what.props.style)).toMatchObject({ color: staffThemes.light.color.quiet });
       }
     });
 
@@ -313,21 +412,25 @@ describe('today screen', () => {
       try {
         await act(async () => Dimensions.set({ screen: { ...window, fontScale: 1 }, window: { ...window, fontScale: 1 } }));
         await renderWithTheme(<Today />);
-        expect(within(screen.getByTestId('day-run')).queryAllByTestId('day-run-stack')).toHaveLength(0);
+        expect(screen.queryAllByTestId('today-row-stacked')).toHaveLength(0);
         await act(async () => Dimensions.set({ screen: { ...window, fontScale: 3.571 }, window: { ...window, fontScale: 3.571 } }));
-        const stacks = within(screen.getByTestId('day-run')).getAllByTestId('day-run-stack');
-        expect(stacks).toHaveLength(2);
+        const stacks = screen.getAllByTestId('today-row-stacked');
+        expect(stacks).toHaveLength(1);
         // The time and its words in one column, the words full width under the time.
-        expect(within(stacks[0]!).getByText('07:30')).toBeOnTheScreen();
-        expect(within(stacks[0]!).getByText('Coaches leave for Amber Fort')).toBeOnTheScreen();
+        expect(within(stacks[0]!).getByText('16:00')).toBeOnTheScreen();
+        expect(within(stacks[0]!).getByText('Bazaar walk')).toBeOnTheScreen();
         expect(StyleSheet.flatten(stacks[0]!.props.style)).not.toMatchObject({ flexDirection: 'row' });
       } finally {
         await act(async () => Dimensions.set({ screen: window, window }));
       }
     });
 
-    it('says calmly that nothing is timed when there is no line and no note', async () => {
+    it('says calmly where to look when there is no line and no note, and that nothing is timed only without a text', async () => {
       onTour('Arrive and rest.');
+      const view = await renderWithTheme(<Today />);
+      expect(screen.getByText('See Schedule for today')).toBeOnTheScreen();
+      await view.unmount();
+      onTour('');
       await renderWithTheme(<Today />);
       expect(screen.getByText('No timed stops today')).toBeOnTheScreen();
     });
@@ -337,8 +440,8 @@ describe('today screen', () => {
     setFakes((previous) => ({ ...previous, headcount: 'allClear' }));
     try {
       await renderWithTheme(<Today />);
-      expect(screen.getByLabelText('All 3 here')).toBeOnTheScreen();
-      expect(screen.getByText('Everyone is marked here at Start of day.')).toBeOnTheScreen();
+      expect(screen.getByRole('header', { name: 'All 3 here, Start of day' })).toBeOnTheScreen();
+      expect(screen.getAllByText(/all here/)).toHaveLength(2);
     } finally {
       setFakes(() => REAL);
     }
@@ -353,36 +456,21 @@ describe('today screen', () => {
       await textSize(1);
       await renderWithTheme(<Today />);
       const title = () => screen.getByText(jobCard.clientName);
-      const place = () => screen.getByText(`${jobCard.destination} · ${jobCard.jobCode}`);
+      const place = (words: string) => screen.getByText(words);
       // The name is never cut at any size (round 2); the place keeps to a line until large text.
       expect(title().props.numberOfLines).toBeUndefined();
-      expect(place().props.numberOfLines).toBe(1);
+      expect(place(`${jobCard.destination} · ${jobCard.jobCode}`).props.numberOfLines).toBe(1);
       await textSize(2.35);
       expect(title().props.numberOfLines).toBeUndefined();
-      // The place and job code wrap too ("JC-DEVAPP…" at AX5).
-      expect(place().props.numberOfLines).toBeUndefined();
+      // The place wraps too, and the job code beside or under it is a piece of its own.
+      expect(place(`${jobCard.destination} ·`).props.numberOfLines).toBeUndefined();
+      expect(place(jobCard.jobCode)).toBeOnTheScreen();
     } finally {
       await textSize(window.fontScale);
     }
   });
 
-  it('sizes the "+n" disc from its figure, so a three-figure count is never broken over two lines', async () => {
-    const many = Array.from({ length: 300 }, (_, i) => ({ ...travellers[0]!, fullName: `Guest ${i} Example`, id: `t_many_${i}` }));
-    const bigPack = buildTripPack({ batches, commandCenter, complete: true, savedAt: Date.now(), tourManagers, travellers: many });
-    mockTrips = { ...readyTrips(), pack: bigPack, packStatus: { kind: 'ready', pack: bigPack } };
-    const window = Dimensions.get('window');
-    // The default text size, where each face is a fixed 48 wide (Android's 1.3 drew "+2 / 95").
-    await act(async () => Dimensions.set({ screen: { ...window, fontScale: 1 }, window: { ...window, fontScale: 1 } }));
-    try {
-      await renderWithTheme(<Today />);
-      const disc = screen.getByText('+295', { includeHiddenElements: true }).parent!.parent!;
-      expect(StyleSheet.flatten(disc.props.style)).not.toHaveProperty('width');
-    } finally {
-      await act(async () => Dimensions.set({ screen: window, window }));
-    }
-  });
-
-  describe('faces and the count as the text grows (#96 review)', () => {
+  describe('the count as the text grows (#96 review)', () => {
     const window = Dimensions.get('window');
     const textSize = async (fontScale: number) => {
       await act(async () => Dimensions.set({ screen: { ...window, fontScale }, window: { ...window, fontScale } }));
@@ -392,28 +480,7 @@ describe('today screen', () => {
       await textSize(window.fontScale);
     });
 
-    it("keeps Up next's stacked faces round, and tucks them under by a third of their grown size", async () => {
-      // On a day of the trip (5–10 Nov), where Up next shows who is still to mark.
-      jest.spyOn(Date, 'now').mockReturnValue(new Date(2026, 10, 6, 6, 0).getTime());
-      await textSize(2);
-      await renderWithTheme(<Today />);
-      type Node = { children: Node[]; props: { style: unknown } };
-      const stack = screen.getByLabelText('3 still to mark') as unknown as Node;
-      const rings = stack.children[0]!.children.slice(0, 3).map((face) => StyleSheet.flatten(face.props.style as never) as { borderRadius: number; marginLeft: number });
-      // A 28 pt face grows to 39 at this size: a fixed radius drew a rounded square around it.
-      rings.forEach((ring) => expect(ring.borderRadius).toBeGreaterThanOrEqual((39 + 4) / 2));
-      expect(rings.map((ring) => ring.marginLeft)).toEqual([0, -11, -11]);
-    });
-
-    it("gives each Still to mark face its avatar's width below the large-text size (iOS xxL)", async () => {
-      await textSize(1.235);
-      await renderWithTheme(<Today />);
-      const faces = screen.getByLabelText(/^Not marked yet: /).children as unknown as { props: { style: unknown } }[];
-      // The avatar is 49 at this size; a fixed 48 column let it cross into its neighbour's.
-      expect(StyleSheet.flatten(faces[0]!.props.style as never)).toMatchObject({ width: 49 });
-    });
-
-    it('keeps the docked count on one line in its fixed bar, capped like the tab labels', async () => {
+    it('keeps the docked count on one line in its bar, capped like the tab labels', async () => {
       await textSize(1.2);
       await renderWithTheme(<Today />);
       const glyph = screen.getAllByText('/', { includeHiddenElements: true }).at(-1)!;
@@ -422,7 +489,7 @@ describe('today screen', () => {
       expect(glyph.props.maxFontSizeMultiplier).toBe(1.4);
       expect(StyleSheet.flatten(line.props.style)).toMatchObject({ flexShrink: 0, flexWrap: 'nowrap' });
       await textSize(2);
-      // Past two lines' room the count ends the one-line capsule, still rolling and still capped.
+      // The bar grows with its two lines, no further than the cap; the count is still rolling.
       const end = screen.getAllByText('/', { includeHiddenElements: true }).at(-1)!;
       expect(end.props.maxFontSizeMultiplier).toBe(1.4);
       expect(StyleSheet.flatten(end.parent!.parent!.parent!.parent!.props.style)).toMatchObject({ flexWrap: 'nowrap' });
@@ -435,41 +502,114 @@ describe('today screen', () => {
       await act(async () => Dimensions.set({ screen: window, window }));
     });
 
-    it("sets the trip's name in the display serif, clear of the night poster's planes (F1)", async () => {
+    it("sets the trip's name in the title serif, in full, clear of the planes, whether or not there is a photo", async () => {
       await act(async () => Dimensions.set({ screen: { ...window, fontScale: 1 }, window: { ...window, fontScale: 1 } }));
-      await renderWithTheme(<Today />);
-      const title = screen.getByTestId('hero-title');
-      // "Example Cement Dealers" is a long name, so a size down from the display's own.
-      const style = StyleSheet.flatten(title.props.style);
-      expect(style).toMatchObject({ fontFamily: staffThemes.light.font.display.postScriptName, fontSize: typeSteps.longName.fontSize });
-      // Where the words stop: the title's box also reaches past its line, and back by as much (`displayRoom`).
-      expect(Number(style.paddingRight) + Number(style.marginRight)).toBe(posterPlanesReach(0.5) - (space.lg + 2));
-    });
-
-    it("shows a long trip name in full, a size down, on as many lines as it needs (round 2: \"Synthetic Pharma Incen…\")", async () => {
       const long = 'Synthetic Pharma Incentive Programme, Kerala Leadership Retreat';
-      mockTrips = { ...readyTrips(), selected: { ...jobCard, clientName: long } };
-      for (const fontScale of [1, 3.571]) {
-        await act(async () => Dimensions.set({ screen: { ...window, fontScale }, window: { ...window, fontScale } }));
-        await renderWithTheme(<Today />);
+      const pack = { ...mockPack, cover: { path: '/images/bali.jpg', placeholder: 'L00000fQfQfQfQfQfQfQfQfQfQfQ' } };
+      for (const trips of [readyTrips(), { ...readyTrips(), pack, packStatus: { kind: 'ready', pack }, selected: { ...jobCard, clientName: long } }]) {
+        mockTrips = trips;
+        const view = await renderWithTheme(<Today />);
         const title = screen.getByTestId('hero-title');
+        const style = StyleSheet.flatten(title.props.style);
+        expect(style).toMatchObject({ fontFamily: staffThemes.light.font.display.postScriptName, fontSize: staffThemes.light.type.title.fontSize });
         expect(title.props.numberOfLines).toBeUndefined();
-        expect(title.props.children).toBe(long);
-        expect(StyleSheet.flatten(title.props.style)).toMatchObject(typeSteps.longName);
+        // Where the words stop: the title's box also reaches past its line, and back by as much (`displayRoom`).
+        expect(Number(style.paddingRight) + Number(style.marginRight)).toBe(posterPlanesReach(0.5) - (space.lg + 2));
+        // The night card itself: no photo is ever asked for.
+        const sources: unknown[] = [];
+        const visit = (node: Node | string) => {
+          if (typeof node === 'string') return;
+          if (node.props.source) sources.push(node.props.source);
+          node.children?.forEach(visit);
+        };
+        visit(screen.getByTestId('trip-card') as unknown as Node);
+        expect(sources.filter((source) => JSON.stringify(source).includes('bali'))).toEqual([]);
+        // Its two planes are drawn, and nothing else.
+        expect(sources).toHaveLength(2);
+        await view.unmount();
       }
-      // A short name keeps the full display size.
-      mockTrips = { ...readyTrips(), selected: { ...jobCard, clientName: 'Acme Pharma' } };
-      await renderWithTheme(<Today />);
-      expect(StyleSheet.flatten(screen.getByTestId('hero-title').props.style)).toMatchObject({ fontSize: staffThemes.light.type.display.fontSize });
     });
 
-    it("keeps the trip's name readable over a white photo: the card's words start near its top", async () => {
-      mockTrips = { ...readyTrips(), pack: { ...mockPack, cover: { path: '/images/snow.jpg', placeholder: 'L00000fQfQfQfQfQfQfQfQfQfQfQ' } } };
+    it('keeps every chip inside the card at the largest text, wrapping its words', async () => {
+      await act(async () => Dimensions.set({ screen: { ...window, fontScale: 3.1, width: 360 }, window: { ...window, fontScale: 3.1, width: 360 } }));
+      mockOutbox.items = [expense(jobCard.id, 'needsAttention')];
       await renderWithTheme(<Today />);
-      const [scrim] = screen.root!.queryAll((node) => Array.isArray(node.props.colors) && Array.isArray(node.props.locations) && node.props.locations[0] === 0);
-      const { colors, locations } = scrim!.props as { colors: string[]; locations: number[] };
-      expect(locations.length).toBe(colors.length);
-      for (const colour of colors) expect(contrast(laidOver(colour, 1, [255, 255, 255]), [255, 255, 255])).toBeGreaterThanOrEqual(4.5);
+      const chips = screen.getAllByTestId('hero-tag');
+      expect(chips).toHaveLength(3);
+      for (const chip of chips) expect(StyleSheet.flatten(chip.props.style)).toMatchObject({ flexShrink: 1, maxWidth: '100%' });
+      for (const words of ['5 Nov – 10 Nov', 'Bus 1 · Bus 2', '1 expense needs a look']) {
+        const text = within(screen.getByTestId('trip-card')).getByText(words);
+        expect(text.props.numberOfLines).toBeUndefined();
+        expect(StyleSheet.flatten(text.props.style)).toMatchObject({ flexShrink: 1 });
+      }
+    });
+
+    it.each([360, 402])('stands the sync pill just above the title’s baseline, as approved, %d wide', async (width) => {
+      const reset = await normalPhone(width);
+      try {
+        for (const [online, says] of [[true, /^Synced /], [false, 'Offline · 1 waiting']] as const) {
+          mockSession.online = online;
+          mockSync.items = online ? [] : [{ args: { jobCardId: jobCard.id }, kind: 'headcountStop', status: 'pending' }];
+          mockTrips = { ...readyTrips(), pack: { ...mockPack, savedAt: ON_TOUR } };
+          const view = await renderWithTheme(<TripHero />);
+          const { beside, foot, words } = await pillBeside('Today', screen.getByText(says).props.children as string, width);
+          // As approved: beside the title, its foot 2 above the title's baseline and its words 12.3.
+          expect(beside).toBe(true);
+          expect(foot).toBeCloseTo(2, 0);
+          expect(words).toBeCloseTo(12.3, 0);
+          await view.unmount();
+        }
+      } finally {
+        mockSession.online = true;
+        await reset();
+      }
+    });
+
+    it.each([1, 1.5, 3.571])('keeps the sync pill inside the page at every width, under the title when there is no room beside it, at text size %d', async (fontScale) => {
+      const waiting = Array.from({ length: 12 }, () => ({ args: { jobCardId: jobCard.id }, kind: 'headcountStop', status: 'pending' }));
+      const states = [
+        { items: [], online: true, says: /^Synced / },
+        { items: waiting.slice(0, 1), online: false, says: 'Offline · 1 waiting' },
+        { items: waiting, online: false, says: 'Offline · 12 waiting' },
+      ];
+      try {
+        for (const { items, online, says } of states) {
+          mockSession.online = online;
+          mockSync.items = items;
+          for (const width of [320, 402]) {
+            await act(async () => Dimensions.set({ screen: { ...window, fontScale, width }, window: { ...window, fontScale, width } }));
+            const view = await renderWithTheme(<TripHero />);
+            const page = width - 40;
+            const title = () => screen.getByRole('header', { name: /^Today, / });
+            const placed = await layOut(() => title().parent!, { fontScale, width: page });
+            const boxOf = (element: unknown) => placed.find((view) => view.element === element)!.box;
+            const pill = screen.getByTestId('hero-fresh');
+            const at = { fontScale, says, width };
+            const [x, y, wide, tall] = boxOf(pill);
+            const words = boxOf(within(pill).getByText(says));
+            // The words clear the pill's end, give or take the point a phone rounds to.
+            expect({ ...at, inside: x >= 0 && x + wide <= page + 0.01 && words[0] + words[2] <= x + wide - 12 + 1 }).toEqual({ ...at, inside: true });
+            const [, top, titleWide, titleTall] = boxOf(title());
+            const beside = x >= titleWide;
+            expect({ ...at, clear: beside ? y + tall > top : y >= top + titleTall }).toEqual({ ...at, clear: true });
+            // As approved: at normal text it stands beside the title.
+            if (fontScale === 1 && width === 402) expect({ ...at, beside }).toEqual({ ...at, beside: true });
+            await view.unmount();
+          }
+        }
+      } finally {
+        mockSession.online = true;
+      }
+    });
+
+    it('says how many coaches in words the tour manager uses, never batches', async () => {
+      const many = Array.from({ length: 4 }, (_, i) => ({ ...batches[0]!, batchCode: `K0${i + 1}`, batchReference: `K0${i + 1}`, id: `tb_${i + 1}` }));
+      const people = many.map((batch, i) => ({ ...travellers[0]!, id: `t_${i}`, travelBatchCode: batch.batchCode, travelBatchId: batch.id }));
+      const pack = buildTripPack({ batches: many, commandCenter, complete: true, savedAt: ON_TOUR, tourManagers, travellers: people });
+      mockTrips = { ...readyTrips(), pack, packStatus: { kind: 'ready', pack } };
+      await renderWithTheme(<Today />);
+      expect(within(screen.getByTestId('trip-card')).getByText('4 coaches')).toBeOnTheScreen();
+      expect(screen.queryByText(/batch/i)).toBeNull();
     });
 
     it('keeps the sync pill and live dots round at large text (F8)', async () => {
@@ -489,30 +629,8 @@ describe('today screen', () => {
 
   it('draws from the dark tokens alone in the dark', async () => {
     await renderWithTheme(<Today />, darkTheme);
-    expect(screen.getByText('Up next')).toBeOnTheScreen();
+    expect(screen.getByTestId('today-panel')).toBeOnTheScreen();
     expect(lightColoursDrawn()).toEqual([]);
     expect(faintWords(darkTheme)).toEqual([]);
-  });
-});
-
-describe.each([staffThemes.light, staffThemes.dark])('the faces still to mark, $name', (theme) => {
-  it('stand out from the panel they lie on', async () => {
-    mockTrips = readyTrips();
-    await renderWithTheme(<Today />, theme);
-    const faces = screen.getByLabelText(/^Not marked yet: /);
-    const discs: string[] = [];
-    const visit = (node: Node | string, under: number[]) => {
-      if (typeof node === 'string') return;
-      const { backgroundColor: colour, width } = (StyleSheet.flatten(node.props.style as never) ?? {}) as { backgroundColor?: string; width?: number };
-      const ground = colour ? laidOver(colour, 1, under) : under;
-      // The fill on a white card, the faintest a disc is on any row, is 1.17.
-      // The avatars, at 40 points and up with the text; the mark on each is smaller.
-      if (colour && width && width >= 40) discs.push(contrast(ground, under) >= 1.17 ? 'seen' : `${hex(ground)} on ${hex(under)}`);
-      node.children?.forEach((child) => visit(child, ground));
-    };
-    const panel = StyleSheet.flatten(faces.parent!.props.style as never) as { backgroundColor: string };
-    visit(faces as unknown as Node, laidOver(panel.backgroundColor, 1, [0, 0, 0]));
-    expect(discs.length).toBeGreaterThan(0);
-    expect(discs.filter((disc) => disc !== 'seen')).toEqual([]);
   });
 });

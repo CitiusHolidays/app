@@ -1,5 +1,5 @@
 import type { DestinationPhoto } from '@citius/backend';
-import { NightPoster, posterPlanesReach, Text, typeSteps, useAppTheme, useReducedMotion } from '@citius/ui';
+import { NightPoster, posterPlanesReach, useAppTheme, useReducedMotion } from '@citius/ui';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
@@ -7,8 +7,9 @@ import { PixelRatio, StyleSheet, useWindowDimensions, View } from 'react-native'
 
 import { cardPhotoWidth, coverUri, originalCoverUri, PREVIEW_WIDTH } from '@/features/trips/cover';
 import { useStaffSession } from '@/features/gate/session';
-import { mayWrap } from '@/features/trips/long-name';
 import { useLargeText } from '@/lib/large-text';
+
+import { type Shade, SHADES } from './cover-shades';
 
 /** The poster's planes at Direction A's size (the mockup's `poster_planes(.5)`). */
 const PLANES = 0.5;
@@ -21,21 +22,6 @@ export function useCoverInset(photo: DestinationPhoto | null, padding: number, p
   const large = useLargeText();
   if (photo || large || planes === 0) return 0;
   return Math.max(0, posterPlanesReach(planes) - padding);
-}
-
-/**
- * A trip's name on its cover, in the display serif, white, clear of the night poster's planes. It is
- * never cut: a long name steps a size down and wraps onto as many lines as it needs, at every text
- * size, and the cover grows to hold it.
- */
-export function CoverTitle({ padding, photo, testID, title }: { padding: number; photo: DestinationPhoto | null; testID?: string; title: string }) {
-  const theme = useAppTheme();
-  const inset = useCoverInset(photo, padding);
-  return (
-    <Text style={[{ color: theme.color.onGlass, paddingRight: inset }, mayWrap(title) ? typeSteps.longName : null]} testID={testID} variant="display">
-      {title}
-    </Text>
-  );
 }
 
 /** The full photo's sources, tried in order: the optimized width, the original, then none. */
@@ -63,12 +49,11 @@ function useCoverStep(path: string | null) {
  * The trip's destination as the centrepiece. It loads the way a slow connection needs without
  * giving up quality: the BlurHash at once (no network), then a ~3 KB preview, then the photo at
  * the card's real pixel width, each fading over the last. Every layer is cached on disk, so the
- * card opens sharp offline once it has been seen. The foot is darkened so white type reads on
- * any picture (`veil`: the whole of it, for words from top to foot). With no photo it is the night
- * poster, its planes at `planes` (0 for none, where a band's figures fill the right). Under reduced
- * motion the layers swap without fading.
+ * card opens sharp offline once it has been seen. A photo is darkened under white type as `shade`
+ * says (`SHADES`). With no photo it is the night poster. Under reduced motion the layers swap
+ * without fading.
  */
-export function DestinationCover({ photo, planes = PLANES, veil = false }: { photo: DestinationPhoto | null; planes?: number; veil?: boolean }) {
+export function DestinationCover({ photo, shade }: { photo: DestinationPhoto | null; shade: Shade }) {
   const theme = useAppTheme();
   const reduced = useReducedMotion();
   const window = useWindowDimensions();
@@ -85,7 +70,7 @@ export function DestinationCover({ photo, planes = PLANES, veil = false }: { pho
       pointerEvents="none"
       style={[StyleSheet.absoluteFill, { backgroundColor: theme.color.navy }]}
     >
-      <BaseLayer photo={photo} planes={planes} reduced={reduced} />
+      <BaseLayer photo={photo} reduced={reduced} />
       {source ? (
         <Image
           cachePolicy="disk"
@@ -98,7 +83,7 @@ export function DestinationCover({ photo, planes = PLANES, veil = false }: { pho
         />
       ) : null}
       {/* The night poster is dark enough for white type; only a photo needs the darkening. */}
-      {photo ? <CoverScrim veil={veil} /> : <PosterEdge />}
+      {photo ? <CoverScrim shade={shade} /> : <PosterEdge />}
     </View>
   );
 }
@@ -111,10 +96,10 @@ export function PosterEdge() {
 }
 
 /** The cover's first layer: the photo's BlurHash, then its ~3 KB preview; with no photo, the night poster. */
-function BaseLayer({ photo, planes, reduced }: { photo: DestinationPhoto | null; planes: number; reduced: boolean }) {
+function BaseLayer({ photo, reduced }: { photo: DestinationPhoto | null; reduced: boolean }) {
   // Large text fills the band to its right edge, where the poster's planes fly: the words win.
   const large = useLargeText();
-  if (!photo) return <NightPoster planes={large ? 0 : planes} />;
+  if (!photo) return <NightPoster planes={large ? 0 : PLANES} />;
   return (
     <Image
       cachePolicy="disk"
@@ -129,9 +114,10 @@ function BaseLayer({ photo, planes, reduced }: { photo: DestinationPhoto | null;
   );
 }
 
-/** The darkening over a photo: at its foot, or (`veil`) evenly, for a band whose words fill it from top to foot. */
-function CoverScrim({ veil }: { veil: boolean }) {
-  const theme = useAppTheme();
-  const colors = veil ? ([theme.color.scrimTitle, theme.color.scrimFoot] as const) : ([theme.color.scrimTop, theme.color.scrimClear, theme.color.scrimTitle, theme.color.scrimFoot] as const);
-  return <LinearGradient colors={colors} locations={veil ? [0, 1] : [0, 0.26, 0.55, 1]} style={StyleSheet.absoluteFill} />;
+/** The darkening over a photo, as `SHADES` has it. */
+function CoverScrim({ shade }: { shade: Shade }) {
+  const { color } = useAppTheme();
+  const { colors, locations } = SHADES[shade];
+  const [first, second, ...rest] = colors;
+  return <LinearGradient colors={[color[first], color[second], ...rest.map((role) => color[role])]} locations={locations} style={StyleSheet.absoluteFill} />;
 }

@@ -1,5 +1,6 @@
 import type { RosterEntry } from '@/features/trip-pack/trip-pack';
 
+import { tapped } from './fixtures';
 import {
   earlierStops,
   headcountAnswer,
@@ -9,7 +10,6 @@ import {
   startHeadcount,
   summarize,
   toggleMark,
-  togglePresent,
   withMarks,
 } from './headcount';
 
@@ -29,8 +29,8 @@ describe('headcount', () => {
 
   it('counts only travelling people and lists who is missing', () => {
     let state = startHeadcount('jc1', MORNING);
-    state = togglePresent(state, 'a');
-    state = togglePresent(state, 'c');
+    state = tapped(state, 'a');
+    state = tapped(state, 'c');
     const summary = summarize(state, roster);
     expect(summary.present).toBe(2);
     expect(summary.missing.map((m) => m.id)).toEqual(['b']);
@@ -39,20 +39,20 @@ describe('headcount', () => {
 
   it('untoggles a mark and ignores the cancelled traveller', () => {
     let state = startHeadcount('jc1', MORNING);
-    state = togglePresent(state, 'a');
-    state = togglePresent(state, 'a');
-    state = togglePresent(state, 'd');
+    state = tapped(state, 'a');
+    state = tapped(state, 'a');
+    state = tapped(state, 'd');
     expect(summarize(state, roster).present).toBe(0);
   });
 
   it('filters by travel batch', () => {
-    const state = togglePresent(startHeadcount('jc1', MORNING), 'a');
+    const state = tapped(startHeadcount('jc1', MORNING), 'a');
     expect(summarize(state, roster, 'b1')).toMatchObject({ expected: 2, present: 1 });
     expect(headcountAnswer(summarize(state, roster, 'b2'))).toBe('0 of 1 here');
   });
 
   it('resets marks for a new stop and keeps the earlier stop', () => {
-    let state = togglePresent(startHeadcount('jc1', MORNING), 'a');
+    let state = tapped(startHeadcount('jc1', MORNING), 'a');
     state = newStop(state, 'Temple car park', MORNING + 3_600_000);
     expect(state.stops).toHaveLength(2);
     expect(state.stops[0]?.present).toEqual(['a']);
@@ -60,15 +60,22 @@ describe('headcount', () => {
   });
 
   it("lists today's earlier stops newest first, each counted against the whole group", () => {
-    let state = togglePresent(startHeadcount('jc1', MORNING), 'a');
+    let state = tapped(startHeadcount('jc1', MORNING), 'a');
     state = newStop(state, 'Temple car park', MORNING + 1);
-    state = togglePresent(togglePresent(state, 'b'), 'c');
+    state = tapped(tapped(state, 'b'), 'c');
     state = newStop(state, '', MORNING + 2);
     expect(earlierStops(state, roster)).toEqual([
-      { answer: '2 of 3 here', id: `stop-${MORNING + 1}`, label: 'Temple car park', startedAt: MORNING + 1 },
-      { answer: '1 of 3 here', id: `stop-${MORNING}`, label: 'Start of day', startedAt: MORNING },
+      { answer: '2 of 3 here', id: state.stops[1]?.id, label: 'Temple car park', startedAt: MORNING + 1 },
+      { answer: '1 of 3 here', id: state.stops[0]?.id, label: 'Start of day', startedAt: MORNING },
     ]);
     expect(earlierStops(startHeadcount('jc1', MORNING), roster)).toEqual([]);
+  });
+
+  it('gives every stop an id of its own, also at the same moment and after the clock is set back', () => {
+    let state = startHeadcount('jc1', MORNING);
+    for (const at of [MORNING, MORNING, MORNING - 3_600_000, MORNING]) state = newStop(state, '', at);
+    const ids = [...state.stops, ...startHeadcount('jc1', MORNING).stops].map((stop) => stop.id);
+    expect(new Set(ids).size).toBe(6);
   });
 
   it('knows when nobody on the roster is travelling', () => {
@@ -79,13 +86,13 @@ describe('headcount', () => {
 
   it('says everyone is here when nobody is missing', () => {
     let state = startHeadcount('jc1', MORNING);
-    for (const id of ['a', 'b', 'c']) state = togglePresent(state, id);
+    for (const id of ['a', 'b', 'c']) state = tapped(state, id);
     expect(headcountAnswer(summarize(state, roster))).toBe('All 3 here');
   });
 
   it('never says everyone is here when the roster did not fully load', () => {
     let state = startHeadcount('jc1', MORNING);
-    for (const id of ['a', 'b', 'c']) state = togglePresent(state, id);
+    for (const id of ['a', 'b', 'c']) state = tapped(state, id);
     expect(headcountAnswer(summarize(state, roster), { complete: false })).toBe('3 of 3 here');
   });
 
@@ -93,27 +100,22 @@ describe('headcount', () => {
     expect(localDay(new Date(2026, 0, 5, 23, 59).getTime())).toBe('2026-01-05');
   });
 
-  it('applies one mark per traveller over the record, as tapping the record would', () => {
+  it('applies one mark per traveller over the record, in the order they were made', () => {
     const start = startHeadcount('jc1', MORNING);
-    const stopId = start.stops[0]?.id ?? '';
-    // Each tap writes a mark; replaying them gives what togglePresent gives, order included.
     const taps = ['a', 'c', 'b', 'a', 'a'];
-    let byRecord = start;
     const marks = new Map<string, ReturnType<typeof toggleMark>>();
     taps.forEach((id, index) => {
       const now = MORNING + index + 1;
       const mark = toggleMark(withMarks(start, marks.values()), id, now);
       marks.set(id, mark);
-      byRecord = togglePresent(byRecord, id, now);
     });
     const folded = withMarks(start, marks.values());
-    expect(folded.stops[0]).toEqual({ ...byRecord.stops[0], id: stopId });
-    expect(folded.stops[0]?.present).toEqual(['c', 'b', 'a']);
-    expect(folded.stops[0]?.updatedAt).toBe(MORNING + taps.length);
+    // Taken off and put back, a is last: the order is that of the latest marks.
+    expect(folded.stops).toEqual([{ ...start.stops[0], present: ['c', 'b', 'a'], updatedAt: MORNING + taps.length }]);
   });
 
   it('keeps a mark on top of an earlier record, and leaves other stops and an unmarked record as they were', () => {
-    const lunch = newStop(togglePresent(startHeadcount('jc1', MORNING), 'a', MORNING + 1), 'Lunch', MORNING + 2);
+    const lunch = newStop(tapped(startHeadcount('jc1', MORNING), 'a', MORNING + 1), 'Lunch', MORNING + 2);
     const [morning, current] = lunch.stops;
     expect(withMarks(lunch, [])).toBe(lunch);
     const unmarked = withMarks(lunch, [{ at: MORNING + 3, here: false, stopId: morning?.id ?? '', travellerId: 'a' }]);

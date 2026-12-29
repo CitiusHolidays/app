@@ -41,10 +41,10 @@ export function YourTrips() {
           const name = trip.clientName || trip.jobCode;
           const dates = formatDateRange(trip.travelStartDate, trip.travelEndDate);
           const phase = phaseLabel(trip, today);
-          const facts = [trip.jobCode, dates, phase, trip.status && trip.status !== phase ? trip.status : null].filter(Boolean);
+          const facts = [trip.destination || trip.jobCode, dates, phase, trip.status && trip.status !== phase ? trip.status : null].filter(Boolean);
           return (
             <Row
-              accessibilityLabel={`${name}, ${facts.slice(1).join(', ')}${isSelected ? ', showing now' : ''}`}
+              accessibilityLabel={`${name}, ${facts.join(', ')}${isSelected ? ', showing now' : ''}`}
               key={trip.id}
               last={index === trips.length - 1}
               onPress={() => {

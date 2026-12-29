@@ -1,6 +1,7 @@
 import type { StatusPillProps } from '@citius/ui';
 
-import { type BusTally, busMeter, type Meter } from '@/features/headcount/roster-groups';
+import { type BusTally, busMeter, type Meter, NO_BUS } from '@/features/headcount/roster-groups';
+import { namedGroups } from '@/features/trips/plan-groups-names';
 import { formatDateRange } from '@/lib/dates';
 
 import type { RosterEntry, TripPack } from './trip-pack';
@@ -21,10 +22,14 @@ export function departureLine(batch: Pick<TripPack['batches'][number], 'travelEn
   return start ? `Travels ${formatDateRange(start, batch.travelEndDate?.trim() ?? '')}` : '';
 }
 
-/** The roster by travel batch, in the pack's batch order; travellers without a batch come last. */
+/**
+ * The roster by travel batch, in the pack's batch order, under the names the day plan and headcount
+ * use; travellers without a batch come last, as "No bus". A trip with no batches is one group.
+ */
 export function groupRoster(pack: Pick<TripPack, 'batches' | 'roster'>): RosterGroup[] {
+  const names = new Map(namedGroups(pack).map((group) => [group.id, group.name]));
   const groups = pack.batches.map(
-    (batch): Omit<RosterGroup, 'travelling'> => ({ departure: departureLine(batch), entries: [], id: batch.id, label: batch.label })
+    (batch): Omit<RosterGroup, 'travelling'> => ({ departure: departureLine(batch), entries: [], id: batch.id, label: names.get(batch.id) ?? batch.label })
   );
   const byId = new Map(groups.map((group) => [group.id, group]));
   const loose: RosterEntry[] = [];
@@ -33,7 +38,7 @@ export function groupRoster(pack: Pick<TripPack, 'batches' | 'roster'>): RosterG
     if (group) group.entries.push(entry);
     else loose.push(entry);
   }
-  if (loose.length > 0) groups.push({ departure: '', entries: loose, id: 'no-batch', label: 'No batch' });
+  if (loose.length > 0) groups.push({ departure: '', entries: loose, id: 'no-batch', label: pack.batches.length > 0 ? NO_BUS : 'Everyone' });
   return groups
     .filter((group) => group.entries.length > 0)
     .map((group) => ({ ...group, travelling: group.entries.filter((entry) => entry.travelling).length }));
@@ -47,13 +52,17 @@ export function callingPill(status: string): StatusPillProps {
   return { kind: 'neutral', label: label && label !== 'Pending' ? label : 'To call' };
 }
 
-/** Guest type and the document statuses, in that order: "VIP · Visa approved". */
-export function rosterMeta(entry: RosterEntry) {
-  const parts = [entry.guestType];
-  if (entry.visaStatus) parts.push(`Visa ${entry.visaStatus.toLowerCase()}`);
+/** The document statuses, and whether they travel at all: "Visa approved · Passport received". */
+export function rosterDocuments(entry: RosterEntry) {
+  const parts = entry.visaStatus ? [`Visa ${entry.visaStatus.toLowerCase()}`] : [];
   if (entry.passportStatus) parts.push(`Passport ${entry.passportStatus.toLowerCase()}`);
   if (!entry.travelling) parts.push('Not travelling');
-  return parts.filter(Boolean).join(' · ');
+  return parts.join(' · ');
+}
+
+/** The guest type before them: "VIP · Visa approved". */
+export function rosterMeta(entry: RosterEntry) {
+  return [entry.guestType, rosterDocuments(entry)].filter(Boolean).join(' · ');
 }
 
 /**
@@ -73,21 +82,28 @@ export type TripRosterItem =
       last: boolean;
     };
 
+function captionMeter(here: number, total: number, complete: boolean): Meter {
+  const meter = busMeter(here, total);
+  return meter.tone === 'all' && !complete ? { ...meter, tone: 'some' } : meter;
+}
+
 /**
  * The roster as one flat list, so it can be virtualized: the intro, then each batch as its caption
  * followed by its travellers. `present` is who is marked at today's current stop, or null until
  * today's headcount is read: captions then show no meter (no false 0) and rows are not yet marked.
+ * With a roster that came down only in part (`complete` false) no caption says "all here".
  */
 export function tripRosterItems(
   groups: readonly RosterGroup[],
   present: ReadonlySet<string> | null,
-  note: (group: RosterGroup) => string | null
+  note: (group: RosterGroup) => string | null,
+  complete = true
 ): TripRosterItem[] {
   const items: TripRosterItem[] = [{ kind: 'intro' }];
   for (const group of groups) {
     const here = present ? group.entries.filter((entry) => entry.travelling && present.has(entry.id)).length : 0;
     const tally: BusTally = { here, id: group.id, label: group.label, total: group.travelling };
-    items.push({ group, kind: 'group', meter: present && group.travelling > 0 ? busMeter(here, group.travelling) : null, note: note(group), tally });
+    items.push({ group, kind: 'group', meter: present && group.travelling > 0 ? captionMeter(here, group.travelling, complete) : null, note: note(group), tally });
     group.entries.forEach((entry, index) => {
       items.push({
         entry,

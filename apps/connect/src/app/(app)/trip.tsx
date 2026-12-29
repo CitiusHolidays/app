@@ -1,19 +1,20 @@
-import type { FieldPassportRow } from '@citius/backend';
+import type { FieldPassportRow, FieldPassports } from '@citius/backend';
 import { useNow } from '@citius/core/clock';
-import { type ScheduleStep, tripSchedule } from '@citius/core/src/schedule';
 import { ActionPill, Avatar, Banner, Icon, ListCard, PageTitle, PressableScale, QuietState, Row, Segmented, SignalMeter, SkeletonReveal, space, Surface, Text, useAppTheme } from '@citius/ui';
 import { router, useLocalSearchParams } from 'expo-router';
-import { memo, type ReactNode, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { memo, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type LayoutChangeEvent, Linking, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FreshnessStamp } from '@/components/freshness';
-import { DestinationCover } from '@/components/destination-cover';
+import { CountBand } from '@/components/count-band';
 import { TripBand } from '@/components/trip-band';
 import { FieldRow } from '@/components/field-row';
-import { CallButton, Screen, SCREEN_GAP, ScreenList } from '@/components/kit';
-import { MarkShape } from '@/components/shapes';
+import { CallButton, Screen, SCREEN_GAP, ScreenList, useTabScreenTop } from '@/components/kit';
+import { SeatMark } from '@/components/shapes';
 import { useAnnouncements } from '@/features/announcements/use-announcements';
-import { CountBlock, CountLabel } from '@/features/headcount/count-block';
 import { BusCaption } from '@/features/headcount/roster-rows';
 import { canOpenPassportInApp, passportWindowLine } from '@/features/passports/passport-window';
 import { useFieldPassports } from '@/features/passports/use-field-passports';
@@ -23,25 +24,32 @@ import {
   callingPill,
   groupRoster,
   type RosterGroup,
+  rosterDocuments,
   rosterMeta,
+  type TripRosterItem,
   tripRosterItems,
   tripRosterItemType,
   tripRosterKey,
 } from '@/features/trip-pack/roster';
 import { contactKey, type RosterEntry, type TripPack } from '@/features/trip-pack/trip-pack';
-import { resolveTripView, type TripView } from '@/features/trips/trip-view';
+import { PLAN_TITLE, type PlanItem, planItems } from '@/features/trips/plan-days';
+import { openChoice, planGroups } from '@/features/trips/plan-groups';
+import { PlanPicker } from '@/features/trips/plan-picker';
+import { PlanRow, PlanTitle } from '@/features/trips/trip-plan';
+import { pickedPlan, rememberPlan, resolveTripView, type TripView } from '@/features/trips/trip-view';
+import { usePinned } from '@/features/trips/use-pinned';
 import { useStaff } from '@/features/gate/session';
 import { TripSectionSkeleton } from '@/features/trips/skeletons';
 import { tripsPending } from '@/features/trips/trips-list';
 import { useTrips } from '@/features/trips/trips-context';
 import { TripsStatus } from '@/features/trips/trips-status';
 import { SyncPill } from '@/features/trips/today-hero';
-import { useLargeText } from '@/lib/large-text';
 import { type TodayCount, useTodayCount } from '@/features/trips/use-today-count';
 import { nobodyTravelling } from '@/features/headcount/headcount';
 import { useToast } from '@/lib/toast';
-import { formatDateRange, WEEKDAY_DATE } from '@/lib/dates';
-import { round } from '@/lib/round';
+import { clearOf } from '@/lib/clear';
+import { formatDateRange } from '@/lib/dates';
+import { logEvent } from '@/lib/safe-log';
 
 /** In mockup A's order; the roster is still the view the tab opens on. */
 const VIEWS: { label: string; value: TripView }[] = [
@@ -80,7 +88,7 @@ function RosterIntro({ groups, online, pack, passportNotes }: { groups: readonly
       )}
       {groups.length === 0 ? (
         <Surface>
-          <QuietState text="No travellers are on this trip's roster yet." />
+          <QuietState text="No travellers are on this trip’s roster yet." />
         </Surface>
       ) : null}
     </View>
@@ -88,13 +96,12 @@ function RosterIntro({ groups, online, pack, passportNotes }: { groups: readonly
 }
 
 /**
- * A traveller's state at today's headcount by shape (pick 19), the same mark as the headcount
- * roster: a filled check for here, a dashed ring for not marked yet, and a dash for someone not
- * travelling, who is listed but never counted.
+ * A traveller's state at today's headcount as their seat, lit for here, the same mark as headcount's
+ * rows. Someone not travelling has a dash instead: listed, never counted.
  */
 function RosterMark({ here }: { here: boolean | null }) {
   const theme = useAppTheme();
-  if (here !== null) return <MarkShape animate here={here} size={MARK_SIZE} />;
+  if (here !== null) return <SeatMark here={here} size={SEAT} />;
   return (
     <View importantForAccessibility="no-hide-descendants" style={styles.mark}>
       <Icon color={theme.color.quiet} ios="minus" md="remove" size={16} />
@@ -106,8 +113,8 @@ function RosterMark({ here }: { here: boolean | null }) {
 const CALLING_LEVEL = { attention: 1, good: 3, neutral: 0 } as const;
 
 /**
- * Calling by shape (Direction A), not a pill: a three-bar meter over its word, the word in the
- * state's ink (called green, no response orange, still to call muted). It sits at the row's right
+ * Calling by shape (Direction A), not a pill: a three-bar meter before its word, the
+ * word in the state's ink (called green, no response orange, still to call muted). It sits at the row's right
  * edge, before the Call button when there is a number.
  */
 export function CallingSignal({ status }: { status: string }) {
@@ -125,9 +132,25 @@ export function CallingSignal({ status }: { status: string }) {
   );
 }
 
+/** The bare phone of a roster row: with one on every line, a ring round each would be noise. */
+function RosterCall({ name, phone }: { name: string; phone: string }) {
+  const theme = useAppTheme();
+  return (
+    <PressableScale
+      accessibilityHint="Opens the phone app"
+      accessibilityLabel={`Call ${name}`}
+      accessibilityRole="button"
+      onPress={() => void Linking.openURL(`tel:${phone.replace(/[^\d+]/g, '')}`).catch((error: unknown) => logEvent('call.open-failed', error))}
+      style={[styles.call, { height: theme.minTarget, width: theme.minTarget }]}
+    >
+      <Icon color={theme.color.link} ios="phone" md="call" size={20} />
+    </PressableScale>
+  );
+}
+
 /**
- * One traveller on the page's paper: their mark and face, name and documents,
- * and their calling signal at the right edge, with a Call button after it when there is a number. Memoized: a re-render of the list skips it, and a new mark
+ * One traveller on the page's paper: their seat, name and documents, and their calling signal at
+ * the right edge, with a phone after it when there is a number. Memoized: a re-render of the list skips it, and a new mark
  * redraws only that traveller's row.
  */
 const RosterCell = memo(function RosterCell({
@@ -146,8 +169,6 @@ const RosterCell = memo(function RosterCell({
 }) {
   const pill = callingPill(entry.callingStatus);
   const meta = rosterMeta(entry);
-  // At large text the face goes: the name keeps the width (the mark still says the state).
-  const large = useLargeText();
   const signal = <CallingSignal status={entry.callingStatus} />;
   return (
     <View style={first ? styles.cellFirst : undefined}>
@@ -164,28 +185,25 @@ const RosterCell = memo(function RosterCell({
               />
             ) : (
               // Opening it would be an audited read of a file nobody could see here.
-              <Text accessibilityLabel={`Passport for ${entry.name} can't be opened in the app`} tone="quiet" variant="label">
-                {"Passport can't be opened in the app"}
+              <Text accessibilityLabel={`Passport for ${entry.name} can’t be opened in the app`} tone="quiet" variant="label">
+                Passport can’t be opened in the app
               </Text>
             )
           ) : undefined
         }
         last={last}
-        leading={
-          <View style={styles.leading}>
-            <RosterMark here={here} />
-            {large ? null : <Avatar name={entry.name} size={AVATAR} />}
-          </View>
-        }
+        leading={<RosterMark here={here} />}
         subtitle={meta || undefined}
-        subtitleLines={1}
+        // Beside the calling state there is seldom room for both: the guest type goes, never half a word.
+        subtitleLines={0}
+        subtitleShort={entry.guestType ? rosterDocuments(entry) : undefined}
         tight
         title={entry.name}
         trailing={
           entry.phone ? (
             <View style={styles.ends}>
               {signal}
-              <CallButton name={entry.name} phone={entry.phone} />
+              <RosterCall name={entry.name} phone={entry.phone} />
             </View>
           ) : (
             signal
@@ -196,106 +214,14 @@ const RosterCell = memo(function RosterCell({
   );
 });
 
-const STATE_WORDS = { current: 'today', done: 'done', undated: '', upcoming: 'coming up' } as const;
-
-/**
- * One stop on the timeline, its node drawn by shape (pick 19): a filled check for a day done, a
- * ring around a dot for today, a dashed ring for a day coming up, and a small dot for an undated
- * line. A rule joins it to the next.
- */
-function Step({ last, step }: { last: boolean; step: ScheduleStep }) {
-  const theme = useAppTheme();
-  const date = step.date ? WEEKDAY_DATE.format(step.date) : null;
-  const heading = [step.dayLabel, date].filter(Boolean).join(' · ');
-  const node =
-    step.state === 'done' || step.state === 'upcoming' ? (
-      <MarkShape animate here={step.state === 'done'} size={NODE} />
-    ) : (
-      <View style={styles.node}>
-        {step.state === 'current' ? (
-          <Icon color={theme.color.nowMark} ios="smallcircle.filled.circle" md="radio_button_checked" size={NODE} />
-        ) : (
-          <View style={[styles.dot, { backgroundColor: theme.color.controlBorder }]} />
-        )}
-      </View>
-    );
-  return (
-    <View accessible accessibilityLabel={[heading, STATE_WORDS[step.state], step.text].filter(Boolean).join(', ')} style={styles.step}>
-      <View style={styles.rail}>
-        {node}
-        {last ? null : <View style={[styles.railRule, { backgroundColor: theme.color.line }]} />}
-      </View>
-      <View style={last ? styles.stepText : styles.stepTextGap}>
-        {heading ? (
-          <View style={styles.stepHeading}>
-            <Text style={styles.stepDay} tabular tone="quiet" variant="label">
-              {heading}
-            </Text>
-            {step.state === 'current' ? (
-              <Text tone="now" variant="label">
-                Today
-              </Text>
-            ) : null}
-          </View>
-        ) : null}
-        {step.text ? (
-          <Text selectable tone={step.state === 'done' ? 'quiet' : 'ink'} variant="secondary">
-            {step.text}
-          </Text>
-        ) : null}
-      </View>
-    </View>
-  );
-}
-
-function Schedule({ now, pack }: { now: number; pack: TripPack }) {
-  const { steps, summary } = tripSchedule(pack.schedule.itineraryText, pack.travelStartDate, pack.travelEndDate, now);
-  return (
-    <Surface style={styles.schedule}>
-      {summary ? (
-        <View style={styles.summary}>
-          <Text variant="section">{summary}</Text>
-          <Text tone="quiet" variant="secondary">
-            The day-by-day plan is on the proposal. These are the days of the trip.
-          </Text>
-        </View>
-      ) : null}
-      {steps.length === 0 ? (
-        <QuietState text="No itinerary text is on the Job Card's proposal yet." />
-      ) : (
-        <View>
-          {steps.map((step, index) => (
-            <Step key={step.key} last={index === steps.length - 1} step={step} />
-          ))}
-        </View>
-      )}
-      {pack.schedule.proposalCode ? (
-        <Surface style={styles.proposal} variant="inset">
-          <Text tone="quiet" variant="label">
-            From proposal
-          </Text>
-          <Text tabular variant="label">{pack.schedule.proposalCode}</Text>
-        </Surface>
-      ) : null}
-    </Surface>
-  );
-}
-
-function Contacts({ pack }: { pack: TripPack }) {
+function OfficeContacts({ contacts }: { contacts: TripPack['contacts'] }) {
   const me = useStaff().name.trim().toLowerCase();
-  if (pack.contacts.length === 0) {
-    return (
-      <Surface>
-        <QuietState text="No contacts are recorded for this trip." />
-      </Surface>
-    );
-  }
   return (
     <ListCard>
-      {pack.contacts.map((contact, index) => (
+      {contacts.map((contact, index) => (
         <FieldRow
           key={contactKey(contact)}
-          last={index === pack.contacts.length - 1}
+          last={index === contacts.length - 1}
           leading={<Avatar name={contact.name} />}
           subtitle={[contact.role, contact.note].filter(Boolean).join(' · ')}
           title={contact.name}
@@ -311,6 +237,47 @@ function Contacts({ pack }: { pack: TripPack }) {
         />
       ))}
     </ListCard>
+  );
+}
+
+/** People at the destination, each saying whether travellers see them in their own app. */
+function LocalContacts({ contacts }: { contacts: NonNullable<TripPack['localContacts']> }) {
+  return (
+    <View style={styles.locals}>
+      <Text accessibilityRole="header" style={styles.localsTitle} tone="quiet" variant="label">
+        Local contacts
+      </Text>
+      <ListCard>
+        {contacts.map((contact, index) => (
+          <FieldRow
+            key={contact.id}
+            last={index === contacts.length - 1}
+            leading={<Avatar name={contact.name} />}
+            subtitle={[contact.role, contact.shownToTravellers ? 'Travellers see this' : 'Not shown to travellers'].filter(Boolean).join(' · ')}
+            subtitleLines={0}
+            title={contact.name}
+            trailing={contact.phone ? <CallButton name={contact.name} phone={contact.phone} /> : undefined}
+          />
+        ))}
+      </ListCard>
+    </View>
+  );
+}
+
+function Contacts({ pack }: { pack: TripPack }) {
+  const local = pack.localContacts ?? [];
+  if (pack.contacts.length === 0 && local.length === 0) {
+    return (
+      <Surface>
+        <QuietState text="No contacts are recorded for this trip." />
+      </Surface>
+    );
+  }
+  return (
+    <View style={styles.contacts}>
+      {pack.contacts.length > 0 ? <OfficeContacts contacts={pack.contacts} /> : null}
+      {local.length > 0 ? <LocalContacts contacts={local} /> : null}
+    </View>
   );
 }
 
@@ -360,22 +327,20 @@ function AnnouncementsEntry({ jobCardId }: { jobCardId: string }) {
 }
 
 /**
- * The chosen section of the saved pack, or why there is none to show yet. The roster is a long list
- * and is drawn by the screen's virtualized list; this draws everything else.
+ * The contacts of the saved pack, or why there is no pack to show yet. The roster and the day plan
+ * are long lists, drawn by the screen's virtualized list.
  */
 function TripPackSection({ pack, packStatus, section }: { pack: TripPack | null; packStatus: PackStatus; section: TripView }) {
-  // The schedule's days change at midnight; only this section listens to the clock.
-  const now = useNow();
   // Crossfades in over the placeholder only when the pack arrives after it; switching sections swaps at once.
   return (
     <SkeletonReveal loading={packPending(packStatus)} skeleton={<TripSectionSkeleton section={section} />}>
-      {packSection(now, pack, packStatus, section)}
+      {packSection(pack, packStatus, section)}
     </SkeletonReveal>
   );
 }
 
-/** What the section shows once the pack is settled: nothing for the roster, which the list draws. */
-function packSection(now: number, pack: TripPack | null, packStatus: PackStatus, section: TripView) {
+/** What the section shows once the pack is settled: nothing for the sections the list draws. */
+function packSection(pack: TripPack | null, packStatus: PackStatus, section: TripView) {
   switch (packStatus.kind) {
     case 'none':
     case 'failed':
@@ -383,8 +348,7 @@ function packSection(now: number, pack: TripPack | null, packStatus: PackStatus,
       return <PackMissing kind={packStatus.kind} />;
     case 'ready':
     case 'stale':
-      if (!pack || section === 'roster') return null;
-      return section === 'schedule' ? <Schedule now={now} pack={pack} /> : <Contacts pack={pack} />;
+      return pack && section === 'contacts' ? <Contacts pack={pack} /> : null;
     default:
       return null;
   }
@@ -416,19 +380,20 @@ export default function TripPackScreen() {
     );
   }
 
-  // The job code once, under the title, as on Today.
-  const place = [selected.destination || 'Destination not set', selected.jobCode].join(' · ');
   return (
     <TripPackList
       band={
         <TripBand
+          code={selected.jobCode}
           cover={pack?.cover ?? null}
           meta={formatDateRange(selected.travelStartDate, selected.travelEndDate)}
-          place={place}
+          place={selected.destination || 'Destination not set'}
           title={selected.clientName || selected.jobCode}
         />
       }
       jobCardId={selected.id}
+      // Another trip starts on its own plan, with its days folded.
+      key={selected.id}
       onRefresh={refresh}
       refreshing={refreshing}
       section={section}
@@ -437,24 +402,145 @@ export default function TripPackScreen() {
   );
 }
 
+type TripItem = PlanItem | TripRosterItem;
+
+const isPlanItem = (item: TripItem): item is PlanItem => item.kind.startsWith('plan');
+const itemKey = (item: TripItem) => (isPlanItem(item) ? `plan:${item.key}` : tripRosterKey(item));
+/** Every kind of row recycles its own views. */
+const itemType = (item: TripItem) => (isPlanItem(item) ? item.kind : tripRosterItemType(item));
+const openHeadcount = () => router.push('/headcount');
+
+/** Whose plan the Schedule shows, and which of its days are open. */
+function useDayPlan(pack: TripPack | null, jobCardId: string) {
+  const now = useNow();
+  const [picked, setPicked] = useState(() => pickedPlan(jobCardId));
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const { choices, day, picker } = pack ? planGroups(pack, now) : { choices: [], day: null, picker: null };
+  const choice = openChoice(choices, picked);
+  const choose = (id: string) => {
+    rememberPlan(jobCardId, id);
+    setPicked(id);
+  };
+  return {
+    items: pack ? planItems({ choice, day, open, picker: picker !== null }, pack, now) : [],
+    /** Null with one plan for everyone. */
+    picker: picker && choice ? <PlanPicker choices={choices} onChoose={choose} shape={picker} value={choice.id} /> : null,
+    toggle: (key: string) =>
+      setOpen((was) => {
+        const next = new Set(was);
+        if (!next.delete(key)) next.add(key);
+        return next;
+      }),
+  };
+}
+
+/** The roster opens with today's count, once there is one; everything else with the trip itself. */
+function TripTop({ band, count, pack }: { band: ReactNode; count: TodayCount | null; pack: TripPack | null }) {
+  if (!pack || !count || nobodyTravelling(pack.roster)) return band;
+  return <CountBand count={count} onPress={openHeadcount} pack={pack} />;
+}
+
+/** One row of the roster's list. */
+function RosterItemRow({
+  groups,
+  item,
+  online,
+  pack,
+  passport,
+  passportNotes,
+}: {
+  groups: readonly RosterGroup[];
+  item: TripRosterItem;
+  online: boolean;
+  pack: TripPack | null;
+  passport: FieldPassportRow | undefined;
+  passportNotes: readonly string[];
+}) {
+  switch (item.kind) {
+    case 'intro':
+      return pack ? <RosterIntro groups={groups} online={online} pack={pack} passportNotes={passportNotes} /> : null;
+    case 'group':
+      return <BusCaption meter={item.meter} note={item.note} tally={item.tally} window={item.group.departure} />;
+    case 'traveller':
+      return <RosterCell entry={item.entry} first={item.first} here={item.here} last={item.last} passport={online ? passport : undefined} />;
+  }
+}
+
+/** Each traveller's passport row, and a group's window in words: the first traveller with a scan speaks for it. */
+function usePassportLines(passports: FieldPassports | null) {
+  const now = useNow();
+  const byId = new Map<string, FieldPassportRow>((passports?.travellers ?? []).map((row) => [row.travellerId, row]));
+  const line = (group: RosterGroup) => {
+    const window = group.entries.map((entry) => byId.get(entry.id)).find((row) => row?.hasPassportScan);
+    return window && passports ? passportWindowLine(window, now, passports.timeZone) : null;
+  };
+  return { byId, line };
+}
+
+/** While the plan scrolls its picker waits at the top, so no time is on screen without its group. */
+function usePickerPin(shown: boolean) {
+  const top = useSafeAreaInsets().top + space.sm;
+  const pageTop = useTabScreenTop();
+  // From the page's first block to the plan's opening, and from there to the picker. Layout reports
+  // each whenever something above it grows, which the list's own first-row offset does not.
+  const opening = useRef(0);
+  const inner = useRef(0);
+  const { place, ...pin } = usePinned<TripItem>(top);
+  const settle = () => place(pageTop + opening.current + inner.current + PICKER_ABOVE);
+  useEffect(() => {
+    if (!shown) place(null);
+  }, [place, shown]);
+  return {
+    ...pin,
+    onOpening: (event: LayoutChangeEvent) => {
+      opening.current = event.nativeEvent.layout.y;
+      settle();
+    },
+    onPicker: (event: LayoutChangeEvent) => {
+      inner.current = event.nativeEvent.layout.y;
+      settle();
+    },
+    top,
+  };
+}
+
 /**
- * Today's count on the trip's photo or the night poster (Direction A): the stop, the count large,
- * the tick bar split by bus in white, each bus's count under its run. One tap opens Headcount. No
- * planes on this poster: the count fills its right side (mockup A). Memoized, so the list's other
- * changes never redraw its ticks.
+ * The plan's title and its picker, over the list's rows. They are part of the page's opening, not rows
+ * of their own, so they are always there and a screen reader reaches the picker before the plan it
+ * changes, however far the plan is scrolled.
  */
-const CountBand = memo(function CountBand({ count, cover }: { count: TodayCount; cover: TripPack['cover'] }) {
+function PlanOpening({ onOpening, onPicker, picker, title }: { onOpening: (event: LayoutChangeEvent) => void; onPicker: (event: LayoutChangeEvent) => void; picker: ReactNode; title: string }) {
+  return (
+    <View onLayout={onOpening} testID="plan-opening">
+      <PlanTitle notes={[]} title={title} />
+      <View onLayout={onPicker} style={styles.picker} testID="plan-opening-picker">
+        {picker}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * The picker's copy at the top of the screen, on the page's own paper, shown while the plan scrolls
+ * under it. A screen reader finds it by touch while it shows; the one before the plan stays readable.
+ */
+function PinnedPicker({ children, pinned, style, top }: { children: ReactNode; pinned: boolean; style: ReturnType<typeof usePinned>['style']; top: number }) {
   const theme = useAppTheme();
   return (
-    <PressableScale accessibilityHint="Opens Headcount" accessibilityLabel={`${count.stopLabel}. ${count.answer}`} accessibilityRole="button" onPress={() => router.push('/headcount')} style={[styles.band, { borderRadius: theme.radius.card }]}>
-      <DestinationCover photo={cover ?? null} planes={0} veil />
-      <View style={styles.bandWords}>
-        <CountLabel night text={count.stopLabel} />
-        <CountBlock answer={count.answer} night tallies={count.tallies} updatedAt={count.updatedAt} />
-      </View>
-    </PressableScale>
+    <Animated.View
+      accessibilityElementsHidden={!pinned}
+      importantForAccessibility={pinned ? 'auto' : 'no-hide-descendants'}
+      pointerEvents={pinned ? 'auto' : 'none'}
+      style={[styles.pinned, { backgroundColor: theme.color.paper, paddingHorizontal: theme.frame, paddingTop: top }, style]}
+      testID="pinned-picker"
+    >
+      {children}
+      {/* Laid out after the picker, not placed at `top: '100%'`: React Native takes that share of the
+          height without the padding, so the fade lay over the picker's own rows. */}
+      <LinearGradient colors={[theme.color.paper, clearOf(theme.color.paper)]} pointerEvents="none" style={[styles.pinnedFade, { marginHorizontal: -theme.frame }]} testID="pinned-fade" />
+    </Animated.View>
   );
-});
+}
 
 /** The trip's screen with a pack chosen: the title, the section switch, the band, and the section. */
 function TripPackList({
@@ -475,88 +561,75 @@ function TripPackList({
   const { pack, packProblem, packStatus } = useTrips();
   const { online, passports } = useFieldPassports(jobCardId);
   const ready = packOf(packStatus);
-  // Today's headcount at the current stop: each batch's meter and each traveller's mark.
+  // Today's headcount at the current stop: each coach's count and each traveller's seat.
   const count = useTodayCount(ready, jobCardId);
-  const groups = ready && section === 'roster' ? groupRoster(ready) : [];
-  const passportById = new Map<string, FieldPassportRow>((passports?.travellers ?? []).map((row) => [row.travellerId, row]));
-  // A batch shares one trip window; the first traveller with a scan speaks for the group.
-  const now = useNow();
-  const passportLine = (group: RosterGroup) => {
-    const window = group.entries.map((entry) => passportById.get(entry.id)).find((row) => row?.hasPassportScan);
-    return window && passports ? passportWindowLine(window, now, passports.timeZone) : null;
-  };
+  const roster = ready && section === 'roster' ? ready : null;
+  const plan = useDayPlan(ready && section === 'schedule' ? ready : null, jobCardId);
+  const groups = roster ? groupRoster(roster) : [];
+  const { byId: passportById, line: passportLine } = usePassportLines(passports);
   // Rows are drawn only near the screen (a virtualized list), so a 300-person roster opens at once.
-  const items = ready && section === 'roster' ? tripRosterItems(groups, count?.presentIds ?? null, passportLine) : [];
+  const items: TripItem[] = roster ? tripRosterItems(groups, count?.presentIds ?? null, passportLine, roster.complete) : plan.items;
   const passportNotes = noteLines(groups, passportLine);
+  const { attach, onOpening, onPicker, pinned, style: pinStyle, top: pinTop } = usePickerPin(plan.picker !== null);
   return (
-    <ScreenList
-      data={items}
-      getItemType={tripRosterItemType}
-      header={
-        <View style={styles.header}>
-          <PageTitle title="Trip" trailing={<SyncPill />} />
-          <Segmented label="Trip pack section" onChange={setSection} options={VIEWS} value={section} />
-          {section === 'roster' && count && ready && !nobodyTravelling(ready.roster) ? <CountBand count={count} cover={ready.cover ?? null} /> : band}
-        </View>
-      }
-      keyExtractor={tripRosterKey}
-      onRefresh={onRefresh}
-      refreshing={refreshing}
-      renderItem={({ item }) => {
-        switch (item.kind) {
-          case 'intro':
-            return ready ? <RosterIntro groups={groups} online={online} pack={ready} passportNotes={passportNotes} /> : null;
-          case 'group':
-            return <BusCaption first={false} meter={item.meter} note={item.note} roster tally={item.tally} window={item.group.departure} />;
-          case 'traveller':
-            return (
-              <RosterCell
-                entry={item.entry}
-                first={item.first}
-                here={item.here}
-                last={item.last}
-                passport={online ? passportById.get(item.entry.id) : undefined}
-              />
-            );
+    <View style={styles.screen}>
+      <ScreenList
+        data={items}
+        footer={ready && section === 'schedule' ? <AnnouncementsEntry jobCardId={jobCardId} /> : null}
+        getItemType={itemType}
+        header={
+          <View style={styles.header}>
+            <PageTitle title="Trip" trailing={<SyncPill />} />
+            <Segmented label="Trip pack section" onChange={setSection} options={VIEWS} value={section} />
+            <TripTop band={band} count={count} pack={roster} />
+            {/* The pill by the title says synced or offline; this says that a saved copy is on show, how old it is, and what failed. */}
+            <FreshnessStamp gap={space.lg} offlineSaid part="notice" problem={packProblem} savedAt={pack?.savedAt ?? null} />
+          </View>
         }
-      }}
-    >
-      {/* Fresh, the synced pill by the title says so; offline or failing, this says it in words. */}
-      <FreshnessStamp gap={SCREEN_GAP} part="notice" problem={packProblem} savedAt={pack?.savedAt ?? null} />
-      <TripPackSection pack={ready} packStatus={packStatus} section={section} />
-      {pack && section === 'schedule' ? <AnnouncementsEntry jobCardId={jobCardId} /> : null}
-    </ScreenList>
+        keyExtractor={itemKey}
+        onRefresh={onRefresh}
+        ref={attach}
+        refreshing={refreshing}
+        renderItem={({ item }) =>
+          isPlanItem(item) ? (
+            <PlanRow item={item} onToggle={plan.toggle} />
+          ) : (
+            <RosterItemRow groups={groups} item={item} online={online} pack={roster} passport={item.kind === 'traveller' ? passportById.get(item.entry.id) : undefined} passportNotes={passportNotes} />
+          )
+        }
+      >
+        <TripPackSection pack={ready} packStatus={packStatus} section={section} />
+        {plan.picker ? <PlanOpening onOpening={onOpening} onPicker={onPicker} picker={plan.picker} title={PLAN_TITLE} /> : null}
+      </ScreenList>
+      {plan.picker ? (
+        <PinnedPicker pinned={pinned} style={pinStyle} top={pinTop}>
+          {plan.picker}
+        </PinnedPicker>
+      ) : null}
+    </View>
   );
 }
 
-/** The traveller's mark, and a node on the schedule's timeline: both the size of a 19 shape. */
-const MARK_SIZE = 24;
-const NODE = 22;
-/** A traveller's face on the roster (mockup A: 36). */
-const AVATAR = 36;
+/** A traveller's seat, and the room of its row's mark. */
+const SEAT = 29;
+/** Room between the plan's title and the picker, besides the title's own. */
+const PICKER_ABOVE = space.xs;
 
 const styles = StyleSheet.create({
-  band: { minHeight: 150, overflow: 'hidden' },
-  bandWords: { flex: 1, gap: space.sm, justifyContent: 'flex-end', padding: space.lg + 2 },
+  call: { alignItems: 'center', justifyContent: 'center', marginRight: -space.sm },
   cellFirst: { paddingTop: space.xs },
-  ends: { alignItems: 'center', flexDirection: 'row', gap: space.md },
+  contacts: { gap: SCREEN_GAP },
+  ends: { alignItems: 'center', flexDirection: 'row', gap: space.xs },
   header: { gap: space.lg },
-  leading: { alignItems: 'center', flexDirection: 'row', gap: space.sm },
-  signal: { alignItems: 'flex-end', flexShrink: 0, gap: 3 },
-  dot: round(8),
   intro: { gap: space.lg },
+  locals: { gap: space.sm },
+  localsTitle: { paddingHorizontal: space.xs },
+  mark: { alignItems: 'center', height: 40, justifyContent: 'center', width: SEAT },
   notes: { gap: 2 },
-  mark: { alignItems: 'center', height: MARK_SIZE, justifyContent: 'center', width: MARK_SIZE },
-  node: { alignItems: 'center', height: NODE, justifyContent: 'center', width: NODE },
-  proposal: { alignItems: 'center', flexDirection: 'row', gap: space.sm },
-  rail: { alignItems: 'center', width: NODE },
-  railRule: { flex: 1, marginVertical: 4, minHeight: 12, width: 2 },
-  schedule: { gap: space.lg },
-  step: { flexDirection: 'row', gap: space.md },
-  // At large text "Today" wraps under the day instead of running off the screen.
-  stepDay: { flexShrink: 1 },
-  stepHeading: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  stepText: { flex: 1, gap: 2, paddingTop: 2 },
-  stepTextGap: { flex: 1, gap: 2, paddingBottom: space.lg, paddingTop: 2 },
-  summary: { gap: 2 },
+  picker: { paddingTop: PICKER_ABOVE },
+  pinned: { left: 0, position: 'absolute', right: 0, top: 0 },
+  // Past the end of the paper behind the picker, which it takes no height of.
+  pinnedFade: { height: 10, marginBottom: -10, marginTop: space.sm },
+  screen: { flex: 1 },
+  signal: { alignItems: 'center', flexDirection: 'row', flexShrink: 0, gap: 5 },
 });

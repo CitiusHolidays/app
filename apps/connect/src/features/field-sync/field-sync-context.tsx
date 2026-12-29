@@ -18,6 +18,7 @@ import {
   fieldOutboxKey,
   queueRowChanges,
   retrySyncNow,
+  sendingItem,
   settleItem,
   type StoredSyncItem,
   type SyncDeps,
@@ -89,16 +90,15 @@ export function FieldSyncProvider({ children }: { children: ReactNode }) {
           ? convex.mutation(staffApi.pushHeadcountStop.ref, push.args)
           : convex.mutation(staffApi.recordAnnouncement.ref, push.args),
     };
+    const change = (sent: SyncItem, to: (candidate: SyncItem) => SyncItem) =>
+      update((previous) => previous.map((candidate) => (candidate.key === sent.key && candidate.staffId === sent.staffId ? to(candidate) : candidate)));
     await drainSyncQueue({
       deps,
       isCurrent: current,
       queued,
+      sending: (item) => change(item, (candidate) => sendingItem(candidate, item)),
       settle: async (sent, outcome) => {
-        await update((previous) =>
-          previous.map((candidate) =>
-            candidate.key === sent.key && candidate.staffId === sent.staffId ? settleItem(candidate, sent, outcome) : candidate
-          )
-        );
+        await change(sent, (candidate) => settleItem(candidate, sent, outcome));
         if (outcome.kind === 'retry') logEvent('field-sync.retry-scheduled');
         if (outcome.kind === 'refused') logEvent('field-sync.refused');
       },

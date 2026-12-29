@@ -1,7 +1,8 @@
-import { BUTTON_MAX_RADIUS, PageTitle, PlaceholderBar, SkeletonBlock, SkeletonCircle, space, Surface, useAppTheme } from '@citius/ui';
+import { BUTTON_MAX_RADIUS, PageTitle, PlaceholderBar, SkeletonBlock, SkeletonCircle, SkeletonLine, space, Surface, useAppTheme } from '@citius/ui';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { TRIP_CARD_HEIGHT } from './accessory-metrics';
 import type { TripView } from './trip-view';
 
 /**
@@ -20,8 +21,8 @@ function Loading({ children, gap }: { children: ReactNode; gap?: number }) {
 
 /**
  * Today's opening while the trip list loads: the screen's own "Today" title (it is there either
- * way, so it never moves), then a band of the real card's least height with its title, place and
- * chips at the foot.
+ * way, so it never moves), then a band of the real card's least height, its name at the top, its
+ * place and chips at the foot.
  */
 export function TripHeroSkeleton() {
   const theme = useAppTheme();
@@ -30,23 +31,16 @@ export function TripHeroSkeleton() {
       <PageTitle title="Today" />
       <Loading>
         <View
-          style={{
-            backgroundColor: theme.color.fill,
-            borderRadius: theme.radius.card,
-            gap: space.md - 2,
-            justifyContent: 'flex-end',
-            minHeight: 150,
-            padding: space.lg + 2,
-          }}
+          style={{ backgroundColor: theme.color.fill, borderRadius: theme.radius.card, justifyContent: 'space-between', minHeight: TRIP_CARD_HEIGHT, padding: space.lg + 2 }}
           testID="hero-skeleton-band"
         >
+          <PlaceholderBar role="title" width="60%" />
           <View style={{ gap: space.xs + 2 }}>
-            <PlaceholderBar role="display" width="60%" />
             <PlaceholderBar role="secondary" width="45%" />
-          </View>
-          <View style={{ flexDirection: 'row', gap: space.xs + 2 }}>
-            <SkeletonBlock style={{ borderRadius: theme.radius.pill, height: 28, width: 88 }} />
-            <SkeletonBlock style={{ borderRadius: theme.radius.pill, height: 28, width: 72 }} />
+            <View style={{ flexDirection: 'row', gap: space.xs + 2 }}>
+              <SkeletonBlock style={{ borderRadius: theme.radius.pill, height: 28, width: 104 }} />
+              <SkeletonBlock style={{ borderRadius: theme.radius.pill, height: 28, width: 128 }} />
+            </View>
           </View>
         </View>
       </Loading>
@@ -54,40 +48,56 @@ export function TripHeroSkeleton() {
   );
 }
 
-/** Today's headcount card: label, count, tick strip, the five "still to mark" faces and two buttons. */
-export function HeadcountSkeleton() {
-  const theme = useAppTheme();
-  const button = Math.max(48, theme.minTarget);
+/** What is next: the large time, what happens then, and a few lines of the day. */
+export function NextSkeleton() {
   return (
     <Loading>
-      <Surface style={{ gap: space.lg }} variant="hero">
-        <View style={{ justifyContent: 'center', minHeight: 18 }}>
-          <PlaceholderBar role="label" width="45%" />
-        </View>
-        <View style={{ gap: space.md }}>
-          <PlaceholderBar role="figure" width="40%" />
-          <SkeletonBlock style={{ height: 24 }} />
-        </View>
-        <Surface style={[styles.faces, { backgroundColor: theme.color.raised, borderColor: theme.color.line }]} variant="inset">
-          <PlaceholderBar role="label" width="35%" />
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            {Array.from({ length: 5 }, (_, index) => (
-              <View key={index} style={{ alignItems: 'center', gap: 6, width: 46 }}>
-                <SkeletonCircle size={40} />
-                <PlaceholderBar role="label" width={36} />
-              </View>
-            ))}
+      <View style={styles.next}>
+        <PlaceholderBar role="display" width="55%" />
+        <PlaceholderBar role="body" width="70%" />
+        {[0, 1, 2].map((row) => (
+          <View key={row} style={styles.nextRow}>
+            <View style={{ width: 48 }}>
+              <PlaceholderBar role="secondary" />
+            </View>
+            <PlaceholderBar role="secondary" width="50%" />
           </View>
-        </Surface>
-        <View style={{ flexDirection: 'row', gap: space.sm }}>
+        ))}
+      </View>
+    </Loading>
+  );
+}
+
+const COACHES = [0, 1, 2] as const;
+
+/** Today's coach panel: who is still to mark, three coaches with their names, and the two buttons. */
+export function HeadcountSkeleton() {
+  const theme = useAppTheme();
+  const button = { borderRadius: BUTTON_MAX_RADIUS, height: Math.max(48, theme.minTarget) };
+  return (
+    <Loading>
+      <View style={[styles.panel, { backgroundColor: theme.color.panel, borderRadius: theme.radius.card }]}>
+        <View style={styles.between}>
+          <SkeletonLine dark variant="title" width="45%" />
+          <SkeletonLine dark variant="secondary" width="28%" />
+        </View>
+        <View style={[styles.between, styles.coaches]}>
+          {COACHES.map((coach) => (
+            <View key={coach} style={styles.coach}>
+              <SkeletonLine dark variant="secondary" width={84} />
+              <SkeletonBlock dark style={{ borderRadius: theme.radius.inner, height: 226, width: 72 }} />
+            </View>
+          ))}
+        </View>
+        <View style={styles.buttons}>
           <View style={{ flex: 1.3 }}>
-            <SkeletonBlock style={{ borderRadius: BUTTON_MAX_RADIUS, height: button }} />
+            <SkeletonBlock dark style={button} />
           </View>
           <View style={{ flex: 1 }}>
-            <SkeletonBlock style={{ borderRadius: BUTTON_MAX_RADIUS, height: button }} />
+            <SkeletonBlock dark style={button} />
           </View>
         </View>
-      </Surface>
+      </View>
     </Loading>
   );
 }
@@ -126,44 +136,68 @@ function ListSkeleton({ rows }: { rows: number }) {
   );
 }
 
-const ROSTER_GROUPS = [
-  { id: 'first', rows: 3 },
-  { id: 'second', rows: 2 },
-] as const;
+/** A traveller's row on the roster: a seat, a name and a line under it, on the page's paper. */
+function SeatRowSkeleton({ last }: { last: boolean }) {
+  const theme = useAppTheme();
+  return (
+    <View style={[styles.seatRow, { borderBottomColor: theme.color.line, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth }]}>
+      <SkeletonBlock style={{ borderRadius: theme.radius.small, height: 40, width: 29 }} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <PlaceholderBar role="rowTitle" width="55%" />
+        <PlaceholderBar role="secondary" width="40%" />
+      </View>
+    </View>
+  );
+}
 
-/** The roster: its count line, then batches of a header over a card of rows. */
+const SEAT_ROWS = 6;
+
+/** The roster: a coach's caption over its travellers. */
 function RosterSkeleton() {
   return (
-    <Loading gap={space.lg}>
-      <PlaceholderBar role="secondary" width="65%" />
-      {ROSTER_GROUPS.map(({ id, rows }) => (
-        <View key={id} style={{ gap: space.sm }}>
-          <View style={{ paddingHorizontal: space.xs }}>
-            <PlaceholderBar role="label" width="30%" />
-          </View>
-          <ListSkeleton rows={rows} />
-        </View>
-      ))}
+    <Loading gap={space.sm}>
+      <PlaceholderBar role="label" width="45%" />
+      <View>
+        {Array.from({ length: SEAT_ROWS }, (_, index) => (
+          <SeatRowSkeleton key={index} last={index === SEAT_ROWS - 1} />
+        ))}
+      </View>
     </Loading>
   );
 }
 
-/** The schedule card: a summary, then a few days on the timeline. */
+/** The day-by-day plan: its title and note, today's card with a few stops, then the days to come. */
 function ScheduleSkeleton() {
+  const theme = useAppTheme();
+  const rule = { borderTopColor: theme.color.line, borderTopWidth: StyleSheet.hairlineWidth };
   return (
     <Loading>
-      <Surface style={{ gap: space.lg }}>
-        <PlaceholderBar role="section" width="50%" />
-        {Array.from({ length: 4 }, (_, index) => (
-          <View key={index} style={{ flexDirection: 'row', gap: space.md }}>
-            <SkeletonCircle size={22} />
-            <View style={{ flex: 1, gap: 2, paddingTop: 2 }}>
-              <PlaceholderBar role="label" width="35%" />
+      <View style={{ gap: 2, paddingBottom: space.md }}>
+        <PlaceholderBar role="section" width="55%" />
+        <PlaceholderBar role="secondary" width="75%" />
+      </View>
+      <Surface style={{ marginBottom: space.md, paddingBottom: space.sm, paddingTop: 14 }}>
+        <View style={{ gap: 2, paddingBottom: space.sm }}>
+          <PlaceholderBar role="secondary" width="50%" />
+          <PlaceholderBar role="section" width="35%" />
+        </View>
+        {Array.from({ length: 3 }, (_, index) => (
+          <View key={index} style={[styles.stop, rule]}>
+            <View style={{ width: 62 }}>
+              <PlaceholderBar role="bodyStrong" width={42} />
+            </View>
+            <View style={{ flex: 1 }}>
               <PlaceholderBar role="secondary" width="80%" />
             </View>
           </View>
         ))}
       </Surface>
+      {Array.from({ length: 2 }, (_, index) => (
+        <View key={index} style={[styles.dayRow, rule]}>
+          <PlaceholderBar role="secondary" width="45%" />
+          <PlaceholderBar role="bodyStrong" width="65%" />
+        </View>
+      ))}
     </Loading>
   );
 }
@@ -180,6 +214,14 @@ export function TripSectionSkeleton({ section }: { section: TripView }) {
 }
 
 const styles = StyleSheet.create({
-  // The outlined panel of `StillToMark`.
-  faces: { borderWidth: 1, gap: space.md },
+  between: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
+  buttons: { flexDirection: 'row', gap: space.sm, marginTop: space.xl },
+  coach: { alignItems: 'center', gap: space.md },
+  coaches: { marginTop: space.sm, paddingHorizontal: space.sm },
+  next: { gap: space.xs },
+  nextRow: { flexDirection: 'row', gap: 14, paddingVertical: 6 },
+  panel: { padding: space.lg + 2 },
+  dayRow: { justifyContent: 'center', minHeight: 62, paddingVertical: 9 },
+  seatRow: { alignItems: 'center', flexDirection: 'row', gap: space.md, minHeight: 60, paddingVertical: space.sm },
+  stop: { flexDirection: 'row', paddingVertical: 9 },
 });

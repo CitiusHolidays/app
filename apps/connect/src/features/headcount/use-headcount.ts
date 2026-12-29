@@ -15,6 +15,9 @@ import {
   withMarks,
 } from './headcount';
 
+/** The first stop of a day nothing is saved for: the same at every render, and never written. */
+const UNSAVED = 'stop-unsaved';
+
 /**
  * Today's headcount for one trip, kept on this phone and shared by every screen. "Today" follows
  * the clock: past midnight the next tap starts a new day's record, even if the screen stayed open.
@@ -33,7 +36,7 @@ export function useHeadcount(jobCardId: string | null) {
   const [marks, marksLoaded] = useStoredCollection<HeadcountMark>(prefix);
   const loaded = recordLoaded && marksLoaded;
   // Until today's record is read, `state` is a fresh start for display only.
-  const base = stored ?? (jobCardId ? startHeadcount(jobCardId, today) : null);
+  const base = stored ?? (jobCardId ? startHeadcount(jobCardId, today, UNSAVED) : null);
   const state = base ? withMarks(base, marks.values()) : null;
 
   /**
@@ -48,8 +51,24 @@ export function useHeadcount(jobCardId: string | null) {
     return { record, state: withMarks(record ?? startHeadcount(jobCardId, Date.now()), rows?.values() ?? []) };
   };
 
+  /**
+   * Writes one traveller's mark, worked out from the record this instant, and returns the new state,
+   * so the caller can send the changed stop to the office. Null when there is nothing to write. The
+   * day's record is saved too the first time only, so the stop the mark belongs to survives a restart.
+   */
+  const write = (make: (state: HeadcountState) => HeadcountMark | null) => {
+    const current = latest();
+    const mark = current && make(current.state);
+    if (!current || !mark || !jobCardId) return null;
+    if (!current.record) void setStored(current.state);
+    void live.set(headcountMarkKey(jobCardId, current.state.day, mark), mark);
+    return withMarks(current.state, [mark]);
+  };
+
   return {
     loaded,
+    /** Every mark of today, to count those the office does not have yet. */
+    marks,
     /** Saves the new stop in the day's record and returns the new state, to send to the office. */
     newStop: (label: string) => {
       const current = latest();
@@ -59,18 +78,8 @@ export function useHeadcount(jobCardId: string | null) {
       return next;
     },
     state,
-    /**
-     * Writes this traveller's mark at the current stop and returns the new state, so the caller can
-     * send the changed stop to the office. The day's record is saved too the first time only, so
-     * the stop the mark belongs to survives a restart.
-     */
-    toggle: (travellerId: string) => {
-      const current = latest();
-      if (!current || !jobCardId) return null;
-      if (!current.record) void setStored(current.state);
-      const mark = toggleMark(current.state, travellerId, Date.now());
-      void live.set(headcountMarkKey(jobCardId, current.state.day, mark), mark);
-      return withMarks(current.state, [mark]);
-    },
+    /** Marks this traveller at the current stop, or takes the mark back: the opposite of what the record says. */
+    toggle: (travellerId: string) => write((current) => toggleMark(current, travellerId, Date.now())),
+    write,
   };
 }

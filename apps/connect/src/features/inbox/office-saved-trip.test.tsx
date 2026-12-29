@@ -12,6 +12,7 @@ import { TripsProvider, useTrips } from '@/features/trips/trips-context';
 import { AppStoreProvider, useAppStore } from '@/lib/app-store';
 import { ToastProvider } from '@/lib/toast';
 import { renderWithTheme } from '@/test/render';
+import { normalPhone, pillBeside } from '@/test/title-pill';
 
 /** The Inbox over the app's real trips and store: only the server, the phone's disk and the clock are stand-ins. */
 
@@ -232,6 +233,27 @@ describe('the pill beside the Inbox’s title', () => {
     await settled('ready');
     expect(pill().getByText('Offline · 1 waiting')).toBeOnTheScreen();
     expect(screen.queryByText(/^Synced /)).not.toBeOnTheScreen();
+  });
+
+  it.each([360, 402])('stands just above the title’s baseline, as approved, %d wide', async (width) => {
+    const reset = await normalPhone(width);
+    try {
+      for (const online of [true, false]) {
+        mockOnline = online;
+        mockWaiting = online ? [] : [{ args: { jobCardId: TRIP.id }, kind: 'headcountStop', status: 'pending' }];
+        await savedOnPhone();
+        const view = await open();
+        await settled('ready');
+        const { beside, foot, words } = await pillBeside('Inbox', pill().getByText(online ? /^Synced / : 'Offline · 1 waiting').props.children as string, width);
+        // As approved: beside the title, its foot 2 above the title's baseline and its words 12.3.
+        expect(beside).toBe(true);
+        expect(foot).toBeCloseTo(2, 0);
+        expect(words).toBeCloseTo(12.3, 0);
+        await view.unmount();
+      }
+    } finally {
+      await reset();
+    }
   });
 
   it('does not say "Synced" after a refresh failed', async () => {
