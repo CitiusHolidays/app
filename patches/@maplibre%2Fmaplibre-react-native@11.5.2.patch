@@ -63,3 +63,29 @@ index b088909a48c4265219e4e95c529f6c0a63ae7e11..e854cdb9192a27a00013c3ab20e41fca
          val event =
              if (withViewState == true) {
                  MapChangeEvent(surfaceId, id, eventName, makeViewState(null))
+diff --git a/ios/components/map-view/MLRNMapView.m b/ios/components/map-view/MLRNMapView.m
+index 22212748b1f1ca2eb73b5a1688ddb848b5c8ab0c..dd44d68cdcd2d6e11255126a411ad97c04ff6fc0 100644
+--- a/ios/components/map-view/MLRNMapView.m
++++ b/ios/components/map-view/MLRNMapView.m
+@@ -23,7 +23,9 @@
+ static double const M2PI = M_PI * 2;
+ 
+ - (instancetype)initWithFrame:(CGRect)frame {
+-  if (self = [super initWithFrame:frame]) {
++  // Never without a style: for none, MapLibre fetches its default one, from its demo server. The
++  // map's own takes the place of this empty file at once, with the first props.
++  if (self = [super initWithFrame:frame styleURL:[NSURL fileURLWithPath:@"/dev/null"]]) {
+     self.delegate = self;
+ 
+     _pendingInitialLayout = YES;
+@@ -342,7 +344,9 @@
+   _reactMapStyle = reactMapStyle;
+   [self _removeAllSourcesFromMap];
+ 
+-  self.styleURL = [MLRNUtils styleURLFromMapStyle:_reactMapStyle];
++  NSURL *styleURL = [MLRNUtils styleURLFromMapStyle:_reactMapStyle];
++  // Nil, for a style that could not be written to the phone, is the default one too.
++  if (styleURL) self.styleURL = styleURL;
+ }
+ 
+ - (void)setReactLight:(NSDictionary *)reactLight {

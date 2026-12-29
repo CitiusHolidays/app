@@ -7,7 +7,8 @@
  */
 const { readFileSync } = jest.requireActual<{ readFileSync: (path: string, encoding: 'utf8') => string }>('node:fs');
 // Jest runs from the app's folder.
-const ANDROID = `${process.cwd()}/../../node_modules/@maplibre/maplibre-react-native/android/src/main/java/org/maplibre/reactnative`;
+const LIBRARY = `${process.cwd()}/../../node_modules/@maplibre/maplibre-react-native`;
+const ANDROID = `${LIBRARY}/android/src/main/java/org/maplibre/reactnative`;
 const view = readFileSync(`${ANDROID}/components/mapview/MLRNMapView.kt`, 'utf8');
 
 /** What stands between the brace after `start` and the one that closes it. */
@@ -43,5 +44,23 @@ describe('the installed map library, on Android', () => {
 
   it('says nothing more to a page that has let go of it', () => {
     expect(block(view, 'private fun handleMapChangedEvent')).toMatch(/^[^{}]*if \(disposing\) \{\s*return\s*\}/);
+  });
+});
+
+/**
+ * Made without a style, or given none, MapLibre's map on iOS takes its default one, which it fetches from its demo server
+ * (demotiles.maplibre.org). The same patch has the library make every map on an empty file of the phone's own.
+ */
+describe('the installed map library, on iOS', () => {
+  const map = readFileSync(`${LIBRARY}/ios/components/map-view/MLRNMapView.m`, 'utf8');
+
+  it('never makes a map without a style', () => {
+    expect(map).not.toContain('[super initWithFrame:frame]');
+    expect(map).toContain('[super initWithFrame:frame styleURL:[NSURL fileURLWithPath:@"/dev/null"]]');
+  });
+
+  it('gives a map no style that is none', () => {
+    expect(map.match(/self\.styleURL = /g)).toHaveLength(1);
+    expect(map).toContain('if (styleURL) self.styleURL = styleURL;');
   });
 });
