@@ -89,7 +89,7 @@ function BackOverPhoto({ bar, scrollY, sheetTop, wordsTop }: OverPhoto) {
  * as the sheet reaches the top (scroll-linked on the UI thread, so it tracks the finger and
  * reverses with it). Reduced motion keeps the fade and drops the 6pt drop-in.
  */
-export function CompactBar({ onSheet, scrollY, sheetTop, title }: { onSheet: boolean; scrollY: SharedValue<number>; sheetTop: SharedValue<number>; title: string }) {
+export function CompactBar({ onHeight, onSheet, scrollY, sheetTop, title }: { onHeight?: (height: number) => void; onSheet: boolean; scrollY: SharedValue<number>; sheetTop: SharedValue<number>; title: string }) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
@@ -102,6 +102,7 @@ export function CompactBar({ onSheet, scrollY, sheetTop, title }: { onSheet: boo
       // Out of the screen reader's way while it is faded out over the photo.
       accessibilityElementsHidden={!onSheet}
       importantForAccessibility={onSheet ? 'auto' : 'no-hide-descendants'}
+      onLayout={(event) => onHeight?.(event.nativeEvent.layout.height)}
       pointerEvents={onSheet ? 'box-none' : 'none'}
       style={[
         styles.bar,

@@ -4,12 +4,16 @@ import { act, render, screen } from '@testing-library/react-native';
 import RootLayout from './app/_layout';
 import { remindersKey } from './features/checklist/reminders';
 import { newTick, tickKey } from './features/checklist/ticks';
+import { consentRowKey, type OpenConsent } from './features/trips/consent-row';
+import { AppConnection, ConsentLine } from './features/trips/consent-server-for-tests';
 
-/** What the root mounts beside the screens: the checklist's work away from them. */
+/** What the root mounts beside the screens: the checklist's work and the consent choices, away from them. */
 
 const mockApp: { live: LiveStore } = { live: new LiveStore(createMemoryStore()) };
 const mockServer = { mutation: jest.fn(), query: jest.fn() };
 const mockSession = { signedIn: true };
+let mockLine = new ConsentLine();
+let mockConnection = new AppConnection();
 let mockTripRead: () => unknown = () => undefined;
 const mockHeld = new Map<string, { content: object; identifier: string }>();
 
@@ -37,8 +41,16 @@ jest.mock('expo-notifications', () => ({
 jest.mock('convex/react', () => ({ useConvex: () => mockServer, useQuery: (_ref: unknown, args: unknown) => (args === 'skip' ? undefined : mockTripRead()) }));
 jest.mock('@citius/core/convex-auth', () => ({ ConvexAuthProvider: ({ children }: { children: unknown }) => children }));
 jest.mock('@citius/core/perf', () => ({ perfMark: jest.fn(), usePerfMark: jest.fn() }));
-jest.mock('@/lib/clients', () => ({ clients: { auth: {}, convex: {} } }));
-jest.mock('@/lib/env', () => ({ publicConfig: { missing: [], ok: true }, WEBSITE_URL: 'https://example.com' }));
+jest.mock('@citius/core', () => ({ createAppConvexClient: () => mockLine.connect() }));
+jest.mock('@/lib/clients', () => ({
+  clients: {
+    auth: { $store: { atoms: { session: { get: () => ({ data: { session: { id: 's' }, user: { id: 'parent' } } }) } } }, convex: { token: async () => ({ data: { token: 'parent' } }) } },
+    get convex() {
+      return mockConnection;
+    },
+  },
+}));
+jest.mock('@/lib/env', () => ({ publicConfig: { convexUrl: 'https://choices.convex.cloud', missing: [], ok: true }, WEBSITE_URL: 'https://example.com' }));
 jest.mock('@/lib/network', () => ({ useOnline: () => true }));
 jest.mock('@/lib/safe-log', () => ({ logEvent: jest.fn() }));
 jest.mock('@/lib/stored-session', () => ({ readStoredSessionAtBoot: () => Promise.resolve(true) }));
@@ -74,6 +86,8 @@ async function open(saved: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   mockSession.signedIn = true;
+  mockLine = new ConsentLine();
+  mockConnection = new AppConnection();
   mockTripRead = () => undefined;
   mockHeld.clear();
   mockServer.mutation.mockReset().mockResolvedValue({ state: 'done', updatedAt: 1 });
@@ -85,6 +99,30 @@ it('sends a waiting tick from any screen, once', async () => {
   expect(screen.getByText('Journeys')).toBeOnTheScreen();
   expect(mockServer.mutation).toHaveBeenCalledTimes(1);
   expect(mockServer.mutation.mock.calls[0]?.[1]).toEqual({ ...TICK, done: true });
+});
+
+it('sends a tick that still waits out its pause the moment the app’s own connection is back, once', async () => {
+  const tick = { ...newTick('t1', { id: 'pack', state: 'todo', travellerId: 'me' } as never, true, Date.now()), attempts: 4, nextAttemptAt: Date.now() + 240_000 };
+  await open({ [tickKey(TICK)]: tick });
+  // The start of the app counts as the line coming back.
+  mockServer.mutation.mockClear();
+  await act(async () => void mockApp.live.set(tickKey(TICK), tick));
+  await act(async () => mockConnection.tell());
+  expect(mockServer.mutation).not.toHaveBeenCalled();
+  await act(async () => mockConnection.comeBack());
+  expect(mockServer.mutation).toHaveBeenCalledTimes(1);
+  expect(mockServer.mutation.mock.calls[0]?.[1]).toEqual({ ...TICK, done: true });
+});
+
+it('closes a consent choice left open, from any screen, once', async () => {
+  const choice: OpenConsent = { action: 'withdrawn', attempts: 0, by: 'parent', held: null, kind: 'open', minorTravellerId: 'ravi', nextAttemptAt: 0, refused: null, requestId: 'request-0000000001', seenTurn: 1, tripId: 't1' };
+  await open({ [consentRowKey('t1', 'ravi')]: choice });
+  expect(screen.getByText('Journeys')).toBeOnTheScreen();
+  expect(mockLine.flights.map(({ args, name }) => [name, args])).toEqual([
+    ['closeParentalConsentChoice', { minorTravellerId: 'ravi', requestId: 'request-0000000001', seenTurn: 1, tripId: 't1' }],
+  ]);
+  await act(async () => mockLine.flights[0]!.resolve({ consent: 'withdrawn', consentTurn: 2, outcome: 'counted' }));
+  expect(mockApp.live.snapshot(consentRowKey('t1', 'ravi'))?.value).toMatchObject({ held: { consent: 'withdrawn', consentTurn: 2 }, kind: 'settled' });
 });
 
 it('takes the reminders off the phone when nobody is signed in', async () => {

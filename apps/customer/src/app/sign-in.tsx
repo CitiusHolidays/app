@@ -1,8 +1,8 @@
 import { useClock } from '@citius/core/clock';
 import { usePerfMark } from '@citius/core/perf';
 import { Banner, Button, EASE_OUT, face, haptic, Icon, type IconNames, motion, PressableScale, space, Surface, Text, TextField, useAppTheme, useLargeText, useProblemIn, useShake } from '@citius/ui';
-import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { Redirect, router, Stack, useLocalSearchParams, useNavigation, useRoute } from 'expo-router';
+import { useCallback, useEffect, useEffectEvent, useReducer, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, type NativeScrollEvent, type NativeSyntheticEvent, ScrollView, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, LayoutAnimationConfig, ReduceMotion, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -328,6 +328,29 @@ function useClockGround(topInset: number) {
   return { edge, onScroll, onSheet, scrollY, setHero };
 }
 
+/**
+ * Tells of the same link coming in again. Its token has not changed, so nothing on the page would
+ * notice: only the route's parameters are given anew, which the router's hooks do not tell.
+ */
+function useSameLinkAgain(token: string | undefined, onAgain: (token: string) => void) {
+  const navigation = useNavigation();
+  const { key } = useRoute();
+  const again = useEffectEvent(onAgain);
+  useEffect(() => {
+    if (!token) return;
+    const asked = () => navigation.getState()?.routes.find((route) => route.key === key)?.params as { token?: string } | undefined;
+    let last = asked();
+    const heard = () => {
+      const now = asked();
+      if (!now || now === last) return;
+      last = now;
+      if (now.token === token) again(token);
+    };
+    navigation.addListener('state', heard);
+    return () => navigation.removeListener('state', heard);
+  }, [key, navigation, token]);
+}
+
 function SignInPage() {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
@@ -372,6 +395,11 @@ function SignInPage() {
     verifiedToken.current = token;
     open(token, signedIn);
   }, [open, signedIn, token]);
+
+  // Tapped again while the page says it could not reach Citius Holidays, the link does what "Try again" does.
+  useSameLinkAgain(token, (value) => {
+    if (link.kind === 'failed' && link.reason === 'network') open(value, signedIn);
+  });
 
   // Once the session is live, go where the traveller was heading (after-sign-in.ts).
   useEffect(() => {

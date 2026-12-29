@@ -3,7 +3,7 @@ import { useToday } from '@citius/core/clock';
 import { CACHE_SHAPE, readCached, useLiveCollection, useSerialRun } from '@citius/data';
 import { useConvex } from 'convex/react';
 import { router, useRootNavigationState } from 'expo-router';
-import { Component, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { Component, type ReactNode, useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { useCustomerSession } from '@/features/session/session';
@@ -12,6 +12,8 @@ import { useTrip } from '@/features/trips/use-trips';
 import { useI18n } from '@/i18n/i18n';
 import { useAppStore } from '@/lib/app-store';
 import { logEvent } from '@/lib/safe-log';
+import { useWaitingRows } from '@/lib/use-waiting-rows';
+import type { WaitingDeps } from '@/lib/waiting-rows';
 
 import { checklistOf, rowKey } from './model';
 import { clearShown, holdReminders, onReminderOpened, showWhileOpen, type Tapped } from './notifications';
@@ -22,7 +24,6 @@ import { plannedNotification } from './words';
 
 /** Where `useTrip` keeps each trip on the phone. */
 const SAVED_TRIPS = 'trips:detail:';
-const RETRY_MS = 30_000;
 /** How long a trip that could not be read is left alone. */
 const READ_AGAIN_MS = 5 * 60_000;
 const HOUR = 60 * 60 * 1000;
@@ -33,58 +34,26 @@ showWhileOpen();
 const askForTrip = (convex: ReturnType<typeof useConvex>, tripId: string) =>
   convex.query(customerApi.getMyTrip.ref, { referenceNow: Math.floor(Date.now() / HOUR) * HOUR, tripId });
 
-/**
- * Sends the waiting ticks: a new one at once, all of them the moment the connection is back, and otherwise those whose
- * delay is over, looked at every 30 s and on coming back to the app.
- */
+const anyTick = () => true;
+
+/** Sends the waiting ticks. */
 function useSendTicks() {
   const convex = useConvex();
-  const { live: reachable } = useCustomerSession();
   const { live: store } = useAppStore();
-  const [ticks, loaded] = useTicks();
-  const waiting = ticks.size > 0;
-  /** The connection came back and no run has started since. */
-  const reconnected = useRef(false);
-  const send = useCallback(async () => {
-    if (!reachable || !loaded) return;
-    const hurry = reconnected.current;
-    reconnected.current = false;
-    await sendTicks([...(store.collectionSnapshot(TICKS_PREFIX)?.keys() ?? [])], {
-      current: (key) => (store.snapshot(key)?.value ?? null) as Tick | null,
-      hurry,
-      // Signing out wipes the store; nothing is written back after it.
-      isCurrent: store.fence(),
-      log: logEvent,
-      now: () => Date.now(),
-      refresh: async (tripId) => {
-        const fresh = store.fence();
-        const value = await askForTrip(convex, tripId);
-        if (fresh()) await store.set(`${SAVED_TRIPS}${tripId}`, { savedAt: Date.now(), shape: CACHE_SHAPE, value });
-      },
-      remove: (key) => store.remove(key),
-      save: (key, tick) => store.set(key, tick),
-      send: ({ done, itemId, travellerId, tripId }) => convex.mutation(customerApi.setMyChecklistItem.ref, { done, itemId, travellerId, tripId }),
-    });
-  }, [convex, loaded, reachable, store]);
-  const run = useSerialRun(send, (error) => logEvent('checklist.send-failed', error));
-  // Before the run below, which this change of connection also starts.
-  useEffect(() => {
-    if (reachable) reconnected.current = true;
-  }, [reachable]);
-  useEffect(() => {
-    if (waiting) void run();
-  }, [run, ticks, waiting]);
-  useEffect(() => {
-    if (!reachable || !waiting) return;
-    const timer = setInterval(() => void run(), RETRY_MS);
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void run();
-    });
-    return () => {
-      clearInterval(timer);
-      subscription.remove();
-    };
-  }, [reachable, run, waiting]);
+  const send = useCallback(
+    (keys: readonly string[], deps: WaitingDeps<Tick>) =>
+      sendTicks(keys, {
+        ...deps,
+        refresh: async (tripId) => {
+          const fresh = store.fence();
+          const value = await askForTrip(convex, tripId);
+          if (fresh()) await store.set(`${SAVED_TRIPS}${tripId}`, { savedAt: Date.now(), shape: CACHE_SHAPE, value });
+        },
+        send: ({ done, itemId, travellerId, tripId }) => convex.mutation(customerApi.setMyChecklistItem.ref, { done, itemId, travellerId, tripId }),
+      }),
+    [convex, store]
+  );
+  useWaitingRows<Tick>(TICKS_PREFIX, anyTick, send, 'checklist.send-failed');
 }
 
 /**

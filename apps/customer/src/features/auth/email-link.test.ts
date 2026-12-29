@@ -63,6 +63,21 @@ describe('opening an email sign-in link', () => {
     await expect(verifyEmailLink('someone-elses-link', { signedIn: true })).resolves.toEqual({ ok: false, reason: 'refused' });
   });
 
+  it('refuses a link this phone opened, once signed out, without asking the server, which would open it again', async () => {
+    await verifyEmailLink('link-one');
+    // Signed out with no connection: the server's session is alive, and it takes the link from this phone once more.
+    mockUsed.clear();
+    await expect(verifyEmailLink('link-one', { signedIn: false })).resolves.toEqual({ ok: false, reason: 'refused' });
+    expect(mockVerify).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks again about a link whose answer was lost, and signs in', async () => {
+    mockVerify.mockRejectedValueOnce(new TypeError('Network request failed'));
+    await expect(verifyEmailLink('link-one')).resolves.toEqual({ ok: false, reason: 'network' });
+    await expect(verifyEmailLink('link-one')).resolves.toEqual({ ok: true });
+    expect(mockVerify).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps digests of opened links, never the links themselves', async () => {
     await verifyEmailLink('link-one');
     const saved = [...mockStored.values()].join(' ');

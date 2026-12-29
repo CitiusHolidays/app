@@ -25,6 +25,7 @@ import { FingersHeard } from '@/components/journeys/fingers-heard';
 import { LaunchCurtain, useLaunchDone, useLaunchShown } from '@/components/launch-curtain';
 import { ChecklistRuntime } from '@/features/checklist/runtime';
 import { CustomerSessionProvider, useCustomerSession } from '@/features/session/session';
+import { ConsentRuntime } from '@/features/trips/consent-runtime';
 import { I18nProvider, useI18n } from '@/i18n/i18n';
 import { AppStoreProvider } from '@/lib/app-store';
 import { startAppStore } from '@/lib/app-store-boot';
@@ -100,6 +101,7 @@ function StoredApp() {
             <CustomerSessionProvider>
               {/* Beside the screens, not inside them: it also takes the reminders away at sign-out. */}
               <ChecklistRuntime />
+              <ConsentRuntime />
               <GuardedShell />
             </CustomerSessionProvider>
           ) : (

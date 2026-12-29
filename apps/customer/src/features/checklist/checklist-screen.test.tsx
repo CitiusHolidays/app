@@ -45,6 +45,7 @@ jest.mock('@/i18n/i18n', () => {
 jest.mock('@/features/session/session', () => ({
   useCustomerSession: () => ({ gate: { kind: mockNet.signedIn ? 'signedIn' : 'signedOut' }, live: mockNet.signedIn && !mockNet.offline, offline: mockNet.offline }),
 }));
+jest.mock('@/lib/clients', () => ({ clients: null }));
 jest.mock('convex/react', () => ({
   useConvex: () => mockServer,
   useQuery: (_ref: unknown, args: unknown) => {

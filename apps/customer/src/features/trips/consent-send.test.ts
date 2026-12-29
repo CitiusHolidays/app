@@ -1,10 +1,14 @@
-import type { ConsentState } from '@citius/backend/customer';
+import type { ConsentAnswer, ConsentState } from '@citius/backend/customer';
 import { createAppConvexClient } from '@citius/core';
+import { createMemoryStore, LiveStore } from '@citius/data';
 import { renderHook } from '@testing-library/react-native';
 
 import { logEvent } from '@/lib/safe-log';
 
+import { chooseConsentAtTurn } from './consent-choice';
+import { consentRowKey } from './consent-row';
 import { chooseConsent, CONSENT_LIMIT_MS, consentKey, dropConsentChoices, useConsentChanges } from './consent-send';
+import { ConsentServer } from './consent-server-for-tests';
 
 interface Version {
   identity: number;
@@ -12,12 +16,13 @@ interface Version {
   ts: string;
 }
 interface Sent {
-  args: { action: ConsentState; minorTravellerId: string }[];
+  args: { action: 'granted' | 'withdrawn'; choice?: { requestId: string; seenTurn: number }; minorTravellerId: string; requestId: string; seenTurn: number; textVersion: string }[];
   baseVersion: number;
   modifications: { queryId: number; type: 'Add' | 'Remove' }[];
   newVersion: number;
   requestId: number;
   type: string;
+  udfPath: string;
   value: string;
 }
 
@@ -33,6 +38,8 @@ const mockServer = {
   silent: false,
   sockets: [] as FakeSocket[],
   ts: 0,
+  /** Set for a server that numbers choices. */
+  turns: null as ConsentServer | null,
   up: true,
 };
 const mockToken = jest.fn();
@@ -108,14 +115,17 @@ class FakeSocket {
       }
       this.transition({ querySet: message.newVersion });
     } else if (message.type === 'Mutation') {
-      const { action, minorTravellerId } = message.args[0]!;
-      mockServer.received.push(`${this.token} ${minorTravellerId} ${action}`);
+      const [args] = message.args;
+      const { action, minorTravellerId } = args!;
+      mockServer.received.push(`${this.token} ${minorTravellerId} ${action ?? 'close'}`);
       const { requestId } = message;
       if (mockServer.refuses) return this.say({ logLines: [], requestId, result: 'No', success: false, type: 'MutationResponse' });
-      mockServer.consents[minorTravellerId] = action;
+      let result: ConsentAnswer | null = null;
+      if (mockServer.turns) result = action ? mockServer.turns.choose(args!) : mockServer.turns.close(args!);
+      else mockServer.consents[minorTravellerId] = action;
       if (!mockServer.answers) return;
       mockServer.ts += 1;
-      this.say({ logLines: [], requestId, result: null, success: true, ts: encoded(mockServer.ts), type: 'MutationResponse' });
+      this.say({ logLines: [], requestId, result, success: true, ts: encoded(mockServer.ts), type: 'MutationResponse' });
       mockServer.sockets.forEach((socket) => socket.transition({}));
     }
   }
@@ -138,6 +148,7 @@ class FakeSocket {
   }
 }
 
+jest.mock('expo-crypto', () => ({ randomUUID: () => 'request-0000000001' }));
 jest.mock('@/lib/env', () => ({ publicConfig: { convexUrl: 'https://choices.convex.cloud', ok: true } }));
 jest.mock('@/lib/clients', () => ({
   clients: {
@@ -174,7 +185,7 @@ describe('a consent choice on its way', () => {
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
     jest.spyOn(console, 'warn').mockImplementation(() => undefined);
     globalThis.WebSocket = FakeSocket as unknown as typeof WebSocket;
-    Object.assign(mockServer, { answers: true, consents: { meera: 'none', ravi: 'none' }, received: [], refusedTokens: new Set(), refuses: false, silent: false, sockets: [], ts: 0, up: true });
+    Object.assign(mockServer, { answers: true, consents: { meera: 'none', ravi: 'none' }, received: [], refusedTokens: new Set(), refuses: false, silent: false, sockets: [], ts: 0, turns: null, up: true });
     mockSession = null;
     mockToken.mockReset().mockResolvedValue({ data: { token: 'parent' } });
     mockApp = createAppConvexClient('https://test-app-1.convex.cloud');
@@ -543,6 +554,53 @@ describe('a consent choice on its way', () => {
       mockServer.silent = false;
       await wait(5 * 60_000);
       expect(mockServer.received).toEqual([]);
+      expect(openForChoices()).toBe(0);
+    });
+  });
+
+  describe('for a server that numbers them, over the installed Convex client', () => {
+    let live: LiveStore;
+    const choose = () => chooseConsentAtTurn(live, { action: 'granted', minorTravellerId: 'ravi', seenTurn: 0, tripId: 't1' });
+    const saved = () => live.snapshot(consentRowKey('t1', 'ravi'))?.value;
+    beforeEach(() => {
+      live = new LiveStore(createMemoryStore());
+      mockServer.turns = new ConsentServer();
+      mockSession = { session: { id: 's1' }, user: { id: 'parent' } };
+    });
+
+    it('goes out once, as the parent, and is settled by the answer', async () => {
+      const token = jwt('parent', 's1', 600);
+      mockToken.mockResolvedValue({ data: { token } });
+      void choose();
+      await wait(1000);
+      expect(mockServer.received).toEqual([`${token} ravi granted`]);
+      expect(saved()).toMatchObject({ held: { consent: 'granted', consentTurn: 1 }, kind: 'settled', missed: null });
+      expect(await shown()).toBeUndefined();
+      expect(openForChoices()).toBe(0);
+    });
+
+    it('is closed on a connection of its own when no answer came, and not sent again', async () => {
+      const token = jwt('parent', 's1', 600);
+      mockToken.mockResolvedValue({ data: { token } });
+      mockServer.answers = false;
+      void choose();
+      await wait(1000);
+      cutOff();
+      Object.assign(mockServer, { answers: true, up: true });
+      await wait(1000);
+      expect(mockServer.received).toEqual([`${token} ravi granted`, `${token} ravi close`]);
+      expect(saved()).toMatchObject({ held: { consent: 'granted', consentTurn: 1 }, kind: 'settled', missed: null });
+      await wait(5 * 60_000);
+      expect(mockServer.received).toHaveLength(2);
+      expect(openForChoices()).toBe(0);
+    });
+
+    it('never goes out with a token that is not the parent’s, though the server takes it', async () => {
+      mockToken.mockResolvedValue({ data: { token: jwt('next person', 's2', 600) } });
+      void choose();
+      await wait(5 * 60_000);
+      expect(mockServer.received).toEqual([]);
+      expect(saved()).toMatchObject({ attempts: 1, kind: 'open' });
       expect(openForChoices()).toBe(0);
     });
   });

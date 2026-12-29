@@ -76,7 +76,7 @@ async function rememberOpenedLink(digest: string) {
     const kept = [digest, ...(await openedLinks()).filter((item) => item !== digest)].slice(0, OPENED_LINKS_KEPT);
     await SecureStore.setItemAsync(OPENED_LINKS_KEY, JSON.stringify(kept));
   } catch {
-    // Only a convenience for a repeated link; signing in has already worked.
+    // Signing in has worked. The same link again is then the server's to judge.
   }
 }
 
@@ -84,7 +84,8 @@ async function openLink(token: string, signedIn: boolean): Promise<RequestResult
   if (!clients) return { ok: false, reason: 'network' };
   try {
     const digest = await sha256Hex(token);
-    if (signedIn && (await openedLinks()).includes(digest)) return { ok: true };
+    // A sign-out without a connection leaves the server's session alive, and the server may open the link again for it.
+    if ((await openedLinks()).includes(digest)) return signedIn ? { ok: true } : { ok: false, reason: 'refused' };
     const { secret } = await signInDevice();
     const { error } = await clients.auth.magicLink.verify({
       fetchOptions: { headers: { [SIGN_IN_DEVICE_HEADER]: secret } },
@@ -107,10 +108,10 @@ const opening = new Map<string, Promise<RequestResult>>();
  * goes with it: a link opened on another phone than the one that asked for it is refused.
  *
  * The same link can reach the app more than once: Android hands the launching link back when it
- * reopens the app from Recents, and the website's button can be tapped again. Each link works
- * once, so asking the server a second time would tell someone who is already signed in that their
- * link was "already used". A link this phone has already opened, arriving while signed in, is
- * therefore answered here, and two arrivals at the same moment share one request.
+ * reopens the app from Recents, and the website's button can be tapped again. Each link signs in
+ * once on this phone, so one it has already opened is answered here: done for someone who is signed
+ * in, used for someone who is not. A link whose answer was lost was not opened, and is asked about
+ * again. Two arrivals at the same moment share one request.
  */
 export function verifyEmailLink(token: string, { signedIn = false }: { signedIn?: boolean } = {}): Promise<RequestResult> {
   const running = opening.get(token);

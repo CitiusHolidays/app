@@ -34,6 +34,21 @@ export interface TripSummary {
 
 export type ConsentState = "granted" | "withdrawn" | "none";
 
+/** One tap on "Give consent" or "Withdraw consent", as the server tells taps apart. */
+export type ConsentChoice = {
+  /** Random, made for each tap: 16 to 64 letters, digits, dashes or underscores. */
+  requestId: string;
+  /** The `consentTurn` on the screen at the tap. The choice counts only while that is still the turn. */
+  seenTurn: number;
+};
+
+/** `outcome` is about the tap and is final. The rest is the state now; of two states, the higher `consentTurn` is newer. */
+export interface ConsentAnswer {
+  consent: ConsentState;
+  consentTurn: number;
+  outcome: "counted" | "not_counted";
+}
+
 /** A hotel for the whole trip or the traveller's own Travel Batch. Dates are "YYYY-MM-DD". */
 export interface TripStay {
   address: string | null;
@@ -155,7 +170,13 @@ export interface TripDetail {
   /** Only those marked for travellers. `contacts` keeps tour managers only. */
   localContacts?: LocalContact[];
   me: { fullName: string; groupCode: string | null; travellerId: string } | null;
-  minors: { consent: ConsentState; fullName: string; travellerId: string }[];
+  minors: {
+    consent: ConsentState;
+    /** Goes up with every choice that counted or was closed. Send it back as it came. */
+    consentTurn?: number;
+    fullName: string;
+    travellerId: string;
+  }[];
   plan: TripPlan | null;
   /** Empty: nothing to show. */
   stays?: TripStay[];
@@ -255,9 +276,17 @@ export interface FeedbackPhotoError {
 
 /** Error data the server throws (ConvexError) that the app turns into words. */
 export const CUSTOMER_ERRORS = {
+  accountDeleted: "ACCOUNT_DELETED",
   alreadyOnTrip: "TRIP_INVITE_ALREADY_ON_TRIP",
   /** The row cannot be ticked by this traveller: drop the tick and read the trip again. */
   checklistNotYours: "CHECKLIST_ITEM_NOT_YOURS",
+  /** A malformed request id, or a turn the server never gave. */
+  consentChoiceInvalid: "PARENTAL_CONSENT_CHOICE_INVALID",
+  consentNotGuardian: "PARENTAL_CONSENT_NOT_GUARDIAN",
+  /** The request id counted for another child or the other action. */
+  consentRequestReused: "PARENTAL_CONSENT_REQUEST_REUSED",
+  /** Giving only: the server no longer takes the wording this app shows. */
+  consentTextVersion: "PARENTAL_CONSENT_TEXT_VERSION",
   deletionConfirmation: "ACCOUNT_DELETION_CONFIRMATION_REQUIRED",
   deletionReauth: "REAUTHENTICATION_REQUIRED",
   deletionStaff: "STAFF_ACCOUNT_DELETION_REFUSED",
@@ -284,6 +313,16 @@ export const customerApi = {
     "customerApp",
     "claimInvite",
     "signed in; single-use invite token (SHA-256 stored), pending and unexpired; adult Traveller not held by another account; consent only for minors naming the invited Traveller as guardian"
+  ),
+  closeParentalConsentChoice: define<
+    "mutation",
+    ConsentChoice & { minorTravellerId: string; tripId: string },
+    ConsentAnswer
+  >(
+    "mutation",
+    "customerApp",
+    "closeParentalConsentChoice",
+    "the caller's own grant, open or not; says whether the choice counted and refuses it from then on"
   ),
   deleteMyAccount: define<"mutation", { confirmation: string }, { deletedAt: number; reference: string; status: "deleted" }>(
     "mutation",
@@ -357,8 +396,16 @@ export const customerApi = {
   ),
   setParentalConsent: define<
     "mutation",
-    { action: "granted" | "withdrawn"; minorTravellerId: string; textVersion: string; tripId: string },
-    null
+    {
+      action: "granted" | "withdrawn";
+      /** Only for a server that sends `consentTurn`: an older one refuses the field. */
+      choice?: ConsentChoice;
+      minorTravellerId: string;
+      textVersion: string;
+      tripId: string;
+    },
+    /** Null without `choice`. */
+    ConsentAnswer | null
   >(
     "mutation",
     "customerApp",

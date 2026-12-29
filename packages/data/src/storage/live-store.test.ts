@@ -36,6 +36,31 @@ describe('LiveStore', () => {
     expect(await store.getJSON('k')).toEqual({ n: 3 });
   });
 
+  it('shows a value set on disk only once it is there, and nothing when the disk does not take it', async () => {
+    const store = createMemoryStore();
+    const live = new LiveStore(store);
+    await live.set('k', 'before');
+    const setJSON = jest.spyOn(store, 'setJSON').mockRejectedValueOnce(new Error('disk full'));
+    await expect(live.setOnDisk('k', 'after')).rejects.toThrow('disk full');
+    expect(live.snapshot('k')).toEqual({ value: 'before' });
+    const write = live.setOnDisk('k', 'after');
+    expect(live.snapshot('k')).toEqual({ value: 'before' });
+    await write;
+    expect(live.snapshot('k')).toEqual({ value: 'after' });
+    expect(await store.getJSON('k')).toBe('after');
+    setJSON.mockRestore();
+  });
+
+  it('keeps a key empty when a wipe overtakes a value being set on disk', async () => {
+    const store = createMemoryStore();
+    const live = new LiveStore(store);
+    const write = live.setOnDisk('k', 'user A');
+    await live.wipe();
+    await write;
+    expect(live.snapshot('k')?.value ?? null).toBeNull();
+    expect(await store.getJSON('k')).toBeNull();
+  });
+
   it('does not let a read that started before a wipe bring old data back', async () => {
     const store = createMemoryStore();
     await store.setJSON('k', 'user A');
