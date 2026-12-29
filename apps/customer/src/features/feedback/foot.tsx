@@ -69,9 +69,9 @@ export function SendingPanel({ sending }: { sending: Exclude<Sending, { step: 'p
       <Text style={face(theme, 'semibold')} tone="onNavy">
         {photos ? t('feedback.sendingPhoto', { number: sending.photo, total: sending.of }) : t(sending.step === 'check' ? 'feedback.checking' : 'feedback.sendingWords')}
       </Text>
-      {photos || (sending.step === 'words' && sending.photos) ? (
+      {photos ? (
         <Text tone="onNavyQuiet" variant="secondary">
-          {t(photos ? 'feedback.wordsArrived' : 'feedback.photosNext')}
+          {t('feedback.wordsArrived')}
         </Text>
       ) : null}
       <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)} style={styles.flight}>
@@ -98,6 +98,11 @@ export function NotSent({ onBack, onRetry, shown }: { onBack: () => void; onRetr
           <Text tone="quiet" variant="secondary">
             {typeof shown.body === 'string' ? t(shown.body) : shown.body.text}
           </Text>
+          {shown.kept ? (
+            <Text tone="quiet" variant="secondary">
+              {t('feedback.keptBody')}
+            </Text>
+          ) : null}
         </View>
       </View>
       {shown.again ? <FootButton label={t('common.retry')} onPress={onRetry} /> : <FootButton label={t('feedback.backToTrip')} onPress={onBack} variant="secondary" />}

@@ -1,8 +1,12 @@
 import type { DestinationInfo, DestinationSection } from '@citius/backend/customer';
 
-import { cardTopics, chipOrder, infoToShow, sectionIcon, sectionKeys, shownSections } from './info';
+import { createI18n } from '@/i18n/create-i18n';
+import { languageFor } from '@/i18n/languages';
+
+import { cardTopics, chipOrder, infoToShow, sectionIcon, sectionKeys, shownSections, sectionTitle } from './info';
 import { sectionAt } from './use-section-jump';
 
+const words = (code: 'en' | 'hi') => createI18n(languageFor(code)!).t;
 const section = (kind: string, more: Partial<DestinationSection> = {}): DestinationSection => ({ body: 'Words.', kind, title: kind, ...more });
 const info = (sections: DestinationSection[], more: Partial<DestinationInfo> = {}): DestinationInfo => ({ intro: '', sections, title: 'Japan', tripNote: null, updatedAt: 0, ...more });
 
@@ -92,5 +96,18 @@ describe("the page's last sections, too low to come up to the bars", () => {
   it('light nothing by themselves on a page that does not scroll', () => {
     expect(sectionAt(0, [500, 650], 186, { content: 800, view: 874 })).toBeNull();
     expect(sectionAt(0, [200, 650], 186, { content: 800, view: 874 })).toBe(0);
+  });
+});
+
+describe("a section's heading", () => {
+  it("is the app's own word where the server's stands, in the traveller's language", () => {
+    expect(sectionTitle(words('hi'), section('money', { title: 'Money' }))).toBe('पैसे');
+    expect(sectionTitle(words('hi'), section('emergencyNumbers', { title: 'Emergency numbers' }))).toBe('इमरजेंसी नंबर');
+    expect(sectionTitle(words('en'), section('gettingAround', { title: 'Getting around' }))).toBe('Getting around');
+  });
+
+  it('stays as the office typed it, and for a kind this build does not know', () => {
+    expect(sectionTitle(words('hi'), section('money', { title: 'Yen and cards' }))).toBe('Yen and cards');
+    expect(sectionTitle(words('hi'), section('weather', { title: 'Weather' }))).toBe('Weather');
   });
 });

@@ -1,7 +1,10 @@
 import type { TripDetail } from '@citius/backend/customer';
 import { useLiveCollection } from '@citius/data';
+import { useToday } from '@citius/core/clock';
 import { haptic } from '@citius/ui';
+import { useState } from 'react';
 
+import { tripStage } from '@/features/trips/model';
 import { useAppStore } from '@/lib/app-store';
 
 import { canTick, type ChecklistRow, checklistOf } from './model';
@@ -19,7 +22,7 @@ export function useTicks() {
  */
 export function useChecklist(detail: TripDetail) {
   const { live } = useAppStore();
-  const [ticks] = useTicks();
+  const [ticks, loaded] = useTicks();
   if (!detail.checklist?.length) return null;
   const { tripId } = detail.trip;
   const toggle = (row: ChecklistRow) => {
@@ -28,5 +31,19 @@ export function useChecklist(detail: TripDetail) {
     // Saved first; `ChecklistRuntime` sees it and sends it.
     void live.set(tickKey({ itemId: row.id, travellerId: row.travellerId, tripId }), newTick(tripId, row, row.state !== 'done', Date.now()));
   };
-  return { ...checklistOf(detail, withTicks(tripId, detail.checklist, ticks)), toggle };
+  return { ...checklistOf(detail, withTicks(tripId, detail.checklist, ticks)), loaded, toggle };
+}
+
+/**
+ * The checklist as the trip page has it: before the trip always, once it has begun only while something is open, and
+ * never when it is over. One that was open stays until the page is left, so a tick made by mistake can be taken back.
+ */
+export function useOpenChecklist(detail: TripDetail) {
+  const checklist = useChecklist(detail);
+  const { phase } = tripStage(detail.trip, useToday());
+  const open = checklist !== null && checklist.loaded && checklist.ready < checklist.total;
+  const [wasOpen, setWasOpen] = useState(false);
+  if (open && !wasOpen) setWasOpen(true);
+  if (!checklist || phase === 'past') return null;
+  return phase === 'upcoming' || open || wasOpen ? { ...checklist, begun: phase === 'ongoing' } : null;
 }

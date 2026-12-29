@@ -24,7 +24,7 @@ function wordsFor(seed: string, clock: string, change: (plan: TripPlan) => TripP
 describe("the up-next card, from the plan's own days", () => {
   it('leads a trip not started with its first stop, and how far away it is', () => {
     expect(wordsFor('seed-planAhead', '09:00')).toMatchObject({
-      after: 'After that: Houseboat check-in on Dal Lake',
+      after: 'Then: Houseboat check-in on Dal Lake',
       day: false,
       figure: '14:20',
       figureNote: 'In 9\u00a0days',
@@ -34,21 +34,21 @@ describe("the up-next card, from the plan's own days", () => {
   });
 
   it('moves on from stop to stop through the day, with where to meet and the note', () => {
-    expect(wordsFor('seed-planToday', '08:00')).toMatchObject({ figure: '08:30', meeting: 'Meeting point: Hotel lobby', rest: null });
+    expect(wordsFor('seed-planToday', '08:00')).toMatchObject({ figure: '08:30', meeting: 'Meet at: Hotel lobby', rest: null });
     expect(wordsFor('seed-planToday', '08:30')).toMatchObject({
-      after: 'After that: 13:00 Lunch in the meadow',
+      after: 'Then: 13:00 Lunch in the meadow',
       figure: '10:15',
-      figureNote: 'today',
+      figureNote: null,
       label: 'Today',
-      meeting: 'Meeting point: Gondola base station',
+      meeting: 'Meet at: Gondola base station',
       rest: 'Carry warm clothes.',
       title: 'Gulmarg gondola to Kongdoori',
     });
   });
 
   it('says the last stop is on now, then leads with the day once the last time has passed', () => {
-    expect(wordsFor('seed-planToday', '20:30')).toMatchObject({ after: 'After that: Day\u00a04: Pahalgam', figure: '20:00', figureNote: null, label: 'Now' });
-    expect(wordsFor('seed-planLate', '09:00')).toMatchObject({ after: 'After that: Day\u00a04: Pahalgam', day: true, figure: 'Day\u00a03', label: 'Today', rest: null, title: 'Gulmarg' });
+    expect(wordsFor('seed-planToday', '20:30')).toMatchObject({ after: 'Then: Day\u00a04: Pahalgam', figure: '20:00', figureNote: null, label: 'Now' });
+    expect(wordsFor('seed-planLate', '09:00')).toMatchObject({ after: 'Then: Day\u00a04: Pahalgam', day: true, figure: 'Day\u00a03', label: 'Today', rest: null, title: 'Gulmarg' });
   });
 
   describe('while a stop is on', () => {
@@ -60,18 +60,18 @@ describe("the up-next card, from the plan's own days", () => {
 
     it('keeps one with an end, and where to meet, until that end', () => {
       const plan = today([conference, visit]);
-      const on = { after: 'After that: 15:00 Fort visit', figure: '09:30', figureNote: null, label: 'Now', meeting: 'Meeting point: Hotel lobby', title: 'Conference' };
-      expect(wordsFor('seed-planToday', '09:29', plan)).toMatchObject({ ...on, figureNote: 'today', label: 'Today' });
+      const on = { after: 'Then: 15:00 Fort visit', figure: '09:30', figureNote: null, label: 'Now', meeting: 'Meet at: Hotel lobby', title: 'Conference' };
+      expect(wordsFor('seed-planToday', '09:29', plan)).toMatchObject({ ...on, figureNote: null, label: 'Today' });
       expect(wordsFor('seed-planToday', '09:30', plan)).toMatchObject(on);
       expect(wordsFor('seed-planToday', '12:59', plan)).toMatchObject(on);
-      expect(wordsFor('seed-planToday', '13:00', plan)).toMatchObject({ after: 'After that: Day\u00a04: Pahalgam', figure: '15:00', label: 'Today', meeting: null, title: 'Fort visit' });
+      expect(wordsFor('seed-planToday', '13:00', plan)).toMatchObject({ after: 'Then: Day\u00a04: Pahalgam', figure: '15:00', label: 'Today', meeting: null, title: 'Fort visit' });
     });
 
     it('keeps it while a stop with only a start comes and goes inside it', () => {
       const tea = { ...blank, id: 'd', place: 'Tea', time: '11:00' };
       const plan = today([conference, tea, visit]);
-      expect(wordsFor('seed-planToday', '10:00', plan)).toMatchObject({ after: 'After that: 11:00 Tea', title: 'Conference' });
-      expect(wordsFor('seed-planToday', '11:05', plan)).toMatchObject({ after: 'After that: 15:00 Fort visit', label: 'Now', title: 'Conference' });
+      expect(wordsFor('seed-planToday', '10:00', plan)).toMatchObject({ after: 'Then: 11:00 Tea', title: 'Conference' });
+      expect(wordsFor('seed-planToday', '11:05', plan)).toMatchObject({ after: 'Then: 15:00 Fort visit', label: 'Now', title: 'Conference' });
     });
 
     it('gives way to the next timed stop when it has only a start', () => {
@@ -81,7 +81,7 @@ describe("the up-next card, from the plan's own days", () => {
 
     it('is not pushed off by a last stop with no time', () => {
       const plan = today([conference, visit, dinner]);
-      expect(wordsFor('seed-planToday', '15:00', plan)).toMatchObject({ after: 'After that: Beach dinner', figure: '15:00', label: 'Now', title: 'Fort visit' });
+      expect(wordsFor('seed-planToday', '15:00', plan)).toMatchObject({ after: 'Then: Beach dinner', figure: '15:00', label: 'Now', title: 'Fort visit' });
       // Two hours on, a stop with no end is taken as done.
       expect(wordsFor('seed-planToday', '17:00', plan)).toMatchObject({ day: true, figure: 'Day\u00a03', label: 'Today', title: 'Beach dinner' });
     });
@@ -90,7 +90,7 @@ describe("the up-next card, from the plan's own days", () => {
       const plan = today([visit, { ...blank, endTime: '01:00', id: 'e', place: 'Gala night', time: '22:00' }]);
       expect(wordsFor('seed-planToday', '21:59', plan)).toMatchObject({ figure: '22:00', label: 'Today' });
       for (const clock of ['22:00', '23:59']) {
-        expect(wordsFor('seed-planToday', clock, plan)).toMatchObject({ after: 'After that: Day\u00a04: Pahalgam', figure: '22:00', label: 'Now', title: 'Gala night' });
+        expect(wordsFor('seed-planToday', clock, plan)).toMatchObject({ after: 'Then: Day\u00a04: Pahalgam', figure: '22:00', label: 'Now', title: 'Gala night' });
       }
     });
   });
@@ -105,7 +105,7 @@ describe("the up-next card, from the plan's own days", () => {
       ...plan,
       days: plan.days!.map((day) => ({ ...day, stops: day.stops.map((stop) => ({ ...stop, time: null })) })),
     }));
-    expect(words).toMatchObject({ day: true, figure: 'Day\u00a03', rest: 'Coaches leave Srinagar. Gulmarg gondola to Kongdoori. Lunch in the meadow. Dinner on the houseboat.', title: 'Gulmarg' });
+    expect(words).toMatchObject({ day: true, figure: 'Day\u00a03', rest: 'Coaches leave Srinagar · Gulmarg gondola to Kongdoori · Lunch in the meadow · Dinner on the houseboat', title: 'Gulmarg' });
   });
 
   it('shows nothing once the trip is over', () => {

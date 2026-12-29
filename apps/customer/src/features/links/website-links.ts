@@ -34,15 +34,30 @@ function tokenFrom(fragment: string | undefined) {
   }
 }
 
+/** The app's own links that lead somewhere; `dev/specimen` sends everyone home but in builds that have it. */
+const OWN_LINK = /^citius:\/*/i;
+const OWN_PAGE = /^(?:|sign-in|invite|invite-entry|language|licences|delete-account|me|updates|dev\/specimen|expo-development-client|trip\/[^/]+(?:\/(?:plan|updates|checklist|feedback|about))?)$/;
+
+/** A `citius://` link as it came when it leads to a page, else the app's home: a mistyped or cut one says nothing a traveller can use. */
+function ownLink(link: string) {
+  const route = link.replace(OWN_LINK, '').replace(/[?#].*$/s, '').replace(TRAILING_SLASH, '');
+  try {
+    decodeURIComponent(link);
+  } catch {
+    return '/';
+  }
+  return OWN_PAGE.test(route) ? link : '/';
+}
+
 /**
  * The app route for a link the system opened the app with. A website sign-in or invite link
  * becomes the matching screen with its token (the token rides in the URL fragment, which the
- * browser never sends to a server); any other website page opens the app's home. Everything else,
- * such as the app's own `citius://` links, passes through unchanged.
+ * browser never sends to a server); any other website page opens the app's home. The app's own
+ * `citius://` links pass through when they lead to a page, else they open the home too. Anything else is left as it is.
  */
 export function appPathForSystemLink(path: string): string {
   const match = WEB_LINK.exec(path.trim());
-  if (!match) return path;
+  if (!match) return OWN_LINK.test(path.trim()) ? ownLink(path.trim()) : path;
   const [, host = '', page = '', fragment] = match;
   if (!isWebsiteHost(host.toLowerCase())) return path;
   const route = page.replace(TRAILING_SLASH, '');

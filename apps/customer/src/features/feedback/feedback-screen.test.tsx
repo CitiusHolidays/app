@@ -74,52 +74,76 @@ beforeEach(() => {
 describe('the feedback form', () => {
   it('asks the website’s six questions with its privacy words', async () => {
     await open();
-    for (const [label, prompt] of [
-      ['Overall experience', 'How did the trip feel as a whole?'],
-      ['Itinerary', 'The places, the pace and time at each stop.'],
-      ['Hotel stay', 'Comfort, rooms and service.'],
-      ['Food and restaurants', 'Meals, restaurants and quality.'],
-      ['What went well', 'What should we keep doing?'],
-      ['What could improve', 'What would make the next trip better?'],
-    ] as const) {
-      expect(box(label).props.placeholder).toBe(prompt);
-    }
-    expect(screen.getByText('Your feedback is shared with the Citius team. Please leave out passports and private contact details. Feedback does not sign you up for promotional emails.')).toBeOnTheScreen();
+    for (const label of ['The whole trip', 'Places and timings', 'Hotels', 'Food', 'What you liked', 'What to improve']) expect(box(label)).toBeOnTheScreen();
+    expect(screen.getByText('Your feedback goes to the Citius team. Do not add passports or private contact details. You will not be signed up for promotional emails.')).toBeOnTheScreen();
   });
 
   it('wants one answer before it sends', async () => {
     await open();
     await press('Send feedback');
-    expect(screen.getByText('Add a comment to at least one question.')).toBeOnTheScreen();
+    expect(screen.getByText('Answer at least one question.')).toBeOnTheScreen();
     expect(mockSend).not.toHaveBeenCalled();
   });
 
   it('keeps words that failed to go, and finds them with the same id after a restart', async () => {
     mockSend.mockRejectedValue(new TypeError('no connection'));
     await open();
-    await fireEvent.changeText(box('Food and restaurants'), 'Good breakfast');
+    await fireEvent.changeText(box('Food'), 'Good breakfast');
     await press('Send feedback');
-    expect(await screen.findByText('Not sent. Your words are still here.')).toBeOnTheScreen();
+    expect(await screen.findByText('Not sent')).toBeOnTheScreen();
     const { clientFeedbackId } = mockSend.mock.calls[0]![0];
     await screen.unmount();
 
     mockSend.mockResolvedValue({ photoCount: 0, success: true });
     await open();
-    expect(box('Food and restaurants').props.value).toBe('Good breakfast');
+    expect(box('Food').props.value).toBe('Good breakfast');
     await press('Try again');
     expect(await screen.findByText('1 answer sent')).toBeOnTheScreen();
     expect(mockSend.mock.calls[1]![0]).toMatchObject({ clientFeedbackId, comments: { food: 'Good breakfast', hotel: '' }, tripId: 'trip-bali' });
+  });
+
+  it.each([
+    ['no answer came', new TypeError('Network request failed'), null],
+    ['the sign-in could not be checked', new ConvexError('UNAUTHORIZED'), 'We could not check your sign-in. Wait a moment, then try again.'],
+    ['the trip is not theirs', new ConvexError('FEEDBACK_NOT_YOURS'), 'Only travellers on this trip can send feedback, from their own account.'],
+    ['Citius gives its own reason', new ConvexError('Too many tries. Wait a minute.'), 'Too many tries. Wait a minute.'],
+    ['it has closed meanwhile', new ConvexError('FEEDBACK_CLOSED'), 'Feedback has closed. Your answers can’t be sent.'],
+  ])('says once that the answers are saved, to the eye and the ear, when %s', async (_name, error, why) => {
+    const say = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+    say.mockClear();
+    mockSend.mockRejectedValue(error);
+    await open();
+    await fireEvent.changeText(box('Food'), 'Good breakfast');
+    await press('Send feedback');
+    expect(await screen.findByText('Your answers are saved on this phone.')).toBeOnTheScreen();
+    if (why) expect(screen.getByText(why)).toBeOnTheScreen();
+    expect(kept()?.comments.food).toBe('Good breakfast');
+    expect(say.mock.calls.at(-1)).toEqual([['Not sent.', why, 'Your answers are saved on this phone.'].filter(Boolean).join(' ')]);
+  });
+
+  it('says that the answers have arrived while the photos go', async () => {
+    let arrive: (problem: null) => void = () => undefined;
+    mockPick.mockResolvedValue([{ uri: 'file:///1.heic' }]);
+    mockPhoto.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+    await open();
+    await fireEvent.changeText(box('Food'), 'Good breakfast');
+    await press('Add photos');
+    await waitFor(() => expect(kept()?.photos).toHaveLength(1));
+    await press('Send feedback');
+    expect(await screen.findByText('Sending photo 1 of 1')).toBeOnTheScreen();
+    expect(screen.getByText('Answers sent')).toBeOnTheScreen();
+    await act(async () => arrive(null));
   });
 
   it('cannot be sent again, or changed, while it is on its way', async () => {
     let arrive: () => void = () => undefined;
     mockSend.mockReturnValue(new Promise<void>((resolve) => (arrive = resolve)));
     await open();
-    await fireEvent.changeText(box('Itinerary'), 'Calm');
+    await fireEvent.changeText(box('Places and timings'), 'Calm');
     await press('Send feedback');
-    expect(await screen.findByText('Sending your words')).toBeOnTheScreen();
+    expect(await screen.findByText('Sending your answers')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Send feedback' })).toBeNull();
-    expect(box('Itinerary').props.editable).toBe(false);
+    expect(box('Places and timings').props.editable).toBe(false);
     await act(async () => arrive());
     expect(mockSend).toHaveBeenCalledTimes(1);
     expect(await screen.findByText('Thank you, Asha')).toBeOnTheScreen();
@@ -141,7 +165,7 @@ describe('the feedback form', () => {
     mockPick.mockResolvedValue([{ uri: 'file:///1.heic' }, { uri: 'file:///2.heic' }]);
     mockPhoto.mockResolvedValueOnce(null).mockResolvedValueOnce({ code: 'network' });
     await open();
-    await fireEvent.changeText(box('Itinerary'), 'Calm');
+    await fireEvent.changeText(box('Places and timings'), 'Calm');
     await press('Add photos');
     await waitFor(() => expect(kept()?.photos).toHaveLength(2));
     await press('Send feedback');
@@ -157,13 +181,13 @@ describe('the feedback form', () => {
   it('says it is closed, with the words still there and nothing to press but back', async () => {
     mockSend.mockRejectedValue(new ConvexError('FEEDBACK_CLOSED'));
     await open();
-    await fireEvent.changeText(box('Itinerary'), 'Calm');
+    await fireEvent.changeText(box('Places and timings'), 'Calm');
     await press('Send feedback');
-    expect(await screen.findByText('Citius has stopped taking feedback for this trip, so your words can’t be sent.')).toBeOnTheScreen();
+    expect(await screen.findByText('Feedback has closed. Your answers can’t be sent.')).toBeOnTheScreen();
     await screen.rerender(themed(<FeedbackScreen detail={detail('closed')} />));
-    expect(box('Itinerary').props.value).toBe('Calm');
+    expect(box('Places and timings').props.value).toBe('Calm');
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Back to the trip' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Back to trip' })).toBeOnTheScreen();
   });
 
   it('draws the dark theme alone', async () => {
@@ -178,7 +202,7 @@ const leave = (draft: Partial<ReturnType<typeof newDraft>>) => mockLive.set(KEY,
 const said = (words: Partial<ReturnType<typeof newDraft>['comments']>) => ({ ...newDraft('x').comments, ...words });
 const waiting = (id: string, sent = false) => ({ id, name: `${id}.jpg`, problem: null, sent });
 
-const PHOTOS_REMOVED = 'The photos you chose here were removed from this app. They are still in your phone’s own photo library.';
+const PHOTOS_REMOVED = 'Your photos were removed from this app. They are still in your phone’s photos.';
 
 describe('words Citius does not have', () => {
   beforeEach(() => {
@@ -192,21 +216,21 @@ describe('words Citius does not have', () => {
     await leave({ asked: [said({ overall: 'Calm' })], comments: said({ hotel: 'The lift was broken', overall: 'Calm' }), problem: { code: 'network' } });
     await open();
     await press('Try again');
-    expect(await screen.findByText('Some of your words were not sent')).toBeOnTheScreen();
+    expect(await screen.findByText('Some answers were not sent')).toBeOnTheScreen();
     expect(screen.getByText('The lift was broken').props.selectable).toBe(true);
-    expect(screen.getByText('Citius has no answer to this one.')).toBeOnTheScreen();
+    expect(screen.getByText('Citius has no answer here.')).toBeOnTheScreen();
     expect(screen.queryByText('Calm')).toBeNull();
 
     const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined });
-    await press('Copy or share these words');
-    expect(share).toHaveBeenCalledWith({ message: 'Hotel stay\nThe lift was broken' });
+    await press('Copy or share');
+    expect(share).toHaveBeenCalledWith({ message: 'Hotels\nThe lift was broken' });
 
     // Still there on opening again, until they are removed.
     await screen.unmount();
     await open('sent');
     expect(screen.getByText('The lift was broken')).toBeOnTheScreen();
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
-    await press('Remove these words');
+    await press('Remove answers');
     await act(async () => alert.mock.calls[0]![2]![1]!.onPress!());
     expect(screen.queryByText('The lift was broken')).toBeNull();
     expect(screen.getByText('1 answer sent')).toBeOnTheScreen();
@@ -228,6 +252,18 @@ describe('words Citius does not have', () => {
     expect(mockPhoto).not.toHaveBeenCalled();
     await press('Photo 1 was not sent. Try again');
     await waitFor(() => expect(mockPhoto).toHaveBeenCalledTimes(1));
+  });
+
+  it.each([
+    ['as they were sent', said({ overall: 'Calm' }), true],
+    ['changed since', said({ hotel: 'half a tho', overall: 'Calm' }), false],
+  ])('beside a photo that is left, says that the answers were sent only when they are all there: %s', async (_name, comments, all) => {
+    await leave({ answered: 1, asked: [said({ overall: 'Calm' })], comments, photos: [waiting('a')], words: 'arrived' });
+    await open('sent');
+    expect(await screen.findByText('1 photo was not sent')).toBeOnTheScreen();
+    expect(screen.queryAllByText('Answers sent')).toHaveLength(all ? 1 : 0);
+    expect(screen.queryAllByText('Some answers were not sent')).toHaveLength(all ? 0 : 1);
+    expect(screen.queryAllByText('Citius has your first answers. Later changes can’t be added.')).toHaveLength(all ? 0 : 1);
   });
 
   it('only asks again on Try again while it is not known, and sends no photo with it', async () => {
@@ -270,9 +306,9 @@ describe('words Citius does not have', () => {
     await leave({ asked: [said({ overall: 'Calm' })], comments: said({ overall: 'Calm' }) });
     await open('sent');
     expect(await screen.findByText('Not checked yet')).toBeOnTheScreen();
-    expect(box('Overall experience').props).toMatchObject({ editable: false, value: 'Calm' });
+    expect(box('The whole trip').props).toMatchObject({ editable: false, value: 'Calm' });
     expect(mockSend).toHaveBeenCalledTimes(1);
-    expect(say.mock.calls.at(-1)).toEqual(['Not checked yet. Citius has feedback from you for this trip. This phone could not check yet whether it is these words.']);
+    expect(say.mock.calls.at(-1)).toEqual(['Not checked yet. Citius has feedback from you. We don’t know yet if it has these answers.']);
     expect(say.mock.calls.flat().join()).not.toContain('Not sent');
   });
 });
@@ -299,7 +335,7 @@ describe('what stays on the phone', () => {
   it('deletes them from the trip page alone when the feedback came from another phone', async () => {
     await leave({ comments: said({ food: 'Good' }), photos: [waiting('a')] });
     await renderWithTheme(<FeedbackCard detail={detail('sent')} />);
-    expect(await screen.findByText('Your words were not sent')).toBeOnTheScreen();
+    expect(await screen.findByText('Your answers were not sent')).toBeOnTheScreen();
     await waitFor(() => expect(deletePhoto).toHaveBeenCalledWith('a.jpg'));
     expect(kept()?.comments.food).toBe('Good');
   });
@@ -347,7 +383,7 @@ it('tells the page about every letter, so it goes with the field again', async (
   const spy = jest.spyOn(fieldInSight, 'useFieldInSight').mockReturnValue(sight);
   await open();
   expect(sight.onType).not.toHaveBeenCalled();
-  await fireEvent.changeText(box('Itinerary'), 'Calm');
+  await fireEvent.changeText(box('Places and timings'), 'Calm');
   expect(sight.onType).toHaveBeenCalledTimes(1);
   // And about a finger on it, and a scroll that has ended.
   const page = screen.getByTestId('feedback-form');
@@ -356,7 +392,7 @@ it('tells the page about every letter, so it goes with the field again', async (
   await fireEvent(page, 'scrollEndDrag');
   expect(sight.onDrop).toHaveBeenCalledTimes(1);
   // Android can take a touch away without a word: the next one, on a field too, says the last finger is gone.
-  await fireEvent(box('Itinerary'), 'touchStart');
+  await fireEvent(box('Places and timings'), 'touchStart');
   expect(sight.onDrop).toHaveBeenCalledTimes(2);
   await fireEvent(page, 'momentumScrollEnd');
   expect(sight.onStill).toHaveBeenCalledTimes(1);

@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
-import { Dimensions, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { customerTheme, ThemeProvider } from '@citius/ui';
 
@@ -47,7 +47,7 @@ describe('invite added moment', () => {
     await shown(<AddedMoment destination="Bali" tripId="trip-1" />);
     expect(haptic).toHaveBeenCalledTimes(1);
     expect(haptic).toHaveBeenCalledWith('success');
-    expect(screen.getByText('Bali is in your trips now.')).toBeOnTheScreen();
+    expect(screen.getByText('Bali')).toBeOnTheScreen();
     expect(router.replace).not.toHaveBeenCalled();
     await act(async () => jest.advanceTimersByTime(1800));
     expect(router.replace).toHaveBeenCalledWith({ params: { id: 'trip-1' }, pathname: '/trip/[id]' });
@@ -66,20 +66,6 @@ describe('invite added moment', () => {
     expect(below!.height).toBeGreaterThan(34);
   });
 
-  it('keeps "Documents" on its card at the largest text on a narrow phone, and the lines around it at its size', async () => {
-    const window = Dimensions.get('window');
-    await act(async () => Dimensions.set({ screen: { ...window, fontScale: 3.1, width: 360 }, window: { ...window, fontScale: 3.1, width: 360 } }));
-    await shown(<AddedMoment destination="Bali" tripId="trip-1" />);
-    const { maxFontSizeMultiplier } = screen.getByText('Documents').props;
-    // 360 less the page's and the card's edges, the mark and its gap: 258 points for the word.
-    expect(maxFontSizeMultiplier).toBeLessThan(3.1);
-    expect(maxFontSizeMultiplier).toBeGreaterThan(2);
-    // The other three lines are the same size, not each as large as its own words allow.
-    const others = ['Day-by-day plan', 'Who to call', 'Updates'].map((line) => screen.getByText(line).props.maxFontSizeMultiplier);
-    expect(others).toEqual([maxFontSizeMultiplier, maxFontSizeMultiplier, maxFontSizeMultiplier]);
-    await act(async () => Dimensions.set({ screen: window, window }));
-  });
-
   it('has the button there to tap on the first frame: only the title and its line rise', async () => {
     await shown(<AddedMoment destination="Bali" tripId="trip-1" />);
     expect(screen.getAllByTestId('rise')).toHaveLength(2);
@@ -90,13 +76,11 @@ describe('invite added moment', () => {
     }
     await fireEvent.press(screen.getByRole('button', { name: 'Open trip' }));
     expect(router.replace).toHaveBeenCalledWith({ params: { id: 'trip-1' }, pathname: '/trip/[id]' });
-    expect(screen.getByText('Documents')).toBeOnTheScreen();
   });
 
-  it('does not promise a trip that is not open in the app yet: no ticks, Close goes to Journeys', async () => {
+  it('does not promise a trip that is not open in the app yet: Close goes to Journeys', async () => {
     await shown(<AddedMoment destination={null} tripId={null} />);
-    expect(screen.queryByText('Documents')).toBeNull();
-    expect(screen.getByText(/open it in the app before you travel/)).toBeOnTheScreen();
+    expect(screen.getByText('The trip opens here before you travel.')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
     expect(router.replace).toHaveBeenCalledWith('/');
   });

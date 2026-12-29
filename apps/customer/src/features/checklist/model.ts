@@ -108,7 +108,7 @@ export function dueOf(row: Pick<ChecklistItem, 'dueDate' | 'state'>, today: numb
   return { day, days, kind: days < 0 ? 'overdue' : days <= SOON_DAYS ? 'soon' : 'later' };
 }
 
-const NEXT_SHOWN = 3;
+export const NEXT_SHOWN = 3;
 
 /**
  * What the trip page shows of the list: the traveller's next things to do, and anything Citius

@@ -8,6 +8,7 @@ import Animated, { useAnimatedReaction, useAnimatedStyle, useSharedValue } from 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { copyFrom } from '@/components/copy-from';
 import { flightMotion, useFlownPixelWidth } from '@/components/journeys/flight';
 import { eased } from '@/components/journeys/flight-geometry';
 import { grownTripOptions, setColdTrip } from '@/components/journeys/grown-trip';
@@ -24,7 +25,7 @@ import { PosterHero } from '@/components/trip/poster-hero';
 import { TripSheet } from '@/components/trip/sheet';
 import { useGlidingScroll, useTripScroll, useWayBack } from '@/components/trip/use-trip-scroll';
 import { NotSaved, TripUnavailable } from '@/components/trip-states';
-import { datesAndNights } from '@/features/trips/labels';
+import { datesAndNights, groupUnder, ownGroup } from '@/features/trips/labels';
 import { waterColours } from '@/features/trips/cover';
 import { tripStage } from '@/features/trips/model';
 import { useI18n } from '@/i18n/i18n';
@@ -36,12 +37,12 @@ export { ScreenError as ErrorBoundary } from '@/components/error-boundary';
 function yourChips(i18n: ReturnType<typeof useI18n>, trip: TripSummary, detail: TripDetail | undefined) {
   const name = detail ? detail.me?.fullName : trip.travellerName;
   const minors = detail ? detail.minors.length : trip.minorCount;
-  // The group code comes only with the detail, so it goes last: arriving, it joins the row
-  // without moving the chips already there.
+  const group = ownGroup(trip, detail);
+  // An older saved list has no group code, so it goes last: arriving, it joins the row without moving the chips there.
   return [
     name ? i18n.t('trip.you', { name }) : null,
     minors ? i18n.tn('journeys.withChildren', minors) : null,
-    detail?.me?.groupCode ? i18n.t('trip.group', { code: detail.me.groupCode }) : null,
+    group ? i18n.t('trip.group', { code: group }) : null,
   ].filter((item): item is string => Boolean(item));
 }
 
@@ -51,6 +52,7 @@ function yourChips(i18n: ReturnType<typeof useI18n>, trip: TripSummary, detail: 
  * the children are counted.
  */
 function posterLine(i18n: ReturnType<typeof useI18n>, trip: TripSummary, detail: TripDetail | undefined) {
+  const group = ownGroup(trip, detail);
   const first = partyNames(trip, detail).map((name) => name.trim().split(/\s+/)[0] ?? name);
   const [one, two] = first;
   const last = first.at(-1) ?? null;
@@ -63,7 +65,7 @@ function posterLine(i18n: ReturnType<typeof useI18n>, trip: TripSummary, detail:
   return [
     party,
     !detail && trip.minorCount ? i18n.tn('journeys.withChildren', trip.minorCount) : null,
-    detail?.me?.groupCode ? i18n.t('trip.group', { code: detail.me.groupCode }) : null,
+    group ? i18n.t('trip.group', { code: group }) : null,
   ].filter((item): item is string => Boolean(item));
 }
 
@@ -75,11 +77,12 @@ function partyNames(trip: TripSummary, detail: TripDetail | undefined) {
 
 /** The group, the dates and the traveller's chips at the top of the sheet, on paper, when the text is too large for the poster. */
 function SheetFacts({ chips, trip }: { chips: string[]; trip: TripSummary }) {
-  const i18n = useI18n();
+  const dates = datesAndNights(useI18n(), trip);
+  const group = groupUnder(trip.groupName, trip.destination);
   return (
     <View style={styles.sheetFacts}>
-      <Text variant="secondary">{trip.groupName}</Text>
-      <Text>{datesAndNights(i18n, trip)}</Text>
+      {group ? <Text variant="secondary">{group}</Text> : null}
+      {dates ? <Text>{dates}</Text> : null}
       {chips.length ? (
         <View style={styles.sheetChips}>
           {chips.map((chip) => (
@@ -124,7 +127,7 @@ function SheetBody({
       skeleton={<TripSheetSkeleton label={t('common.loading')} ongoing={summary ? tripStage(summary, today).phase === 'ongoing' : false} />}
       style={SHEET_GAP}
     >
-      {detail ? <TripSheet detail={detail} live={trip.status === 'live'} now={today} offline={offline} savedAt={trip.status === 'live' ? null : trip.savedAt} tripId={tripId} /> : <NotSaved />}
+      {detail ? <TripSheet detail={detail} live={trip.status === 'live'} now={today} offline={offline} savedAt={copyFrom(trip, offline)} tripId={tripId} /> : <NotSaved />}
     </SkeletonReveal>
   );
 }

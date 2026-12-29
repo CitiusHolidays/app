@@ -14,6 +14,7 @@ import { statusVeilRange, veilIn } from '@/components/status-veil';
 import { titleTop } from '@/components/title-top';
 import { tripDates } from '@/features/trips/labels';
 import { NotSaved } from '@/components/trip-states';
+import { copyFrom } from '@/components/copy-from';
 import { Freshness } from '@/components/freshness';
 import { NewUpdatePill } from '@/components/updates/new-update-pill';
 import { ThreadSkeleton, UpdateMessage, UpdatesEmpty, UpdatesSkeleton } from '@/components/updates/thread';
@@ -38,6 +39,7 @@ const SHOWN_PER_TRIP = 5;
 function TripUpdates({ arrive, detail, trip }: { arrive: boolean; detail: TripDetailResult; trip: TripSummary }) {
   const i18n = useI18n();
   const all = detail.data?.announcements ?? [];
+  const dates = tripDates(i18n, trip);
   // The newest few (the trip holds them newest first), drawn as a thread reads: oldest of them on top.
   const thread = threadOf(all.slice(0, SHOWN_PER_TRIP));
   return (
@@ -51,9 +53,11 @@ function TripUpdates({ arrive, detail, trip }: { arrive: boolean; detail: TripDe
       >
         {trip.destination}
       </SectionTitle>
-      <Text tone="quiet" variant="label">
-        {tripDates(i18n, trip)}
-      </Text>
+      {dates ? (
+        <Text tone="quiet" variant="label">
+          {dates}
+        </Text>
+      ) : null}
       {/* The thread spaces its own messages, so they sit as closely as on the trip's updates. */}
       <View>
         <SkeletonReveal loading={detail.status === 'loading'} skeleton={<ThreadSkeleton label={i18n.t('common.loading')} />}>
@@ -139,13 +143,13 @@ export default function Updates() {
       ItemSeparatorComponent={() => <View style={{ height: space.xl }} />}
       ListEmptyComponent={
         <SkeletonReveal loading={loading} skeleton={<UpdatesSkeleton label={t('common.loading')} />}>
-          {trips.status === 'unavailable' ? <NotSaved /> : <UpdatesEmpty text={t('updates.empty')} />}
+          {trips.status === 'unavailable' ? <NotSaved /> : <UpdatesEmpty text={t('trip.noUpdates')} />}
         </SkeletonReveal>
       }
       ListHeaderComponent={
         <View style={{ gap: space.lg + 4, paddingBottom: space.lg + 4 }}>
           <PageTitle title={t('updates.title')} />
-          {trips.status === 'unavailable' ? null : <Freshness gap={space.lg + 4} offline={offline} savedAt={trips.status === 'live' ? null : trips.savedAt} />}
+          {trips.status === 'unavailable' ? null : <Freshness gap={space.lg + 4} offline={offline} savedAt={copyFrom(trips, offline)} />}
         </View>
       }
       contentContainerStyle={{

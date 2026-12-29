@@ -59,7 +59,8 @@ function MissingConfiguration() {
       <Text accessibilityRole="header" variant="title">
         {t('config.missingTitle')}
       </Text>
-      <Text>{t('config.missingBody', { names: publicConfig.ok ? '' : publicConfig.missing.join(', ') })}</Text>
+      <Text>{t('config.missingBody')}</Text>
+      {__DEV__ && !publicConfig.ok ? <Text>{`.env.local: ${publicConfig.missing.join(', ')}`}</Text> : null}
     </View>
   );
 }

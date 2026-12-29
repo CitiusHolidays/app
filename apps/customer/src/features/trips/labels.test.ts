@@ -1,7 +1,7 @@
 import { createI18n } from '@/i18n/create-i18n';
 import { languageFor } from '@/i18n/languages';
 
-import { datesAndNights, windowDates, windowTiming } from './labels';
+import { datesAndNights, windowDates, windowTiming, groupUnder, ownGroup } from './labels';
 
 jest.mock('@/lib/env', () => ({ WEBSITE_URL: 'https://example.com' }));
 
@@ -14,7 +14,7 @@ const dates = (start: string | null, end: string | null, phase: 'ongoing' | 'pas
 describe('where a line of dates may break', () => {
   const trip = { travelEndDate: '2026-12-16', travelStartDate: '2026-12-09' };
   /** The pieces a line can be broken into. */
-  const pieces = (text: string) => text.split(' ');
+  const pieces = (text: string | null) => (text ?? '').split(' ');
 
   it.each([en, hi])('keeps each number with its word', (i18n) => {
     for (const text of [datesAndNights(i18n, trip), windowDates(i18n, trip, { phase: 'upcoming' })]) {
@@ -35,15 +35,15 @@ describe("a trip's dates under its window", () => {
     expect(dates('2026-12-09', '2026-12-10')).toBe('9 to 10 December 2026, 1 night');
   });
 
-  it('says a trip that is over is completed, in place of its nights', () => {
-    expect(dates('2026-07-24', '2026-07-28', 'past')).toBe('24 to 28 July 2026, completed');
+  it('leaves the nights out once the trip is over', () => {
+    expect(dates('2026-07-24', '2026-07-28', 'past')).toBe('24 to 28 July 2026');
   });
 
   it('says a single day once, one date alone, and that there is none yet', () => {
     expect(dates('2026-12-09', '2026-12-09')).toBe('9 December 2026');
     expect(dates('2026-12-09', null)).toBe('9 December 2026');
-    expect(dates(null, null)).toBe('Dates to be confirmed');
-    expect(dates('soon', null)).toBe('Dates to be confirmed');
+    expect(dates(null, null)).toBe('No dates yet');
+    expect(dates('soon', null)).toBe('No dates yet');
   });
 
   it("takes only the month's name from the phone, so no comma or order of its own gets in", () => {
@@ -67,4 +67,44 @@ it('says where a trip stands, and nothing when its dates already do', () => {
   expect(windowTiming(en, { day: 3, kind: 'progress', total: 8 })).toBe('Day\u00a03 of\u00a08');
   expect(windowTiming(en, { kind: 'done' })).toBeNull();
   expect(windowTiming(en, { kind: 'unknown' })).toBeNull();
+});
+
+describe("the traveller's own group", () => {
+  const summary = (groupCode?: string | null) => ({ groupCode });
+  const detail = (me: string | null | undefined, trip?: string | null) =>
+    ({ me: me === undefined ? null : { fullName: 'Asha', groupCode: me, travellerId: 'me' }, trip: { groupCode: trip } }) as unknown as Parameters<typeof ownGroup>[1];
+
+  it('is there from whichever answer has it, their own row first', () => {
+    expect(ownGroup(summary('K02'), undefined)).toBe('K02');
+    expect(ownGroup(summary(), detail('K02'))).toBe('K02');
+    expect(ownGroup(summary('K01'), detail('K02', 'K01'))).toBe('K02');
+    expect(ownGroup(summary('K02'), detail(null))).toBe('K02');
+    // Someone with no row of their own on the trip.
+    expect(ownGroup(summary('K02'), detail(undefined))).toBe('K02');
+  });
+
+  it('is nothing for a traveller with no group', () => {
+    expect(ownGroup(summary(null), detail(null, null))).toBeNull();
+    expect(ownGroup(summary(), detail(undefined))).toBeNull();
+  });
+});
+
+describe("the group's name under the place", () => {
+  it.each([
+    ['Rao family · Japan', 'Japan', 'Rao family'],
+    ['Japan - Rao family', 'Japan', 'Rao family'],
+    ['Rao family, bali', 'Bali, Indonesia', 'Rao family'],
+    ['Acme · Japan · Batch 2', 'Japan: Tokyo and Kyoto', 'Acme · Batch 2'],
+    // More than the place, or the place inside a name, stays as the office typed it.
+    ['Sunrise Tours · Japan in winter', 'Japan', 'Sunrise Tours · Japan in winter'],
+    ['Japan-Nepal friends', 'Japan', 'Japan-Nepal friends'],
+    ['Mehta wedding party', 'Santorini', 'Mehta wedding party'],
+  ])('%s under %s', (group, place, shown) => {
+    expect(groupUnder(group, place)).toBe(shown);
+  });
+
+  it('is left out when it is the place alone', () => {
+    expect(groupUnder('Japan', 'Japan')).toBeNull();
+    expect(groupUnder(' ', 'Japan')).toBeNull();
+  });
 });

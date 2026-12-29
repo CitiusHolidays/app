@@ -5,6 +5,7 @@ import { type ScrollView, View } from 'react-native';
 import Animated, { useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { copyFrom } from '@/components/copy-from';
 import { Freshness } from '@/components/freshness';
 import { StatusBarBackdrop } from '@/components/journeys/top-backdrop';
 import { statusBarStyleOver, statusVeilRange, veilIn } from '@/components/status-veil';
@@ -88,7 +89,7 @@ export default function AboutPlaceScreen() {
               <NotSaved />
             )}
           </SkeletonReveal>
-          <Freshness edge="top" gap={space.md} offline={offline} savedAt={trip.status === 'live' ? null : trip.savedAt} />
+          <Freshness edge="top" gap={space.md} offline={offline} savedAt={copyFrom(trip, offline)} />
         </View>
       </Animated.ScrollView>
       <StatusBarBackdrop colour={theme.color.navy} scrollY={reader.scrollY} stops={veilIn(statusVeilRange(HERO_TOP_GAP))} />

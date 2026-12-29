@@ -28,7 +28,7 @@ const BAR = 60;
 /** How far the page moves before the bar is in: by then the back button at its top has met it. */
 const BAR_FROM = 110;
 
-/** The six questions in their groups, then the photos and what to leave out of them. */
+/** The six questions, then the photos and what to leave out of them. */
 function Questions({
   feedback: { addPhotos, draft, preparing, removePhoto, unreadable },
   first,
@@ -49,16 +49,11 @@ function Questions({
   const { t } = useI18n();
   return (
     <View style={styles.groups}>
-      {QUESTIONS.map(({ questions, title }) => (
-        <View key={title} style={styles.group}>
-          <Text accessibilityRole="header" variant="section">
-            {t(title)}
-          </Text>
-          {questions.map(({ category, label, prompt }) => (
-            <AnswerField category={category} key={category} label={t(label)} locked={locked} onChange={onAnswer} onBlur={onLeave} onFocus={onField} prompt={t(prompt)} ref={category === 'overall' ? first : undefined} room={room} value={draft.comments[category]} />
-          ))}
-        </View>
-      ))}
+      <View style={styles.group}>
+        {QUESTIONS.map(({ category, label }) => (
+          <AnswerField category={category} key={category} label={t(label)} locked={locked} onChange={onAnswer} onBlur={onLeave} onFocus={onField} ref={category === 'overall' ? first : undefined} room={room} value={draft.comments[category]} />
+        ))}
+      </View>
       <View style={styles.photos}>
         <Text accessibilityRole="header" variant="section">
           {t('feedback.photos')}

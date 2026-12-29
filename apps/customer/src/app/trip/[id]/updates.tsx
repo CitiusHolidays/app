@@ -5,6 +5,7 @@ import { useMemo } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { copyFrom } from '@/components/copy-from';
 import { Freshness } from '@/components/freshness';
 import { NotSaved, TripUnavailable } from '@/components/trip-states';
 import { ThreadSkeleton, UpdateMessage, UpdatesEmpty } from '@/components/updates/thread';
@@ -43,7 +44,7 @@ export default function TripUpdates() {
         <View style={{ paddingBottom: space.sm }}>
           {/* Opened from the Updates tab, which lists several trips: the title says which one. */}
           <Stack.Screen options={trip.data ? { title: trip.data.trip.destination } : {}} />
-          {trip.status === 'unavailable' ? null : <Freshness offline={offline} savedAt={trip.status === 'live' ? null : trip.savedAt} />}
+          {trip.status === 'unavailable' ? null : <Freshness offline={offline} savedAt={copyFrom(trip, offline)} />}
         </View>
       }
       contentContainerStyle={{ paddingBottom: insets.bottom + space.xl, paddingHorizontal: theme.frame, paddingTop: space.lg }}

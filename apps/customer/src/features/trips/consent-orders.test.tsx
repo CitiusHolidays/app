@@ -17,7 +17,7 @@ import { AppConnection, ConsentLine, ConsentServer, type Flight } from './consen
  * a second phone and another person can do: the real card, the real work behind it and the real store, against a small
  * server written from the contract.
  *
- * (a) a choice never overrides a newer one; (b) "could not" is shown only when the server refused the choice for good;
+ * (a) a choice never overrides a newer one; (b) "was not" is shown only when the server refused the choice for good;
  * (c) every open choice ends once a line stays; (d) the screen shows the newest the phone was told, and at rest what
  * the server has; (e) each child has exactly the line that is true of their last choice, for as long as it is; (f) nothing
  * goes out as anyone else, and nothing of it stays for the next person.
@@ -61,10 +61,10 @@ jest.mock('@/i18n/i18n', () => {
 const STATE_WORDS: Record<ConsentState, string> = { granted: 'Consent given', none: 'Consent not given yet', withdrawn: 'Consent withdrawn' };
 const LINES = {
   contact: 'Consent is still on. Contact Citius Holidays to withdraw it.',
-  notGiven: 'Your consent could not be saved. Try again.',
-  notWithdrawn: 'Your consent could not be withdrawn. Try again.',
+  notGiven: 'Your consent was not saved. Try again.',
+  notWithdrawn: 'Your consent was not withdrawn. Try again.',
   stillOn: 'Consent is still on. Withdraw it again if you still want to.',
-  unknown: 'We don’t know yet if this was saved. We’ll check again when you’re connected.',
+  unknown: 'We don’t know yet if this was saved. We’ll check again when you’re online.',
   update: 'Update the app to give consent.',
 } as const;
 type Line = keyof typeof LINES;
@@ -246,7 +246,7 @@ async function world(roll: () => number, linesSeen: Set<Line>) {
     if (diskFull) {
       child.tap = null;
       if (mockLine.flights.length !== calls) faults.push('a choice went out that the phone could not save');
-      if (!part(id).queryByText(/could not/)) faults.push('nothing says that the choice could not be saved');
+      if (!part(id).queryByText(/was not/)) faults.push('nothing says that the choice could not be saved');
     } else {
       if (mockIds !== number) faults.push('a tap made no choice');
       child.tap = { action, number: taps, past: false, refused: null, requestId, verdict: null };

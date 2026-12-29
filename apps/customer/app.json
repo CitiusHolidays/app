@@ -152,7 +152,12 @@
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
-      "expo-router",
+      [
+        "expo-router",
+        {
+          "sitemap": false
+        }
+      ],
       [
         "expo-splash-screen",
         {
@@ -214,7 +219,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Citius uses your photos to add the ones you choose to your trip feedback.",
+          "photosPermission": "Citius sends only the photos you choose with your trip feedback.",
           "cameraPermission": false,
           "microphonePermission": false
         }

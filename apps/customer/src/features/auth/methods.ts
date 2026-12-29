@@ -8,14 +8,14 @@ import { sha256Hex, signInDevice } from './sign-in-device';
 
 /**
  * How a traveller can sign in. The owner decided on email link and SMS, the traveller's choice
- * (7 Nov 2026). SMS goes through sent.dm, which is not set up yet, so it is listed but not offered.
+ * (7 Nov 2026). SMS goes through sent.dm, which is not set up yet, so it is listed here but not shown.
  *
  * Switching SMS on later, without changing the screens' shape:
  * - Website: add Better Auth's `phoneNumber` plugin with `sendOTP` delivering through sent.dm
  *   (DLT-registered template), and refuse staff numbers as the email link refuses staff emails.
  * - Here: add `phoneNumberClient()` to `createCustomerAuthClient`, implement `requestSmsCode` /
  *   `verifySmsCode` with `auth.phoneNumber.sendOtp` / `auth.phoneNumber.verify`, and set
- *   `available: true` below. The sign-in screen already renders the SMS option from this list.
+ *   `available: true` below. The sign-in screen shows the choice once two are available.
  */
 export type SignInMethodId = 'email' | 'sms';
 

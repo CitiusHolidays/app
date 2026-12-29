@@ -8,7 +8,6 @@ import { ClockShade, HeroShade } from '@/components/text-scrim';
 import { HeroPhoto } from '@/components/trip/hero-photo';
 import { HERO_TOP_GAP, heroNameSize } from '@/components/trip/hero-size';
 import { waterColours } from '@/features/trips/cover';
-import { useI18n } from '@/i18n/i18n';
 
 import { PlaceNameSkeleton } from './about-skeleton';
 import { placeHeroHeight, SHEET_LIP } from './place-hero-size';
@@ -22,7 +21,6 @@ export function PlaceHero({ scrollY, title, trip, wordsTop }: { scrollY: SharedV
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const { fontScale, width } = useWindowDimensions();
-  const { t } = useI18n();
   const height = placeHeroHeight(insets.top);
   // The smallest size grows no more than the largest does, as on the trip's own header.
   const caps = { display: theme.type.display.maxFontSizeMultiplier, hero: theme.type.hero.maxFontSizeMultiplier, title: theme.type.hero.maxFontSizeMultiplier };
@@ -47,18 +45,12 @@ export function PlaceHero({ scrollY, title, trip, wordsTop }: { scrollY: SharedV
             ) : (
               <PlaceNameSkeleton />
             )}
-            <Text maxFontSizeMultiplier={ABOUT_MAX_SCALE} tone="onNavy">
-              {t('about.place')}
-            </Text>
           </View>
         </View>
       </View>
     </View>
   );
 }
-
-/** The header keeps its height at large text, so the line under the name stops growing here. */
-const ABOUT_MAX_SCALE = 1.6;
 
 const styles = StyleSheet.create({
   body: { flex: 1, justifyContent: 'space-between' },

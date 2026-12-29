@@ -83,12 +83,7 @@ export function DocumentsCard({ documents }: { documents: TripDetail['documents'
               paddingTop: index === 0 ? 0 : space.md,
             }}
           >
-            <View style={large ? styles.stack : styles.wrapRow}>
-              <Text style={large ? null : styles.grow} variant="bodyStrong">
-                {person.fullName}
-              </Text>
-              {person.isMinor ? <StatusPill kind="neutral" label={t('trip.minor')} /> : null}
-            </View>
+            <Text variant="bodyStrong">{person.fullName}</Text>
             {rows.map((row) => (
               <View key={row.kind} style={[large ? styles.stack : styles.wrapRow, styles.docRow]}>
                 <Text style={large ? null : styles.grow} tone="quiet" variant="secondary">
@@ -103,9 +98,6 @@ export function DocumentsCard({ documents }: { documents: TripDetail['documents'
           </View>
         );
       })}
-      <Text tone="quiet" variant="label">
-        {t('trip.documentsNote')}
-      </Text>
     </Surface>
   );
 }
@@ -130,8 +122,8 @@ export function AnnouncementItem({ announcement, last }: { announcement: TripDet
       <View style={{ backgroundColor: theme.color.nowMark, borderRadius: theme.radius.pill, marginTop: 6, width: 3 }} />
       <View style={{ flex: 1, gap: space.xs }}>
         <Text>{announcement.body}</Text>
-        <Text tone="quiet" variant="label">
-          {t('updates.from', { name: announcement.authorName })} · {when}
+        <Text accessibilityLabel={`${t('updates.from', { name: announcement.authorName })} · ${when}`} tone="quiet" variant="label">
+          {announcement.authorName} · {when}
         </Text>
       </View>
     </View>

@@ -15,7 +15,6 @@ export function AnswerField({
   onBlur,
   onChange,
   onFocus,
-  prompt,
   ref,
   room,
   value,
@@ -26,7 +25,6 @@ export function AnswerField({
   onBlur: (box: ComponentRef<typeof View> | null) => void;
   onChange: (category: FeedbackCategory, text: string) => void;
   onFocus: (box: ComponentRef<typeof View> | null) => void;
-  prompt: string;
   ref?: React.Ref<ComponentRef<typeof TextInput>>;
   /** The height between the bar and what covers the page's end; null while no field is typed in. */
   room: number | null;
@@ -52,7 +50,6 @@ export function AnswerField({
         style={{ backgroundColor: theme.color.raised, borderColor: focused ? theme.color.link : theme.color.controlBorder, borderRadius: theme.radius.inner, borderWidth: edge }}
       >
         <TextInput
-          accessibilityHint={prompt}
           accessibilityLabel={label}
           editable={!locked}
           keyboardAppearance={theme.scheme}
@@ -67,8 +64,6 @@ export function AnswerField({
             setFocused(true);
             onFocus(box.current);
           }}
-          placeholder={prompt}
-          placeholderTextColor={theme.color.quiet}
           ref={ref}
           style={[
             styles.input,

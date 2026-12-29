@@ -1,5 +1,5 @@
 import type { TripDetail } from '@citius/backend/customer';
-import { Avatar, space, StatusPill, Surface, Text, useLargeText } from '@citius/ui';
+import { Avatar, space, Surface, Text, useLargeText } from '@citius/ui';
 import { StyleSheet, View } from 'react-native';
 
 import { useI18n } from '@/i18n/i18n';
@@ -15,7 +15,7 @@ const CARD = { paddingBottom: 0, paddingTop: 0 } as const;
 export function PersonCard({ detail, onToggle, person, today }: { detail: TripDetail; onToggle: (row: ChecklistRow) => void; person: ChecklistPerson; today: number | null }) {
   const i18n = useI18n();
   const large = useLargeText();
-  const { t, tn } = i18n;
+  const { tn } = i18n;
   const name = personName(i18n, person);
   return (
     <Surface style={CARD}>
@@ -24,14 +24,11 @@ export function PersonCard({ detail, onToggle, person, today }: { detail: TripDe
         <Text accessibilityRole="header" style={large ? styles.fullLine : styles.grow} variant="bodyStrong">
           {name}
         </Text>
-        {person.isChild ? (
-          <View>
-            <StatusPill kind="neutral" label={t('trip.minor')} />
-          </View>
+        {person.left ? (
+          <Text tone="quiet" variant="secondary">
+            {tn('checklist.toGo', person.left)}
+          </Text>
         ) : null}
-        <Text tone="quiet" variant="secondary">
-          {person.left ? tn('checklist.toGo', person.left) : t('checklist.personReady')}
-        </Text>
       </View>
       {person.own.map((row, index) => (
         <OwnRow key={rowKey(row)} last={index === person.own.length - 1} onToggle={onToggle} row={row} today={today} />

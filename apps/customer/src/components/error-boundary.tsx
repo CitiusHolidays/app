@@ -30,7 +30,7 @@ function Fallback({ onRetry, onSignOut }: { onRetry: () => void; onSignOut: () =
           void onSignOut().finally(() => setBusy(false));
         },
         style: 'destructive',
-        text: t('error.signOut'),
+        text: t('me.signOut'),
       },
     ]);
   return (
@@ -40,7 +40,7 @@ function Fallback({ onRetry, onSignOut }: { onRetry: () => void; onSignOut: () =
           <Button label={t('common.retry')} onPress={onRetry} />
           <Button
             busy={busy}
-            label={t('error.signOut')}
+            label={t('me.signOut')}
             onPress={confirmSignOut}
             variant="secondary"
           />
@@ -92,7 +92,7 @@ export function ScreenError({ error, retry }: ErrorBoundaryProps) {
           </>
         }
         icon={{ ios: 'exclamationmark.triangle', md: 'warning' }}
-        text={t('error.screenBody')}
+        text={t('error.body')}
         title={t('error.title')}
       />
     </>

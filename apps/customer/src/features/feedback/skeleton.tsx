@@ -1,5 +1,5 @@
 import type { DestinationPhoto } from '@citius/backend/customer';
-import { SkeletonBlock, SkeletonLine, SkeletonPulse, SkeletonSection, useAppTheme } from '@citius/ui';
+import { SkeletonBlock, SkeletonLine, SkeletonPulse, useAppTheme } from '@citius/ui';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,17 +19,14 @@ export function FeedbackSkeleton({ back, label, trip }: { back: ReactNode; label
       <SkeletonPulse>
         <View accessibilityLabel={label} accessible style={styles.groups}>
           {trip ? null : <SkeletonLine variant="display" width="60%" />}
-          {[1, 3].map((questions) => (
-            <View key={questions} style={styles.group}>
-              <SkeletonSection width="50%" />
-              {Array.from({ length: questions }, (_, question) => (
-                <View key={question} style={styles.field}>
-                  <SkeletonLine variant="bodyStrong" width="40%" />
-                  <SkeletonBlock style={box} />
-                </View>
-              ))}
-            </View>
-          ))}
+          <View style={styles.group}>
+            {[1, 2, 3, 4].map((question) => (
+              <View key={question} style={styles.field}>
+                <SkeletonLine variant="bodyStrong" width="40%" />
+                <SkeletonBlock style={box} />
+              </View>
+            ))}
+          </View>
         </View>
       </SkeletonPulse>
     </View>

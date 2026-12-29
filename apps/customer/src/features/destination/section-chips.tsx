@@ -3,17 +3,20 @@ import { face, Icon, PressableScale, space, Text, useAppTheme, useLargeText, use
 import { type ComponentRef, useEffect, useRef } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { chipOrder, sectionIcon } from './info';
+import { useI18n } from '@/i18n/i18n';
+
+import { chipOrder, sectionIcon, sectionTitle } from './info';
 
 /** One section's chip: filled while its section is the one being read. */
 function Chip({ on, onLeft, onPress, section }: { on: boolean; onLeft: (left: number) => void; onPress: () => void; section: DestinationSection }) {
   const theme = useAppTheme();
   const large = useLargeText();
   const { width } = useWindowDimensions();
+  const title = sectionTitle(useI18n().t, section);
   return (
     <View onLayout={(event) => onLeft(event.nativeEvent.layout.x)}>
       <PressableScale
-        accessibilityLabel={section.title}
+        accessibilityLabel={title}
         accessibilityRole="button"
         accessibilityState={{ selected: on }}
         onPress={onPress}
@@ -29,7 +32,7 @@ function Chip({ on, onLeft, onPress, section }: { on: boolean; onLeft: (left: nu
       >
         {large ? null : <Icon color={theme.color.link} {...sectionIcon(section.kind)} size={20} />}
         <Text style={[styles.label, face(theme, on ? 'semibold' : 'medium')]} tone={on ? 'chosen' : 'ink'} variant="secondary">
-          {section.title}
+          {title}
         </Text>
       </PressableScale>
     </View>

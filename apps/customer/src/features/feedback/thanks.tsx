@@ -68,9 +68,6 @@ export function Thanks({ detail, draft, onBack, onForget }: { detail: TripDetail
   const answers = tn('feedback.answers', draft.answered);
   return (
     <ThanksPage detail={detail} plane={!large} unit={unit}>
-      <Text style={styles.body} tone="quiet">
-        {t('feedback.thanksBody', { destination: detail.trip.destination })}
-      </Text>
       {draft.answered ? (
         <View accessible style={styles.count}>
           <Mark kind="done" size={16} />
@@ -78,7 +75,11 @@ export function Thanks({ detail, draft, onBack, onForget }: { detail: TripDetail
             {photos ? t('feedback.sentBoth', { answers, photos: tn('feedback.photoCount', photos) }) : t('feedback.sentAnswers', { answers })}
           </Text>
         </View>
-      ) : null}
+      ) : (
+        <Text style={styles.body} tone="quiet">
+          {t('feedback.elsewhereShort')}
+        </Text>
+      )}
       <NewerWords draft={draft} onForget={onForget} />
       <View style={styles.actions}>
         <Button label={t('feedback.backToTrip')} onPress={onBack} variant={newer ? 'secondary' : 'primary'} />
@@ -120,9 +121,12 @@ export function PhotosNotSent({ busy, detail, draft, onBack, onForget, onRemove,
   const reason = problem?.code === 'says' ? problem.text : problem && problem.code !== 'network' ? t(PHOTO_PROBLEM[problem.code]) : tn('feedback.photosKept', left.length);
   return (
     <ThanksPage detail={detail} plane={false} unit={unit}>
-      <Text style={styles.body} tone="quiet">
-        {t('feedback.thanksBody', { destination: detail.trip.destination })}
-      </Text>
+      {/* With answers changed since, their own card says which ones Citius has. */}
+      {newerWords(draft).length ? null : (
+        <Text style={styles.body} tone="quiet">
+          {t('feedback.wordsArrived')}
+        </Text>
+      )}
       <Surface style={styles.card}>
         <View accessibilityLiveRegion="polite" accessible style={styles.cardWords}>
           <Mark kind="waiting" />

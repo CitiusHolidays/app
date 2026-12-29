@@ -34,8 +34,6 @@ export function journeyRails(rows: readonly JourneyRow[]): Rail[] {
 }
 
 export interface Wall {
-  /** The trips under the wall are older than the one at its front, so their heading says "earlier". */
-  earlier: boolean;
   /** The windows on the wall, front first: the lead and the trips after it, or the latest one over. */
   front: readonly TripSummary[];
   /** The trips over, as rows under the wall. */
@@ -47,5 +45,5 @@ export function journeyWall(rows: readonly JourneyRow[]): Wall {
   const rails = journeyRails(rows);
   const front = rails.find((rail) => rail.headless)?.trips;
   const past = rails.filter((rail) => !rail.headless).flatMap((rail) => rail.trips);
-  return front ? { earlier: false, front, past } : { earlier: true, front: past.slice(0, 1), past: past.slice(1) };
+  return front ? { front, past } : { front: past.slice(0, 1), past: past.slice(1) };
 }

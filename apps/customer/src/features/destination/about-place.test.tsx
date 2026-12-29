@@ -172,18 +172,18 @@ describe('the page about the place', () => {
     await show(seed, 'saved');
     expect(screen.getByText('Konnichiwa')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Call Police' })).toBeOnTheScreen();
-    expect(screen.getByText(/You’re offline/)).toBeOnTheScreen();
+    expect(screen.getByText(/^Offline/)).toBeOnTheScreen();
   });
 
   it('says so when there is nothing to read: no information, nothing saved, or no such trip', async () => {
     await show(without);
-    expect(screen.getByText(/published anything about this place yet/)).toBeOnTheScreen();
+    expect(screen.getByText('Nothing here yet')).toBeOnTheScreen();
     await act(async () => screen.unmount());
     await show(undefined, 'unavailable');
-    expect(screen.getByText(/saved on this phone yet/)).toBeOnTheScreen();
+    expect(screen.getByText(/Connect to the internet/)).toBeOnTheScreen();
     await act(async () => screen.unmount());
     await show(null);
-    expect(screen.getByText(/^This trip isn.t available$/)).toBeOnTheScreen();
+    expect(screen.getByText(/^You can.t open this trip$/)).toBeOnTheScreen();
   });
 
   it('draws from the dark theme alone at night', async () => {

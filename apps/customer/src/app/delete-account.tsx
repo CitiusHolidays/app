@@ -80,7 +80,7 @@ function StepBody({ step, ...props }: StepProps) {
       return (
         <View style={{ gap: space.md }}>
           <Text>{t('delete.unavailable', { email: CITIUS_EMAIL })}</Text>
-          <Button label={t('delete.emailUs')} onPress={() => openUrl(`mailto:${CITIUS_EMAIL}`)} variant="secondary" />
+          <Button label={t('trip.officeEmail')} onPress={() => openUrl(`mailto:${CITIUS_EMAIL}`)} variant="secondary" />
         </View>
       );
     case 'staff':
@@ -133,7 +133,7 @@ function ConfirmItsYou({ busy, email, linkSent, onSendLink }: Pick<StepProps, 'b
           </Banner>
         </Animated.View>
       ) : null}
-      <Button busy={busy} disabled={!email} label={t('delete.reauthSend')} onPress={onSendLink} variant="secondary" />
+      <Button busy={busy} disabled={!email} label={t('signIn.send')} onPress={onSendLink} variant="secondary" />
     </View>
   );
 }

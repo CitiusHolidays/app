@@ -19,13 +19,10 @@ function AskCard({ detail }: { detail: TripDetail }) {
   const { cover, destination, tripId } = detail.trip;
   const title = t('feedback.title', { destination });
   return (
-    <PressableScale accessibilityHint={t('feedback.cardBody')} accessibilityLabel={`${title} ${t('feedback.give')}`} accessibilityRole="button" onPress={() => open(tripId)}>
+    <PressableScale accessibilityLabel={`${title} ${t('feedback.give')}`} accessibilityRole="button" onPress={() => open(tripId)}>
       <View style={[styles.ask, { backgroundColor: theme.color.raised, borderRadius: theme.radius.card, boxShadow: theme.elevation.rest }]}>
         <View style={styles.words}>
           <Text variant="section">{title}</Text>
-          <Text tone="quiet" variant="secondary">
-            {t('feedback.cardBody')}
-          </Text>
           <View style={[styles.action, { backgroundColor: theme.color.action, borderRadius: theme.minTarget / 2, minHeight: theme.minTarget }]}>
             <Text style={face(theme, 'semibold')} tone="onAction" variant="secondary">
               {t('feedback.give')}
@@ -56,7 +53,7 @@ export function FeedbackCard({ detail }: { detail: TripDetail }) {
         <View style={styles.rowWords}>
           <Text variant="bodyStrong">{t('feedback.sentTitle')}</Text>
           <Text tone="quiet" variant="secondary">
-            {t('feedback.sentBody')}
+            {t('feedback.thanks')}
           </Text>
         </View>
       </Surface>

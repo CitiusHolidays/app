@@ -45,12 +45,6 @@ export function PassChips({ labels }: { labels: readonly string[] }) {
   );
 }
 
-/** The dotted rule across the pass, above its small print. */
-export function PassRule() {
-  const theme = useAppTheme();
-  return <View style={[styles.rule, { borderColor: theme.color.line }]} />;
-}
-
 /**
  * The way into a trip on Journeys, a raised card whose whole face is the button. `entry` asks for a
  * link, with Citius's plane beside it. `waiting` is an invite to open: its own small window with
@@ -64,7 +58,7 @@ export function InvitePass({ kind, onPress }: { kind: PassKind; onPress: () => v
   return (
     <PressableScale
       accessibilityHint={t(waiting ? 'pass.waitingMeta' : 'pass.entryMeta')}
-      accessibilityLabel={t(waiting ? 'pass.waitingAction' : 'journeys.haveLink')}
+      accessibilityLabel={t(waiting ? 'invite.open' : 'pass.entryTitle')}
       accessibilityRole="button"
       onPress={onPress}
     >
@@ -80,7 +74,7 @@ export function InvitePass({ kind, onPress }: { kind: PassKind; onPress: () => v
         <View style={large ? null : styles.words}>
           <Text variant={waiting ? 'bodyStrong' : 'title'}>{t(waiting ? 'pass.waitingTitle' : 'pass.entryTitle')}</Text>
           <Text tone="quiet" variant="secondary">
-            {t(waiting ? 'pass.waitingShort' : 'pass.entryMeta')}
+            {t(waiting ? 'pass.waitingMeta' : 'pass.entryMeta')}
           </Text>
         </View>
         {waiting ? (
@@ -108,7 +102,6 @@ const styles = StyleSheet.create({
   entry: { gap: space.md, minHeight: 96, paddingLeft: space.lg + 8, paddingRight: space.lg + 8, paddingVertical: space.md },
   notch: { alignSelf: 'center', borderBottomLeftRadius: corners.small, borderBottomRightRadius: corners.small, height: 10, position: 'absolute', top: 0, width: 46, zIndex: 1 },
   pass: {},
-  rule: { borderStyle: 'dotted', borderTopWidth: 1.5 },
   waiting: { gap: 10, paddingHorizontal: 14, paddingVertical: 10 },
   window: { marginBottom: -6, marginLeft: -6, marginRight: -4, marginTop: -6 },
   words: { ...REST_OF_ROW, gap: 2 },

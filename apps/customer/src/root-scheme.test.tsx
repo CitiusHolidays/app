@@ -100,7 +100,7 @@ afterEach(() => {
 
 /** The colour behind the configuration screen: the theme's ground. */
 function ground() {
-  let node = screen.getByText('Citius is not configured').parent;
+  let node = screen.getByText('The app can’t start').parent;
   while (node && !StyleSheet.flatten(node.props.style)?.backgroundColor) node = node.parent;
   return StyleSheet.flatten(node?.props.style)?.backgroundColor;
 }
@@ -167,5 +167,5 @@ it('gives the window the scheme’s ground only once the launch screen has left,
 
 it('has every finger in the app heard, the ones on the tab bar too (`FingersHeard`)', async () => {
   await renderRoot();
-  expect(within(screen.getByTestId('fingers-heard')).getByText('Citius is not configured')).toBeOnTheScreen();
+  expect(within(screen.getByTestId('fingers-heard')).getByText('The app can’t start')).toBeOnTheScreen();
 });

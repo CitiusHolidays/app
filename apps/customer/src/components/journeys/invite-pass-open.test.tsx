@@ -47,14 +47,14 @@ describe('the invite pass on Journeys', () => {
   it('opens the waiting invite itself, by its token, when one is stored', async () => {
     mockStoredInvite = 'tok-123';
     await withTheme(<Journeys />);
-    fireEvent.press(screen.getByRole('button', { name: 'Open the invite' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Open invite' }));
     expect(router.push).toHaveBeenCalledWith({ params: { token: 'tok-123' }, pathname: '/invite' });
   });
 
   it('opens the paste screen for the seeded pass, which has no token', async () => {
     mockSeed = 'invite';
     await withTheme(<Journeys />);
-    fireEvent.press(screen.getByRole('button', { name: 'Open the invite' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Open invite' }));
     expect(router.push).toHaveBeenCalledWith('/invite-entry');
   });
 });

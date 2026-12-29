@@ -1,5 +1,4 @@
-import { customerDarkTheme, customerTheme, faceStyle } from '@citius/ui';
-import { contrast, over } from '@citius/ui/src/contrast-for-tests';
+import { customerDarkTheme, customerTheme } from '@citius/ui';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import * as Reanimated from 'react-native-reanimated';
@@ -69,30 +68,26 @@ describe('sign-in screen', () => {
 
   async function sendTo(email: string) {
     await fireEvent.changeText(screen.getByLabelText('Email address'), email);
-    await fireEvent.press(screen.getByRole('button', { name: 'Email me a sign-in link' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Email me a link' }));
   }
 
-  it('says why "Send it again" did not go out, on the "check your email" view', async () => {
+  it('says why "Send again" did not go out, on the "check your email" view', async () => {
     requestEmailLink.mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce({ ok: false, reason: 'network' });
     await renderWithTheme(<SignIn />);
     await sendTo('asha@example.com');
     expect(screen.getByText('Check your email')).toBeOnTheScreen();
     await act(async () => jest.advanceTimersByTime(31_000));
-    await fireEvent.press(screen.getByRole('button', { name: 'Send it again' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Send again' }));
     expect(requestEmailLink).toHaveBeenLastCalledWith('asha@example.com', null);
-    expect(screen.getByText('Could not reach Citius Holidays. Check your connection and try again.')).toBeOnTheScreen();
+    expect(screen.getByText('Can’t reach Citius. Check your internet, then try again.')).toBeOnTheScreen();
     expect(screen.getByText('Check your email')).toBeOnTheScreen();
   });
 
-  it('draws a method that is coming soon as the kit draws a button that is off, day and night', async () => {
-    for (const theme of [customerTheme, darkTheme]) {
-      await renderWithTheme(<SignIn />, theme);
-      const pill = screen.getByRole('radio', { name: /Coming soon/ });
-      expect(StyleSheet.flatten(pill.props.style)).toMatchObject({ backgroundColor: 'transparent', borderColor: theme.color.line });
-      const words = pill.queryAll((node) => node.type === 'Text');
-      expect(words).toHaveLength(2);
-      for (const node of words) expect(StyleSheet.flatten(node.props.style)).toMatchObject({ ...faceStyle(theme.font.regular), color: theme.color.quiet });
-    }
+  it('asks how to sign in only once there is more than one way', async () => {
+    await renderWithTheme(<SignIn />);
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(screen.queryByText(/SMS|Coming soon/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Email me a link' })).toBeEnabled();
   });
 
   it('refuses a mistyped address with the error haptic and says why, without sending it', async () => {
@@ -101,10 +96,10 @@ describe('sign-in screen', () => {
     await sendTo('asha@example');
     expect(haptic).toHaveBeenCalledWith('error');
     expect(requestEmailLink).not.toHaveBeenCalled();
-    expect(screen.getByText('That doesn’t look like an email address.')).toBeOnTheScreen();
+    expect(screen.getByText('Enter an email like name@example.com.')).toBeOnTheScreen();
   });
 
-  it('counts down to "Send it again" each second without re-rendering the rest of the screen', async () => {
+  it('counts down to "Send again" each second without re-rendering the rest of the screen', async () => {
     // Sent on a whole second, as the shared clock ticks on whole seconds.
     jest.setSystemTime(Date.UTC(2026, 10, 7, 9, 0, 0));
     requestEmailLink.mockResolvedValueOnce({ ok: true });
@@ -119,20 +114,20 @@ describe('sign-in screen', () => {
     expect(mockHeroRenders.mock.calls.length).toBe(heroRenders);
 
     await act(async () => jest.advanceTimersByTime(25_000));
-    expect(screen.getByRole('button', { name: 'Send it again' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Send again' })).toBeEnabled();
     expect(mockHeroRenders.mock.calls.length).toBe(heroRenders);
   });
 
-  it('starts "Use a different email" on a clean form', async () => {
+  it('starts "Change email" on a clean form', async () => {
     requestEmailLink.mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce({ ok: false, reason: 'rate-limited' });
     await renderWithTheme(<SignIn />);
     await sendTo('asha@example.com');
     await act(async () => jest.advanceTimersByTime(31_000));
-    await fireEvent.press(screen.getByRole('button', { name: 'Send it again' }));
-    expect(screen.getByText('Too many attempts. Wait a minute, then try again.')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('button', { name: 'Use a different email' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Send again' }));
+    expect(screen.getByText('Too many tries. Wait a minute, then try again.')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Change email' }));
     expect(screen.getByLabelText('Email address').props.value).toBe('');
-    expect(screen.queryByText('Too many attempts. Wait a minute, then try again.')).toBeNull();
+    expect(screen.queryByText('Too many tries. Wait a minute, then try again.')).toBeNull();
   });
 
   it('draws the form and "check your email" from the dark tokens alone in the dark', async () => {
@@ -164,32 +159,6 @@ describe('sign-in flow', () => {
   it('clears a problem when the address is edited', () => {
     const refused = signInReducer(initialSignIn(false), { problem: 'signIn.emailInvalid', type: 'refused-input' });
     expect(signInReducer(refused, { type: 'edited' }).send.problem).toBeNull();
-  });
-});
-
-describe('"Coming soon" beside the way in that is not open yet', () => {
-  type Box = { parent: Box | null; props: { style?: unknown } };
-  const styleOf = (node: Box) => (StyleSheet.flatten(node.props.style as never) ?? {}) as { backgroundColor?: string; color?: string; opacity?: number };
-
-  it.each([
-    ['day', customerTheme],
-    ['night', customerDarkTheme],
-  ])('reads at 4.5:1 in the colours drawn, by %s', async (_name, theme) => {
-    await renderWithTheme(<SignIn />, theme);
-    for (const words of ['Coming soon', 'Text message (SMS)']) {
-      const text = screen.getByText(words) as unknown as Box;
-      let strength = styleOf(text).opacity ?? 1;
-      let node = text.parent;
-      const opaque = (colour?: string) => colour !== undefined && colour !== 'transparent';
-      // The first ground painted behind the words, and any fading on the way to it.
-      while (node && !opaque(styleOf(node).backgroundColor)) {
-        strength *= styleOf(node).opacity ?? 1;
-        node = node.parent;
-      }
-      const ground = styleOf(node!).backgroundColor!;
-      const [r, g, b] = [1, 3, 5].map((at) => Number.parseInt(styleOf(text).color!.slice(at, at + 2), 16));
-      expect(contrast(over(`rgba(${r}, ${g}, ${b}, ${strength})`, ground), ground)).toBeGreaterThanOrEqual(4.5);
-    }
   });
 });
 

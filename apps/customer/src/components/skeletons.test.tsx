@@ -56,11 +56,11 @@ describe('loading placeholders', () => {
     mockTripsStatus = 'loading';
   });
 
-  it('says nothing is saved yet instead of shimmering forever when offline with no saved trips', async () => {
+  it('says so instead of shimmering forever when offline with no saved trips', async () => {
     mockTripsStatus = 'unavailable';
     await withTheme(<Journeys />);
     expect(screen.queryByLabelText('Loading')).toBeNull();
-    expect(screen.getByText(/isn’t saved on this phone yet/)).toBeOnTheScreen();
+    expect(screen.getByText(/Connect to the internet/)).toBeOnTheScreen();
   });
 
   it('Journeys shows its placeholder while trips load, not an empty screen', async () => {
@@ -72,7 +72,7 @@ describe('loading placeholders', () => {
 
   it('Journeys keeps its date and title while trips load', async () => {
     await withTheme(<Journeys />);
-    expect(screen.getByRole('header', { name: /Journeys/ })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Trips' })).toBeOnTheScreen();
   });
 
   it('draws the loading rail as the day windows, shut, in light mode, not the night ones', async () => {

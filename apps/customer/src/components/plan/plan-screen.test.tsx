@@ -213,10 +213,10 @@ describe('the day plan', () => {
     };
     await show();
     const list = within(screen.getByTestId('list'));
-    for (const words of ['Arrival', 'Amer', 'Fort visit', 'Meeting point: Hotel lobby']) expect(list.getByText(words)).toBeOnTheScreen();
+    for (const words of ['Arrival', 'Amer', 'Fort visit', 'Meet at: Hotel lobby']) expect(list.getByText(words)).toBeOnTheScreen();
     expect(list.queryByText('Traditional welcome')).toBeNull();
     expect(screen.getByRole('button', { name: 'Next stop: 11:00 · Fort visit' })).toBeOnTheScreen();
-    expect(within(screen.getByTestId('pager')).getByText('Meeting point: Hotel lobby')).toBeOnTheScreen();
+    expect(within(screen.getByTestId('pager')).getByText('Meet at: Hotel lobby')).toBeOnTheScreen();
     // The text names a place, but the server sent no map words for it.
     expect(screen.queryByRole('button', { name: 'Find Hawa Mahal in Maps' })).toBeNull();
     const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
@@ -443,7 +443,7 @@ describe('the day plan', () => {
     expect(first).toBeSelected();
     await fireEvent.press(screen.getByRole('button', { name: 'Stop 3 of 3: Hawa Mahal visit' }));
     expect(first).not.toBeSelected();
-    await fireEvent.press(screen.getByRole('button', { name: 'Open in maps' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Open in Maps' }));
     expect(openURL).toHaveBeenCalledWith('https://maps.apple.com/?ll=26.92400,75.82670&q=Hawa%20Mahal');
     await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('button', { name: 'Stop 1 of 3: Amber Fort' })).toBeNull();
@@ -980,7 +980,7 @@ describe('the day plan', () => {
     mockOffline = true;
     mockTrip = { data: DETAIL, savedAt: new Date(2026, 11, 7, 7, 12).getTime(), status: 'saved' };
     await show();
-    expect(screen.getByText(/You’re offline/)).toBeOnTheScreen();
+    expect(screen.getByText(/^Offline/)).toBeOnTheScreen();
   });
 
   it("draws a specimen trip's plan from its seed, whatever the server says", async () => {
@@ -1001,7 +1001,7 @@ describe('the day plan', () => {
     await show();
     expect(screen.queryByLabelText('Loading')).toBeNull();
     // On the first frame: the skeleton's 300 ms wait (R9) is for skeletons, never for an answer.
-    expect(screen.getByText(/saved/)).toBeVisible();
+    expect(screen.getByText(/Connect to the internet/)).toBeVisible();
   });
 
   it('says so when the trip is no longer shared', async () => {

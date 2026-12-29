@@ -23,19 +23,18 @@ const paperOf = (text: string) => {
 describe('the invite pass', () => {
   it('is a compact white pass, the whole of it the button, with no second button inside', async () => {
     await renderWithTheme(<InvitePass kind="entry" onPress={jest.fn()} />);
-    expect(screen.getByRole('button', { name: 'I have an invite link' })).toBeOnTheScreen();
-    expect(screen.queryByText('I have an invite link')).toBeNull();
-    expect(paperOf('Joining a trip?').backgroundColor).toBe(customerTheme.color.raised);
+    expect(screen.getByRole('button', { name: 'Add a trip' })).toBeOnTheScreen();
+    expect(paperOf('Add a trip').backgroundColor).toBe(customerTheme.color.raised);
   });
 
   it('is the dark pass card at night', async () => {
     await renderWithTheme(<InvitePass kind="entry" onPress={jest.fn()} />, customerDarkTheme);
-    expect(paperOf('Joining a trip?').backgroundColor).toBe(customerDarkTheme.color.raised);
+    expect(paperOf('Add a trip').backgroundColor).toBe(customerDarkTheme.color.raised);
   });
 
   it('adds the filled action to a waiting invite, the one to take', async () => {
     await renderWithTheme(<InvitePass kind="waiting" onPress={jest.fn()} />);
-    expect(screen.getByRole('button', { name: 'Open the invite' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Open invite' })).toBeOnTheScreen();
     expect(screen.getByText('Open')).toBeOnTheScreen();
   });
 

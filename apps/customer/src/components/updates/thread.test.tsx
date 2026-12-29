@@ -144,7 +144,7 @@ describe("a trip's updates, on the Updates pattern", () => {
   it('shows the same quiet state as the Updates tab when nothing has been sent', async () => {
     mockAnnouncements = [];
     await renderWithTheme(<TripUpdates />);
-    expect(screen.getByLabelText('No updates yet. Messages from your tour manager appear here.')).toBeOnTheScreen();
+    expect(screen.getByLabelText('No updates yet')).toBeOnTheScreen();
   });
 });
 
@@ -166,6 +166,6 @@ describe('the Updates tab', () => {
   it('a trip with no messages gets the quiet state', async () => {
     mockAnnouncements = [];
     await renderWithTheme(<Updates />);
-    expect(screen.getAllByLabelText('No updates yet. Messages from your tour manager appear here.').length).toBeGreaterThan(0);
+    expect(screen.getAllByLabelText('No updates yet').length).toBeGreaterThan(0);
   });
 });

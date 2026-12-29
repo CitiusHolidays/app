@@ -84,11 +84,10 @@ export function ReminderCard({ people, reminders, today, tripId }: { people: rea
     );
   }
   const on = state === 'on';
-  const title = t(on ? 'checklist.remindOn' : 'checklist.remind');
   const text = on ? nextReminderText(i18n, reminders[0], people, today) : t('checklist.remindBody');
   return (
     <PressableScale accessibilityHint={text} accessibilityLabel={t('checklist.remind')} accessibilityRole="switch" accessibilityState={{ checked: on }} onPress={on ? turnOff : turnOn}>
-      <CardBody text={text} title={title}>
+      <CardBody text={text} title={t('checklist.remind')}>
         <Switch on={on} />
       </CardBody>
     </PressableScale>

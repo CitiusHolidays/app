@@ -6,6 +6,8 @@ import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { useI18n } from '@/i18n/i18n';
 
+import { freshnessText } from './copy-from';
+
 /**
  * The line itself: "Offline" in the warning colour and/or when the saved copy is from. It swaps in
  * with a 4 pt rise; under reduced motion it only fades (200 ms in, 150 out) while the room under
@@ -63,7 +65,7 @@ export function Freshness({ edge, gap, offline, savedAt }: { edge?: 'top' | 'bot
   const { moment, t } = useI18n();
   const now = useNow();
   const shown = useFreshnessShown(offline, savedAt);
-  const line = [offline ? t('common.offline') : '', savedAt ? t('common.updatedAt', { time: moment(savedAt, now) }) : ''].filter(Boolean).join(' ');
+  const line = freshnessText(t, offline, savedAt === null ? null : moment(savedAt, now));
   // Going offline, or saved data arriving, swaps the line in place (a 4pt rise over 150ms) as the
   // old one leaves. Opening a screen shows the line as it is: only a real change moves it.
   return (
@@ -77,14 +79,13 @@ export function Freshness({ edge, gap, offline, savedAt }: { edge?: 'top' | 'bot
 
 /**
  * The same news in the line under Journeys' title, where the date stands otherwise (`children`):
- * "Offline. Saved today at 07:12". It takes the date's own place, so nothing under it moves.
+ * "Offline. Updated 07:12". It takes the date's own place, so nothing under it moves.
  */
 export function TitleFreshness({ children, offline, savedAt }: { children: ReactNode; offline: boolean; savedAt: number | null }) {
-  const { moment, t, time } = useI18n();
+  const { moment, t } = useI18n();
   const now = useNow();
   if (!useFreshnessShown(offline, savedAt)) return children;
-  const today = savedAt !== null && new Date(savedAt).toDateString() === new Date(now).toDateString();
-  const line = savedAt === null ? t('journeys.offline') : !offline ? t('common.updatedAt', { time: moment(savedAt, now) }) : today ? t('journeys.offlineToday', { time: time(savedAt) }) : t('journeys.offlineSaved', { time: moment(savedAt, now) });
+  const line = freshnessText(t, offline, savedAt === null ? null : moment(savedAt, now));
   return (
     <LayoutAnimationConfig skipEntering>
       <FreshnessLine key={offline ? 'offline' : 'saved'} line={line} offline={offline} variant="secondary" />

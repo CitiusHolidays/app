@@ -95,14 +95,15 @@ export function AppShell() {
             name="invite-entry"
             options={
               Platform.OS === 'ios'
-                ? { presentation: 'formSheet', sheetAllowedDetents: [0.62, 0.95], sheetGrabberVisible: true, title: t('invite.enterTitle') }
-                : { presentation: 'modal', title: t('invite.enterTitle') }
+                ? { presentation: 'formSheet', sheetAllowedDetents: [0.62, 0.95], sheetGrabberVisible: true, title: t('pass.entryTitle') }
+                : { presentation: 'modal', title: t('pass.entryTitle') }
             }
           />
           <Stack.Screen name="language" options={{ title: t('language.title') }} />
           <Stack.Screen name="delete-account" options={{ title: t('delete.title') }} />
           <Stack.Screen name="licences" options={{ title: t('licences.title') }} />
         </Stack.Protected>
+        <Stack.Screen name="+not-found" options={{ animation: 'none', headerShown: false }} />
         {/* The design-system specimen, signed in or not: dev builds and EXPO_PUBLIC_SPECIMEN=1 only. */}
         <Stack.Protected guard={SPECIMEN}>
           <Stack.Screen name="dev/specimen" options={{ title: 'Specimen' }} />

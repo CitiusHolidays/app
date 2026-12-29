@@ -5,7 +5,7 @@ import { View } from 'react-native';
 
 import { FamilyCard } from '@/components/family-card';
 import { Freshness } from '@/components/freshness';
-import { AnnouncementItem, ContactRow, DocumentsCard } from '@/components/trip-sections';
+import { AnnouncementItem, ContactRow } from '@/components/trip-sections';
 import type { PlanStep } from '@/features/plan/day-plan';
 import { planSchedule } from '@/features/plan/plan-schedule';
 import { FlightTodayCard } from '@/features/travel/flight-today-card';
@@ -20,7 +20,7 @@ import { useI18n } from '@/i18n/i18n';
 import { openUrl } from '@/lib/open-url';
 
 import { DayPager } from './day-pager';
-import { AboutPlace, ChecklistPlace, FeedbackPlace, TravelPlace } from './sheet-places';
+import { AboutPlace, ChecklistPlace, DocumentsPlace, FeedbackPlace, TravelPlace } from './sheet-places';
 import { UpNextCard } from './up-next-card';
 
 const openPlan = (tripId: string) => router.push({ params: { id: tripId }, pathname: '/trip/[id]/plan' });
@@ -59,7 +59,7 @@ function Lead({ choice, detail, today, tripId }: { choice: ReturnType<typeof upN
   if (flights.some((flight) => !hasLeft(flight, today, lastLeft))) {
     return <FlightTodayCard choice={choice} flights={flights} lastLeft={lastLeft} onSeeDay={onSeeDay} party={party} today={today} />;
   }
-  return choice ? <UpNextCard choice={choice} onSeeDay={onSeeDay} party={party} trip={detail.trip} /> : null;
+  return choice ? <UpNextCard choice={choice} onSeeDay={onSeeDay} party={party} /> : null;
 }
 
 /**
@@ -147,8 +147,7 @@ export function TripSheet({
         </ListCard>
       </View>
 
-      {/* Hidden while this traveller has checklist rows. */}
-      {detail.documents.length && !detail.checklist?.length ? <DocumentsCard documents={detail.documents} /> : null}
+      <DocumentsPlace detail={detail} />
       {detail.minors.length ? <FamilyCard detail={detail} live={live} tripId={tripId} /> : null}
     </>
   );

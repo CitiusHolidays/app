@@ -1,6 +1,6 @@
 import { useClock } from '@citius/core/clock';
 import { usePerfMark } from '@citius/core/perf';
-import { Banner, Button, EASE_OUT, face, haptic, Icon, type IconNames, motion, PressableScale, space, Surface, Text, TextField, useAppTheme, useLargeText, useProblemIn, useShake } from '@citius/ui';
+import { Banner, Button, EASE_OUT, haptic, Icon, type IconNames, motion, PressableScale, space, Surface, Text, TextField, useAppTheme, useLargeText, useProblemIn, useShake } from '@citius/ui';
 import { Redirect, router, Stack, useLocalSearchParams, useNavigation, useRoute } from 'expo-router';
 import { useCallback, useEffect, useEffectEvent, useReducer, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, type NativeScrollEvent, type NativeSyntheticEvent, ScrollView, View } from 'react-native';
@@ -18,6 +18,7 @@ import { initialSignIn, type SendProblem, signInBody, signInReducer } from '@/fe
 import { afterSignIn, currentReturnTo } from '@/features/session/after-sign-in';
 import { PENDING_INVITE_KEY, RETURN_TO_KEY, SERVER_STALL_MS, useCustomerSession } from '@/features/session/session';
 import { useI18n } from '@/i18n/i18n';
+import type { MessageKey } from '@/i18n/locales/en';
 import { useStoredValue } from '@/lib/app-store';
 import { logEvent } from '@/lib/safe-log';
 import { useAnnounce } from '@/lib/use-announce';
@@ -32,74 +33,43 @@ const RESEND_AFTER_MS = 30_000;
 const stateEntering = FadeIn.duration(motion.contentInsert).easing(EASE_OUT).reduceMotion(ReduceMotion.Never);
 const stateExiting = FadeOut.duration(motion.swapOut).reduceMotion(ReduceMotion.Never);
 
-/** A sign-in method as a pill: filled when chosen, outlined with "Coming soon" when not yet open. */
-function MethodPill({
-  hint,
-  icon,
-  label,
-  onPress,
-  selected,
-  soon,
-}: {
-  hint: string;
-  icon: IconNames;
-  label: string;
-  onPress: () => void;
-  selected: boolean;
-  soon?: string;
-}) {
+/** What a traveller can sign in with today; the choice shows once there are two. */
+const OPEN_METHODS = SIGN_IN_METHODS.filter((option) => option.available);
+const METHOD = {
+  email: { icon: { ios: 'envelope', md: 'mail' }, label: 'signIn.method.email' },
+  sms: { icon: { ios: 'message', md: 'sms' }, label: 'signIn.method.sms' },
+} as const satisfies Record<SignInMethodId, { icon: IconNames; label: MessageKey }>;
+
+/** A sign-in method as a pill, filled when chosen. */
+function MethodPill({ icon, label, onPress, selected }: { icon: IconNames; label: string; onPress: () => void; selected: boolean }) {
   const theme = useAppTheme();
   const large = useLargeText();
-  const ink = selected ? theme.color.onAction : soon ? theme.color.quiet : theme.color.ink;
-  // Not on offer yet: the off look of the kit's own buttons, no ground, a thin edge, quiet words in the regular weight.
-  const weight = soon ? face(theme, 'regular') : null;
-  const look = {
-    alignItems: 'center',
-    backgroundColor: selected ? theme.color.action : 'transparent',
-    borderColor: selected ? theme.color.action : soon ? theme.color.line : theme.color.controlBorder,
-    // At large text the words wrap inside the screen, in a block instead of a pill (as the kit's button does).
-    borderRadius: large ? theme.radius.inner : theme.radius.pill,
-    borderWidth: 1,
-    flexDirection: 'row',
-    flexWrap: large ? 'wrap' : 'nowrap',
-    gap: space.sm,
-    maxWidth: '100%',
-    minHeight: theme.minTarget,
-    paddingHorizontal: space.lg,
-    paddingVertical: large ? space.sm : 0,
-  } as const;
-  const words = (
-    <>
-      <View style={{ alignItems: 'center', flexDirection: 'row', flexShrink: 1, gap: space.sm }}>
-        <Icon color={ink} ios={icon.ios} md={icon.md} scaleWithText size={17} />
-        <Text style={[{ color: ink, flexShrink: 1 }, weight]} variant="bodyStrong">
-          {label}
-        </Text>
-      </View>
-      {soon ? (
-        <Text style={weight} tone="quiet" variant="label">
-          {soon}
-        </Text>
-      ) : null}
-    </>
-  );
-  const spoken = {
-    accessibilityHint: hint,
-    accessibilityLabel: [label, soon].filter(Boolean).join(', '),
-    accessibilityRole: 'radio',
-    accessibilityState: { checked: selected, disabled: Boolean(soon) },
-  } as const;
-  // Not a button yet, so it takes no press.
-  if (soon) {
-    return (
-      <View accessible {...spoken} style={look}>
-        {words}
-      </View>
-    );
-  }
+  const ink = selected ? theme.color.onAction : theme.color.ink;
   return (
-    <PressableScale {...spoken} onPress={onPress} style={look}>
-      {words}
+    <PressableScale
+      accessibilityLabel={label}
+      accessibilityRole="radio"
+      accessibilityState={{ checked: selected }}
+      onPress={onPress}
+      style={{
+        alignItems: 'center',
+        backgroundColor: selected ? theme.color.action : 'transparent',
+        borderColor: selected ? theme.color.action : theme.color.controlBorder,
+        // At large text the words wrap inside the screen, in a block instead of a pill (as the kit's button does).
+        borderRadius: large ? theme.radius.inner : theme.radius.pill,
+        borderWidth: 1,
+        flexDirection: 'row',
+        gap: space.sm,
+        maxWidth: '100%',
+        minHeight: theme.minTarget,
+        paddingHorizontal: space.lg,
+        paddingVertical: large ? space.sm : 0,
+      }}
+    >
+      <Icon color={ink} ios={icon.ios} md={icon.md} scaleWithText size={17} />
+      <Text style={{ color: ink, flexShrink: 1 }} variant="bodyStrong">
+        {label}
+      </Text>
     </PressableScale>
   );
 }
@@ -238,41 +208,27 @@ function EmailForm({
   const { t } = useI18n();
   return (
     <View style={{ gap: space.lg }}>
-      <View style={{ gap: space.sm }}>
-        <Text accessibilityRole="header" variant="bodyStrong">
-          {t('signIn.methodLabel')}
-        </Text>
-        <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-          {SIGN_IN_METHODS.map((option) =>
-            option.id === 'email' ? (
+      {OPEN_METHODS.length > 1 ? (
+        <View style={{ gap: space.sm }}>
+          <Text accessibilityRole="header" variant="bodyStrong">
+            {t('signIn.methodLabel')}
+          </Text>
+          <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+            {OPEN_METHODS.map(({ id }) => (
               <MethodPill
-                hint={t('signIn.method.emailHint')}
-                icon={{ ios: 'envelope', md: 'mail' }}
-                key={option.id}
-                label={t('signIn.method.email')}
+                icon={METHOD[id].icon}
+                key={id}
+                label={t(METHOD[id].label)}
                 onPress={() => {
-                  if (method !== 'email') haptic('selection');
-                  onMethod('email');
+                  if (method !== id) haptic('selection');
+                  onMethod(id);
                 }}
-                selected={method === 'email'}
+                selected={method === id}
               />
-            ) : (
-              <MethodPill
-                hint={t('signIn.method.smsHint')}
-                icon={{ ios: 'message', md: 'sms' }}
-                key={option.id}
-                label={t('signIn.method.sms')}
-                onPress={() => onMethod('sms')}
-                selected={method === 'sms'}
-                soon={option.available ? undefined : t('common.comingSoon')}
-              />
-            )
-          )}
+            ))}
+          </View>
         </View>
-        <Text tone="quiet" variant="label">
-          {t('signIn.method.emailHint')}
-        </Text>
-      </View>
+      ) : null}
       <Animated.View style={fieldStyle}>
         <TextField
           autoCapitalize="none"
@@ -495,7 +451,7 @@ function SignInPage() {
         scrollEventThrottle={16}
       >
         <View onLayout={(event) => clock.setHero(event.nativeEvent.layout.height)}>
-          <SignInHero intro={pendingInvite ? t('signIn.inviteWaiting') : t('signIn.intro')} />
+          <SignInHero title={t(pendingInvite ? 'signIn.inviteWaiting' : 'signIn.title')} />
         </View>
         <Surface
           style={{

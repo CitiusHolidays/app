@@ -369,7 +369,7 @@ describe('the trip screen', () => {
       const taken = jest.spyOn(seeded, 'useTripData').mockImplementation((id) => ({ ...real(id), summary: undefined, trip: { data: null, savedAt: null, status: 'live' } }));
       try {
         await view.rerender(page());
-        expect(screen.queryByText('Day-by-day plan')).toBeNull();
+        expect(screen.queryByText('Plan')).toBeNull();
         await pass(900);
         expect(closed).toHaveBeenCalledTimes(1);
       } finally {

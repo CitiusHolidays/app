@@ -80,7 +80,7 @@ export function DayBar({
         >
           <Text maxFontSizeMultiplier={BAR_MAX_SCALE} numberOfLines={1} style={styles.grow} tone="quiet" variant="meta">
             <Text tone="now" variant="meta">
-              {i18n.t('plan.next')}
+              {i18n.t('trip.upNext')}
             </Text>
             {'  '}
             <Text tabular tone="ink" variant="meta">

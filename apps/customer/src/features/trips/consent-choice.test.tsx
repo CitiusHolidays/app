@@ -60,14 +60,14 @@ jest.mock('@/i18n/i18n', () => {
   return { useI18n: () => ({ t }) };
 });
 
-const UNKNOWN = 'We don’t know yet if this was saved. We’ll check again when you’re connected.';
+const UNKNOWN = 'We don’t know yet if this was saved. We’ll check again when you’re online.';
 const STILL_ON = 'Consent is still on. Withdraw it again if you still want to.';
 const CONTACT = 'Consent is still on. Contact Citius Holidays to withdraw it.';
-const NOT_SAVED = 'Your consent could not be saved. Try again.';
-const NOT_WITHDRAWN = 'Your consent could not be withdrawn. Try again.';
+const NOT_SAVED = 'Your consent was not saved. Try again.';
+const NOT_WITHDRAWN = 'Your consent was not withdrawn. Try again.';
 const UPDATE = 'Update the app to give consent.';
 const OFFLINE_LINE = 'You’re offline. Connect to the internet to give or withdraw consent.';
-const ANY_LINE = /know yet|could not|still on|Update the app/;
+const ANY_LINE = /know yet|was not|still on|Update the app/;
 
 let server: Record<'meera' | 'ravi', ConsentServer>;
 let disk: ReturnType<typeof createMemoryStore>;
@@ -347,7 +347,7 @@ describe('a consent choice for a server that numbers them', () => {
           expect(offered()).toBeNull();
           expect(say.mock.calls).toEqual(Array.from({ length: again ? 2 : 1 }, () => [CONTACT]));
         }
-        await fireEvent.press(screen.getByRole('button', { name: 'Email Citius Holidays' }));
+        await fireEvent.press(screen.getByRole('button', { name: 'Email Citius' }));
         expect(mail.mock.calls).toEqual([['mailto:info@citiusholidays.com']]);
         expect(names()).toEqual(['setParentalConsent', 'closeParentalConsentChoice']);
       } finally {
@@ -556,7 +556,7 @@ describe('a consent choice for a server that numbers them', () => {
       expect(screen.queryByText(ANY_LINE)).toBeNull();
     });
 
-    it('nor to its close is not known yet: no "could not", both ways off, the other child left alone, and longer waits each time', async () => {
+    it('nor to its close is not known yet: no "was not", both ways off, the other child left alone, and longer waits each time', async () => {
       await open();
       await tap();
       await drop();

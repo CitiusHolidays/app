@@ -8,7 +8,7 @@ import { type FeedbackDraft, newerWords } from './draft';
 import { Mark } from './mark';
 import { QUESTIONS } from './questions';
 
-const LABEL = Object.fromEntries(QUESTIONS.flatMap(({ questions }) => questions.map(({ category, label }) => [category, label])));
+const LABEL = Object.fromEntries(QUESTIONS.map(({ category, label }) => [category, label]));
 
 /**
  * Words written here that Citius does not have: which version it has, question by question, and the

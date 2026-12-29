@@ -125,7 +125,7 @@ describe('every customer screen in the dark', () => {
   it('Journeys draws the lead rail and the past rail below it, so both are checked', async () => {
     await dark(<Journeys />);
     expect(screen.getByRole('button', { name: /^Kashmir,/ })).toBeOnTheScreen();
-    expect(screen.getByText('Past journeys')).toBeOnTheScreen();
+    expect(screen.getByText('Past trips')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: /^Bali,/ })).toBeOnTheScreen();
   });
 
@@ -169,7 +169,7 @@ describe('every customer screen in the dark', () => {
   });
 
   it("sign-in's photograph and its words", async () => {
-    expect(await dark(<SignInHero intro="Your trips, in one place." />)).toEqual([]);
+    expect(await dark(<SignInHero title="Sign in to see your trips" />)).toEqual([]);
   });
 
   it("today's stop above the tabs", async () => {

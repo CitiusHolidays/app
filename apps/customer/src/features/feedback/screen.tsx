@@ -12,6 +12,9 @@ import { FeedbackSkeleton } from './skeleton';
 import { Elsewhere, PhotosNotSent, Thanks } from './thanks';
 import { type Feedback, useFeedback } from './use-feedback';
 
+/** With a full stop when it has no end of its own. */
+const sentence = (line: string) => (/[.!?।]$/.test(line) ? line : `${line}.`);
+
 /** What VoiceOver is told as the page changes under it; Android reads its live regions itself. */
 function spoken({ t, tn }: ReturnType<typeof useI18n>, { draft, sending, stage, unsure }: Feedback, open: boolean) {
   if (stage === 'thanks') return newerWords(draft).length ? `${t('feedback.sentTitle')}. ${t('feedback.newerTitle')}` : t('feedback.sentTitle');
@@ -19,9 +22,14 @@ function spoken({ t, tn }: ReturnType<typeof useI18n>, { draft, sending, stage, 
   if (stage === 'photosLeft') return sending ? t('feedback.photoSending') : tn('feedback.photosNotSent', draft.photos.filter((photo) => !photo.sent).length);
   if (sending?.step === 'check') return t('feedback.checking');
   if (sending?.step === 'words') return t('feedback.sendingWords');
-  if (sending?.step === 'photos') return t('feedback.sendingPhoto', { number: sending.photo, total: sending.of });
+  if (sending?.step === 'photos') {
+    const photo = t('feedback.sendingPhoto', { number: sending.photo, total: sending.of });
+    return sending.photo === 1 ? `${t('feedback.wordsArrived')}. ${photo}` : photo;
+  }
   const shown = stage === 'form' ? problemShown({ open, problem: draft.problem, unsure }) : null;
-  return shown ? `${t(shown.title)}${/[.!?]$/.test(t(shown.title)) ? '' : '.'} ${typeof shown.body === 'string' ? t(shown.body) : shown.body.text}` : null;
+  if (!shown) return null;
+  const body = typeof shown.body === 'string' ? t(shown.body) : shown.body.text;
+  return [t(shown.title), body, shown.kept ? t('feedback.keptBody') : null].filter((line) => line !== null).map(sentence).join(' ');
 }
 
 /** One trip's feedback, wherever it stands: being written, on its way, arrived, or no longer asked for. */

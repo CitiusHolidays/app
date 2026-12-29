@@ -58,7 +58,7 @@ export function AboutSheet({
   sheetAt: number;
 }) {
   const theme = useAppTheme();
-  const { date, t } = useI18n();
+  const { t } = useI18n();
   const intro = info.intro.trim();
   const note = info.tripNote?.trim();
   return (
@@ -82,9 +82,6 @@ export function AboutSheet({
           <InfoSection destination={destination} heading={heading(index)} ruled={index > 0 && sections[index - 1]?.kind !== 'emergencyNumbers'} section={section} />
         </View>
       ))}
-      <Text style={styles.updated} tone="quiet" variant="label">
-        {t('common.updatedAt', { time: date(info.updatedAt, true) })}
-      </Text>
     </View>
   );
 }
@@ -93,5 +90,4 @@ const styles = StyleSheet.create({
   // Over the sections that pass under it.
   chips: { marginTop: space.lg + 2, zIndex: 1 },
   note: { gap: space.xs, paddingHorizontal: space.md + 2, paddingVertical: space.md },
-  updated: { paddingTop: space.xs },
 });

@@ -104,7 +104,7 @@ describe('a waiting invite beside trips', () => {
     await render(journeys());
     await laidOut();
     expect(screen.queryByTestId('under-row', hidden)).toBeNull();
-    expect(screen.getByRole('button', { name: 'Open the invite' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Open invite' })).toBeOnTheScreen();
   });
 
   // The safe area under the page: the tab bar alone, or with the today bar over it (iOS counts both).

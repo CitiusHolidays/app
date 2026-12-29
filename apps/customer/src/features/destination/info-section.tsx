@@ -9,7 +9,7 @@ import { openSearch } from '@/features/map/search';
 import { useI18n } from '@/i18n/i18n';
 import { openUrl } from '@/lib/open-url';
 
-import { sectionIcon, uniqueKeys } from './info';
+import { sectionIcon, sectionTitle, uniqueKeys } from './info';
 
 type Pair = NonNullable<DestinationSection['rows']>[number];
 type Place = NonNullable<DestinationSection['places']>[number];
@@ -29,12 +29,13 @@ interface SectionProps {
 
 function Heading({ heading, onNavy = false, section }: { heading?: Ref<ComponentRef<typeof View>>; onNavy?: boolean; section: DestinationSection }) {
   const theme = useAppTheme();
+  const { t } = useI18n();
   const large = useLargeText();
   return (
     <View accessibilityRole="header" accessible ref={heading} style={styles.heading}>
       {large ? null : <Icon color={onNavy ? theme.color.onNavy : theme.color.link} {...sectionIcon(section.kind)} size={26} />}
       <Text style={styles.grow} tone={onNavy ? 'onNavy' : 'ink'} variant="section">
-        {section.title}
+        {sectionTitle(t, section)}
       </Text>
     </View>
   );
