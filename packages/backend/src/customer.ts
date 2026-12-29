@@ -312,7 +312,7 @@ export const CUSTOMER_ERRORS = {
 export const ACCOUNT_DELETION_CONFIRMATION = "DELETE";
 
 export const customerApi = {
-  askForTripMap: define<"mutation", { tiles: string[]; tripId: string }, { key: string } | null>(
+  askForTripMap: define<"mutation", { heights?: string[]; tiles: string[]; tripId: string }, { key: string } | null>(
     "mutation",
     "customerTripMap",
     "ask",

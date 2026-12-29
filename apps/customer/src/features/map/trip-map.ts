@@ -160,6 +160,29 @@ export function squaresOfTrip(steps: readonly PlanStep[], places: TripPlaces): s
   return names;
 }
 
+/** The deepest heights that are kept, and the deepest the map reads (`HILLS_MAX_ZOOM` in `style.ts`): closer in, it draws these larger. */
+export const HEIGHTS_MAX_ZOOM = 12;
+/** More heights than this the server cuts for nobody. */
+export const MOST_HEIGHTS = 400;
+
+/**
+ * The heights that go with a trip's squares, for its hills with no line: the same on every phone, as the squares are. They
+ * come 256 points to a square and the map counts in 512, so it asks for those one zoom deeper than the map's own (seen in
+ * MapLibre Native 6.4.1 at every quarter of a zoom from 2 to 14). A list too long is made of shallower ones: where a height
+ * is not there, the map draws the one above it, larger.
+ */
+export function heightsOf(squares: readonly string[]): string[] {
+  for (let deepest = HEIGHTS_MAX_ZOOM; ; deepest -= 1) {
+    const names = new Set<string>();
+    for (const square of squares) {
+      const [z = 0, x = 0, y = 0] = square.split('/').map(Number);
+      if (z < deepest) for (const [right, down] of [[0, 0], [0, 1], [1, 0], [1, 1]] as const) names.add(tileName({ x: x * 2 + right, y: y * 2 + down, z: z + 1 }));
+      else names.add(tileName({ x: x >> (z - deepest), y: y >> (z - deepest), z: deepest }));
+    }
+    if (names.size <= MOST_HEIGHTS || deepest === 0) return [...names].sort();
+  }
+}
+
 /** A few letters that stand for a text. */
 export function shortOf(text: string) {
   let hash = 5381;

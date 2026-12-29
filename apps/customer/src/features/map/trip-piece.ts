@@ -10,7 +10,7 @@ import { logEvent } from '@/lib/safe-log';
 
 import { KNOWN } from './piece-file';
 import { choosePiece, notePiece, onWipe, pieceNotes, savedPiece, savePiece } from './saved-map';
-import { shortOf } from './trip-map';
+import { heightsOf, shortOf } from './trip-map';
 
 /**
  * The trip's map from our own server. The app says which squares it needs, and is told when they have been cut out of the
@@ -305,6 +305,24 @@ const onNetwork = ({ isConnected, type }: NetworkState) => {
 };
 let listening = false;
 
+/** A server older than this app knows no such question. */
+const isUnknown = (error: unknown) => /could not find public function/i.test(String((error as Error | null)?.message));
+
+/** Asks for the squares with their heights, and once more without for a server that does not take those: the map is flat then, and whole. */
+async function askServer({ squares, tripId }: Entry, isOver: () => boolean) {
+  if (!clients) return null;
+  const { convex } = clients;
+  const flat = { tiles: [...squares], tripId };
+  try {
+    const asked = await convex.mutation(customerApi.askForTripMap.ref, { ...flat, heights: heightsOf(squares) });
+    if (asked || isOver()) return asked;
+  } catch (error) {
+    // What it threw does not say why: a server of ours tells nobody.
+    if (isUnknown(error) || isOver()) throw error;
+  }
+  return convex.mutation(customerApi.askForTripMap.ref, flat);
+}
+
 /** Asks for the piece, and waits for as long as the app runs: it may be cut only after the page has closed. */
 async function follow(entry: Entry, isOver: () => boolean, onWatch: (stop: () => void) => void) {
   if (!clients) return;
@@ -315,7 +333,7 @@ async function follow(entry: Entry, isOver: () => boolean, onWatch: (stop: () =>
   onNetwork(await getNetworkStateAsync());
   if (isOver()) return;
   const { convex } = clients;
-  const asked = await convex.mutation(customerApi.askForTripMap.ref, { tiles: [...entry.squares], tripId: entry.tripId });
+  const asked = await askServer(entry, isOver);
   if (isOver()) return;
   if (!asked) {
     entry.ends?.();
@@ -365,8 +383,7 @@ function start(entry: Entry) {
       stop = watching;
     },
   ).catch((error: unknown) => {
-    // Older than this app, the server knows no such question: that is no fault.
-    if (!/could not find public function/i.test(String((error as Error | null)?.message))) logEvent('map.piece-ask-failed', error);
+    if (!isUnknown(error)) logEvent('map.piece-ask-failed', error);
     end();
   });
 }

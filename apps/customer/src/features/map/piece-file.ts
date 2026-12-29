@@ -2,8 +2,8 @@ import { Gunzip, Unzip, UnzipInflate } from 'fflate';
 
 /**
  * The file a trip's map comes in from our own server, and how it is taken apart: 4 bytes with the length of the index, the
- * index (`{"v":1,"tiles":[["z/x/y", offset, length], …]}`, counted from its own end), then the squares, each gzipped. Many a
- * square takes longer to unzip than one picture of the page may, so nothing here works for longer than `STEP_MS` at a time.
+ * index (`{"v":1,"tiles":[["z/x/y", offset, length], …],"heights":[…]}`, counted from its own end), then the squares, each
+ * gzipped, and the heights its hills are drawn from, each a PNG as it is. A file with no heights is whole too. Many a square takes longer to unzip than one picture of the page may, so nothing here works for longer than `STEP_MS` at a time.
  */
 
 /** The kind of file this app can read, `v` in its index. */
@@ -22,6 +22,18 @@ export interface Square {
   zipped: Uint8Array;
 }
 
+export interface Height {
+  /** "z/x/y": more than one, where they are alike. */
+  names: string[];
+  png: Uint8Array;
+}
+
+export interface Piece {
+  /** Those that can be drawn. One the source did not have, or that is no picture, is left out: it is flat there. */
+  heights: Height[];
+  squares: Square[];
+}
+
 /** Gives the page its turn whenever the last one is used up. */
 export function makePace(now: () => number = () => performance.now()) {
   let since = now();
@@ -36,26 +48,39 @@ export type Pace = ReturnType<typeof makePace>;
 const NAME = /^\d{1,2}\/\d{1,8}\/\d{1,8}$/;
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;
 
-/** The squares of a file; null: a file of a later kind. One that is cut short or makes no sense throws. */
-export function readPiece(file: Uint8Array): Square[] | null {
-  if (file.length < 4) throw new Error('PieceTooShort');
-  const start = 4 + new DataView(file.buffer, file.byteOffset, 4).getUint32(0, true);
-  if (start > file.length) throw new Error('PieceTooShort');
-  const index = JSON.parse(new TextDecoder().decode(file.subarray(4, start))) as { tiles?: unknown; v?: unknown } | null;
-  if (index?.v !== KNOWN) return null;
-  if (!Array.isArray(index.tiles)) throw new Error('PieceIndex');
-  const squares = new Map<string, Square>();
-  for (const entry of index.tiles as unknown[]) {
+/** What each entry of a list in the index names, those that lie in the same place once. */
+function partsOf(list: unknown, file: Uint8Array, start: number) {
+  if (!Array.isArray(list)) throw new Error('PieceIndex');
+  const parts = new Map<string, { bytes: Uint8Array; names: string[] }>();
+  for (const entry of list as unknown[]) {
     const [name, offset, length] = Array.isArray(entry) ? (entry as unknown[]) : [];
     // A name becomes a path on the phone: only numbers may be in it.
     if (typeof name !== 'string' || !NAME.test(name) || !isCount(offset) || !isCount(length)) throw new Error('PieceIndex');
     if (start + offset + length > file.length) throw new Error('PieceTooShort');
     const at = length === 0 ? 'nothing' : `${offset} ${length}`;
-    const same = squares.get(at);
+    const same = parts.get(at);
     if (same) same.names.push(name);
-    else squares.set(at, { names: [name], zipped: file.subarray(start + offset, start + offset + length) });
+    else parts.set(at, { bytes: file.subarray(start + offset, start + offset + length), names: [name] });
   }
-  return [...squares.values()];
+  return [...parts.values()];
+}
+
+/** How a PNG of 256 by 256 points begins, up to the depth of its colours, and how every PNG ends. */
+const PNG_START = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 1, 0, 0, 0, 1, 0];
+const PNG_END = [0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82];
+const isHeight = (png: Uint8Array) => png.length > PNG_START.length + PNG_END.length && PNG_START.every((byte, at) => png[at] === byte) && PNG_END.every((byte, at) => png[png.length - PNG_END.length + at] === byte);
+
+/** What is in a file; null: a file of a later kind. One that is cut short or makes no sense throws. */
+export function readPiece(file: Uint8Array): Piece | null {
+  if (file.length < 4) throw new Error('PieceTooShort');
+  const start = 4 + new DataView(file.buffer, file.byteOffset, 4).getUint32(0, true);
+  if (start > file.length) throw new Error('PieceTooShort');
+  const index = JSON.parse(new TextDecoder().decode(file.subarray(4, start))) as { heights?: unknown; tiles?: unknown; v?: unknown } | null;
+  if (index?.v !== KNOWN) return null;
+  return {
+    heights: partsOf(index.heights ?? [], file, start).flatMap(({ bytes, names }) => (isHeight(bytes) ? { names, png: bytes } : [])),
+    squares: partsOf(index.tiles, file, start).map(({ bytes, names }) => ({ names, zipped: bytes })),
+  };
 }
 
 function joined(parts: readonly Uint8Array[], size: number) {

@@ -32,6 +32,8 @@ const AT_A_TIME = 32;
 const MOST_TRIPS = 3;
 /** In each piece's folder, written when the last square is: without it the folder is half made, and counts for nothing. */
 const WHOLE = 'whole.json';
+/** In the folder of a piece that came with heights, once all of them are written. */
+const HILLY = 'hilly';
 /** In the folder of a piece whose plan was gone back to: when that was. */
 const CHOSEN = 'chosen';
 
@@ -42,9 +44,10 @@ const folderName = (tripId: string) => tripId.replace(/[^\w-]/g, '_');
 const tripFolder = (tripId: string) => new Directory(tripsFolder(), folderName(tripId));
 const lettersFolder = () => new Directory(root(), 'letters');
 const fileOf = (folder: Directory, name: string) => new File(folder, `${name}.pbf`);
+const heightOf = (folder: Directory, name: string) => new File(folder, `${name}.png`);
 
 export interface SavedMap {
-  /** The heights beside the squares (`{z}/{x}/{y}.png`), when the phone has them. */
+  /** The heights its hills are drawn from; none: the piece came without, and is flat. */
   hills?: string;
   letters: string;
   tiles: string;
@@ -88,7 +91,11 @@ const isOf = (squares: string) => (piece: Directory) => nameIn(piece)?.squares =
 
 function mapIn(piece: Directory): SavedMap {
   const plain = (uri: string) => uri.replace(/\/$/, '');
-  return { letters: `${plain(lettersFolder().uri)}/{fontstack}/{range}.pbf`, tiles: `${plain(piece.uri)}/{z}/{x}/{y}.pbf` };
+  return {
+    ...(new File(piece, HILLY).exists ? { hills: `${plain(piece.uri)}/{z}/{x}/{y}.png` } : {}),
+    letters: `${plain(lettersFolder().uri)}/{fontstack}/{range}.pbf`,
+    tiles: `${plain(piece.uri)}/{z}/{x}/{y}.pbf`,
+  };
 }
 
 /** Where the trip's map is read from, when every one of `tiles` and every letter is on the phone; else null. */
@@ -270,7 +277,8 @@ async function save({ bring, name, squares, tripId, underWay }: Order, signal: A
     if (!file) return 'stopped';
     const found = readPiece(file);
     if (!found) return 'unknown';
-    const here = new Set(found.flatMap(({ names }) => names));
+    const { heights } = found;
+    const here = new Set(found.squares.flatMap(({ names }) => names));
     if (!squares.every((square) => here.has(square))) throw new Error('PieceNotWhole');
     const pace = makePace();
     await putLetters(pace);
@@ -278,18 +286,26 @@ async function save({ bring, name, squares, tripId, underWay }: Order, signal: A
     // After every other, also on a phone whose clock was put back.
     const folder = new Directory(trip, String(Math.max(Date.now(), lastTime(trip) + 1)));
     piece = folder;
-    const columns = [...new Set([...here].map((square) => square.slice(0, square.lastIndexOf('/'))))];
+    const columns = [...new Set([...here, ...heights.flatMap(({ names }) => names)].map((square) => square.slice(0, square.lastIndexOf('/'))))];
     // One after another: the page has its turn between.
     await inTurn(columns, 1, (column) => {
       makeFolder(new Directory(folder, column));
       return pace();
     });
-    await inTurn(found, 1, async ({ names, zipped }) => {
+    await inTurn(found.squares, 1, async ({ names, zipped }) => {
       const square = await unzipSquare(zipped, pace);
       goOn(signal);
       await Promise.all(names.map((at) => fileOf(folder, at).write(square)));
     });
+    await inTurn(heights, 1, async ({ names, png }) => {
+      goOn(signal);
+      // Its own bytes, and not a look into the whole file's.
+      const height = png.slice();
+      await Promise.all(names.map((at) => heightOf(folder, at).write(height)));
+      await pace();
+    });
     goOn(signal);
+    if (heights.length) new File(folder, HILLY).writeSync('yes');
     new File(folder, WHOLE).writeSync(JSON.stringify(name));
     clearAway(() => dropOldTrips(trip.name, underWay()));
     return 'saved';

@@ -1,7 +1,7 @@
 import { strToU8 } from 'fflate';
 
 import type * as PhoneFiles from '@/test/phone-files';
-import { phoneFiles, pieceOf } from '@/test/phone-files';
+import { heightOf, phoneFiles, pieceOf } from '@/test/phone-files';
 
 import { type Tile, tileName } from './camera';
 import type * as SavedMaps from './saved-map';
@@ -28,6 +28,14 @@ const drawn = (from: { tiles: string } | null, tile: string) => {
   const square = from && disk.get(from.tiles.replace('{z}', z!).replace('{x}', x!).replace('{y}', y!));
   return square ? String.fromCharCode(...square) : null;
 };
+const HEIGHTS = { '12/2890/1635': heightOf('hill'), '7/90/51': heightOf('far hill') };
+const keepHilly = (tripId = 'trip-1', version = 'v1') => savePiece(tripId, NAMES, name(version), async () => pieceOf(NAMES, 'town', 1, HEIGHTS));
+/** What the map finds where it is told to look for a height. */
+const height = (from: { hills?: string } | null, tile: string) => {
+  const [z, x, y] = tile.split('/');
+  return from?.hills && disk.get(from.hills.replace('{z}', z!).replace('{x}', x!).replace('{y}', y!));
+};
+const heightsOnDisk = () => [...disk.keys()].filter((path) => path.endsWith('.png'));
 const squaresOnDisk = () => [...disk.keys()].filter((path) => /\/trips\/.*\.pbf$/.test(path));
 
 let clock = 0;
@@ -266,5 +274,56 @@ describe('the map kept on the phone', () => {
     expect(pieceNotes()).toEqual({ rest: 5, unread: ['1 k v'] });
     deleteSavedMaps();
     expect(pieceNotes()).toEqual({ rest: 0, unread: [] });
+  });
+
+  it('has the heights for its hills beside its squares, as they came', async () => {
+    expect(await keepHilly()).toBe('saved');
+    const from = savedMap('trip-1', TILES)!;
+    for (const [tile, png] of Object.entries(HEIGHTS)) expect(height(from, tile)).toEqual(png);
+    // One the source did not have is only not there.
+    expect(height(from, '12/2891/1635')).toBeUndefined();
+    expect(lastMap('trip-1')).toEqual(from);
+  });
+
+  it('is as whole without heights, and says that it has none', async () => {
+    expect(await keep()).toBe('saved');
+    expect(savedMap('trip-1', TILES)).not.toBeNull();
+    expect(savedMap('trip-1', TILES)).not.toHaveProperty('hills');
+    // Each of them no picture: flat, and saved.
+    expect(await savePiece('trip-2', NAMES, name(), async () => pieceOf(NAMES, 'town', 1, { '7/90/51': strToU8('AccessDenied') }))).toBe('saved');
+    expect(savedMap('trip-2', TILES)).not.toHaveProperty('hills');
+    expect(heightsOnDisk()).toEqual([]);
+  });
+
+  it('stays whole when a height is lost', async () => {
+    await keepHilly();
+    for (const path of heightsOnDisk()) disk.delete(path);
+    expect(savedMap('trip-1', TILES)).not.toBeNull();
+    expect(savedPiece('trip-1', 'plan')).toBe('v1');
+  });
+
+  it('takes none of the heights when one cannot be written, and leaves the map that is up its own', async () => {
+    await keep();
+    const up = savedMap('trip-1', TILES);
+    phoneFiles.onWrite = (path) => {
+      if (path.endsWith('7/90/51.png')) throw new Error('DiskFull');
+    };
+    expect(await keepHilly('trip-1', 'v2')).toBe('failed');
+    expect(heightsOnDisk()).toEqual([]);
+    expect(savedMap('trip-1', TILES)).toEqual(up);
+  });
+
+  it('lets the heights go with their trip, and at a sign-out, also one that finds them being written', async () => {
+    await keepHilly('a');
+    for (const trip of ['b', 'c', 'd']) await keep(trip);
+    expect(heightsOnDisk()).toEqual([]);
+    await keepHilly('a');
+    expect(heightsOnDisk()).toHaveLength(2);
+    phoneFiles.onWrite = (path) => {
+      if (path.includes('/trips/e/') && path.endsWith('.png')) deleteSavedMaps();
+    };
+    expect(await keepHilly('e')).toBe('failed');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect([...disk.keys()]).toEqual([]);
   });
 });

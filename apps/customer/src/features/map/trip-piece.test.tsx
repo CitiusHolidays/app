@@ -4,7 +4,7 @@ import { onWipe, type PieceName, type Saved } from './saved-map';
 import { useTripPiece } from './trip-piece';
 
 /** Our own server, and what it knows. */
-const mockServer = { answer: undefined as unknown, asked: jest.fn(), changed: new Set<() => void>(), key: 'k1' as string | null, refuses: null as Error | null };
+const mockServer = { answer: undefined as unknown, asked: jest.fn(), changed: new Set<() => void>(), key: 'k1' as string | null, refuses: null as Error | null, refusesHeights: null as (() => null) | null };
 const mockTokens = jest.fn(async (): Promise<string | null> => 'token');
 jest.mock('@/lib/env', () => ({ publicConfig: { ok: true, siteUrl: 'https://site.test' } }));
 jest.mock('@/lib/safe-log', () => ({ logEvent: jest.fn() }));
@@ -15,6 +15,7 @@ jest.mock('@/lib/clients', () => ({
       mutation: async (_ref: unknown, args: unknown) => {
         mockServer.asked(args);
         if (mockServer.refuses) throw mockServer.refuses;
+        if (mockServer.refusesHeights && 'heights' in (args as object)) return mockServer.refusesHeights();
         return mockServer.key && { key: mockServer.key };
       },
       watchQuery: () => ({
@@ -96,7 +97,7 @@ beforeEach(async () => {
   mockHas.clear();
   mockNotes = { rest: 0, unread: [] };
   wiped();
-  Object.assign(mockServer, { answer: PIECE, key: 'k1', refuses: null });
+  Object.assign(mockServer, { answer: PIECE, key: 'k1', refuses: null, refusesHeights: null });
   mockSaves = async () => 'saved';
   mockSignal = new AbortController().signal;
   await goTo('WIFI');
@@ -113,7 +114,7 @@ describe('a trip’s map from our own server', () => {
     await wait(1900);
     expect(mockServer.asked).not.toHaveBeenCalled();
     await wait(300);
-    expect(mockServer.asked.mock.calls).toEqual([[{ tiles: PLAN, tripId: 'trip 1' }]]);
+    expect(mockServer.asked.mock.calls).toEqual([[{ heights: PLAN, tiles: PLAN, tripId: 'trip 1' }]]);
     expect(result.current.state).toBe('saved');
     expect(mockFetch.mock.calls.map(([url, { headers }]) => [url, headers])).toEqual([['https://site.test/customer/trip-map?trip=trip%201&key=k1', { Authorization: 'Bearer token' }]]);
     // The clock makes the plan anew each minute, and another page of the trip opens.
@@ -252,6 +253,44 @@ describe('a trip’s map from our own server', () => {
     expect(result.current.state).toBe('none');
     expect(mockSave).not.toHaveBeenCalled();
     expect(logEvent).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    // What the app is told of an argument the server does not know: nothing.
+    ['does not know the word', () => { throw new Error('[CONVEX M(customerTripMap:ask)] [Request ID: 1a2b] Server Error'); }],
+    ['refuses the heights', () => null],
+  ])('is asked for once more without heights when the server %s, and is saved, flat', async (_, answer) => {
+    mockServer.refusesHeights = answer;
+    const { logEvent } = jest.requireMock('@/lib/safe-log');
+    const { result } = await open();
+    await wait();
+    expect(mockServer.asked.mock.calls).toEqual([[{ heights: PLAN, tiles: PLAN, tripId: 'trip 1' }], [{ tiles: PLAN, tripId: 'trip 1' }]]);
+    expect(result.current.state).toBe('saved');
+    expect(logEvent).not.toHaveBeenCalled();
+    await wait(60_000);
+    expect(mockServer.asked).toHaveBeenCalledTimes(2);
+  });
+
+  it('is asked for twice and no more when the server refuses both', async () => {
+    mockServer.refuses = new Error('Server Error');
+    await open();
+    await wait(60_000);
+    expect(mockServer.asked).toHaveBeenCalledTimes(2);
+  });
+
+  it('is not fetched again only for its heights', async () => {
+    // Saved by an app that knew of none, from the same map of the world.
+    const { result: before } = await open();
+    await wait();
+    const saved = new Map(mockHas);
+    wiped();
+    for (const [plan, version] of saved) mockHas.set(plan, version);
+    mockFetch.mockClear();
+    const { result } = await open();
+    await wait(60_000);
+    expect([before.current.state, result.current.state]).toEqual(['saved', 'saved']);
+    expect(mockServer.asked).toHaveBeenLastCalledWith({ heights: PLAN, tiles: PLAN, tripId: 'trip 1' });
+    expect(mockFetch).not.toHaveBeenCalled();
   });
 
   it('is nothing to see when its file is of a kind this app cannot read', async () => {
