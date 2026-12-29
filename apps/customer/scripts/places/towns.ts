@@ -7,6 +7,8 @@
  * - A town that GeoNames, the register of towns, has none of its name for: no pin, but still a name (`TOWN_ABOUT`).
  * - A town that has its name from another in the list, 25 km off or more, and is missing from it: in, with no pin, so that
  *   the name is known to be shared ("Bilaspur" is in Himachal too). Only where the list has small towns at all (`SMALL`).
+ * - A town that GeoNames has none of, by the name of a well known one of its state: out. It is that one in a wrong spot
+ *   (Cần Thơ), or another under its name ("Ajmer", which is Jalor), and would make the name a shared one.
  * - What was measured by hand in OpenStreetMap is put there (`MEASURED`).
  */
 import { $ } from 'bun';
@@ -26,6 +28,7 @@ const SMALL = 'IN NP BT LK MV TH ID MY SG VN JP AE GR'.split(' ');
 /** The smallest town that counts in a trip to a whole country (`inScope` in `place.ts`): about 6,800 people. */
 const LEAST_RANK = 12;
 const rankOf = (people: number) => Math.round(Math.log10(people + 10) * 3);
+const WELL_KNOWN = 60;
 const MEASURED: readonly { at: readonly [lat: number, lng: number]; country: string; name: string }[] = [{ at: [19.8654, 86.1122], country: 'IN', name: 'Chandrabhaga beach' }];
 
 interface Town {
@@ -88,6 +91,13 @@ for (const row of rows) if (row.kind === TOWN || row.kind === TOWN_ABOUT) {
   const key = `${row.country} ${plainName(row.name)}`;
   (listed.get(key) ?? listed.set(key, []).get(key)!).push(row);
 }
+const same = (row: Row) => (listed.get(`${row.country} ${plainName(row.name)}`) ?? []) as Row[];
+/** Each with the town it takes its name from, which is as well known as the better known of the two. */
+const ghosts = rows.flatMap((row) => {
+  if (row.kind !== TOWN_ABOUT || isTown(row)) return [];
+  const real = same(row).find((other) => other.kind === TOWN && Math.max(other.rank, row.rank) >= WELL_KNOWN && other.area.split(' ')[0] === row.area.split(' ')[0] && far(other, row) > 25);
+  return real ? [{ rank: Math.max(real.rank, row.rank), real, row }] : [];
+});
 const missing = large.filter((town) => {
   if (!SMALL.includes(town.country) || rankOf(town.people) < LEAST_RANK) return false;
   const same = listed.get(`${town.country} ${plainName(town.name)}`);
@@ -109,8 +119,13 @@ if (!dry) {
     }
     const put = db.prepare('UPDATE place SET lat = ?, lng = ? WHERE name = ? AND country = ?');
     for (const { at, country, name: called } of MEASURED) if (put.run(Math.round(at[0] * 1e4), Math.round(at[1] * 1e4), called, country).changes !== 1) throw new Error(`not one ${called}`);
+    for (const { rank, real, row } of ghosts) {
+      db.run('UPDATE place SET rank = ? WHERE id = ?', [rank, real.id]);
+      db.run('DELETE FROM name WHERE place = ?', [row.id]);
+      db.run('DELETE FROM place WHERE id = ?', [row.id]);
+    }
   })();
   db.run('VACUUM');
 }
 writeFileSync(`${from}/no-town.txt`, none.sort((a, b) => b.rank - a.rank).map((row) => `${row.name} ${row.country} (${row.rank})`).join('\n'));
-console.log(JSON.stringify({ added: missing.map((town) => `${town.name} ${town.country}.${town.area}`), noTown: none.length }));
+console.log(JSON.stringify({ added: missing.map((town) => `${town.name} ${town.country}.${town.area}`), noTown: none.length, out: ghosts.map(({ row }) => `${row.name} ${row.country} ${row.id}`) }));

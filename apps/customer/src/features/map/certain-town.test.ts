@@ -55,6 +55,10 @@ describe('the town a stop is in', () => {
     }
   });
 
+  it('is on the map where another place on the list wrongly had its name', () => {
+    expect(['Ajmer', 'Patiala', 'Can Tho'].map((town, index) => tripDay(['Rajasthan', 'Punjab', 'Vietnam'][index]!, [`Drive to ${town}`]))).toEqual(['Ajmer', 'Patiāla', 'Cần Thơ']);
+  });
+
   it('is the one its own line says, or its own name', () => {
     const sent = (destination: string, line: string) => plan(destination, [['Jodhpur', line]]).opens[0]![1]!.open;
     expect(sent('Rajasthan', 'City Palace, Jaipur')?.query).toBe('City Palace, Jaipur, Rajasthan');
