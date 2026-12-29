@@ -57,6 +57,12 @@ const classes = (...names: string[]): Test => ['match', ['get', 'class'], names,
 type Width = NonNullable<NonNullable<LineLayerSpecification['paint']>['line-width']>;
 const grows = (from: number, thin: number, to: number, wide: number): Width => ['interpolate', ['exponential', 1.5], ['zoom'], from, thin, to, wide];
 
+/**
+ * Woods, and the green that people keep. No heath, scrub or plain grass: mapped by each country for itself, they end on the
+ * border in the squares (Sindh, Aksai Chin), and draw it.
+ */
+const TENDED: Test = ['match', ['get', 'subclass'], ['park', 'garden', 'golf_course', 'recreation_ground', 'village_green', 'meadow'], true, false];
+
 type ExpressionSpecification = Exclude<Extract<FilterSpecification, ['!', unknown]>[1], boolean>;
 
 /**
@@ -107,7 +113,7 @@ export function mapStyle(color: MapPalette, saved: SavedMap | null = null, deepe
     glyphs: saved ? saved.letters : LETTERS_URL,
     layers: [
       { id: 'ground', paint: { 'background-color': color.mapGround }, type: 'background' },
-      fill('wood', 'landcover', color.mapPark, { filter: classes('wood', 'grass') }),
+      fill('wood', 'landcover', color.mapPark, { filter: ['any', classes('wood'), TENDED] }),
       fill('water', 'water', color.mapWater, { filter: ['!=', ['get', 'brunnel'], 'tunnel'] }),
       { ...source, id: 'river', minzoom: 8, paint: { 'line-color': color.mapWater, 'line-width': grows(8, 0.6, 16, 6) }, 'source-layer': 'waterway', type: 'line' },
       fill('building', 'building', color.mapBlock, { minzoom: 14 }),

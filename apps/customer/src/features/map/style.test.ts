@@ -44,6 +44,14 @@ describe('the map takes no side on where a country ends', () => {
     expect([...new Set(all.filter(({ type }) => type === 'fill').map((layer) => layer['source-layer']))].sort()).toEqual(['building', 'landcover', 'water']);
   });
 
+  it('fills no heath, scrub or plain grass, which end on the border in the squares, and keeps woods, parks and gardens', () => {
+    const green = layers.filter((layer) => layer['source-layer'] === 'landcover');
+    const filled = (kind: string, subclass: string) => [5, 7, 9, 11, 14].some((zoom) => green.some((layer) => featureFilter(layer.filter, `${layer.id}.filter`).filter({ zoom }, { properties: { class: kind, subclass }, type: 1 })));
+    const kinds = [['grass', 'heath'], ['grass', 'scrub'], ['grass', 'grass'], ['grass', 'grassland'], ['grass', 'fell'], ['grass', 'tundra'], ['farmland', 'farmland'], ['sand', 'sand'], ['wetland', 'wetland'], ['ice', 'glacier'], ['rock', 'bare_rock']] as const;
+    expect(kinds.filter(([kind, subclass]) => filled(kind, subclass))).toEqual([]);
+    for (const [kind, subclass] of [['wood', 'wood'], ['wood', 'forest'], ['grass', 'park'], ['grass', 'garden'], ['grass', 'golf_course'], ['grass', 'recreation_ground'], ['grass', 'village_green'], ['grass', 'meadow']] as const) expect(filled(kind, subclass)).toBe(true);
+  });
+
   it('writes no name that says whose a disputed place is, nor of any hill', () => {
     const found = [
       ...CLAIMING_NAMES,
