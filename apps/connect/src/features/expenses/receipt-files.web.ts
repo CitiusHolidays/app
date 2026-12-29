@@ -1,6 +1,7 @@
 import type { ReceiptFile } from './outbox';
 // A type only (erased at build): the web preview never loads the native file module.
 import type { PickedImage } from './receipt-files';
+import type { PartsDeps } from './receipt-parts';
 import { storageIdOf } from './upload-answer';
 
 /** Web preview: the picked blob URL is used as is; nothing is written to disk. */
@@ -37,3 +38,6 @@ export async function uploadReceipt(url: string, receipt: ReceiptFile) {
   }
   return storageId;
 }
+
+/** The server's route for parts takes no requests from a web page: receipts go whole. */
+export const receiptParts: Pick<PartsDeps, 'postPart' | 'readReceipt'> | null = null;

@@ -7,18 +7,26 @@ import { canReachServer } from '@/features/gate/reach';
 import { useStaffSession } from '@/features/gate/session';
 import { collectPages } from '@/features/trips/trips';
 import { useAppStore, useStoredValue } from '@/lib/app-store';
+import { clients } from '@/lib/clients';
 import { logEvent } from '@/lib/safe-log';
 import { useBackgroundRun } from '@/lib/use-background-run';
 
-import { drainOutbox, needsReceipt, type OutboxDeps, type OutboxItem, outboxKey, readOutbox, retryNow } from './outbox';
-import { deleteReceipt, settleReceipts, uploadReceipt } from './receipt-files';
+import { chooseReceipt, drainOutbox, mayPass, needsReceipt, type OutboxDeps, type OutboxItem, outboxKey, othersOpen, readOutbox, type ReceiptChoice, retryNow } from './outbox';
+import { personToken } from './person-token';
+import { deleteReceipt, receiptParts, settleReceipts, uploadReceipt } from './receipt-files';
+import { SendStopped } from './receipt-parts';
 
 interface OutboxValue {
+  /** The receipt going in parts now, and how much of it the server has. */
+  arrived: { id: string; percent: number } | null;
+  /** The person's answer for an expense that already has another receipt on the server. */
+  choose: (id: string, choice: ReceiptChoice) => void;
   discard: (id: string) => void;
   enqueue: (item: OutboxItem) => void;
   /**
-   * Keeps an expense from being sent while its delete waits behind Undo. False when it is being
-   * sent at this moment: it may already be on the server, so it cannot be deleted from here now.
+   * Keeps an expense from being sent while its delete waits behind Undo. One whose receipt is going
+   * in parts, which can take many minutes, stops there. False when it is being sent in any other
+   * way at this moment: it may already be on the server, so it cannot be deleted from here now.
    */
   holdBack: (id: string) => boolean;
   items: OutboxItem[];
@@ -27,6 +35,17 @@ interface OutboxValue {
   retry: (id: string) => void;
   /** The expense being sent at this moment, if any. */
   sending: string | null;
+}
+
+/** A new Convex token from the sign-in on this phone, null when there is none to be had. */
+async function askForToken() {
+  const answer = await clients?.auth.convex.token({ fetchOptions: { throw: false } });
+  return answer?.data?.token ?? null;
+}
+
+/** The id of the receipt in an expense's row, null when it has none. */
+function receiptIdOf(receipt: unknown) {
+  return typeof receipt === 'object' && receipt !== null && 'id' in receipt && typeof receipt.id === 'string' ? receipt.id : null;
 }
 
 const OutboxContext = createContext<OutboxValue | null>(null);
@@ -59,6 +78,26 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
   // the state is what the list shows ("Sending", no Delete).
   const inFlight = useRef<string | null>(null);
   const [sending, setSending] = useState<string | null>(null);
+  const [arrived, setArrived] = useState<OutboxValue['arrived']>(null);
+  // For the expense being sent: whether it may still be stopped (its receipt is going in parts), and
+  // what stops it.
+  const interruptible = useRef(false);
+  const stop = useRef<AbortController | null>(null);
+  // A sign-out closes this part of the app at once and wipes the phone a little later: from the
+  // first moment on, no next expense is started.
+  const closed = useRef(false);
+  useEffect(() => {
+    closed.current = false;
+    return () => {
+      closed.current = true;
+      stop.current?.abort();
+    };
+  }, []);
+  /** The connection as it is now: a run that began with one may lose it on the way. */
+  const reachable = useRef(canSend);
+  useEffect(() => {
+    reachable.current = canSend;
+  }, [canSend]);
 
   // Once the saved queue is read: the receipts it waits for are moved out of the folders earlier
   // builds used, and photos nothing waits for go. Only from the real store: a store that fell back
@@ -109,41 +148,75 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
         return rows.find((row) => row.notes === ref)?.id ?? null;
       },
       generateUploadUrl: (expenseId) => convex.action(staffApi.generateExpenseUploadUrl.ref, { expenseId }),
+      lookUp: async (expenseId) => {
+        const row = await convex.query(staffApi.getExpenseRow.ref, { expenseId });
+        // The submit comes right after this, and the person was told that signing out deletes the expense.
+        if (closed.current || !current()) throw new SendStopped('Signed out during the look before the submit');
+        return row && { approved: row.approvalStatus === 'Approved', receiptId: receiptIdOf(row.proofAttachment), submitted: Boolean(row.submittedForApprovalAt) };
+      },
       now: () => Date.now(),
+      parts: receiptParts
+        ? {
+            ...receiptParts,
+            finish: (uploadId) => convex.mutation(staffApi.finishProofUpload.ref, { uploadId }),
+            interruptible: (can) => {
+              interruptible.current = can;
+            },
+            isCurrent: current,
+            onArrived: (percent) => {
+              const id = inFlight.current;
+              if (id !== null) setArrived(percent === null ? null : { id, percent });
+            },
+            online: () => reachable.current,
+            othersDue: () => mayPass(queued(), Date.now(), staffId).some((item) => !heldBack.current.has(item.id)),
+            othersOpen: () => othersOpen(queued(), inFlight.current, staffId),
+            start: (args) => convex.mutation(staffApi.startProofUpload.ref, args),
+            stop: () => {
+              if (stop.current === null) stop.current = new AbortController();
+              return stop.current.signal;
+            },
+            token: personToken(askForToken),
+          }
+        : undefined,
       save,
       submitExpense: async (expenseId) => {
         await convex.mutation(staffApi.submitExpense.ref, { expenseId });
       },
       uploadReceipt,
     };
-    await drainOutbox({
-      // Read at the moment of sending, not when the run began: an expense deleted, or held back for
-      // a delete, since then is skipped.
-      claim: (id) => {
-        if (heldBack.current.has(id)) return false;
-        if (!queued().some((candidate) => candidate.id === id && candidate.status === 'pending')) return false;
-        inFlight.current = id;
-        setSending(id);
-        return true;
-      },
-      deps,
-      isCurrent: current,
-      items: queued(),
-      onSettled: (result) => {
-        // The expense is submitted: the phone's copy of its photo can go.
-        if (!needsReceipt(result)) {
-          deleteReceipt(result.receipt);
-        }
-        if (result.status === 'pending') {
-          logEvent('outbox.retry-scheduled');
-        }
-      },
-      release: () => {
-        inFlight.current = null;
-        setSending(null);
-      },
-      staffId,
-    });
+    let again = true;
+    while (again) {
+      again = await drainOutbox({
+        // Read at the moment of sending, not when the run began: an expense deleted, or held back for
+        // a delete, since then is skipped.
+        claim: (id) => {
+          if (closed.current || heldBack.current.has(id)) return false;
+          if (!queued().some((candidate) => candidate.id === id && candidate.status === 'pending')) return false;
+          inFlight.current = id;
+          stop.current = new AbortController();
+          setSending(id);
+          return true;
+        },
+        deps,
+        isCurrent: current,
+        items: queued(),
+        onSettled: (result) => {
+          // The expense is submitted: the phone's copy of its photo can go.
+          if (!needsReceipt(result)) {
+            deleteReceipt(result.receipt);
+          }
+          if (result.status === 'pending') {
+            logEvent('outbox.retry-scheduled');
+          }
+        },
+        release: () => {
+          inFlight.current = null;
+          setSending(null);
+          setArrived(null);
+        },
+        staffId,
+      });
+    }
   }, [canSend, convex, live, loaded, queued, setItems, settle, staffId]);
   // One run at a time; an expense added or retried during a run gets one more run as soon as it ends.
   const run = useSerialRun(send, (error) => logEvent('outbox.run-failed', error));
@@ -151,9 +224,14 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
   useBackgroundRun(canSend, run);
 
   const value: OutboxValue = {
+    arrived,
+    choose: (id, choice) => {
+      setItems((previous) => previous.map((item) => (item.id === id ? chooseReceipt(item, choice, Date.now()) : item)));
+      void Promise.resolve().then(run);
+    },
     discard: (id) => {
-      // Never the one being sent: its photo may be uploading. Callers hold it back first (`holdBack`).
-      if (inFlight.current === id) return;
+      // Never the one being sent, unless `holdBack` stopped it: its photo may be uploading.
+      if (inFlight.current === id && !heldBack.current.has(id)) return;
       const item = queued().find((candidate) => candidate.id === id);
       if (item) deleteReceipt(item.receipt);
       setItems((previous) => previous.filter((candidate) => candidate.id !== id));
@@ -164,7 +242,10 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
       void Promise.resolve().then(run);
     },
     holdBack: (id) => {
-      if (inFlight.current === id) return false;
+      if (inFlight.current === id) {
+        if (!interruptible.current) return false;
+        stop.current?.abort();
+      }
       heldBack.current.add(id);
       return true;
     },

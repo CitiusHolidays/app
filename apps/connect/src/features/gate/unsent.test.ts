@@ -11,8 +11,10 @@ describe('unsent work', () => {
   it('counts what has not reached the office, by kind', () => {
     expect(unsentWork(field, expenses)).toEqual({
       announcements: 1,
+      asks: 0,
       expenses: 2,
       headcounts: 1,
+      over: 0,
       refused: { expenses: 0, field: 1 },
     });
   });
@@ -37,5 +39,25 @@ describe('unsent work', () => {
       text: 'Waiting to send: 1 headcount.',
     });
     expect(syncStatus(unsentWork([], []))).toMatchObject({ kind: 'good', label: 'All sent' });
+  });
+
+  it('does not say the office refused an expense it approved or deleted before the phone was done', () => {
+    const over = { final: true as const, status: 'needsAttention' as const };
+    expect(syncStatus(unsentWork([], [over]))).toEqual({ kind: 'attention', label: 'Needs attention', text: '1 expense on the Expenses tab can no longer be sent.' });
+    expect(syncStatus(unsentWork([], [over, over, { status: 'needsAttention' }])).text).toBe(
+      'The office refused 1 expense on the Expenses tab. 2 expenses on the Expenses tab can no longer be sent.'
+    );
+  });
+
+  it('does not say the office refused an expense that only waits for the choice of a receipt', () => {
+    const asks = { otherReceipt: 'att_1', status: 'needsAttention' as const };
+    expect(syncStatus(unsentWork([], [asks]))).toEqual({
+      kind: 'attention',
+      label: 'Needs attention',
+      text: '1 expense on the Expenses tab already has another receipt.',
+    });
+    expect(syncStatus(unsentWork([], [asks, asks, { status: 'needsAttention' }])).text).toBe(
+      'The office refused 1 expense on the Expenses tab. 2 expenses on the Expenses tab already have another receipt.'
+    );
   });
 });

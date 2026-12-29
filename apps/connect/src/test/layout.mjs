@@ -79,6 +79,7 @@ const SET = {
   columnGap: (node, value) => node.setGap(Gutter.Column, value),
   display: (node, value) => node.setDisplay({ contents: Display.Contents, flex: Display.Flex, none: Display.None }[value]),
   flex: (node, value) => node.setFlex(value),
+  flexBasis: (node, value) => node.setFlexBasis(value),
   flexDirection: (node, value) => node.setFlexDirection({ column: FlexDirection.Column, row: FlexDirection.Row }[value]),
   flexGrow: (node, value) => node.setFlexGrow(value),
   flexShrink: (node, value) => node.setFlexShrink(value),
