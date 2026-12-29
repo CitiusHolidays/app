@@ -104,6 +104,7 @@ export const en = {
 
   'countdown.today': 'Starts today',
   'countdown.tomorrow': 'Starts tomorrow',
+  'map.needsInternet': 'The map needs internet',
   'map.notSaved': 'Map not saved',
   'map.save': 'Save map',
   'map.saveHint': 'The map then works without internet',

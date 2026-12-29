@@ -15,6 +15,7 @@ import { useI18n } from '@/i18n/i18n';
 import { openUrl } from '@/lib/open-url';
 
 import { LazyMap } from './lazy-map';
+import { NeedsInternet, useSheet } from './needs-internet';
 import type { MapStop } from './stop-map';
 
 export interface LargeMapStop extends MapStop {
@@ -64,6 +65,7 @@ export function LargeMap({ initial, map, onClose, stops }: { initial: string; ma
     return () => clearTimeout(timer);
   }, [came, online]);
   const network = online && !stuck;
+  const { onBlank, ...sheet } = useSheet(online, setStuck);
   const shown = useMemo(() => {
     if (!stop || !size || !panel) return null;
     const room = { height: size.height, open: size.height - panel, width: size.width };
@@ -93,13 +95,14 @@ export function LargeMap({ initial, map, onClose, stops }: { initial: string; ma
       <View testID="large-map" onLayout={({ nativeEvent: { layout } }) => setSize({ height: layout.height, width: layout.width })} style={[styles.fill, { backgroundColor: theme.color.mapGround }]}>
         {shown ? (
           <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
-            <LazyMap {...shown} at={stop.key} free onBlank={network ? setStuck : undefined} onDrawn={() => setCame(true)} onFirst={first ? undefined : () => setFirst(true)} onLost={() => setFirst(false)} onStop={pick} stops={onePerSpot([stop, ...stops])} />
+            <LazyMap {...shown} at={stop.key} free onBlank={shown.from ? undefined : onBlank} onDrawn={() => { setCame(true); sheet.onDrawn(); }} onFirst={first ? undefined : () => setFirst(true)} onLost={() => setFirst(false)} onStop={pick} stops={onePerSpot([stop, ...stops])} />
             {/* Android shows black for a map with no picture yet. */}
             {first ? null : <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: theme.color.mapGround }]} testID="large-map-cover" />}
           </View>
         ) : null}
         <View pointerEvents="box-none" style={[styles.top, { paddingHorizontal: theme.frame, paddingTop: insets.top + space.sm }]}>
           <RoundButton accessibilityLabel={t('common.close')} hitSlop={8} icon={{ ios: 'xmark', md: 'close' }} onPress={() => onClose(key)} />
+          <NeedsInternet shown={sheet.bare && shown !== null && shown.from === null} />
         </View>
         <View testID="large-map-words" onLayout={(event) => setPanel(event.nativeEvent.layout.height)} style={styles.bottom}>
           <PressableScale accessibilityRole="link" hitSlop={{ top: 16 }} onPress={() => openUrl(MAP_CREDIT_URL)} style={[styles.credit, { backgroundColor: theme.color.mapGround }]}>
@@ -156,6 +159,6 @@ const styles = StyleSheet.create({
   held: { opacity: 0 },
   number: { alignItems: 'center', borderRadius: corners.pill, justifyContent: 'center', paddingHorizontal: space.sm },
   numbers: { gap: space.sm },
-  top: { left: 0, position: 'absolute', right: 0, top: 0 },
+  top: { alignItems: 'flex-start', flexDirection: 'row', gap: space.sm, left: 0, position: 'absolute', right: 0, top: 0 },
   words: { gap: space.md },
 });

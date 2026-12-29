@@ -105,6 +105,7 @@ export const hi: Messages = {
 
   'countdown.today': 'आज शुरू',
   'countdown.tomorrow': 'कल शुरू',
+  'map.needsInternet': 'नक्शे के लिए इंटरनेट चाहिए',
   'map.notSaved': 'सेव नहीं हुआ',
   'map.save': 'नक्शा सेव करें',
   'map.saveHint': 'फिर नक्शा बिना इंटरनेट भी चलेगा',
