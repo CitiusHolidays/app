@@ -146,12 +146,16 @@ export function mapStyle(color: MapPalette, letters: string | null, saved: Saved
       fill('wood', 'landcover', color.mapWood, { filter: classes('wood') }),
       // The hills come in here, under the water.
       fill('water', 'water', color.mapWater, { filter: OPEN_WATER }),
-      line('shallow', 'water', { 'line-blur': 3, 'line-color': color.mapShallow, 'line-offset': 1.6, 'line-width': 4 }, { filter: OPEN_WATER, minzoom: 9 }),
+      // On the shore itself and hardly blurred: one moved out to sea, or blurred more, sticks out in spikes where the coast is ragged.
+      line('shallow', 'water', { 'line-blur': 0.7, 'line-color': color.mapShallow, 'line-width': 2.5 }, { filter: OPEN_WATER, minzoom: 9 }),
       line('river', 'waterway', { 'line-color': color.mapWater, 'line-width': grows(8, 0.6, 16, 6) }, { minzoom: 8 }),
       { ...source, id: 'building-shade', minzoom: 14, paint: { 'fill-color': color.mapShade, 'fill-translate': [1.5, 2] }, 'source-layer': 'building', type: 'fill' },
       fill('building', 'building', color.mapBuilding, { minzoom: 14 }),
       { ...source, filter: BIG, id: 'glow', minzoom: 9, paint: { 'line-blur': grows(9, 4, 13, 10), 'line-color': color.mapRoadGlow, 'line-width': grows(9, 5, 13, 16) }, 'source-layer': 'transportation', type: 'line' },
-      road('road-edge', BIG, 8, color.mapRoadEdge, grows(8, 1, 18, 19)),
+      // Every edge before any road, so that roads run into one another.
+      road('road-edge-small', SMALL, 12, color.mapRoadEdge, grows(12, 0.9, 18, 11)),
+      road('road-edge-usual', USUAL, 10, color.mapRoadEdge, grows(10, 1.2, 18, 15.5)),
+      road('road-edge', BIG, 8, color.mapRoadEdge, grows(8, 1.6, 18, 19.5)),
       road('road-small', SMALL, 12, color.mapRoadSmall, grows(12, 0.5, 18, 9)),
       road('road-usual', USUAL, 10, color.mapRoadUsual, grows(10, 0.6 * broad, 18, 13 * broad)),
       road('road-big', BIG, 6, color.mapRoad, grows(6, 0.7 * broad, 18, 17 * broad)),

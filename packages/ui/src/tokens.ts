@@ -279,7 +279,7 @@ export interface ColorRoles {
   mapBuilding: string;
   /** Beside a building, and railways. */
   mapShade: string;
-  /** Roads, the big ones, the usual and the lanes; the big ones' edge, and their glow (none by day). */
+  /** Roads, the big ones, the usual and the lanes; the edge that makes them stand on the ground; and the big ones' glow (none by day). */
   mapRoad: string;
   mapRoadUsual: string;
   mapRoadSmall: string;
@@ -443,11 +443,11 @@ const day: ColorRoles = {
   mapName: "#1d2a52",
   mapNameWater: "#0f3a66",
   mapPark: "#c6d9a6",
-  mapPinEdge: "#b9c2d2",
+  mapPinEdge: "#535e7b",
   mapRoad: "#ffffff",
-  mapRoadEdge: "#d9c9a8",
+  mapRoadEdge: "#b8a47c",
   mapRoadGlow: "rgba(255, 255, 255, 0)",
-  mapRoadSmall: "#fdfaf2",
+  mapRoadSmall: "#ffffff",
   mapRoadUsual: "#ffffff",
   mapShade: "#c4b595",
   mapShallow: "#bfe0ea",
@@ -495,13 +495,13 @@ const night: ColorRoles = {
   mapName: both.onNavy,
   mapNameWater: "#a9bce6",
   mapPark: "#1a2f42",
-  mapPinEdge: "#6473a6",
+  mapPinEdge: "#6776aa",
   // Gold, but quiet: the orange of the stop that is on now is the strongest thing on the map.
   mapRoad: "#6b5d40",
   mapRoadEdge: "#1a2040",
   mapRoadGlow: "rgba(255, 223, 159, 0.1)",
-  mapRoadSmall: "#36344a",
-  mapRoadUsual: "#4d4537",
+  mapRoadSmall: "#565047",
+  mapRoadUsual: "#605641",
   mapShade: "#0a0d20",
   mapShallow: "#1c3a6a",
   mapWater: "#050818",

@@ -101,6 +101,18 @@ describe('the look', () => {
     expect(JSON.stringify(mapStyle(color, LETTERS, { tiles: 'file:///{z}/{x}/{y}.pbf' }))).not.toMatch(/https?:/);
   });
 
+  it('draws every road on an edge that is broader than it, and no line beside where it is mapped', () => {
+    const { layers: drawn } = mapStyle(customerTheme.color, LETTERS) as unknown as { layers: { id: string; paint: Record<string, unknown> }[] };
+    const place = (id: string) => drawn.findIndex((layer) => layer.id === id);
+    const width = (id: string) => (drawn[place(id)]!.paint['line-width'] as number[]).slice(3);
+    for (const [edge, road] of [['road-edge-small', 'road-small'], ['road-edge-usual', 'road-usual'], ['road-edge', 'road-big']] as const) {
+      expect(place(edge)).toBeLessThan(place('road-small'));
+      expect(width(edge).at(-1)).toBeGreaterThan(width(road).at(-1)!);
+    }
+    // Moved aside, a line sticks out in spikes along a ragged coast.
+    expect(JSON.stringify(drawn)).not.toContain('line-offset');
+  });
+
   it('has one switch that turns the hills off, and has them no closer than their heights go', () => {
     expect(hillsOf(customerTheme.color, null, false)).toBeNull();
     expect(hillsOf(customerTheme.color)!.source.maxzoom).toBe(HILLS_MAX_ZOOM);

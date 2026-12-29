@@ -180,6 +180,13 @@ describe.each(THEMES)('$name on the day map', (theme) => {
     for (const ground of [c.mapGround, c.mapBeach, c.mapPark, c.mapWood, c.mapBuilding, c.mapRoad, c.mapRoadUsual, c.mapRoadSmall]) expect(contrast(c.mapName, ground)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(c.mapNameWater, c.mapWater)).toBeGreaterThanOrEqual(4.5);
   });
+  it('lets a lane be followed: by its edge in the sun, and by its own light among the buildings at night', () => {
+    if (theme.scheme === 'light') for (const ground of [c.mapGround, c.mapBuilding, c.mapRoadSmall]) expect(contrast(c.mapRoadEdge, ground)).toBeGreaterThanOrEqual(1.75);
+    else for (const ground of [c.mapGround, c.mapBuilding, c.mapPark, c.mapWood]) expect(contrast(c.mapRoadSmall, ground)).toBeGreaterThanOrEqual(1.5);
+  });
+  it('edges a pin at 3:1 on land, woods and water', () => {
+    for (const ground of [c.mapGround, c.mapPark, c.mapWood, c.mapWater]) expect(contrast(c.mapPinEdge, ground)).toBeGreaterThanOrEqual(3);
+  });
   it('keeps the orange of now the strongest thing: 2.4 to 1 or more against any road at night', () => {
     if (theme.scheme === 'dark') for (const road of [c.mapRoad, c.mapRoadUsual, c.mapRoadSmall]) expect(contrast(c.nowMark, road)).toBeGreaterThanOrEqual(2.4);
   });
