@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
-import type { FieldPush } from '@/features/field-sync/queue';
+import { enqueuePush, type FieldPush, type SyncItem } from '@/features/field-sync/queue';
 import { batches, commandCenter, tourManagers, travellers } from '@/features/trip-pack/fixtures';
 import { buildTripPack } from '@/features/trip-pack/trip-pack';
 import { AppStoreProvider } from '@/lib/app-store';
@@ -36,5 +36,24 @@ describe('useAnnouncements', () => {
     // Someone who was not sent it changes nothing, so nothing is sent.
     await act(async () => result.current.toggleAck('ann_1', 't_4'));
     expect(mockEnqueue).toHaveBeenCalledTimes(2);
+  });
+
+  it('sends every tick to the office, also after the phone’s clock was set back', async () => {
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(10_000);
+    let queue: SyncItem[] = [];
+    mockEnqueue.mockImplementation((push: FieldPush) => {
+      queue = enqueuePush(queue, push, 'staff_1', Date.now());
+    });
+    const { result } = await renderHook(() => useAnnouncements(pack.jobCardId), { wrapper });
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    await act(async () => result.current.add(createAnnouncement({ audience: { kind: 'trip' }, body: 'Bus at 8:15', id: 'ann_2', now: Date.now(), pack })));
+    clock.mockReturnValue(4_000);
+    for (const seen of [['t_3'], ['t_3', 't_1']]) {
+      const before = queue[0]!.args.clientUpdatedAt!;
+      await act(async () => result.current.toggleAck('ann_2', seen.at(-1)!));
+      expect(queue[0]?.args).toMatchObject({ seenByTravellerIds: seen });
+      expect(queue[0]!.args.clientUpdatedAt).toBeGreaterThan(before);
+    }
+    clock.mockRestore();
   });
 });

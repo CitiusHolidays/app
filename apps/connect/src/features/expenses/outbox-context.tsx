@@ -84,7 +84,7 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
   const interruptible = useRef(false);
   const stop = useRef<AbortController | null>(null);
   // A sign-out closes this part of the app at once and wipes the phone a little later: from the
-  // first moment on, no next expense is started.
+  // first moment on, no next expense is started and the one being sent makes no further request.
   const closed = useRef(false);
   useEffect(() => {
     closed.current = false;
@@ -135,25 +135,33 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
       }
       await setItems((previous) => replace(previous, item));
     };
+    /**
+     * Makes a request only while nobody is signing out: the person was told that this deletes the
+     * expense. What the request before it reached is saved, for a sign-out that does not go through.
+     */
+    const unlessSignedOut =
+      <Args extends unknown[], Answer>(request: (...args: Args) => Promise<Answer>) =>
+      async (...args: Args) => {
+        if (closed.current || !current()) throw new SendStopped('Signed out before the next request');
+        return request(...args);
+      };
     const deps: OutboxDeps = {
-      attachProof: async (args) => {
+      attachProof: unlessSignedOut(async (args) => {
         await convex.action(staffApi.attachExpenseProof.ref, args);
-      },
-      createExpense: async (args) => (await convex.mutation(staffApi.createExpense.ref, args)).id,
+      }),
+      createExpense: unlessSignedOut(async (args) => (await convex.mutation(staffApi.createExpense.ref, args)).id),
       findExpenseByRef: async (jobCardId, ref) => {
         const { rows } = await collectPages(
-          (cursor) => convex.query(staffApi.listExpenses.ref, { jobCardId, paginationOpts: { cursor, numItems: 100 } }),
+          unlessSignedOut((cursor: string | null) => convex.query(staffApi.listExpenses.ref, { jobCardId, paginationOpts: { cursor, numItems: 100 } })),
           REF_LOOKUP_PAGES
         );
         return rows.find((row) => row.notes === ref)?.id ?? null;
       },
-      generateUploadUrl: (expenseId) => convex.action(staffApi.generateExpenseUploadUrl.ref, { expenseId }),
-      lookUp: async (expenseId) => {
+      generateUploadUrl: unlessSignedOut((expenseId) => convex.action(staffApi.generateExpenseUploadUrl.ref, { expenseId })),
+      lookUp: unlessSignedOut(async (expenseId) => {
         const row = await convex.query(staffApi.getExpenseRow.ref, { expenseId });
-        // The submit comes right after this, and the person was told that signing out deletes the expense.
-        if (closed.current || !current()) throw new SendStopped('Signed out during the look before the submit');
         return row && { approved: row.approvalStatus === 'Approved', receiptId: receiptIdOf(row.proofAttachment), submitted: Boolean(row.submittedForApprovalAt) };
-      },
+      }),
       now: () => Date.now(),
       parts: receiptParts
         ? {
@@ -179,10 +187,10 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
           }
         : undefined,
       save,
-      submitExpense: async (expenseId) => {
+      submitExpense: unlessSignedOut(async (expenseId) => {
         await convex.mutation(staffApi.submitExpense.ref, { expenseId });
-      },
-      uploadReceipt,
+      }),
+      uploadReceipt: unlessSignedOut(uploadReceipt),
     };
     let again = true;
     while (again) {

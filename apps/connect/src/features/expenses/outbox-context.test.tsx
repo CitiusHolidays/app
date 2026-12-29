@@ -297,6 +297,62 @@ describe('expense outbox provider', () => {
     });
   });
 
+  describe('when a sign-out begins while a request is out', () => {
+    const STEPS = ['createExpense', 'generateUploadUrl', 'uploadReceipt', 'attachProof', 'submitExpenseForApproval'];
+    /** Sends an expense and holds the answer to `step` back until the sign-out has begun. */
+    async function signOutDuring(step: string) {
+      const asked: string[] = [];
+      let answer: () => void = () => undefined;
+      const reply = async (name: string, value: unknown) => {
+        asked.push(name);
+        if (name === step) await new Promise<void>((resolve) => (answer = resolve));
+        return value;
+      };
+      const nameOf = (ref: Parameters<typeof getFunctionName>[0]) => STEPS.find((name) => getFunctionName(ref).endsWith(name)) ?? getFunctionName(ref);
+      mockMutation.mockImplementation((ref) => reply(nameOf(ref), { id: 'exp_1' }));
+      mockAction.mockImplementation((ref) => reply(nameOf(ref), 'https://upload.example/1'));
+      mockUploadReceipt.mockImplementation(() => reply('uploadReceipt', 'storage_1'));
+      const view = await renderApp();
+      await screen.findByText('items:none');
+      await act(async () => handles.outbox?.enqueue(expense('ob_1')));
+      await waitFor(() => expect(asked).toContain(step));
+      await act(async () => void (await view.unmount()));
+      await act(async () => answer());
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+      return asked;
+    }
+
+    it.each(STEPS)('makes no request after %s', async (step) => {
+      expect(await signOutDuring(step)).toEqual(STEPS.slice(0, STEPS.indexOf(step) + 1));
+    });
+
+    it.each([
+      ['asks for no further page', false],
+      ['files nothing', true],
+    ])('%s after a page of the search for an expense an earlier version may have filed', async (_what, isDone) => {
+      let answer: () => void = () => undefined;
+      mockQuery.mockImplementation(() => new Promise((resolve) => (answer = () => resolve({ continueCursor: 'next', isDone, page: [] }))));
+      const { clientRef: _none, ...earlier } = { ...expense('ob_1'), createStartedAt: Date.now() };
+      await mockStore.setJSON(outboxKey, [earlier]);
+      const view = await renderApp();
+      await waitFor(() => expect(mockQuery).toHaveBeenCalledTimes(1));
+      await act(async () => void (await view.unmount()));
+      await act(async () => answer());
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+      expect(mockQuery).toHaveBeenCalledTimes(1);
+      expect(mockMutation).not.toHaveBeenCalled();
+    });
+
+    it('goes on from the last finished step when the sign-out does not go through', async () => {
+      await signOutDuring('attachProof');
+      expect((await mockStore.getJSON<OutboxItem[]>(outboxKey))?.[0]).toMatchObject({ stage: 'attached', status: 'pending' });
+      await renderApp();
+      expect(await screen.findByText('items:ob_1=done')).toBeOnTheScreen();
+      expect(createdRefs()).toEqual(['ob_1']);
+      expect(mockUploadReceipt).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('deletes the photo with an expense deleted from the phone', async () => {
     const refused = { ...expense('ob_1'), problem: 'No reporting manager is set for you.', status: 'needsAttention' as const };
     await mockStore.setJSON(outboxKey, [refused]);

@@ -6,6 +6,12 @@ import type { HeadcountState, HeadcountStop } from '@/features/headcount/headcou
 import type { FieldPush } from './queue';
 
 /**
+ * The time a change is saved with: always later than the change before it, also when the phone's
+ * clock was set back. The queue and the office both keep the latest.
+ */
+export const changedAt = (before: number, now: number) => Math.max(now, before + 1);
+
+/**
  * One stop as the office records it. No `travelBatchId`: a stop is one count of the whole group
  * (the batch chips only filter the list), so the office counts it against the whole group too.
  */
