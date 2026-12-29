@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react-native';
+import { unzipSync } from 'fflate';
 
 import { MAP_FONTS } from './style';
 
@@ -88,7 +89,7 @@ it('lays out a file for every letter there is, before it says where they are', a
       // The font and the range stand in the file itself.
       expect(text(file.slice(0, 80))).toContain(font);
       expect(text(file.slice(0, 80))).toContain(range);
-      if ([0, 256, 7680, 8192].includes(from)) expect(file.length).toBeGreaterThan(10_000);
+      if ([0, 256, 512, 768, 1024, 7680, 8192, 8448, 12288, 65280].includes(from)) expect(file.length).toBeGreaterThan(100);
       else expect(file.length).toBeLessThan(60);
     }
   }
@@ -131,4 +132,86 @@ it('says so when they cannot be laid out, and tries again with the next map', as
   const { result } = await start();
   await settle();
   expect(result.current).toBe(ADDRESS('v1'));
+});
+
+/** Beyond plain ASCII, every letter of the names the map would write (towns, sights, waters; 16262 of them) in the squares round each place, 27 December 2026. */
+const WRITTEN = {
+  Srinagar: '',
+  Leh: '',
+  Jaipur: '',
+  Varanasi: '',
+  Kochi: '',
+  Goa: 'ãç',
+  Delhi: '’',
+  Amritsar: '',
+  Kathmandu: 'êöüā’',
+  Colombo: '',
+  Dubai: 'āī’',
+  Baku: 'ÇÜçöüğİıŞşƏə’№',
+  Ganja: 'ÇÜçöüğİıŞşƏə',
+  Tbilisi: 'çöğə',
+  Bucharest: 'âéîăşţȘșȚț“”„',
+  Istanbul: '°ÇÖÜâçöüĞğİıŞş–—',
+  Hanoi: 'ÁÂÍÔÝàáâãèéêìíòóôõùúýăĐđĩũơƯư\u0300\u0303\u0309ạẢảấầẩẫậắằặẻếềểễệỉịọỏỐốồổỗộớờởợụủứừửữựỳỵỷỹ’',
+  Bangkok: '',
+  Bali: '',
+  Tashkent: 'äñöğışАСаеийклмнопя—‘“”№',
+  Kyoto: 'Ōōū№・',
+  Honolulu: 'Āāēīʻ–‘',
+  Prague: '´ÚáéíúýČčĎďěňŘřŠšťůŽž–',
+  Reykjavik: 'ÁÍÓÚÞáæíðóöøúýþ’',
+  Cairo: 'ÉâîāŞū',
+  Seoul: '’',
+};
+
+/** The letters a file has something to draw for, or room to leave (a space): of a protocol buffer, field 1 holds the font, in it each field 3 a letter, and in that field 1 its number. */
+function lettersIn(file: Uint8Array) {
+  const found = new Set<string>();
+  const walk = (from: number, to: number, depth: number) => {
+    let spot = from;
+    const number = () => {
+      let [value, shift] = [0, 1];
+      for (;;) {
+        const byte = file[spot++]!;
+        value += (byte & 127) * shift;
+        shift *= 128;
+        if (byte < 128) return value;
+      }
+    };
+    while (spot < to) {
+      const tag = number();
+      const value = number();
+      if (depth === 2 && tag >> 3 === 1) found.add(String.fromCodePoint(value));
+      if ((tag & 7) !== 2) continue;
+      if ((depth === 0 && tag >> 3 === 1) || (depth === 1 && tag >> 3 === 3)) walk(spot, spot + value, depth + 1);
+      spot += value;
+    }
+  };
+  walk(0, file.length, 0);
+  return found;
+}
+
+describe('no name is written with a hole in it', () => {
+  const files = unzipSync(mockZip());
+  const carried = Object.fromEntries(MAP_FONTS.map((font) => [font, new Set(Object.keys(files).filter((name) => name.startsWith(`${font}/`)).flatMap((name) => [...lettersIn(files[name]!)]))]));
+
+  it.each(MAP_FONTS)('%s has every letter that names have in 26 places from Srinagar to Honolulu', (font) => {
+    const holes = Object.entries(WRITTEN).flatMap(([place, letters]) => [...letters].filter((letter) => !carried[font]!.has(letter)).map((letter) => `${place} ${letter}`));
+    expect(holes).toEqual([]);
+    for (const name of ['Srinagar', 'Lənkəran', 'Gǝncǝ', 'Əmircan', 'București', 'Ploiești', 'Oʻahu', 'Đà Nẵng', 'Tōkyō', 'Ḩaḑramawt', 'ＫＰＭＧ', '№ 45']) expect([...name].filter((letter) => !carried[font]!.has(letter))).toEqual([]);
+  });
+
+  it.each(MAP_FONTS)('%s has a like letter for every Latin one there is in its files, seen or not', (font) => {
+    const ranges = [[0, 768], [7680, 7936], [65280, 65536]] as const;
+    const latin = ranges.flatMap(([from, to]) => Array.from({ length: to - from }, (_, more) => String.fromCodePoint(from + more))).filter((letter) => /\p{Script=Latin}/u.test(letter));
+    expect(latin.length).toBeGreaterThan(800);
+    expect(latin.filter((letter) => !carried[font]!.has(letter))).toEqual([]);
+  });
+
+  it('lays out each file the app carries as it is, not an empty one in its place', async () => {
+    await start();
+    await settle();
+    for (const [name, file] of Object.entries(files)) expect(mockDisk.get(`file:///docs/map-letters/v1/${name}`)).toHaveLength(file.length);
+    expect(Object.keys(files)).toHaveLength(20);
+  });
 });

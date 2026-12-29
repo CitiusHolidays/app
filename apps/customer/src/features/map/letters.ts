@@ -13,8 +13,8 @@ import { MAP_FONTS } from './style';
  * say nothing of the traveller, and stay when one signs out.
  */
 
-/** Latin letters with their marks (Tōkyō, Firá), dashes and quotes. Names on the map are in Latin letters. */
-const CARRIED = ['0-255', '256-511', '7680-7935', '8192-8447'];
+/** Latin letters with all their marks (Tōkyō, Gəncə, București), dashes and quotes, and what else names in Latin letters have in them. */
+const CARRIED = ['0-255', '256-511', '512-767', '768-1023', '1024-1279', '7680-7935', '8192-8447', '8448-8703', '12288-12543', '65280-65535'];
 /** Every file of letters MapLibre may ask for. */
 const ALL = Array.from({ length: 256 }, (_, index) => `${index * 256}-${index * 256 + 255}`);
 /** Written when the last file is: without it the folder is half made. */
