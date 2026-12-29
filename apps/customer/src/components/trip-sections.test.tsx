@@ -4,7 +4,7 @@ import { Dimensions, StyleSheet } from 'react-native';
 
 import { renderWithTheme } from '@/test/render';
 
-import { DocumentsCard } from './trip-sections';
+import { ContactRow, DocumentsCard } from './trip-sections';
 
 jest.mock('@/i18n/i18n', () => {
   const { createI18n } = jest.requireActual('@/i18n/create-i18n');
@@ -34,5 +34,18 @@ describe('documents card', () => {
     await textSize(1.9);
     expect(direction('Ravi Testguest')).toBeUndefined();
     expect(direction('Ticket')).toBeUndefined();
+  });
+});
+
+describe('a contact', () => {
+  it('has a line of its own at large text, and stands between the avatar and Call again after it', async () => {
+    const contact = { name: 'Rahul Mehta', phone: null, reportingInstructions: null, scope: 'group' } as unknown as TripDetail['contacts'][number];
+    await textSize(1);
+    await renderWithTheme(<ContactRow contact={contact} />);
+    const words = () => StyleSheet.flatten(screen.getByText('Rahul Mehta').parent!.props.style);
+    // Widths, not flex bases: the phone keeps the first basis a view had, whatever it is given later.
+    expect(words()).toEqual({ flexGrow: 1, gap: 2, width: 0 });
+    await textSize(1.9);
+    expect(words()).toEqual({ flexGrow: 1, gap: 2, width: '100%' });
   });
 });

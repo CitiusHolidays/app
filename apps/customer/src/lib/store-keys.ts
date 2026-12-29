@@ -13,6 +13,8 @@ export const PENDING_INVITE_KEY = 'session:pendingInvite';
 export const RETURN_TO_KEY = 'session:returnTo';
 /** The traveller's trips as last answered by the server (`useTrips`). */
 export const TRIPS_KEY = 'trips:list';
+/** The id of whoever the saved data belongs to. */
+export const SAVED_FOR_KEY = 'session:savedFor';
 
 /** Dev and specimen builds only: the variant picked for each Phase 3 surface, and the seed. */
 export const SPECIMEN_KEY = 'dev:specimen';
@@ -23,6 +25,7 @@ export const SPECIMEN_KEY = 'dev:specimen';
  */
 export const BOOT_KEYS: readonly string[] = [
   TRIPS_KEY,
+  SAVED_FOR_KEY,
   LANGUAGE_KEY,
   PENDING_INVITE_KEY,
   RETURN_TO_KEY,

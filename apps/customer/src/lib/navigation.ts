@@ -1,7 +1,15 @@
 import { router } from 'expo-router';
+import type { GestureResponderEvent } from 'react-native';
 
-/** Leaves this screen: back where there is somewhere to go back to, else to Journeys (a cold start from a link). */
-export function closeScreen() {
+import { closedFrom } from '@/components/journeys/flight';
+
+/**
+ * Leaves this screen: back where there is somewhere to go back to, else to Journeys (a cold start from a
+ * link). As a button's `onPress` it says where that button is, so its second press is known as that.
+ */
+export function closeScreen(press?: GestureResponderEvent) {
+  const button = press?.currentTarget;
+  if (button && typeof button !== 'number') button.measureInWindow((x, y, width, height) => closedFrom({ height, width, x, y }));
   if (router.canGoBack()) router.back();
   else router.replace('/');
 }

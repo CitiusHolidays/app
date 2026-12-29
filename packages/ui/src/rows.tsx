@@ -8,6 +8,14 @@ import { face, PressableScale, Surface, Text, useAppTheme, WrappingTitle } from 
 import { textScale, useLargeText } from "./text-size";
 import { space } from "./tokens";
 
+/**
+ * The part of a row that takes the width the rest leaves, for one that stacks at large text. A width
+ * of 0 that grows, not `flex: 1`: the phone's layout (Yoga) works a width out each time, but keeps
+ * the flex basis of a view it lays out again, so the words' height in the stack became their least
+ * width beside a button, and pushed it off the screen.
+ */
+export const REST_OF_ROW = { flexGrow: 1, width: 0 } as const;
+
 /** A ListCard's padding above its first row and below its last. */
 const LIST_CARD_INSET = 2;
 
@@ -94,19 +102,23 @@ export function Row({
 }) {
   const rowStyle = useRowStyle(last);
   const large = useLargeText();
+  const spoken = accessibilityLabel ?? [title, subtitle].filter(Boolean).join(", ");
   // Without onPress the words are one accessibility element; with it the whole row is the button.
   const words = (
-    <View accessible={onPress ? undefined : true} accessibilityLabel={onPress ? undefined : (accessibilityLabel ?? [title, subtitle].filter(Boolean).join(", "))} style={styles.rowText}>
+    <View accessible={onPress ? undefined : true} accessibilityLabel={onPress ? undefined : spoken} style={styles.rowText}>
       <RowWords detail={detail} large={large} subtitle={subtitle} subtitleLines={subtitleLines} title={title} />
     </View>
   );
   const mark = chevron ? <RowChevron /> : null;
   // Large text: the leading mark above, the words across the whole row, the trailing element
   // under them; only the chevron stays beside the words. A word then has the row's full width.
+  // The key keeps the large words' box from being reused as the row's `rowText`: React Native's
+  // layout (Yoga) keeps a reused box's flex basis, so its height in the column became the words'
+  // least width in the row, and pushed the trailing element off the screen.
   const body = large ? (
     <View style={[rowStyle, styles.largeRow]}>
       {leading}
-      <View style={styles.largeWords}>
+      <View key="large-words" style={styles.largeWords}>
         {words}
         {mark}
       </View>
@@ -122,7 +134,7 @@ export function Row({
   );
   if (!onPress) return body;
   return (
-    <PressableScale accessibilityLabel={accessibilityLabel ?? title} accessibilityRole="button" onPress={onPress}>
+    <PressableScale accessibilityLabel={spoken} accessibilityRole="button" onPress={onPress}>
       {body}
     </PressableScale>
   );

@@ -79,12 +79,20 @@ export function groupDone({
   };
 }
 
+/** What a mark that filled a coach finished. Null when the count says it already (all are here), or it may not be so. */
+export function filledWords(group: CoachGroup, groups: readonly CoachGroup[], complete: boolean): string | null {
+  return complete && tripSum(groups).left > 0 ? `Everyone ${onGroup(group)} is here` : null;
+}
+
 /** The bar at the foot while a mark can be undone: who, and the trip's count. */
 export function undoWords(name: string, here: boolean, groups: readonly CoachGroup[], complete: boolean) {
   const trip = tripSum(groups);
   const answer = headcountAnswer({ expected: trip.total, present: trip.here }, { complete });
   return { text: trip.left > 0 ? `${answer}, ${trip.left} to mark` : answer, title: `${name} ${here ? 'is here' : 'not here'}` };
 }
+
+/** The bar after a tap on a name that had only just moved under the finger. */
+export const REFUSED_WORDS = { text: 'Tap the name again.', title: 'The list just moved, so nobody was marked' };
 
 /**
  * How many travellers will change at the office once these stops are sent. Someone marked and taken

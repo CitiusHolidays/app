@@ -4,7 +4,7 @@ import { makeMutable, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
 import { ARRIVES_AT, type Course, FILLS_AT, type Rect } from './flight-geometry';
-import { MEASURES, reportFlight, reportTouch } from './flight-marks';
+import { MEASURES, reportBar, reportFlight, reportTouch } from './flight-marks';
 import { moveOn } from './flight-pull';
 
 export type { Rect } from './flight-geometry';
@@ -93,6 +93,10 @@ export const flownThrough = (tripId: string | undefined) => tripId !== undefined
 export const flightMotion = {
   /** The trip's page has closed under the layer, and its wall is going: touches are for what is in front now. */
   away: makeMutable(false),
+  /** Journeys takes touches by itself again: with `away` on Android; on iOS only once its own change of page has ended. */
+  awake: makeMutable(false),
+  /** The button that sent the trip back, with the room around it that still counts as on it, and when it was pressed; null for a way back no button began. */
+  closedBy: makeMutable<{ at: number; place: Rect } | null>(null),
   /** Where the window is and how it comes nearer, for all that comes with it; null with nothing in flight. */
   course: makeMutable<Course | null>(null),
   /** How far a finger has moved the row and the page on Journeys since the trip came home, in points. */
@@ -112,13 +116,13 @@ export const flightMotion = {
   running: makeMutable(0),
   runs: makeMutable(0),
   shown: makeMutable(0),
-  /** When the move was last given another end, in ms. */
-  turnedAt: makeMutable(0),
+  /** A finger is down on the layer: it stays until that has been lifted. */
+  touched: makeMutable(false),
   uncovered: makeMutable(0),
   velocity: makeMutable(0),
   wall: makeMutable(0),
 };
-const { away, course, drift, flying, goal, held, heroDrawn, home, hurried, laidOut, progress, running, runs, shown, turnedAt, uncovered, velocity, wall } = flightMotion;
+const { away, awake, closedBy, course, drift, flying, goal, held, heroDrawn, home, hurried, laidOut, progress, running, runs, shown, touched, uncovered, velocity, wall } = flightMotion;
 
 /** When this move was asked for, and what the frames have shown since (`flight-marks.ts`). */
 const watch = {
@@ -133,13 +137,22 @@ const watch = {
 };
 
 /**
- * Whether the layer takes the touches (UI thread): from the first frame until the photo has arrived,
- * and on the way back until Journeys is to be seen again. Else its pad is off the screen, and there
- * is nothing else of the layer a finger could land on.
+ * Whether the layer takes the touches (UI thread): on the way to `end` 1 from the first frame until
+ * the photo has arrived, and on the way back from the moment Back is known until Journeys is to be
+ * seen again. Else its pad is off the screen, and there is nothing else of the layer a finger could land on.
  */
-export function layerTakes(gone: boolean, up: number, p: number) {
+export function layerTakes(gone: boolean, up: number, p: number, end: number) {
   'worklet';
-  return !gone && up === 1 && p > 0 && p < ARRIVES_AT;
+  return !gone && up === 1 && p > 0 && (end === 0 || p < ARRIVES_AT);
+}
+
+/**
+ * Whether the layer still takes a tap in its window, though its wall is going (UI thread): iOS gives
+ * Journeys no touch while it changes the page, so nobody else would hear it. All beside the window is let be.
+ */
+export function windowTakes(flight: number, gone: boolean, theirs: boolean, end: number) {
+  'worklet';
+  return flight !== 0 && gone && !theirs && end === 0;
 }
 
 function observe(p: number, gapMs: number) {
@@ -149,7 +162,7 @@ function observe(p: number, gapMs: number) {
   else watch.gap.set(Math.max(watch.gap.get(), gapMs));
   if (watch.filled.get() === 0 && p >= FILLS_AT) watch.filled.set(ms);
   // The page is there, and nothing of the layer is in the way of a touch meant for it.
-  if (watch.touchable.get() === 0 && goal.get() === 1 && laidOut.get() && !layerTakes(away.get(), shown.get(), p)) watch.touchable.set(ms);
+  if (watch.touchable.get() === 0 && goal.get() === 1 && laidOut.get() && !layerTakes(away.get(), shown.get(), p, 1)) watch.touchable.set(ms);
 }
 
 /**
@@ -204,11 +217,15 @@ function standAside() {
   wall.set(0);
 }
 
-/** Journeys is there: the wall goes from over it, and Journeys has the touches from its first moment (UI thread). */
-function showJourneys() {
+/**
+ * Journeys is there: the wall goes from over it, and the layer keeps no touch from it any more (UI
+ * thread). `takes`: Journeys takes them from this moment; else the window does until it can (`windowTakes`).
+ */
+function showJourneys(takes: boolean) {
   'worklet';
   if (flying.get() === 0 || away.get()) return;
   away.set(true);
+  if (takes) awake.set(true);
   wall.set(withTiming(0, { duration: WALL_OUT_MS }));
   scheduleOnRN(wallGoing, flying.get(), seen());
   if (drifted()) standAside();
@@ -231,6 +248,7 @@ export function journeysMoved(x: number, y: number) {
 function leave(atOnce: boolean) {
   'worklet';
   away.set(true);
+  awake.set(true);
   if (atOnce) standAside();
   else shown.set(withTiming(0, { duration: LEAVE_MS }));
 }
@@ -257,6 +275,17 @@ export function pageTooSoon(solid: number, end: number, p: number) {
   return solid < 1 && (end === 1 ? p < ARRIVES_AT : p <= HOME_AT);
 }
 
+/** How long after a press on Back or Close the way back can still be its doing. */
+const PRESS_COUNTS_MS = 1000;
+/** How far around a button a finger still counts as on it, as while it is pressed (`PressableScale`). */
+const PRESS_ROOM = 12;
+
+/** The button at `place` sends the trip back: until it is home another press there is the same one twice, not a wish to go in again. */
+export function closedFrom(place: Rect) {
+  if (!current) return;
+  closedBy.set({ at: Date.now(), place: { height: place.height + 2 * PRESS_ROOM, width: place.width + 2 * PRESS_ROOM, x: place.x - PRESS_ROOM, y: place.y - PRESS_ROOM } });
+}
+
 /**
  * Lets the move run to `to` from where it is, at the speed it has or the finger gives it (UI
  * thread). `since` is when that was asked for, for the timings.
@@ -265,7 +294,8 @@ export function runTo(to: number, speed?: number, since?: number) {
   'worklet';
   if (flying.get() === 0 || (home.get() && to === 1)) return;
   if (goal.get() !== to) {
-    turnedAt.set(Date.now());
+    // Pressed for something else, long before: the phone's own Back, or a pull, has no place.
+    if (to === 0 && Date.now() - (closedBy.get()?.at ?? 0) > PRESS_COUNTS_MS) closedBy.set(null);
     startWatch(since ?? Date.now());
     watch.whole.set(to === 1 ? progress.get() === 0 : progress.get() === 1);
   }
@@ -308,7 +338,7 @@ function setGoing(flight: number, since: number, along: Course) {
   course.set(along);
   drift.set({ x: 0, y: 0 });
   uncovered.set(0);
-  for (const value of [away, heroDrawn, home, hurried, laidOut]) value.set(false);
+  for (const value of [away, awake, heroDrawn, home, hurried, laidOut]) value.set(false);
   shown.set(1);
   // From wherever it is: a trip opened again as it comes home finds it on its way out.
   wall.set(withTiming(1, { duration: WALL_IN_MS }));
@@ -353,11 +383,13 @@ function putAway() {
   course.set(null);
   drift.set({ x: 0, y: 0 });
   for (const value of [goal, progress, shown, uncovered, velocity, wall]) value.set(0);
-  for (const value of [away, held, heroDrawn, home, hurried, laidOut]) value.set(false);
+  for (const value of [away, awake, held, heroDrawn, home, hurried, laidOut, touched]) value.set(false);
 }
 
 /** How long Journeys has to be drawn again under the layer before the wall goes: iOS took it off the screen. */
 export const JOURNEYS_BACK_MS = { android: 34, ios: 100 } as const;
+/** The longest iOS is waited for to say that its change of page has ended, from when the trip's page has gone: it takes about a tenth of a second. */
+export const PAGE_CHANGE_MS = 400;
 /** The longest the layer stays once the page is to close, whatever becomes of Journeys or of the last frames. */
 const LANDING_WAIT_MS = 800;
 /**
@@ -412,6 +444,8 @@ let homecomings = 0;
 let uncovering = false;
 let wallGone = false;
 let atRest = false;
+/** Journeys takes touches (`awake`): until then the layer stays, for its window. */
+let journeysAwake = false;
 interface Tap {
   /** When, in ms. */
   at: number;
@@ -438,6 +472,7 @@ function setOff() {
   uncovering = false;
   wallGone = false;
   atRest = false;
+  journeysAwake = false;
   scheduleOnUI(setGoing, flights, start.at, current.course);
   // Pushed in the tap: the phone's one stall, the page drawing for the first time, then falls
   // before the picture has visibly moved.
@@ -497,6 +532,8 @@ export function readyFlight(flight: Omit<Flight, 'phase'>) {
  * while a finger moved the row.
  */
 export function openThrough(flight: Omit<Flight, 'phase'>, go: () => void, at = Date.now(), seat?: () => Course) {
+  // It has just taken a tap; that may be all the layer was still there for.
+  journeysTakes();
   if (current?.phase === 'landing') {
     if (current.tripId === flight.tripId) {
       pushAgain = go;
@@ -550,12 +587,13 @@ function noteTurn(flight: number, to: number) {
   if (current?.phase === 'out' || current?.phase === 'open' || current?.phase === 'back') setPhase(to === 1 ? 'out' : 'back');
 }
 
-/** Turns the move round, or starts the way back: 1 into the trip, 0 to the seat. */
+/** Turns the move round, or starts the way back: 1 into the trip, also when it has just come home; 0 to the seat. */
 export function turnFlight(to: 0 | 1) {
   if (current?.phase !== 'out' && current?.phase !== 'open' && current?.phase !== 'back') return;
   if (goal.get() === to && !held.get()) return;
   noteTurn(flights, to);
-  scheduleOnUI(runTo, to);
+  if (to === 1) scheduleOnUI(sendTo, to);
+  else scheduleOnUI(runTo, to);
 }
 
 /** The window of a trip that is all but home is tapped: it goes in again from there, with a new page once the old one has closed. */
@@ -611,11 +649,41 @@ function comeHome(flight: number) {
   later(LANDING_WAIT_MS, comeToRest);
 }
 
-/** Journeys is back under the layer: `wait` ms from now, once it has been drawn, the wall goes from over it. */
-function uncoverJourneys(wait: number) {
+/** Journeys is back under the layer: once it has been drawn, the wall goes from over it. */
+function uncoverJourneys(os: 'android' | 'ios') {
   if (uncovering) return;
   uncovering = true;
-  later(wait, () => scheduleOnUI(showJourneys));
+  // Android changes no page under a trip: Journeys was there all along.
+  if (os === 'android') journeysAwake = true;
+  else later(PAGE_CHANGE_MS, journeysTakes);
+  later(JOURNEYS_BACK_MS[os], () => scheduleOnUI(showJourneys, os === 'android'));
+}
+
+/** iOS has ended its change of page, and gives Journeys touches again (`transitionEnd` of the tabs): the layer lets go of its window. */
+export function journeysTakes() {
+  if (current?.phase !== 'landing' || journeysAwake) return;
+  journeysAwake = true;
+  scheduleOnUI(wakeJourneys, flights);
+  restIfDone();
+}
+
+/** Journeys takes touches from now on (UI thread). */
+function wakeJourneys(flight: number) {
+  'worklet';
+  if (flying.get() === flight) awake.set(true);
+}
+
+/** The wall has gone, the window is in its seat, Journeys takes touches and no finger is left on the layer: it is needed no more. */
+function restIfDone() {
+  if (current?.phase === 'landing' && wallGone && atRest && journeysAwake && !touched.get()) comeToRest();
+}
+
+/** The finger on the layer has been lifted, and what it asked for is on its way (UI thread). */
+export function fingerGone() {
+  'worklet';
+  if (!touched.get()) return;
+  touched.set(false);
+  scheduleOnRN(restIfDone);
 }
 
 /** The wall has begun to go. */
@@ -624,7 +692,7 @@ function wallGoing(flight: number, marks: Seen) {
   if (marks.whole) reportFlight('closing', { ...marks, rest: marks.rest + WALL_OUT_MS });
   later(WALL_OUT_MS, () => {
     wallGone = true;
-    if (atRest) comeToRest();
+    restIfDone();
   });
 }
 
@@ -632,7 +700,7 @@ function wallGoing(flight: number, marks: Seen) {
 function seated(flight: number) {
   if (flight !== flights || current?.phase !== 'landing') return;
   atRest = true;
-  if (wallGone) comeToRest();
+  restIfDone();
 }
 
 /** The layer has nothing left to show that Journeys does not. The window tapped meanwhile sets off now. */
@@ -647,6 +715,31 @@ function comeToRest() {
 /** Journeys goes from in front: another tab, or a page opened over it, is what is to be seen now. */
 export function journeysLeft() {
   if (current?.phase === 'landing') makeWay(true);
+}
+
+/**
+ * A tab was pressed, as the bar says before anything of its page is drawn: `journeysLeft` comes only
+ * once it has been, and the phone shows the other tab before either. Journeys' own tab leaves nothing.
+ */
+export function tabPressed(name: string) {
+  if (name !== 'index') journeysLeft();
+}
+
+/** The bars at the foot of an iPhone's screen, from there up: the room under the tabs, the tabs, a gap, and the "today" bar. Android's one bar, with its buttons under it, is lower. */
+const BARS = { gap: 8, tabs: 62, today: 48, under: 21 } as const;
+const BAR_REACH = BARS.under + BARS.tabs + BARS.gap + BARS.today;
+
+/**
+ * A finger has come down on the screen, at `y` of its `height` (UI thread; `FingersHeard`). On the
+ * bars it is about to show something else, and the phone does that before the app hears of it: once
+ * Journeys has the touches the layer goes already now, in the time the finger is down. Journeys goes on
+ * to its place without it.
+ */
+export function fingerDown(y: number, height: number) {
+  'worklet';
+  if (flying.get() === 0 || !away.get() || y < height - BAR_REACH) return;
+  if (MEASURES) scheduleOnRN(reportBar, Date.now() - watch.since.get(), shown.get() > 0);
+  standAside();
 }
 
 /**
@@ -685,7 +778,7 @@ export function pageGone(tripId: string, os: 'android' | 'ios' = 'ios') {
   if (page === tripId) page = null;
   if (current?.phase !== 'landing' || current.tripId !== tripId) return;
   if (tappedAgain) later(0, () => openAgain(flights));
-  else uncoverJourneys(JOURNEYS_BACK_MS[os]);
+  else uncoverJourneys(os);
 }
 
 /** Journeys is in front again: after a landing the wall goes from over it, once it has been drawn. */
@@ -697,7 +790,7 @@ export function journeysBack(os: 'android' | 'ios') {
     else clearFlight();
     return;
   }
-  if (!tappedAgain) uncoverJourneys(JOURNEYS_BACK_MS[os]);
+  if (!tappedAgain) uncoverJourneys(os);
 }
 
 /** Nothing in flight, at once. */

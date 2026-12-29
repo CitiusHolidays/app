@@ -171,6 +171,19 @@ describe('ui primitives', () => {
     expect(screen.getByText("'Quoted'")).toBeOnTheScreen();
   });
 
+  it('has the title face draw the joined letters it has no shape for, in what a person typed too', async () => {
+    await themed(
+      <>
+        <Text variant="title">यह यात्रा उपलब्ध नहीं है</Text>
+        <Text variant="title">{'गान्धी'}, दुग्ध</Text>
+        <Text variant="body">उपलब्ध</Text>
+      </>,
+    );
+    expect(screen.getByText('यह यात्रा उपलब्\u200dध नहीं है')).toBeOnTheScreen();
+    expect(screen.getByText('गान्\u200dधी, दुग्\u200dध')).toBeOnTheScreen();
+    expect(screen.getByText('उपलब्ध')).toBeOnTheScreen();
+  });
+
   it('caps only the large figure for Dynamic Type', async () => {
     await themed(
       <>

@@ -115,7 +115,7 @@ describe('opening a trip from Journeys', () => {
     beforeAll(() => Dimensions.set({ screen: phone, window: phone }));
     afterAll(() => Dimensions.set(own));
     /** Its own small name, not the large one under its window. */
-    const smallName = () => screen.getAllByText('Japan: Tokyo and Kyoto', { includeHiddenElements: true }).at(-1)!;
+    const smallName = () => screen.getByText('Japan', { includeHiddenElements: true });
 
     /** Opens the next trip and goes back, and says what the flight was at each step. */
     const thereAndBack = async (target: () => ReturnType<typeof smallName>) => {

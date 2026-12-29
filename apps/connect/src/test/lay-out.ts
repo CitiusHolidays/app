@@ -2,12 +2,13 @@ import { faces } from '@citius/ui';
 import { act, fireEvent } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
+import { runLayout } from './run-layout';
+
 /**
  * Where a drawn part of a screen stands on the phone: laid out by Yoga, React Native's own layout
  * engine, with its real styles and the fonts' real widths (`layout.mjs`, the same as Citius').
  */
 
-const { execFileSync } = jest.requireActual<{ execFileSync: (file: string, args: string[], options: object) => string }>('node:child_process');
 // Jest runs from the app's folder.
 const APP = process.cwd();
 const FONTS = Object.fromEntries(Object.values(faces).flatMap((face) => (/\/fonts\/(allo|halant)\//.test(face.file) ? [[face.postScriptName, `${APP}/../../${face.file}`]] : [])));
@@ -40,8 +41,7 @@ function measure(root: Element, phone: { fontScale: number; width: number }): Pl
     if (element.type === 'Text') return { id, lines: element.props.numberOfLines, maxScale: element.props.maxFontSizeMultiplier, style, text: wordsOf(element) };
     return { children: element.children.filter(isElement).map((child) => describe(child, here)), id, style };
   };
-  const input = JSON.stringify({ fonts: FONTS, trees: [{ ...phone, root: { children: [describe(root, null)], id: 'screen', style: SCREEN } }] });
-  const [boxes] = JSON.parse(execFileSync(process.execPath, [`${APP}/src/test/layout.mjs`], { encoding: 'utf8', input, maxBuffer: 1e9 })) as [Record<string, Box>];
+  const [boxes] = runLayout<[Record<string, Box>]>({ fonts: FONTS, trees: [{ ...phone, root: { children: [describe(root, null)], id: 'screen', style: SCREEN } }] });
   placed.forEach((view, id) => {
     view.box = boxes[id]!;
   });

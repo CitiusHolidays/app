@@ -1,4 +1,4 @@
-import { face, PlaneGlyph, PressableScale, space, Text, useAppTheme, useLargeText } from '@citius/ui';
+import { face, PlaneGlyph, PressableScale, REST_OF_ROW, space, Text, useAppTheme, useLargeText } from '@citius/ui';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -111,5 +111,5 @@ const styles = StyleSheet.create({
   rule: { borderStyle: 'dotted', borderTopWidth: 1.5 },
   waiting: { gap: 10, paddingHorizontal: 14, paddingVertical: 10 },
   window: { marginBottom: -6, marginLeft: -6, marginRight: -4, marginTop: -6 },
-  words: { flex: 1, gap: 2 },
+  words: { ...REST_OF_ROW, gap: 2 },
 });

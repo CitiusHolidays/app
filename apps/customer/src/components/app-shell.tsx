@@ -4,7 +4,7 @@ import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
 
-import { flownThrough } from '@/components/journeys/flight';
+import { flownThrough, journeysTakes } from '@/components/journeys/flight';
 import { FlightOverlay } from '@/components/journeys/flight-overlay';
 import { grownTripOptions, leavingColdTrip } from '@/components/journeys/grown-trip';
 import { signInOptions } from '@/components/sign-in-options';
@@ -26,6 +26,9 @@ export function Waiting() {
     </View>
   );
 }
+
+/** iOS gives the tabs no touch before it has ended the change of page back to them. */
+const TABS_BACK = { transitionEnd: ({ data }: { data: { closing: boolean } }) => (data.closing ? undefined : journeysTakes()) };
 
 /** The app's screens, behind the session gate (see `shellView` for when the loading screen shows). */
 export function AppShell() {
@@ -74,7 +77,7 @@ export function AppShell() {
         <Stack.Screen name="invite" options={{ headerShown: false }} />
         {/* The tabs redirect to sign-in themselves when signed out, so a cold start on "/" lands
             on sign-in rather than on the router's alphabetical fallback. */}
-        <Stack.Screen name="(tabs)" options={() => ({ headerShown: false, ...(leavingColdTrip() ? { animation: 'fade' } : null) })} />
+        <Stack.Screen listeners={TABS_BACK} name="(tabs)" options={() => ({ headerShown: false, ...(leavingColdTrip() ? { animation: 'fade' } : null) })} />
         <Stack.Protected guard={signedIn} redirectTo="/sign-in">
           {/* The trip screen sets its own status bar: light over the photo, the scheme's on the sheet.
               Opened through its Journeys window it comes in under the layer over the app, with no

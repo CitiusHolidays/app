@@ -6,8 +6,9 @@ import * as Reanimated from 'react-native-reanimated';
 import { picturesDrawn } from '@/test/flight';
 import { renderWithTheme } from '@/test/render';
 
-import { clearFlight, type Flight, flightMotion, flightStore, layerTakes, openThrough, pageGone, pageHere, turnFlight } from './flight';
+import { clearFlight, closedFrom, type Flight, flightMotion, flightStore, journeysTakes, layerTakes, openThrough, PAGE_CHANGE_MS, pageGone, pageHere, turnFlight, windowTakes } from './flight';
 import { flightCourse } from './flight-course';
+import { holds, openingAt } from './flight-geometry';
 import { FlightOverlay } from './flight-overlay';
 import { TAKES_AFTER } from './flight-pull';
 
@@ -25,7 +26,7 @@ jest.mock('react-native-gesture-handler', () => ({
 jest.mock('@/lib/env', () => ({ WEBSITE_URL: 'https://www.citiusholidays.com' }));
 jest.mock('@/lib/network', () => ({ useOnline: () => true }));
 
-const { away, goal, held, home, progress, shown } = flightMotion;
+const { away, awake, flying, goal, held, home, progress, shown } = flightMotion;
 const size = Dimensions.get('window');
 const back = { height: 60, width: 60, x: 12, y: 60 };
 const flight = {
@@ -78,7 +79,7 @@ const SPOTS = { 'below it': [size.width / 2, size.height - 40], 'on the next win
 async function finger([x, y]: Way, [across, along]: Way, far: number, slow: boolean) {
   const at = (gone: number) => ({ changedTouches: [{ absoluteX: x + across * gone, absoluteY: y + along * gone }], numberOfTouches: 1 });
   // The pad is off the screen: the finger is Journeys' own, which has its own rules.
-  if (!layerTakes(away.get(), shown.get(), progress.get())) return null;
+  if (!layerTakes(away.get(), shown.get(), progress.get(), goal.get())) return null;
   const steps = slow ? 10 : 2;
   let had = false;
   mockGesture.config.onTouchesDown!(at(0));
@@ -234,6 +235,237 @@ describe('a finger on the layer', () => {
     }
   }, 60_000);
 
+  describe('tapping still after Back, at any moment', () => {
+    interface Button {
+      height: number;
+      width: number;
+      x: number;
+      y: number;
+    }
+    /** The page's own Back, as it stands at the top and with the page scrolled, and the Close of a trip that is not there any more. */
+    const BUTTONS = {
+      Back: { height: 48, width: 48, x: 20, y: 68 },
+      'Back, the page scrolled': { height: 48, width: 48, x: 20, y: 64 },
+      Close: { height: 48, width: 120, x: size.width / 2 - 60, y: 440 },
+    } as const satisfies Record<string, Button>;
+    /**
+     * Back is pressed and the UI thread hears of it `late` ms on; a still finger comes down `after`
+     * ms after the press and lifts `hold` ms later. Until Back is heard of the page has the finger.
+     */
+    const tapped = async ([x, y]: Way, late: number, after: number, hold: number, button: Button | null = BUTTONS.Back) => {
+      await opened(1300);
+      const before = pushes;
+      const at = { changedTouches: [{ absoluteX: x, absoluteY: y }], numberOfTouches: 1 };
+      let who: 'journeys' | 'layer' | 'page' = 'page';
+      let window = false;
+      for (let ms = 0; ms <= 900; ms += 10) {
+        if (ms === late) {
+          await act(async () => {
+            if (button) closedFrom(button);
+            turnFlight(0);
+          });
+        }
+        if (ms === after) {
+          who = layerTakes(away.get(), shown.get(), progress.get(), goal.get()) ? 'layer' : ms < late ? 'page' : 'journeys';
+          window = holds(openingAt(flight.course, progress.get()), x, y);
+          if (who === 'layer') mockGesture.config.onTouchesDown!(at);
+        }
+        if (ms === after + hold && who === 'layer') {
+          await act(async () => {
+            mockGesture.config.onTouchesUp!({ ...at, numberOfTouches: 0 });
+            mockGesture.config.onFinalize!({ ...at, numberOfTouches: 0 });
+          });
+        }
+        await run10();
+      }
+      await run(1700);
+      return { end: flightStore.get()?.phase ?? 'home', pushed: pushes - before, who, window };
+    };
+    /** Ten ms, the page closing soon after the trip is home. */
+    const run10 = async () => {
+      await pass(10);
+      if (page === 'there' && flightStore.get()?.phase === 'landing') page = 'closing';
+      else if (page === 'closing') {
+        page = 'gone';
+        await act(async () => pageGone('kashmir', 'ios'));
+      }
+    };
+    const LATE = [0, 20, 50, 80, 100];
+
+    it.each(LATE)('opens the trip from its window, Back heard of %i ms late', async (late) => {
+      const wrong: string[] = [];
+      let tried = 0;
+      for (let after = late; after <= 700; after += 20) {
+        const hold = [30, 60, 100, 140][Math.floor(after / 20) % 4]!;
+        const { end, who } = await tapped(SPOTS['on the window'], late, after, hold);
+        // From the moment Back is heard of the finger is the layer's, then Journeys' own.
+        if (who === 'page') wrong.push(`${after} ms: the page still has the finger`);
+        if (who !== 'layer') continue;
+        tried += 1;
+        if (end !== 'open') wrong.push(`${after} ms, held ${hold}: ${end}`);
+      }
+      expect(wrong).toEqual([]);
+      expect(tried).toBeGreaterThan(20);
+    }, 60_000);
+
+    it.each(Object.entries(BUTTONS).flatMap(([name, button]) => [0, 50, 100].map((late) => [name, late, button] as const)))('never goes in again from the button that closed it, nor back twice: %s, heard of %i ms late', async (_name, late, button) => {
+      const wrong: string[] = [];
+      let inWindow = 0;
+      const { height, width, x, y } = button;
+      // Its middle, and each corner with the room around it.
+      const points = [[x + width / 2, y + height / 2], [x - 8, y - 8], [x + width + 8, y - 8], [x - 8, y + height + 8], [x + width + 8, y + height + 8]] as const;
+      for (let after = 0; after <= 700; after += 20) {
+        const point = points[Math.floor(after / 20) % points.length]!;
+        const { end, pushed, who, window } = await tapped(point, late, after, 60, button);
+        if (who === 'layer' && window) inWindow += 1;
+        if (end !== 'home' || pushed) wrong.push(`${after} ms at ${point.join()}: ${end}`);
+      }
+      expect(wrong).toEqual([]);
+      expect(inWindow).toBeGreaterThan(5);
+    }, 60_000);
+
+    it('opens it from anywhere else in the window, close by the button too, and from all of it after a Back no button began', async () => {
+      const wrong: string[] = [];
+      const { height, width, x, y } = BUTTONS.Close;
+      const middle = [x + width / 2, y + height / 2] as const;
+      for (const after of [60, 160, 260]) {
+        for (const [name, point, button] of [['above Close', [middle[0], y - 20], BUTTONS.Close], ['Back’s place after Close', [44, 92], BUTTONS.Close], ['Close’s place after Back', middle, BUTTONS.Back], ['the middle after the phone’s own Back', middle, null], ['Back’s place after the phone’s own Back', [44, 92], null]] as const) {
+          const { end, window } = await tapped(point, 0, after, 60, button);
+          if ((end === 'open') !== window) wrong.push(`${after} ms, ${name}: ${end}`);
+        }
+      }
+      expect(wrong).toEqual([]);
+    }, 60_000);
+
+    it('has forgotten a button pressed long before the phone’s own Back', async () => {
+      await opened(1300);
+      await act(async () => closedFrom(BUTTONS.Close));
+      await run(1100);
+      await act(async () => turnFlight(0));
+      await run(100);
+      await finger([size.width / 2, 464], WAYS.up, 0, false);
+      expect(goal.get()).toBe(1);
+    });
+
+    it('opens it from all of the window as it stood when the finger came down, and from no point beside it', async () => {
+      const wrong: string[] = [];
+      for (const after of [120, 200, 280, 360, 420]) {
+        await opened(1300);
+        await act(async () => turnFlight(0));
+        await run(0);
+        for (let ms = 0; ms < after; ms += 10) await run10();
+        const { height, width, x, y } = openingAt(flight.course, progress.get());
+        const middle = y + height / 2;
+        for (const [px, py, opens] of [[x + 2, middle, true], [x + width - 2, middle, true], [x + width / 2, y + height - 2, true], [x - 4, middle, false], [x + width + 4, middle, false]] as const) {
+          if (px < 0 || px > size.width) continue;
+          const { end } = await tapped([px, py], 0, after, 100);
+          if ((end === 'open') !== opens) wrong.push(`${after} ms at ${Math.round(px)},${Math.round(py)}: ${end}`);
+        }
+      }
+      expect(wrong).toEqual([]);
+    }, 60_000);
+  });
+
+  describe('tapping still while the phone changes the page back to Journeys', () => {
+    const WINDOW = SPOTS['on the window'];
+    /** Who has a finger that comes down there now, as the phone has it: the layer's pad lies over Journeys. */
+    const under = ([x, y]: Way, ended: boolean) => {
+      if (layerTakes(away.get(), shown.get(), progress.get(), goal.get())) return 'layer';
+      if (windowTakes(flying.get(), away.get(), awake.get(), goal.get()) && holds(openingAt(flight.course, progress.get()), x, y)) return 'layer';
+      return ended ? 'journeys' : 'nobody';
+    };
+    const goAgain = () => {
+      pushes += 1;
+      page = 'there';
+      pageHere('kashmir');
+    };
+    /**
+     * Back is pressed, and a still finger comes down `after` ms later. The page has gone 20 ms after
+     * the trip is home; from there iOS changes the page for `change` ms and gives Journeys no touch,
+     * and the app hears of the end `told` ms after it. Null: it never does.
+     */
+    const tapped = async (system: 'android' | 'ios', spot: Way, after: number, hold: number, change: number, told: number | null) => {
+      await opened(1300);
+      const before = pushes;
+      const at = { changedTouches: [{ absoluteX: spot[0], absoluteY: spot[1] }], numberOfTouches: 1 };
+      let [who, started, home_, letGo] = ['', -1, -1, -1];
+      const ended = (ms: number) => started >= 0 && (system === 'android' || ms >= started + change);
+      await act(async () => turnFlight(0));
+      for (let ms = 0; ms <= 1500; ms += 10) {
+        if (home_ < 0 && flightStore.get()?.phase === 'landing') home_ = ms;
+        if (home_ >= 0 && started < 0 && ms >= home_ + 20) {
+          started = ms;
+          page = 'gone';
+          await act(async () => pageGone('kashmir', system));
+        }
+        if (system === 'ios' && told !== null && started >= 0 && ms === started + change + told && !who.startsWith('journeys')) await act(async () => journeysTakes());
+        if (ms === after) {
+          who = under(spot, ended(ms));
+          if (who === 'layer') mockGesture.config.onTouchesDown!(at);
+        }
+        if (ms === after + hold) {
+          await act(async () => {
+            if (who === 'journeys') openThrough(flight, goAgain);
+            if (who !== 'layer') return;
+            mockGesture.config.onTouchesUp!({ ...at, numberOfTouches: 0 });
+            mockGesture.config.onFinalize!({ ...at, numberOfTouches: 0 });
+          });
+        }
+        if (letGo < 0 && started >= 0 && away.get() && !windowTakes(flying.get(), away.get(), awake.get(), goal.get())) letGo = ms - started;
+        await pass(10);
+      }
+      await run(1300);
+      const phase = flightStore.get()?.phase;
+      // Once the layer has gone Journeys opens a trip anew; with no pictures here to wait for, its page comes plainly.
+      return { end: phase ?? (pushes > before && page === 'there' ? 'open' : 'home'), letGo, pushed: pushes - before, who };
+    };
+
+    // The change ends before the wall goes, as it does on the phone, late, after the window is in its seat, and with no word of it.
+    const CHANGES = [['short', 60, 10], ['as on the phone', 120, 10], ['long', 170, 30], ['told late', 120, 120], ['as long as is waited for', 390, 0], ['never told', 200, null]] as const;
+    it.each(CHANGES)('opens the trip once, whoever has the finger, and there is always someone: a change %s', async (_name, change, told) => {
+      const wrong: string[] = [];
+      const had = { journeys: 0, layer: 0, nobody: 0 };
+      for (let after = 0; after <= 1000; after += after >= 380 && after < 860 ? 10 : 40) {
+        const hold = [30, 60, 100][Math.round(after / 10) % 3]!;
+        const { end, pushed, who } = await tapped('ios', WINDOW, after, hold, change, told);
+        had[who as keyof typeof had] += 1;
+        // Turned round on its way it keeps its page; from home it has a new one.
+        if (end !== 'open' || pushed > 1) wrong.push(`${after} ms, held ${hold}, ${who}: ${end}, ${pushed} pages`);
+      }
+      expect(wrong).toEqual([]);
+      expect(had.nobody).toBe(0);
+      expect(had.layer).toBeGreaterThan(10);
+      expect(had.journeys).toBeGreaterThan(3);
+    }, 60_000);
+
+    it('has only its window meanwhile: a finger beside it is let be, as it was', async () => {
+      const wrong: string[] = [];
+      for (const [name, spot] of Object.entries({ 'the next window': SPOTS['on the next window'], 'the tabs': SPOTS['below it'], 'the title': [40, 90] as const })) {
+        for (let after = 380; after <= 700; after += 20) {
+          const { end, who } = await tapped('ios', spot, after, 60, 120, 10);
+          if (away.get() && who === 'layer') wrong.push(`${name} ${after} ms`);
+          if (end !== 'home' && who !== 'journeys') wrong.push(`${name} ${after} ms: ${end}`);
+        }
+      }
+      expect(wrong).toEqual([]);
+    }, 60_000);
+
+    it('lets go as it hears the end, else a while after the page has gone, and on Android as the wall goes', async () => {
+      const never = 5000;
+      /** How long after the page has gone the layer lets go of its window; -1: only as it is put away. */
+      const letGo = async (system: 'android' | 'ios', told: number | null) => {
+        const { end, letGo: after } = await tapped(system, WINDOW, never, 0, system === 'ios' ? 150 : 0, told);
+        expect(end).toBe('home');
+        return after;
+      };
+      expect(await letGo('ios', 0)).toBe(150);
+      expect(Math.abs((await letGo('ios', null)) - PAGE_CHANGE_MS)).toBeLessThanOrEqual(10);
+      const android = await letGo('android', null);
+      expect(android).toBeGreaterThanOrEqual(0);
+      expect(android).toBeLessThanOrEqual(50);
+    });
+  });
+
   describe('or several', () => {
     type Place = { x: number; y: number };
     /**
@@ -276,7 +508,7 @@ describe('a finger on the layer', () => {
       expect(flightStore.get()?.phase).toBe('open');
       await act(async () => turnFlight(0));
       if (after) await run(after);
-      return layerTakes(away.get(), shown.get(), progress.get());
+      return layerTakes(away.get(), shown.get(), progress.get(), goal.get());
     };
     const outcome = async () => {
       for (let part = 0; part < 17; part += 1) {
@@ -339,7 +571,7 @@ describe('a finger on the layer', () => {
             const { land, lift } = hands(system);
             land([[0, WINDOW]]);
             if (late) await run(late);
-            if (!layerTakes(away.get(), shown.get(), progress.get())) continue;
+            if (!layerTakes(away.get(), shown.get(), progress.get(), goal.get())) continue;
             land([[1, { x: WINDOW.x + 60, y: WINDOW.y }]]);
             await lift([0, 1]);
             expect({ after, end: await outcome(), late, opened: pushes - before }).toEqual({ after, end: 'home', late, opened: 0 });

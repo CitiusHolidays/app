@@ -18,3 +18,8 @@ export function reportFlight(name: 'closing' | 'opening', { filled, first, gap, 
 export function reportTouch(ms: number) {
   if (MEASURES) console.log(`[citius-opening] ${JSON.stringify({ ms, name: 'touch' })}`);
 }
+
+/** And one for a finger that comes down on the tabs as a trip comes home, in ms from Back: whether the layer was still there to take away. */
+export function reportBar(ms: number, there: boolean) {
+  if (MEASURES) console.log(`[citius-opening] ${JSON.stringify({ ms, name: 'tabs', there })}`);
+}

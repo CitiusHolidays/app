@@ -2,7 +2,7 @@ import { haptic, space, Text, useAppTheme } from '@citius/ui';
 import { useNow } from '@citius/core/clock';
 import { Stack } from 'expo-router';
 import { type ReactElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, Platform, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { BackHandler, type GestureResponderEvent, Platform, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { useKeyboardState } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -13,30 +13,29 @@ import { useAppStore } from '@/lib/app-store';
 import { useDockedHeight } from '@/lib/bottom-chrome';
 import { useLargeText } from '@/lib/large-text';
 import { useAnnounce } from '@/lib/use-announce';
+import { useScreenReader } from '@/lib/use-screen-reader';
 
 import { countWords, newStopWords } from './bar-words';
 import { coachGroups, EVERYONE_VALUE, openingGroup } from './coach-groups';
 import { LyingCoach, StandingCoach } from './coach-panel';
 import { CoachPicker } from './coach-picker';
-import { BAR_HEIGHT, CountBar } from './count-bar';
-import { type GroupDone, undoWords } from './count-words';
+import { BAR_GAP, BAR_HEIGHT, BarRoom, CountBar } from './count-bar';
+import { type GroupDone, REFUSED_WORDS, undoWords } from './count-words';
 import { earlierStops, type HeadcountState, headcountAnswer, summarize } from './headcount';
 import { coachBeside, TOP_GAP } from './headcount-layout';
 import { OfficeNotes, OfficeSheet, RefusedStops, StopsSheet } from './headcount-sheets';
 import { HeroSkeleton, RowsSkeleton } from './headcount-skeleton';
 import { listRows, personHeight } from './list-rows';
-import type { FoldList, HeldRows } from './marked-fold';
+import type { Aim, FoldList, HeldRows } from './marked-fold';
 import { NameSearch } from './name-search';
 import { PeopleList, useListPlace } from './people-list';
+import { useReaderPlace } from './reader-place';
 import { HeadcountTop, StopTitle } from './stop-header';
 import { SyncSlot } from './sync-slot';
 import type { useHeadcount } from './use-headcount';
 import { useMarking } from './use-marking';
 import { useNewStop } from './use-new-stop';
 import { useOffice, useReach, useSendStop } from './use-office';
-
-/** Between the list and the bar, and between the bar and the screen's foot when nothing is under it. */
-const BAR_GAP = 12;
 
 type Sheet = 'stops' | 'why' | 'earlier' | 'note';
 
@@ -90,6 +89,7 @@ function useCount({ asked, headcount, pack, started, stillMine }: { asked?: stri
   const reach = useReach();
   const send = useSendStop();
   const place = useListPlace();
+  const reading = useScreenReader();
 
   const [chosen, setChosen] = useState<string | null>(null);
   const [list, setList] = useState<FoldList>('left');
@@ -123,18 +123,20 @@ function useCount({ asked, headcount, pack, started, stillMine }: { asked?: stri
 
   const rowsWith = (view: { held: HeldRows; present: ReadonlySet<string> }) => {
     const after = view.present === present ? groups : coachGroups(pack, view.present);
-    const rows = listRows({ ...view, current: after.find((group) => group.value === current.value) ?? current, groups: after, list, online: reach.canRefresh, opened, pack, query, stop });
+    const rows = listRows({ ...view, current: after.find((group) => group.value === current.value) ?? current, groups: after, list, online: reach.canRefresh, opened, pack, query, reading, stop });
     return { height: personHeight(rows, list, beside ? viewport : 0), rows };
   };
   const marking = useMarking({
     // A new stop that waits starts first, so the mark lands on it.
     beforeMark: newStop.settle,
     headcount,
+    leftOf: (after) => coachGroups(pack, after).find((group) => group.value === current.value)?.left ?? 0,
     list,
     now,
-    onRows: (next, leaving) => place.hold(rowsWith(next), leaving),
+    onRows: (next, leaving, keep, settled) => place.hold(rowsWith(next), leaving, keep, settled),
     pack,
     present,
+    reading,
     send,
     state,
   });
@@ -147,17 +149,22 @@ function useCount({ asked, headcount, pack, started, stillMine }: { asked?: stri
   const shown = rowsWith({ held: marking.held, present });
   const { remember } = place;
   useLayoutEffect(() => remember(shown));
+  const reader = useReaderPlace({ day: state.day, list: place.list, loaded, reading, roster: pack.roster, rows: shown.rows });
 
   const answer = headcountAnswer(whole, pack);
-  useAnnounce(loaded ? answer : null);
+  useAnnounce(loaded ? [marking.filled, answer].filter(Boolean).join('. ') : null);
 
-  /** Opens another list from its top; rows that wait to leave go at once. */
-  const open = (next: FoldList, group?: string) => {
+  /**
+   * Opens another list from its top; rows that wait to leave go at once. A screen reader goes to its
+   * start, the next name to mark or the words that all are here, unless what was pressed `stays`.
+   */
+  const open = (next: FoldList, group?: string, stays = false) => {
     marking.clearRows();
     setChosen(group ?? current.value);
     setList(next);
     setQuery('');
     place.toTop();
+    if (!stays && next !== 'search') reader.to(null);
   };
   const startStop = () => {
     // One that still waits starts now: only the newest can be taken back.
@@ -170,16 +177,20 @@ function useCount({ asked, headcount, pack, started, stillMine }: { asked?: stri
   };
   const undo = () => {
     const { waiting } = newStop;
-    if (!waiting) return marking.takeBack();
+    if (!waiting) {
+      marking.takeBack();
+      if (marking.undo) reader.to(marking.undo.id);
+      return;
+    }
     haptic('light');
     newStop.takeBack();
     setName(waiting.name);
     open('left');
   };
-  const mark = (entry: RosterEntry) => {
+  const mark = (entry: RosterEntry, own: Aim | null) => {
     // A mark is a change: what was being given up is given up now, and the change is sent.
     office.settle();
-    marking.mark(entry);
+    marking.mark(entry, own);
   };
   // Every row gets the same handler for the life of the screen, so a tap re-renders only the row
   // it changed; the handler reads this render's state through the ref.
@@ -187,7 +198,7 @@ function useCount({ asked, headcount, pack, started, stillMine }: { asked?: stri
   useLayoutEffect(() => {
     latestMark.current = mark;
   });
-  const onToggle = useCallback((entry: RosterEntry) => latestMark.current(entry), []);
+  const onToggle = useCallback((entry: RosterEntry, own: Aim | null) => latestMark.current(entry, own), []);
 
   const times = useMemo(() => planGroups(pack, now).headcount, [now, pack]);
   const line = list === 'search' || current.value === EVERYONE_VALUE ? times.everyone : (times.byCoach[current.value] ?? null);
@@ -209,6 +220,8 @@ function useCount({ asked, headcount, pack, started, stillMine }: { asked?: stri
     place,
     present,
     query,
+    reader,
+    reading,
     setName,
     setQuery,
     setSheet,
@@ -227,8 +240,9 @@ function useCount({ asked, headcount, pack, started, stillMine }: { asked?: stri
 type CountModel = ReturnType<typeof useCount>;
 
 /** The bar's words: what Undo would take back, or the trip's count. */
-function barWords({ beside, current, groups, list, marking: { undo }, pack, started, stop, waiting }: CountModel) {
+function barWords({ beside, current, groups, list, marking: { refused, undo }, pack, started, stop, waiting }: CountModel) {
   if (waiting) return newStopWords(summarize(started, pack.roster), pack.complete);
+  if (refused) return REFUSED_WORDS;
   if (undo) return undoWords(undo.name, undo.here, groups, pack.complete);
   return countWords({ complete: pack.complete, groups, marked: list === 'marked', names: beside && current.left > 0, stop });
 }
@@ -255,7 +269,7 @@ function PickerAndLine({ count }: { count: CountModel }) {
   const { action, words } = office.line;
   return (
     <>
-      {current.value === EVERYONE_VALUE ? null : <CoachPicker complete={pack.complete} current={current.value} groups={groups} loading={!loaded} onChoose={(value) => open('left', value)} />}
+      {current.value === EVERYONE_VALUE ? null : <CoachPicker complete={pack.complete} current={current.value} groups={groups} loading={!loaded} onChoose={(value) => open('left', value, true)} />}
       <SyncSlot action={loaded && action ? actions[action] : null} words={loaded ? words : NOTHING} />
     </>
   );
@@ -263,7 +277,7 @@ function PickerAndLine({ count }: { count: CountModel }) {
 
 /** The names, or their stand-ins while the record is read. `header` scrolls away over them. */
 function Names({ count, header, inset }: { count: CountModel; header?: ReactElement; inset: { left: number; right: number } }) {
-  const { current, loaded, marking, office, onToggle, open, place, present, setSheet, setViewport, shown } = count;
+  const { current, loaded, marking, office, onToggle, open, place, present, reader, setSheet, setViewport, shown } = count;
   if (!loaded) {
     return (
       <View style={styles.fill}>
@@ -284,12 +298,16 @@ function Names({ count, header, inset }: { count: CountModel; header?: ReactElem
       inset={inset}
       listRef={place.list}
       onAction={act}
+      onDown={marking.down}
+      onDragged={marking.dragged}
       onLeft={() => open('left')}
       onMarked={() => open('marked')}
+      onMeant={marking.meant}
       onScrolled={marking.scrolled}
       onToggle={onToggle}
       onViewport={setViewport}
       present={present}
+      reader={reader}
       refreshing={office.refreshing}
       rows={shown.rows}
     />
@@ -426,16 +444,23 @@ export function Count({
   // At the largest text the title scrolls with the page and gives its room to the names.
   const large = useLargeText();
   const count = useCount({ asked, headcount, pack, started: state, stillMine });
-  const { list, loaded, open, setSheet, sheet, undo } = count;
+  const { list, loaded, marking, open, reading, setSheet, sheet, undo } = count;
   const searching = list === 'search';
-  const barShown = !searching || undo !== null;
+  // Always there for a screen reader, which would lose its place with the bar.
+  const barShown = !searching || undo !== null || marking.refused || reading;
   useDockedHeight(BAR_HEIGHT + BAR_GAP, barShown);
   const close = () => setSheet(null);
   useBackCloses(sheet ? close : searching ? () => open('left') : null);
   const covered = sheet !== null;
   const foot = useFoot(searching);
+  // Fingers anywhere on the screen: a press on a name comes only when the last of them has lifted.
+  const lifted = ({ nativeEvent }: GestureResponderEvent) => marking.touch(nativeEvent.touches.length > 0);
+  const taken = (event: GestureResponderEvent) => {
+    marking.dragged();
+    lifted(event);
+  };
   return (
-    <View style={[styles.fill, { backgroundColor: theme.color.paper }]}>
+    <View onTouchCancel={taken} onTouchEnd={lifted} onTouchStart={() => marking.touch(true)} style={[styles.fill, { backgroundColor: theme.color.paper }]}>
       <Stack.Screen options={{ gestureEnabled: !covered, headerShown: false }} />
       <View
         accessibilityElementsHidden={covered}
@@ -446,11 +471,7 @@ export function Count({
         <View style={[styles.fill, styles.body]}>
           <CountBody count={count} titleScrolls={large} />
         </View>
-        {loaded && barShown ? (
-          <View style={styles.bar}>
-            <CountBar onUndo={undo} words={barWords(count)} />
-          </View>
-        ) : null}
+        <BarRoom passing={marking.refused}>{loaded && barShown ? <CountBar first={marking.first} onUndo={undo} reader={count.reader} whole={marking.refused} words={barWords(count)} /> : null}</BarRoom>
       </View>
       {covered ? <CountSheets count={count} onClose={close} /> : null}
     </View>
@@ -459,7 +480,6 @@ export function Count({
 
 const styles = StyleSheet.create({
   area: { flex: 1, flexDirection: 'row', gap: 12 },
-  bar: { paddingTop: BAR_GAP },
   body: { paddingTop: BAR_GAP },
   earlier: { paddingTop: space.xl },
   fill: { flex: 1 },

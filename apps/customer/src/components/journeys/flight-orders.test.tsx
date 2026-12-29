@@ -6,7 +6,7 @@ import { DragBack } from '@/components/trip/drag-back';
 import { picturesDrawn } from '@/test/flight';
 import { renderWithTheme } from '@/test/render';
 
-import { clearFlight, type Flight, flightMotion, flightStore, journeysBack, journeysHidden, openThrough, settleFlight, turnFlight, useFlightPhase } from './flight';
+import { clearFlight, type Flight, flightMotion, flightStore, journeysBack, journeysHidden, journeysTakes, openThrough, settleFlight, turnFlight, useFlightPhase } from './flight';
 import { flightCourse } from './flight-course';
 import { FlightOverlay } from './flight-overlay';
 
@@ -113,6 +113,8 @@ describe('every order of touch, clear, resize and tab change', () => {
         openThrough(flight, () => undefined);
         if (next() < 0.7) picturesDrawn();
       },
+      // iOS says its change of page has ended: in time, late, twice, or for another page.
+      ended: () => journeysTakes(),
       resize: () => undefined,
       tab: () => journeysBack(pick(['android', 'ios'] as const)),
       up: () => {
@@ -134,7 +136,7 @@ describe('every order of touch, clear, resize and tab change', () => {
       picturesDrawn();
     });
     for (let step = 0; step < 24; step += 1) {
-      const name = pick(['down', 'move', 'move', 'move', 'up', 'back', 'back', 'clear', 'resize', 'tab', 'away', 'open'] as const);
+      const name = pick(['down', 'move', 'move', 'move', 'up', 'back', 'back', 'clear', 'resize', 'tab', 'away', 'open', 'ended'] as const);
       said.push(name);
       if (name === 'resize') await resize((turned = !turned));
       else await act(async () => steps[name]());

@@ -1,5 +1,5 @@
 import type { TripDetail } from '@citius/backend/customer';
-import { CSS_EASE_OUT, face, Icon, motion, PressableScale, space, StatusPill, Text, useAppTheme, useLargeText, useReducedMotion } from '@citius/ui';
+import { CSS_EASE_OUT, face, Icon, motion, PressableScale, REST_OF_ROW, space, StatusPill, Text, useAppTheme, useLargeText, useReducedMotion } from '@citius/ui';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -266,6 +266,6 @@ const styles = StyleSheet.create({
   slot: { alignItems: 'center', height: TICK.height, justifyContent: 'center', width: TICK.width },
   stack: { alignItems: 'flex-start', rowGap: space.xs },
   tick: { alignItems: 'center', borderRadius: TICK.width / 2, borderWidth: 2, height: TICK.height, justifyContent: 'center', width: TICK.width },
-  words: { flex: 1, gap: 1 },
+  words: { ...REST_OF_ROW, gap: 1 },
   wordsBelow: { alignSelf: 'stretch', gap: 1 },
 });

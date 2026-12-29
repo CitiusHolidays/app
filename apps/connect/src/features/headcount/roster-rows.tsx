@@ -1,4 +1,4 @@
-import { Avatar, PressableScale, space, Text, useAppTheme, WrappingTitle } from '@citius/ui';
+import { Avatar, PressableScale, REST_OF_ROW, space, Text, useAppTheme, WrappingTitle } from '@citius/ui';
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -91,6 +91,6 @@ const styles = StyleSheet.create({
   row: { alignItems: 'center', flexDirection: 'row', gap: space.md, minHeight: 64, paddingVertical: space.md },
   stacked: { gap: space.sm, minHeight: 64, paddingVertical: space.md },
   stackedTop: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
-  text: { flex: 1, gap: 2 },
+  text: { ...REST_OF_ROW, gap: 2 },
   textStacked: { gap: 2 },
 });

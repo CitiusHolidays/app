@@ -1,6 +1,6 @@
 import { EASE_OUT, Icon, type IconNames, motion, PressableScale, space, TAB_BAR_CLEARANCE, Text, useAppTheme, useLargeText, useReducedMotion, WrappingTitle } from '@citius/ui';
 import { createContext, type ReactNode, use, useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, type LayoutChangeEvent, StyleSheet, View } from 'react-native';
+import { type LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
 import { useKeyboardContext } from 'react-native-keyboard-controller';
 import Animated, { cancelAnimation, ReduceMotion, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
@@ -11,6 +11,7 @@ import { TICK_CORNER } from '@/features/headcount/tick-layout';
 import { useDockedClearance } from '@/lib/bottom-chrome';
 import { round } from '@/lib/round';
 
+import { useScreenReader } from './use-screen-reader';
 import { dragFromPosition, dragPosition, shouldDismiss } from './dismiss-pan';
 import {
   dropToast,
@@ -297,23 +298,6 @@ function ToastCard({
       </GestureHandlerRootView>
     </View>
   );
-}
-
-/** Whether a screen reader is running: a toast with an action then stays until it is used or dismissed. */
-function useScreenReader() {
-  const [running, setRunning] = useState(false);
-  useEffect(() => {
-    let live = true;
-    void AccessibilityInfo.isScreenReaderEnabled().then((on) => {
-      if (live) setRunning(on);
-    });
-    const subscription = AccessibilityInfo.addEventListener('screenReaderChanged', setRunning);
-    return () => {
-      live = false;
-      subscription.remove();
-    };
-  }, []);
-  return running;
 }
 
 /**

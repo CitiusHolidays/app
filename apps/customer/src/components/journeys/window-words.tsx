@@ -10,7 +10,8 @@ import { useI18n } from '@/i18n/i18n';
 
 import { DayWindows } from './day-windows';
 import { nameStyle } from './name-style';
-import { NAME_SCALE, nameSize, nextNameSize, windowSizes } from './sizes';
+import { nextName } from './next-name';
+import { NAME_SCALE, nameSize, windowSizes } from './sizes';
 
 /** The room a trip's day in words takes beside its little windows, and the space between them. */
 const DAY_WORDS = 116;
@@ -75,7 +76,7 @@ export function TripWords({ beside, now, trip }: { beside: boolean; now: number;
   );
 }
 
-/** The next trip under its own window at the screen's edge: its name, small, and where it stands in time. A tap on them is a tap on its window, which says all of this. */
+/** The next trip under its own window at the screen's edge: its name, small and shortened to its place (`nextName`), and where it stands in time. A tap on them is a tap on its window, which says all of this. */
 export function NextWords({ now, onPress, onPressIn, previous, trip }: { now: number; onPress: () => void; onPressIn: () => void; previous: string; trip: TripSummary }) {
   const theme = useAppTheme();
   const i18n = useI18n();
@@ -87,11 +88,11 @@ export function NextWords({ now, onPress, onPressIn, previous, trip }: { now: nu
   // Beside a name on two lines it moves down, next to the dates.
   const before = nameSize(previous, width - theme.frame * 2, fontScale);
   const down = before.lines === 2 ? nameStyle(theme, before.size, 1, 2).lineHeight * 2 * Math.min(fontScale, NAME_SCALE) - space.sm : 0;
-  const size = nextNameSize(trip.destination, room, Math.min(fontScale, NEXT_SCALE));
+  const { name, size } = nextName(trip, room, Math.min(fontScale, NEXT_SCALE));
   return (
-    <Pressable accessible={false} focusable={false} onPress={onPress} onPressIn={onPressIn} pointerEvents="box-only" style={[styles.next, { left: theme.frame, top: sizes.height - sizes.words + space.sm + down, width: room }]}>
+    <Pressable accessible={false} focusable={false} onPress={onPress} onPressIn={onPressIn} style={[styles.next, { left: theme.frame, top: sizes.height - sizes.words + space.sm + down, width: room }]}>
       <Text maxFontSizeMultiplier={NEXT_SCALE} numberOfLines={1} style={nameStyle(theme, size, Math.min(fontScale, NEXT_SCALE))} variant="hero">
-        {trip.destination}
+        {name}
       </Text>
       {timing ? (
         <Text maxFontSizeMultiplier={1} numberOfLines={2} style={[styles.nextTiming, face(theme, 'semibold')]} variant="label">

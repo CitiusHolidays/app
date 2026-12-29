@@ -1,6 +1,8 @@
 import { faces } from '@citius/ui';
 import { StyleSheet, type ViewStyle } from 'react-native';
 
+import { runLayout } from './run-layout';
+
 /**
  * Fingers on a drawn screen, by the phone's own rules: every view is laid out by Yoga with its real
  * styles and the fonts' real widths (`layout.mjs`), the touch goes to the view React Native's hit
@@ -8,7 +10,6 @@ import { StyleSheet, type ViewStyle } from 'react-native';
  * decides whether it was a press, measuring the box that button really has.
  */
 
-const { execFileSync } = jest.requireActual<{ execFileSync: (file: string, args: string[], options: object) => string }>('node:child_process');
 // Jest runs from the app's folder.
 const APP = process.cwd();
 /** The font files, by the name each system asks for a face with: iPhone its own name, Android its family and weight. */
@@ -60,8 +61,7 @@ export function layOut(screens: readonly { drawn: Drawn; fontScale: number; pixe
   };
   const byId = new Map<number, Placed>();
   const described = screens.map(({ drawn, ...phone }) => ({ ...describe(drawn, null), phone }));
-  const input = JSON.stringify({ fonts: FONTS, trees: described.map(({ phone, spec }) => ({ ...phone, root: spec })) });
-  const boxes = JSON.parse(execFileSync(process.execPath, [`${APP}/src/test/layout.mjs`], { encoding: 'utf8', input, maxBuffer: 1e9 })) as Record<string, Box>[];
+  const boxes = runLayout<Record<string, Box>[]>({ fonts: FONTS, trees: described.map(({ phone, spec }) => ({ ...phone, root: spec })) });
   for (const tree of boxes) for (const [id, box] of Object.entries(tree)) byId.get(Number(id))!.box = box;
   for (const [index, { placed }] of described.entries()) {
     const list = all(placed).find(({ drawn }) => drawn.type === 'RCTScrollView' && drawn.props.horizontal);
@@ -135,7 +135,10 @@ export function taker(root: Placed, at: Point): Placed | null {
  */
 export function finger(button: Placed, path: readonly Point[], { slides = false } = {}) {
   const [left, top, width, height] = button.box;
-  const host = { measure: (done: (...sides: number[]) => void) => done(0, 0, width, height, left, top) };
+  const host = {
+    measure: (done: (...sides: number[]) => void) => done(0, 0, width, height, left, top),
+    measureInWindow: (done: (...sides: number[]) => void) => done(left, top, width, height),
+  };
   const { props } = button.drawn;
   const send = (name: string, [pageX, pageY]: Point) => {
     const touch = { pageX, pageY };

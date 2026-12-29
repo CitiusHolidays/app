@@ -44,6 +44,10 @@ describe('timing the opening', () => {
     expect(said).toMatch(/MISS\s+longest wait for a frame\s+33 \/ 51/);
   });
 
+  it('takes no notice of a finger on the tabs, which is timed by itself', () => {
+    expect(judge(good, { ms: 610, name: 'tabs', there: true }).status).toBe(0);
+  });
+
   it('counts the wait before the first frame as a gap', () => {
     const { said, status } = judge(good, { ...good, first: 120 });
     expect(status).toBe(1);
@@ -67,8 +71,10 @@ describe('whether touches get through', () => {
   });
 
   it('is marked when the page is there and nothing of the layer can take a touch, not before', () => {
-    // The layer has the finger from the first frame until the photo has arrived, and on the way back until Journeys is seen.
-    expect([layerTakes(false, 1, 0.01), layerTakes(false, 1, 0.69), layerTakes(false, 1, 0.7), layerTakes(true, 1, 0.05), layerTakes(false, 1, 0)]).toEqual([true, true, false, false, false]);
+    // The layer has the finger from the first frame until the photo has arrived.
+    expect([layerTakes(false, 1, 0.01, 1), layerTakes(false, 1, 0.69, 1), layerTakes(false, 1, 0.7, 1), layerTakes(false, 1, 1, 1)]).toEqual([true, true, false, false]);
+    // On the way back it has it from the moment of Back until Journeys is seen.
+    expect([layerTakes(false, 1, 1, 0), layerTakes(false, 1, 0.7, 0), layerTakes(true, 1, 0.05, 0), layerTakes(false, 1, 0, 0)]).toEqual([true, true, false, false]);
   });
 });
 

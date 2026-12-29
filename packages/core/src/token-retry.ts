@@ -24,11 +24,14 @@ export type TokenRetryEvent =
   | { session: unknown; type: 'session' };
 
 /**
- * Waits before each retry while the phone reports a connection. After the last one it waits for
- * the connection or the session to change (coming back online, the app returning to the
- * foreground), so a server that keeps refusing is not asked for ever.
+ * Waits before each retry while the phone reports a connection; the last one repeats for as long
+ * as the server cannot be reached. A server that refuses the session is not asked again.
  */
-export const TOKEN_RETRY_DELAYS_MS = [1_000, 3_000, 10_000, 30_000] as const;
+export const RETRY_DELAYS_MS = [1_000, 3_000, 10_000, 30_000, 60_000] as const;
+
+export function retryDelay(retries: number): number {
+  return RETRY_DELAYS_MS[Math.min(retries, RETRY_DELAYS_MS.length - 1)]!;
+}
 
 export function initialTokenRetry(online: boolean, session: unknown): TokenRetry {
   return { attempt: 0, failed: null, online, retries: 0, session };
@@ -60,5 +63,37 @@ export function tokenRetryDelay(state: TokenRetry, sessionId: string | undefined
   if (!failed || failed.attempt !== state.attempt || failed.sessionId !== sessionId || !signedIn || !state.online) {
     return null;
   }
-  return TOKEN_RETRY_DELAYS_MS[state.retries] ?? null;
+  return retryDelay(state.retries);
+}
+
+/** When to ask Better Auth for the session again, after a request that failed. */
+export interface SessionRetry {
+  /** The session has been asked for again, and no answer has come yet. */
+  askingAgain: boolean;
+  online: boolean;
+  /** Retries since the last answer or the last change of connection. */
+  retries: number;
+}
+
+export type SessionRetryEvent = { type: 'answered' } | { type: 'askedAgain' } | { type: 'keychainRefused' } | { online: boolean; type: 'online' };
+
+/** What Better Auth's session request is doing: under way, failed for want of a connection, or answered. */
+export type SessionRequest = 'answered' | 'failed' | 'waiting';
+
+export function sessionRetry(state: SessionRetry, event: SessionRetryEvent): SessionRetry {
+  switch (event.type) {
+    case 'answered':
+      return state.askingAgain || state.retries > 0 ? { ...state, askingAgain: false, retries: 0 } : state;
+    case 'askedAgain':
+      return { ...state, askingAgain: true, retries: state.retries + 1 };
+    case 'keychainRefused':
+      return { ...state, retries: state.retries + 1 };
+    case 'online':
+      return event.online === state.online ? state : { ...state, online: event.online, retries: 0 };
+  }
+}
+
+/** How long to wait before asking for the session again, or null when no retry is due. */
+export function sessionRetryDelay(state: SessionRetry, request: SessionRequest): number | null {
+  return state.online && request === 'failed' ? retryDelay(state.retries) : null;
 }

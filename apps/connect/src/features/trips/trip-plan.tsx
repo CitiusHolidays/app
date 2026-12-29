@@ -1,4 +1,4 @@
-import { Icon, PressableScale, QuietState, space, Surface, Text, useAppTheme } from '@citius/ui';
+import { Icon, PressableScale, QuietState, REST_OF_ROW, space, Surface, Text, useAppTheme } from '@citius/ui';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -60,7 +60,7 @@ function Stop({ stop }: { stop: DayPlanStop }) {
   return (
     <View accessibilityLabel={label} accessible style={[large ? styles.stopStacked : styles.stop, { borderTopColor: theme.color.line }]} testID="plan-stop">
       <StopTime large={large} stop={stop} />
-      <View style={large ? null : styles.fill}>
+      <View style={large ? null : styles.beside}>
         <Text tone={done ? 'quiet' : 'ink'} variant={next ? 'bodyStrong' : 'secondary'}>
           {stop.place}
         </Text>
@@ -199,6 +199,7 @@ export function PlanRow({ item, onToggle }: { item: PlanItem; onToggle: (key: st
 const TIME_WIDTH = 62;
 
 const styles = StyleSheet.create({
+  beside: REST_OF_ROW,
   fill: { flex: 1 },
   notes: { paddingBottom: space.md },
   opened: { paddingBottom: space.sm },

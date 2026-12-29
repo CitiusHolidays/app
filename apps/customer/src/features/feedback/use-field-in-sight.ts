@@ -26,21 +26,25 @@ export function fieldScrollTarget({ barBottom, bottom, fieldBottom, fieldTop, of
 
 type Box = ComponentRef<typeof View>;
 
-/** The longest a phone takes over a scroll the form asked for, in ms. */
-const GLIDE_MS = 500;
+/**
+ * How long a scroll the form asked for counts as under way when the phone never says it ended where it was
+ * going (the page's end stopped it short), in ms. Far longer than a slow phone takes over one: whatever
+ * else ends it, a finger or its arrival, is told as it happens.
+ */
+const GLIDE_MS = 5000;
 
 /** How the page was left after the last look: scrolling `from` here `to` there, with the field then standing at `seen` over `edge`. */
 interface Left {
   from: number;
   seen?: { bottom: number; edge: number; top: number };
   to: number;
-  /** When that scroll is over at the latest. */
+  /** When that scroll is over at the latest; 0 once it is. */
   until: number;
 }
 
 /**
- * Whether the page still goes with the field. It does while it is where it was left, or, as long as that
- * can take, on its way there (the page's end can stop it short), and after a scroll that kept the whole field in sight. Anywhere
+ * Whether the page still goes with the field. It does while it is where it was left, or, until that scroll
+ * is over, on its way there (the page's end can stop it short), and after a scroll that kept the whole field in sight. Anywhere
  * else is where the traveller put it.
  */
 function follows(left: Left | null, offset: number, barBottom: number) {
@@ -67,12 +71,19 @@ export function useFieldInSight({ barBottom, cover, offset, scroll }: { barBotto
   const field = useRef<Box | null>(null);
   const keyboardTop = useRef<number | null>(null);
   const left = useRef<Left | null>(null);
+  /** A finger is on the page, scrolling it. */
+  const dragged = useRef(false);
   const [inset, setInset] = useState(0);
   const [room, setRoom] = useState<number | null>(null);
 
   /** From here on the page follows the field again, wherever it stands now. */
   const follow = () => {
+    dragged.current = false;
     left.current = { from: offset(), to: offset(), until: 0 };
+  };
+  /** The scroll the form asked for is over: from here on only where it was going counts as where the page was left. */
+  const over = () => {
+    if (left.current) left.current.until = 0;
   };
   const look = () => {
     const box = field.current;
@@ -99,7 +110,8 @@ export function useFieldInSight({ barBottom, cover, offset, scroll }: { barBotto
     scroll.current?.measureInWindow((_x, y, _width, height) => {
       // Called for by a tap on the field, which was in sight to be tapped. A phone also puts a keyboard back by itself.
       // A page already going with the field is left to it: it may still be on its way there.
-      if (came)
+      // A finger that has the page keeps it.
+      if (came && !dragged.current)
         field.current?.measureInWindow((_left, fieldTop, _across, tall) => {
           if (fieldTop + tall > barBottom && fieldTop < y + height && !follows(left.current, offset(), barBottom)) follow();
         });
@@ -130,6 +142,19 @@ export function useFieldInSight({ barBottom, cover, offset, scroll }: { barBotto
       if (field.current !== box) return;
       field.current = null;
       setRoom(null);
+    },
+    /** A finger took the page, from the form's own scroll too. */
+    onDrag: () => {
+      dragged.current = true;
+      over();
+    },
+    /** The finger let go, or a new touch began: Android can take a touch away without telling the page. */
+    onDrop: () => {
+      dragged.current = false;
+    },
+    /** A scroll came to rest. One that another took the place of says so too, on its way: that one is not over. */
+    onStill: () => {
+      if (left.current && Math.abs(offset() - left.current.to) < 1) over();
     },
     /** The page or its view changed size: the keyboard's room is in, a field grew, or the foot did. */
     onRoom: look,

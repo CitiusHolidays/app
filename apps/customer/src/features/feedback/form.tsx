@@ -1,5 +1,5 @@
 import type { FeedbackCategory, TripDetail } from '@citius/backend/customer';
-import { Button, Text, useAppTheme, useLargeText } from '@citius/ui';
+import { Text, useAppTheme, useLargeText } from '@citius/ui';
 import { type ComponentRef, type RefObject, useEffect, useRef, useState } from 'react';
 import { Keyboard, type ScrollViewInstance, StyleSheet, type TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -13,10 +13,11 @@ import { useI18n } from '@/i18n/i18n';
 
 import { AnswerField } from './answer-field';
 import { answerCount } from './draft';
-import { Foot, NotSent, SendingPanel } from './foot';
+import { Foot, FootButton, NotSent, SendingPanel } from './foot';
 import { FOOT_OVERLAP } from './foot-overlap';
 import { FormHeader, HEADER_GAP } from './form-header';
 import { PhotoStrip } from './photo-strip';
+import { PrivacyNote } from './privacy-note';
 import { problemShown } from './problems';
 import { QUESTIONS } from './questions';
 import type { Feedback } from './use-feedback';
@@ -74,9 +75,7 @@ function Questions({
           </Text>
         ) : null}
       </View>
-      <Text style={styles.privacy} tone="quiet" variant="secondary">
-        {t('feedback.privacy')}
-      </Text>
+      <PrivacyNote />
     </View>
   );
 }
@@ -94,7 +93,7 @@ function FootState({ feedback: { draft, preparing, sending, unsure }, need, onBa
           {t('feedback.needOne')}
         </Text>
       ) : null}
-      <Button disabled={preparing} label={t('feedback.send')} onPress={onSend} />
+      <FootButton disabled={preparing} label={t('feedback.send')} onPress={onSend} />
     </>
   );
 }
@@ -118,7 +117,7 @@ export function FeedbackForm({ detail, feedback, onBack }: { detail: TripDetail;
   }, [sheetTop]);
   // What lies over the end of the page's own view: the foot's fade, or the phone's own bar.
   const cover = large ? insets.bottom : FOOT_OVERLAP;
-  const { inset, onField, onLeave, onRoom, onType, room } = useFieldInSight({ barBottom: insets.top + BAR, cover, offset: () => scrollY.get(), scroll });
+  const { inset, onDrag, onDrop, onField, onLeave, onRoom, onStill, onType, room } = useFieldInSight({ barBottom: insets.top + BAR, cover, offset: () => scrollY.get(), scroll });
 
   const send = () => {
     if (!feedback.unsure && !answerCount(draft.comments)) {
@@ -152,7 +151,11 @@ export function FeedbackForm({ detail, feedback, onBack }: { detail: TripDetail;
         keyboardShouldPersistTaps="handled"
         onContentSizeChange={onRoom}
         onLayout={onRoom}
+        onMomentumScrollEnd={onStill}
         onScroll={onScroll}
+        onScrollBeginDrag={onDrag}
+        onScrollEndDrag={onDrop}
+        onTouchStart={onDrop}
         ref={scroll}
         scrollEventThrottle={16}
         testID="feedback-form"
@@ -176,6 +179,5 @@ const styles = StyleSheet.create({
   groups: { gap: 34, marginTop: 34 },
   need: { paddingBottom: 8 },
   photos: { gap: 8 },
-  privacy: { marginTop: -14 },
   strip: { marginTop: 4 },
 });

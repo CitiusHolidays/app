@@ -49,11 +49,16 @@ describe("Row", () => {
     expect(screen.getByLabelText("Client A, 4 Nov – 10 Nov")).toBeOnTheScreen();
   });
 
-  it("makes the whole row one button when it can be pressed", async () => {
+  it("makes the whole row one button when it can be pressed, spoken with all its words", async () => {
     const onPress = jest.fn();
     await themed(<Row onPress={onPress} subtitle="3 travellers" title="Bus 2" />);
-    await fireEvent.press(screen.getByRole("button", { name: "Bus 2" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Bus 2, 3 travellers" }));
     expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it("speaks a pressable row's own label where it has one", async () => {
+    await themed(<Row accessibilityLabel="Show Client A" onPress={jest.fn()} subtitle="4 Nov – 10 Nov" title="Client A" />);
+    expect(screen.getByRole("button", { name: "Show Client A" })).toBeOnTheScreen();
   });
 });
 

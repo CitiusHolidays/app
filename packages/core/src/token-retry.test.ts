@@ -1,4 +1,4 @@
-import { initialTokenRetry, TOKEN_RETRY_DELAYS_MS, tokenRetry, tokenRetryDelay } from "./token-retry";
+import { initialTokenRetry, RETRY_DELAYS_MS, tokenRetry, tokenRetryDelay } from "./token-retry";
 
 const session = { session: { id: "s1" } };
 
@@ -7,25 +7,25 @@ describe("token retry", () => {
     const failed = tokenRetry(initialTokenRetry(false, session), { attempt: 0, sessionId: "s1", type: "tokenFailed" });
     expect(tokenRetryDelay(failed, "s1", true)).toBeNull();
     const online = tokenRetry(failed, { online: true, type: "online" });
-    expect(tokenRetryDelay(online, "s1", true)).toBe(TOKEN_RETRY_DELAYS_MS[0]);
+    expect(tokenRetryDelay(online, "s1", true)).toBe(RETRY_DELAYS_MS[0]);
   });
 
-  it("retries with a growing wait while online, then stops until something changes", () => {
+  it("retries with a growing wait while online, then keeps to the longest one", () => {
     let state = initialTokenRetry(true, session);
     const delays: (number | null)[] = [];
-    for (let i = 0; i <= TOKEN_RETRY_DELAYS_MS.length; i++) {
+    for (let i = 0; i <= RETRY_DELAYS_MS.length; i++) {
       state = tokenRetry(state, { attempt: state.attempt, sessionId: "s1", type: "tokenFailed" });
       delays.push(tokenRetryDelay(state, "s1", true));
       state = tokenRetry(state, { type: "retry" });
     }
-    expect(delays).toEqual([...TOKEN_RETRY_DELAYS_MS, null]);
-    expect(state.attempt).toBe(TOKEN_RETRY_DELAYS_MS.length + 1);
+    expect(delays).toEqual([...RETRY_DELAYS_MS, RETRY_DELAYS_MS.at(-1)]);
+    expect(state.attempt).toBe(RETRY_DELAYS_MS.length + 1);
 
     // The auth server answering again (or a reconnect) starts the backoff over.
     const failed = tokenRetry(state, { attempt: state.attempt, sessionId: "s1", type: "tokenFailed" });
-    expect(tokenRetryDelay(failed, "s1", true)).toBeNull();
+    expect(tokenRetryDelay(failed, "s1", true)).toBe(RETRY_DELAYS_MS.at(-1));
     const refreshed = tokenRetry(failed, { session: { session: { id: "s1" } }, type: "session" });
-    expect(tokenRetryDelay(refreshed, "s1", true)).toBe(TOKEN_RETRY_DELAYS_MS[0]);
+    expect(tokenRetryDelay(refreshed, "s1", true)).toBe(RETRY_DELAYS_MS[0]);
   });
 
   it("does not retry after a token, for another session, or when signed out", () => {

@@ -5,6 +5,7 @@ import { NativeTabs } from 'expo-router/native-tabs';
 import { useCallback, useMemo, useRef } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
+import { tabPressed } from '@/components/journeys/flight';
 import { useHeldWhileCovered, usePhotoUnderStatusBar } from '@/components/journeys/status-bar';
 import { statusBarStyleOver } from '@/components/status-veil';
 import { type AccessoryTrip, TodayAccessory } from '@/components/today-accessory';
@@ -20,6 +21,8 @@ import { useStoredValue } from '@/lib/app-store';
 import { useJourneysData, useTripData } from '@/specimens/use-seeded-data';
 
 const NO_STEPS: PlanStep[] = [];
+/** What is left of a trip coming home goes at once, not only when the other tab has been drawn. */
+const leavesJourneys = ({ route }: { route: { name: string } }) => ({ tabPress: () => tabPressed(route.name) });
 
 /**
  * The trip the bar above the tabs shows: the one under way, with today's stop when the plan has it
@@ -105,6 +108,7 @@ export default function CustomerTabs() {
       labelStyle={{ default: android ? { color: theme.color.quiet } : undefined, selected: { color: theme.color.chosen } }}
       labelVisibilityMode="labeled"
       rippleColor={android ? theme.color.fill : undefined}
+      screenListeners={leavesJourneys}
       tintColor={theme.color.chosen}
       unstable_nativeProps={android ? { colorScheme: theme.scheme } : undefined}
     >
@@ -131,9 +135,11 @@ export default function CustomerTabs() {
     <>
       <Stack.Screen options={{ statusBarStyle }} />
       {/* A trip lies over the tabs with Journeys still there under it (`grownTripOptions`), and TalkBack
-          would walk through the page into the bar. iOS takes what is covered off the screen itself. */}
+          would walk through the page into the bar. iOS takes what is covered off the screen itself.
+          Never collapsed: while it hides nothing React Native would hang the native tabs beside this view,
+          not in it, and take them off the window and put them back each time a trip opens and closes. */}
       {android ? (
-        <View importantForAccessibility={focused ? 'auto' : 'no-hide-descendants'} style={styles.fill} testID="tabs">
+        <View collapsable={false} importantForAccessibility={focused ? 'auto' : 'no-hide-descendants'} style={styles.fill} testID="tabs">
           {tabs}
         </View>
       ) : (

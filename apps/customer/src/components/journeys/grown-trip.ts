@@ -43,8 +43,10 @@ export function grownTripOptions(os: PlatformOSType, flown = false): NativeStack
  *   it, then the route goes: Android, whose transparent modal lets Journeys show.
  * - native: the route goes at once and its own fade carries the page out: iOS, which draws Journeys
  *   only once the pop starts, so fading the page first would leave a blank screen behind it.
+ * A worklet: the drag asks as the finger lets go, on the UI thread.
  */
 export function dragBackExit(os: PlatformOSType): 'fade' | 'native' {
+  'worklet';
   return os === 'android' ? 'fade' : 'native';
 }
 

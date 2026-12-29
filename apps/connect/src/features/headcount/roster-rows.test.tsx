@@ -95,3 +95,19 @@ describe('MarkRow', () => {
     expect(StyleSheet.flatten(name().parent!.parent!.props.style)).not.toHaveProperty('flexDirection', 'row');
   });
 });
+
+describe('MarkRow', () => {
+  const window = Dimensions.get('window');
+  const textSize = (fontScale: number) => act(async () => Dimensions.set({ screen: { ...window, fontScale }, window: { ...window, fontScale } }));
+  afterEach(() => textSize(window.fontScale));
+
+  it('gives the name the width the avatar and the mark leave, worked out again after large text', async () => {
+    await textSize(3.1);
+    await renderWithTheme(<MarkRow here={false} last name="Asha Example" onPress={jest.fn()} status="Not yet" />);
+    const words = () => StyleSheet.flatten(screen.getByText('Asha Example').parent!.props.style);
+    expect(words()).toEqual({ gap: 2 });
+    await textSize(1);
+    // Not `flex: 1`: the phone keeps that basis from the large text, as tall as the words were there.
+    expect(words()).toEqual({ flexGrow: 1, gap: 2, width: 0 });
+  });
+});

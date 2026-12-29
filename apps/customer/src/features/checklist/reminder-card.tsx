@@ -1,4 +1,4 @@
-import { CSS_EASE_OUT, face, Icon, motion, PressableScale, space, Surface, Text, useAppTheme, useLargeText, useReducedMotion } from '@citius/ui';
+import { CSS_EASE_OUT, face, Icon, motion, PressableScale, REST_OF_ROW, space, Surface, Text, useAppTheme, useLargeText, useReducedMotion } from '@citius/ui';
 import type { ReactNode } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -101,5 +101,5 @@ const styles = StyleSheet.create({
   settings: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
   thumb: { borderRadius: THUMB.size / 2, height: THUMB.size, left: THUMB.inset - 2, position: 'absolute', top: THUMB.inset - 2, width: THUMB.size },
   track: { borderRadius: TRACK.height / 2, borderWidth: 2, height: TRACK.height, width: TRACK.width },
-  words: { flex: 1, gap: 1 },
+  words: { ...REST_OF_ROW, gap: 1 },
 });

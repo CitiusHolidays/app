@@ -1,15 +1,17 @@
 import { customerApi } from '@citius/backend/customer';
+import { dropAuthRequests } from '@citius/core/session-guard';
 import { type AuthSessionState, type LiveStore, readCached, runThen, SERVER_STALL_MS, sessionRejectedByServer, signOutDevice } from '@citius/data';
 import { useConvexAuth, useMutation } from 'convex/react';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 import { deleteAllPhotos } from '@/features/feedback/photo-files';
+import { dropConsentChoices } from '@/features/trips/consent-send';
 import { useAppStore, useStoredValue } from '@/lib/app-store';
 import { clearLocalAuthSession } from '@/lib/auth-storage';
 import { clients } from '@/lib/clients';
 import { useOnline } from '@/lib/network';
 import { logEvent } from '@/lib/safe-log';
-import { LANGUAGE_KEY, PENDING_INVITE_KEY, TRIPS_KEY } from '@/lib/store-keys';
+import { LANGUAGE_KEY, PENDING_INVITE_KEY, SAVED_FOR_KEY, TRIPS_KEY } from '@/lib/store-keys';
 import { hasStoredSession, lastKnownStoredSession } from '@/lib/stored-session';
 
 import { type Gate, resolveGate, sessionReach } from './gate';
@@ -44,6 +46,8 @@ const SessionContext = createContext<CustomerSession | null>(null);
 
 const NO_SESSION: AuthSessionState = { data: null, error: null, isPending: false };
 const noSession = () => NO_SESSION;
+/** The id of whoever Better Auth says is signed in. */
+const personOf = ({ data }: AuthSessionState) => (data as { user?: { id?: string } } | null)?.user?.id ?? null;
 /** Better Auth's session state; `clients` is fixed at start-up, so the hook choice never changes. */
 const useAuthSession: () => AuthSessionState = clients ? clients.auth.useSession : noSession;
 
@@ -97,7 +101,17 @@ export function CustomerSessionProvider({ children }: { children: ReactNode }) {
   const hasCachedSession = useHasCachedSession(isAuthenticated, epoch);
   // Read before the first render (BOOT_KEYS), so a returning traveller opens on them at once.
   const [savedTrips] = useStoredValue<unknown>(TRIPS_KEY, null);
-  const [signingOut, setSigningOut] = useState(false);
+  const [savedFor, setSavedFor] = useStoredValue<string | null>(SAVED_FOR_KEY, null);
+  const [endingSession, setSigningOut] = useState(false);
+  const person = personOf(authSession);
+  // Someone signed in over someone else (an email link opened while signed in): what the phone saved
+  // is not theirs. It goes as at a sign-out, behind the loading screen.
+  const someoneElse = person !== null && savedFor !== null && person !== savedFor;
+  useEffect(() => {
+    if (someoneElse) void wipeSaved(live).catch((error: unknown) => logEvent('session.other-person-wipe-failed', error));
+    else if (person !== null && savedFor === null) void setSavedFor(person);
+  }, [live, person, savedFor, setSavedFor, someoneElse]);
+  const signingOut = endingSession || someoneElse;
   const ensureProfile = useMutation(customerApi.ensureMyProfile.ref);
   const profileLinked = useRef(false);
 
@@ -158,6 +172,11 @@ export function CustomerSessionProvider({ children }: { children: ReactNode }) {
   // Remembered from the last render (React's "previous value" pattern), not from an effect.
   if (wasSignedIn !== (gate.kind === 'signedIn')) setWasSignedIn(gate.kind === 'signedIn');
 
+  // A consent choice goes out as the parent who made it, or not at all.
+  useEffect(() => {
+    if (gate.kind !== 'signedIn') dropConsentChoices();
+  }, [gate.kind]);
+
   // Signed out on screen, but the phone still holds a session's data: the server said the session
   // is gone (expired, revoked on the website, account deleted), or its cookie expired on the phone
   // without a wipe (the stored-cookie read skips expired cookies). Either way, those saved trips
@@ -172,6 +191,12 @@ export function CustomerSessionProvider({ children }: { children: ReactNode }) {
     if (leftover === 'rejected') void clearPhone(false);
     else void wipeSaved(live).catch((error: unknown) => logEvent('session.leftover-wipe-failed', error));
   }, [clearPhone, leftover, live]);
+
+  // A request still carrying a cookie that has since run out could renew it.
+  const cookieGone = gate.kind === 'signedOut' && hasCachedSession === false;
+  useEffect(() => {
+    if (cookieGone) void dropAuthRequests();
+  }, [cookieGone]);
 
   return (
     <SessionContext.Provider value={{ ...sessionReach(gate, isAuthenticated), forget: () => end(false), gate, online, signingOut, signOut: () => end(true) }}>

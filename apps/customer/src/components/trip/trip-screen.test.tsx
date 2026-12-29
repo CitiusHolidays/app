@@ -15,7 +15,7 @@ import * as seeded from '@/specimens/use-seeded-data';
 /** What holds the page back from closing, as the route last asked for it. */
 const mockHeld: { back: (event: object) => void; on: boolean } = { back: () => undefined, on: false };
 const mockOptions = jest.fn();
-const mockNavigation = { dispatch: jest.fn(), getState: () => ({ key: 'stack' }) };
+const mockNavigation = { addListener: () => () => undefined, dispatch: jest.fn(), getState: () => ({ key: 'stack', routes: [] }), removeListener: () => undefined };
 /** What each gesture detector drew around (its child) and with which gesture, and the drag-back pan's config. */
 const mockDetected: { child: ReactNode; gesture: unknown }[] = [];
 const mockPan: { config: Record<string, unknown>; gesture: object } = { config: {}, gesture: { pan: true } };

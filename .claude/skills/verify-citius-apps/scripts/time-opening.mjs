@@ -22,7 +22,7 @@ if (!['android', 'file', 'ios'].includes(kind) || !target || (kind === 'android'
   process.exit(64);
 }
 
-const seen = { closing: [], opening: [], touch: [] };
+const seen = { closing: [], opening: [], tabs: [], touch: [] };
 const read = (line) => {
   const found = /\[citius-opening\] (\{.*?\})/.exec(line);
   if (!found) return;

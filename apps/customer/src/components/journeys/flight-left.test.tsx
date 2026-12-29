@@ -10,9 +10,14 @@ import { clearFlight, flightMotion, flightStore, journeysBack, journeysHidden, j
 
 // As in `app-shell.test.tsx`: the router's own helpers would swap in Reanimated's mock, which throws here.
 jest.mock('expo-router/build/testing-library/mocks', () => ({}));
+/** Tells the router of a link, as the phone does. */
+const mockLink: { open: (link: { url: string }) => void } = { open: () => undefined };
 jest.mock('expo-linking', () => ({
   ...jest.requireActual('expo-linking'),
-  addEventListener: () => ({ remove: () => undefined }),
+  addEventListener: (_what: string, open: typeof mockLink.open) => {
+    mockLink.open = open;
+    return { remove: () => undefined };
+  },
   createURL: (path: string) => `citius://${path}`,
   resolveScheme: () => 'citius',
 }));
@@ -74,7 +79,7 @@ const routes = {
   'trip/[id]/index': Trip,
 };
 const FRAME = 1000 / 60;
-const { away, flying, progress, shown, wall } = flightMotion;
+const { away, flying, goal, progress, shown, wall } = flightMotion;
 const go = (to: () => void) => act(async () => to());
 const path = () => (screen as unknown as { getPathname: () => string }).getPathname();
 const pass = async (ms: number) => {
@@ -88,7 +93,7 @@ const openWindow = (id: string) => {
   });
 };
 /** Whether a finger gets through to Journeys and its tabs. */
-const free = () => path() === '/' && !layerTakes(away.get(), shown.get(), progress.get()) && (flightStore.get()?.phase !== 'landing' || away.get());
+const free = () => path() === '/' && !layerTakes(away.get(), shown.get(), progress.get(), goal.get()) && (flightStore.get()?.phase !== 'landing' || away.get());
 
 /** What a traveller, or the phone, opens as Kashmir comes home. `touched`: by a finger, so only once Journeys has its touches. */
 const OPENS: Record<string, { open: () => void; to: string; touched: boolean }> = {
@@ -145,6 +150,32 @@ describe('something else opened as a trip comes home', () => {
     }
     expect(drawn).toEqual([]);
     expect(tried).toBeGreaterThan(2);
+  }, 60_000);
+
+  it.each([['one', 1], ['a second one', 2]])('goes in again for a link to that very trip, at any moment after Back: %s', async (_which, links) => {
+    const wrong: unknown[] = [];
+    for (let after = 0; after <= 900; after += 10) {
+      // Every tenth of a second in full, and closer about the moment the page closes.
+      if (after % 50 !== 0 && (after < 340 || after > 440)) continue;
+      await renderRouter(routes, { initialUrl: '/' });
+      await openWindow('kashmir');
+      await pass(1500);
+      for (let link = 1; link <= links; link += 1) {
+        await go(() => router.back());
+        for (let ms = 0; ms < after; ms += 10) await act(async () => jest.advanceTimersByTime(10));
+        await go(() => mockLink.open({ url: 'citius://trip/kashmir' }));
+        await pass(2000);
+      }
+      const there = { after, over: layerTakes(away.get(), shown.get(), progress.get(), goal.get()), path: path(), trips: screen.queryAllByText('trip kashmir').length };
+      if (there.over || there.path !== '/trip/kashmir' || there.trips !== 1) wrong.push(there);
+      // And one Back closes it.
+      await go(() => router.back());
+      await pass(2000);
+      if (path() !== '/' || flightStore.get()) wrong.push({ after, back: path(), phase: flightStore.get()?.phase });
+      await go(clearFlight);
+      await screen.unmount();
+    }
+    expect(wrong).toEqual([]);
   }, 60_000);
 
   it('comes to its end over Journeys when Journeys’ own tab is tapped again', async () => {

@@ -37,19 +37,26 @@ interface SessionAtom {
 }
 
 /**
- * Forgets the session on this device without the server: deletes the stored cookie and session
- * cache, and empties the in-memory session so Convex drops its token at once.
+ * Forgets the session on this device without the server: empties the in-memory session, so Convex
+ * drops its token at once, and deletes the stored cookie and session cache.
  *
  * @param auth the app's Better Auth client (null when the app has no configuration)
  * @param keys the app's `sessionStorageKeys`
+ * @param withoutRequests runs the clearing with no request able to put the session back
+ *   (`clearWithoutRequests` in @citius/core)
  */
-export async function clearLocalAuthSession(auth: unknown, keys: readonly string[]) {
-  if (Platform.OS !== 'web') {
-    await deleteStoredSession(SecureStore, keys);
-  }
+export function clearLocalAuthSession(auth: unknown, keys: readonly string[], withoutRequests: (clear: () => Promise<void>) => Promise<void>) {
+  return withoutRequests(() => clearSession(auth, keys));
+}
+
+async function clearSession(auth: unknown, keys: readonly string[]) {
+  // First what is in memory, which cannot fail or hang.
   // Better Auth types its atoms loosely; the session atom holds the `useSession()` state.
   const atom = (auth as { $store?: { atoms?: { session?: SessionAtom } } } | null | undefined)?.$store?.atoms?.session;
   if (atom) {
     atom.set({ ...atom.get(), data: null, error: null, isPending: false });
+  }
+  if (Platform.OS !== 'web') {
+    await deleteStoredSession(SecureStore, keys);
   }
 }

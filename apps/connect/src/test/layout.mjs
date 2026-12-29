@@ -1,8 +1,8 @@
 /**
  * Lays trees of views out with Yoga, React Native's own layout engine, and prints where each one
- * lands. Yoga comes with React Doctor, from the repo's own dev tools. Run by `lay-out.ts` as a process of its own, since Yoga is an ES module and Jest is not.
+ * lands. Yoga comes with React Doctor, from the repo's own dev tools. Run by `run-layout.ts` as a process of its own, since Yoga is an ES module and Jest is not.
  *
- * In (stdin): { fonts: { [family]: file }, trees: [{ width, fontScale, root }] }.
+ * In (the file named): { fonts: { [family]: file }, trees: [{ width, fontScale, root }] }.
  * A node is { id, style, children } or, for text, { id, style, text, maxScale, lines }.
  * Out: one { [id]: [x, y, width, height] } per tree, in points from the tree's top left.
  */
@@ -39,7 +39,7 @@ function readFont(file) {
   return Object.assign(advance, { heights });
 }
 
-const { fonts, trees } = JSON.parse(readFileSync(0, 'utf8'));
+const { fonts, trees } = JSON.parse(readFileSync(process.argv[2], 'utf8'));
 const advances = Object.fromEntries(Object.entries(fonts).map(([family, file]) => [family, readFont(file)]));
 
 function measureText({ lines: most, maxScale, style, text }, fontScale) {

@@ -1,7 +1,8 @@
 import type { TripSummary } from '@citius/backend/customer';
 import { SectionTitle, space, Spacer, TAB_BAR_CLEARANCE, Text, useAppTheme, useLargeText, Wordmark } from '@citius/ui';
-import { type ReactNode, useMemo } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { Platform, RefreshControl, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TitleFreshness } from '@/components/freshness';
@@ -19,9 +20,11 @@ import { InviteWindow, NoTrips, TripsNotSaved } from './lone-window';
 import { PastRow } from './past-row';
 import { JourneyRail } from './rail';
 import { journeyWall } from './rails';
+import { type RowFoot, sameHeights } from './row-foot';
 import { windowSizes } from './sizes';
 import { RailSkeleton } from './skeletons';
 import { StatusBarBackdrop, useJourneysScroll } from './top-backdrop';
+import { UnderRow } from './under-row';
 
 /** What Journeys draws from; `app/(tabs)/index.tsx` builds it. */
 export interface JourneysCoverProps {
@@ -68,11 +71,11 @@ function Title({ kicker, offline, savedAt }: { kicker: string; offline: boolean;
 }
 
 /** What stands on the wall: the trips' windows, or one window that says why there are none. */
-function Wall({ front, invited, onInvite, onOpen, onPressIn, state, today }: Pick<JourneysCoverProps, 'invited' | 'onInvite' | 'onOpen' | 'onPressIn' | 'state' | 'today'> & { front: readonly TripSummary[] }) {
+function Wall({ foot, front, invited, onInvite, onOpen, onPressIn, state, today }: Pick<JourneysCoverProps, 'invited' | 'onInvite' | 'onOpen' | 'onPressIn' | 'state' | 'today'> & { foot: RowFoot; front: readonly TripSummary[] }) {
   const { t } = useI18n();
   if (state === 'loading') return <RailSkeleton label={t('common.loading')} />;
   if (state === 'unavailable') return <TripsNotSaved />;
-  if (front.length > 0) return <JourneyRail now={today} onOpen={onOpen} onPressIn={onPressIn} trips={front} />;
+  if (front.length > 0) return <JourneyRail foot={foot} now={today} onOpen={onOpen} onPressIn={onPressIn} trips={front} />;
   return invited ? <InviteWindow onPress={onInvite} /> : <NoTrips />;
 }
 
@@ -94,7 +97,13 @@ export function JourneysCover({ invited, kicker, offline, onInvite, onOpen, onPr
   const refreshColours = useRefreshColours(false);
   // With no trips the invite is the window itself; beside trips, or while they are on their way, it is a card.
   const card = invited && !(state === 'shown' && front.length === 0);
+  const at = useSharedValue(0);
+  const [heights, setHeights] = useState<readonly number[]>([]);
+  const foot = useMemo((): RowFoot => ({ at, onHeights: (next) => setHeights((now) => (sameHeights(now, next) ? now : next)) }), [at]);
   const inFrame = (node: ReactNode, paddingTop: number) => <View style={{ paddingHorizontal: theme.frame, paddingTop }}>{node}</View>;
+  const invite = inFrame(<InvitePass kind="waiting" onPress={onInvite} />, space.md + 2);
+  // Only an iPhone has the "today" bar over its tabs.
+  const besideBar = Platform.OS === 'ios' && front.length > 0;
   return (
     <View style={styles.fill}>
       <AnimatedFlashList
@@ -110,9 +119,9 @@ export function JourneysCover({ invited, kicker, offline, onInvite, onOpen, onPr
             <Title kicker={kicker} offline={offline} savedAt={savedAt} />
             {/* The top of a window's picture is clear, so it starts behind the title. */}
             <View style={{ marginTop: -sizes.lift }}>
-              <Wall front={front} invited={invited} onInvite={onInvite} onOpen={onOpen} onPressIn={onPressIn} state={state} today={today} />
+              <Wall foot={foot} front={front} invited={invited} onInvite={onInvite} onOpen={onOpen} onPressIn={onPressIn} state={state} today={today} />
             </View>
-            {card ? inFrame(<InvitePass kind="waiting" onPress={onInvite} />, space.md + 2) : null}
+            {card && besideBar ? <UnderRow at={at} heights={heights}>{invite}</UnderRow> : card ? invite : null}
             {past.length ? inFrame(<SectionTitle>{t(earlier ? 'journeys.earlier' : 'journeys.past')}</SectionTitle>, card ? space.lg + 4 : 0) : null}
           </>
         }

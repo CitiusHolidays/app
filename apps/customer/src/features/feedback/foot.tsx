@@ -1,4 +1,4 @@
-import { Button, EASE_OUT, face, NOTICE_IN, PlaneGlyph, space, Text, useAppTheme, useProblemIn } from '@citius/ui';
+import { Button, BUTTON_MAX_RADIUS, type ButtonProps, EASE_OUT, face, NOTICE_IN, PlaneGlyph, space, Text, useAppTheme, useProblemIn } from '@citius/ui';
 import { type ReactNode, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -9,6 +9,7 @@ import { verticalGradient } from '@/components/gradient';
 import { useI18n } from '@/i18n/i18n';
 
 import { along, type Sending } from './draft';
+import { FocusRing } from './focus-ring';
 import { FADE, FOOT_OVERLAP } from './foot-overlap';
 import { Mark } from './mark';
 import type { problemShown } from './problems';
@@ -22,6 +23,9 @@ const FLY_MS = 500;
  * where the rest begins, so whatever scrolls it (a hardware keyboard, a screen reader, the form) brings
  * a field clear of the button. `inPage` puts it
  * after the page's last line instead: at a large text size it would cover the page, and the way back.
+ *
+ * One piece to Android (`collapsable`): taken apart, its button stands further in than Back, and a hardware
+ * keyboard, which goes from left to right among pieces side by side, would come to Back before it.
  */
 export function Foot({ children, inPage }: { children: ReactNode; inPage: boolean }) {
   const theme = useAppTheme();
@@ -30,6 +34,7 @@ export function Foot({ children, inPage }: { children: ReactNode; inPage: boolea
   if (inPage) return <View style={{ paddingBottom, paddingTop: space.xl }}>{children}</View>;
   return (
     <View
+      collapsable={false}
       pointerEvents="box-none"
       testID="feedback-foot"
       style={[styles.foot, { paddingBottom, paddingHorizontal: theme.frame, paddingTop: FOOT_OVERLAP }]}
@@ -39,6 +44,11 @@ export function Foot({ children, inPage }: { children: ReactNode; inPage: boolea
       {children}
     </View>
   );
+}
+
+/** The button at the foot, which shows when a hardware keyboard is on it. */
+export function FootButton(props: ButtonProps) {
+  return <FocusRing radius={BUTTON_MAX_RADIUS}>{(focus) => <Button {...props} {...focus} />}</FocusRing>;
 }
 
 /** The words, then each photo, on their way: which one, and Citius's plane carrying it along the line. */
@@ -90,7 +100,7 @@ export function NotSent({ onBack, onRetry, shown }: { onBack: () => void; onRetr
           </Text>
         </View>
       </View>
-      {shown.again ? <Button label={t('common.retry')} onPress={onRetry} /> : <Button label={t('feedback.backToTrip')} onPress={onBack} variant="secondary" />}
+      {shown.again ? <FootButton label={t('common.retry')} onPress={onRetry} /> : <FootButton label={t('feedback.backToTrip')} onPress={onBack} variant="secondary" />}
     </Animated.View>
   );
 }

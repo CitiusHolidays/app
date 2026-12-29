@@ -1,7 +1,7 @@
 import { type ComponentRef, type ReactNode, type Ref, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, type AccessibilityActionEvent, StyleSheet, TextInput, type TextInputProps, View } from "react-native";
 import { GestureDetector, GestureHandlerRootView, useLongPressGesture } from "react-native-gesture-handler";
-import Animated, { Easing, Extrapolation, interpolate, ReduceMotion, useAnimatedStyle, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
+import Animated, { Easing, Extrapolation, interpolate, ReduceMotion, type SharedValue, useAnimatedStyle, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
 import { CSS_EASE_OUT, EASE_OUT } from "./entrances";
@@ -10,7 +10,7 @@ import { Icon, type IconNames } from "./icon";
 import { BUTTON_MAX_RADIUS, Button, face, PressableScale, type PressableScaleProps, Text, useAppTheme } from "./primitives";
 import { useReducedMotion } from "./reduced-motion";
 import { useLargeText } from "./text-size";
-import { motion, space } from "./tokens";
+import { type AppTheme, motion, space } from "./tokens";
 
 /**
  * A read-only pill: trip facts in a header chip row (the pale fill), roles on navy (an outline). A
@@ -106,6 +106,27 @@ export function ChipRow({ children, label, showLabel }: { children: ReactNode; l
 const SEGMENT_PAD = space.sm;
 
 /**
+ * Where the thumb stands: across the segments, or, stacked, down the options' measured lines. One
+ * style for each layout, and neither names a style it does not set: Reanimated never sends an
+ * undefined value to the phone, so a shared style's stacked height would stay on the row's thumb.
+ */
+function useThumbSlide(thumb: SharedValue<number>, segment: number, stacked: boolean, lines: { height: number; y: number }[]) {
+  const points = lines.map((_, index) => index);
+  const ys = lines.map((line) => line.y);
+  const heights = lines.map((line) => line.height);
+  // The thumb's value is in segments, so a track measured later needs no animation of its own.
+  const across = useAnimatedStyle(() => ({ transform: [{ translateX: thumb.get() * segment }] }));
+  const down = useAnimatedStyle(() => {
+    if (ys.length < 2) return { height: heights[0] ?? 0, transform: [{ translateY: ys[0] ?? 0 }] };
+    return {
+      height: interpolate(thumb.get(), points, heights, Extrapolation.CLAMP),
+      transform: [{ translateY: interpolate(thumb.get(), points, ys, Extrapolation.CLAMP) }],
+    };
+  });
+  return stacked ? down : across;
+}
+
+/**
  * A segmented control: a track with a lifted thumb under the chosen option. The thumb slides to a
  * new choice on a critically damped spring (`spring.thumb`, 220 ms, no bounce) as one absolute
  * view with no children, so nothing else re-lays-out; the content below swaps at once. Reduced
@@ -156,18 +177,7 @@ export function Segmented<T extends string>({
   // Stacked, the thumb follows the options' measured lines (a wrapped label makes its line taller).
   const lines = options.map((_, optionIndex) => rows[optionIndex]);
   const measured = lines.every((line) => line !== undefined);
-  const points = options.map((_, optionIndex) => optionIndex);
-  const ys = measured ? lines.map((line) => line!.y) : [];
-  const heights = measured ? lines.map((line) => line!.height) : [];
-  // The thumb's value is in segments, so a track measured later needs no animation of its own.
-  const slide = useAnimatedStyle(() => {
-    if (!stacked) return { height: undefined, transform: [{ translateX: thumb.get() * segment }, { translateY: 0 }] };
-    if (ys.length < 2) return { height: heights[0] ?? 0, transform: [{ translateX: 0 }, { translateY: ys[0] ?? 0 }] };
-    return {
-      height: interpolate(thumb.get(), points, heights, Extrapolation.CLAMP),
-      transform: [{ translateX: 0 }, { translateY: interpolate(thumb.get(), points, ys, Extrapolation.CLAMP) }],
-    };
-  });
+  const slide = useThumbSlide(thumb, segment, stacked, measured ? lines.map((line) => line!) : []);
   return (
     <View
       accessibilityLabel={label}
@@ -202,7 +212,7 @@ export function Segmented<T extends string>({
             stacked ? { right: 4, top: 0 } : { bottom: 4, top: 4, width: segment },
             slide,
           ]}
-          // Remounted when the layout flips, so no height set while stacked outlives it.
+          // Remounted when the layout flips, so each layout's thumb only ever has its own style.
           key={stacked ? "stacked" : "row"}
           testID="segmented-thumb"
         />
@@ -348,28 +358,42 @@ export interface RoundButtonProps extends Omit<PressableScaleProps, "children" |
   tint?: "ink" | "link";
 }
 
-/** A round icon button the size of the theme's touch target: Call, Back, Close. */
-export function RoundButton({ disabled, glass, icon, iconSize = 18, tint = "link", ...rest }: RoundButtonProps) {
+type RoundLook = Pick<RoundButtonProps, "disabled" | "glass" | "tint">;
+
+function roundDisc({ color, minTarget: size }: AppTheme, { disabled, glass }: RoundLook) {
+  return {
+    alignItems: "center",
+    backgroundColor: glass ? color.glass : disabled ? "transparent" : color.raised,
+    borderColor: glass ? color.glassEdge : color.line,
+    borderRadius: size / 2,
+    borderWidth: 1,
+    height: size,
+    justifyContent: "center",
+    width: size,
+  } as const;
+}
+
+function RoundGlyph({ disabled, glass, icon, iconSize = 18, tint = "link" }: RoundLook & Pick<RoundButtonProps, "icon" | "iconSize">) {
   const theme = useAppTheme();
   const glyph = glass ? (disabled ? "onGlassMuted" : "onGlass") : disabled ? "quiet" : tint === "ink" ? "ink" : "link";
-  const size = theme.minTarget;
+  return <Icon color={theme.color[glyph]} ios={icon.ios} md={icon.md} size={iconSize} />;
+}
+
+/** What a `RoundButton` looks like, for a button that changes between two looks: only drawn, it takes no press of its own. */
+export function RoundFace({ glass, icon }: Pick<RoundButtonProps, "glass" | "icon">) {
   return (
-    <PressableScale
-      accessibilityRole="button"
-      disabled={disabled}
-      style={{
-        alignItems: "center",
-        backgroundColor: glass ? theme.color.glass : disabled ? "transparent" : theme.color.raised,
-        borderColor: glass ? theme.color.glassEdge : theme.color.line,
-        borderRadius: size / 2,
-        borderWidth: 1,
-        height: size,
-        justifyContent: "center",
-        width: size,
-      }}
-      {...rest}
-    >
-      <Icon color={theme.color[glyph]} ios={icon.ios} md={icon.md} size={iconSize} />
+    <View style={roundDisc(useAppTheme(), { glass })}>
+      <RoundGlyph glass={glass} icon={icon} />
+    </View>
+  );
+}
+
+/** A round icon button the size of the theme's touch target: Call, Back, Close. */
+export function RoundButton({ disabled, glass, icon, iconSize, tint, ...rest }: RoundButtonProps) {
+  const look = { disabled, glass, tint };
+  return (
+    <PressableScale accessibilityRole="button" disabled={disabled} style={roundDisc(useAppTheme(), look)} {...rest}>
+      <RoundGlyph {...look} icon={icon} iconSize={iconSize} />
     </PressableScale>
   );
 }

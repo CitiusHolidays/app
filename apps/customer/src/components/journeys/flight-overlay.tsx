@@ -9,15 +9,12 @@ import { DestinationCover } from '@/components/destination-cover';
 import { verticalGradient } from '@/components/gradient';
 import { waterColours } from '@/features/trips/cover';
 
-import { clearFlight, type Flight, flightMotion, layerDrawn, layerGone, layerKey, layerTakes, pullTo, sendTo, settleFlight, takeHold, useFlight, useUpNext } from './flight';
+import { clearFlight, fingerGone, type Flight, flightMotion, layerDrawn, layerGone, layerKey, layerTakes, pullTo, sendTo, settleFlight, takeHold, useFlight, useUpNext, windowTakes } from './flight';
 import { ARRIVES_AT, holds, layerOver, openingAt, photoAt, span } from './flight-geometry';
 import { landsAt, pulledTo, pullSpeed, TAKES_AFTER, TAKES_AFTER_MS, turnsUp } from './flight-pull';
 import { FlightWindow } from './flight-window';
 
-const { away, goal, held, heroDrawn, laidOut, progress, shown, turnedAt, uncovered } = flightMotion;
-
-/** A second press this soon after the one that sent the trip back is the same press twice, not a wish to go in again. */
-const DOUBLE_PRESS_MS = 350;
+const { away, awake, closedBy, flying, goal, held, heroDrawn, laidOut, progress, shown, touched, uncovered } = flightMotion;
 
 /** The page comes up this quickly should it be ready only after the photo has arrived. */
 const PAGE_LATE_MS = 120;
@@ -69,9 +66,9 @@ function Place({ cardPixelWidth, course, onShown, trip }: Pick<Flight, 'cardPixe
 
 /**
  * The finger on the layer, until the page takes over. Tapped, it never stops: a tap where Back will
- * stand turns the opening round, a tap in the window turns the closing round (but not the second
- * press of a double one on Back). Held a moment, or
- * moved, it takes the move and goes with the finger. Moved when the move can no longer be taken, it
+ * stand turns the opening round, a tap in the window turns the closing round, at any moment. Only on
+ * the button that sent it back, Back or Close, it does not (`closedFrom`): that is the second press
+ * of a double one, however late the first was heard of. Held a moment, or moved, it takes the move and goes with the finger. Moved when the move can no longer be taken, it
  * does nothing at all: that is a scroll of Journeys come too soon. As the trip goes home only a
  * finger that rests or pulls down has the move, and gives it back the moment it turns up.
  */
@@ -81,7 +78,8 @@ function useLayerTouch({ back, course }: Flight) {
   const downY = useSharedValue(0);
   const lowest = useSharedValue(0);
   const from = useSharedValue(0);
-  const downAt = useSharedValue(0);
+  /** It came down in the window as that stood then: closing, it is smaller by the time the finger lifts. */
+  const inWindow = useSharedValue(false);
   const down = useSharedValue(false);
   const dragged = useSharedValue(false);
   /** It has moved, whichever way and whether or not it could take the move, or another finger has joined it: it is no tap any more. */
@@ -116,14 +114,19 @@ function useLayerTouch({ back, course }: Flight) {
   return usePanGesture({
     // Never made active: the touches themselves are followed, which iOS sends from the first point.
     manualActivation: true,
-    onFinalize: letGo,
+    onFinalize: () => {
+      'worklet';
+      letGo();
+      fingerGone();
+    },
     onTouchesDown: (event) => {
       'worklet';
       const touch = event.changedTouches[0];
       if (event.numberOfTouches > 1) strayed.set(true);
       if (!touch || event.numberOfTouches > 1) return;
       down.set(true);
-      downAt.set(Date.now());
+      touched.set(true);
+      inWindow.set(holds(openingAt(course, progress.get()), touch.absoluteX, touch.absoluteY));
       dragged.set(false);
       strayed.set(false);
       direction.set(0);
@@ -181,8 +184,14 @@ function useLayerTouch({ back, course }: Flight) {
       const [x, y] = [startX.get(), startY.get()];
       letGo();
       if (!tapped) return;
-      const to = goal.get() === 1 ? (holds(back, x, y) ? 0 : null) : downAt.get() - turnedAt.get() >= DOUBLE_PRESS_MS && holds(openingAt(course, progress.get()), x, y) ? 1 : null;
-      if (to !== null) sendTo(to);
+      if (goal.get() === 1) {
+        if (!holds(back, x, y)) return;
+        closedBy.set({ at: Date.now(), place: back });
+        sendTo(0);
+        return;
+      }
+      const pressed = closedBy.get()?.place;
+      if (inWindow.get() && !(pressed && holds(pressed, x, y))) sendTo(1);
     },
   });
 }
@@ -206,7 +215,14 @@ function Layer({ flight }: { flight: Flight }) {
   const least = flight.phase === 'ready' || flight.phase === 'waiting' ? UNSEEN : 0;
   const layer = useAnimatedStyle(() => ({ opacity: least > 0 ? least :  shown.get() * (1 - Math.min(1 - layerOver(progress.get()), uncovered.get())) }));
   // Out of the way of the page's own touches, and of Journeys' once it is back (iOS and Android both leave alone what is off the screen).
-  const pad = useAnimatedStyle(() => ({ transform: [{ translateX: layerTakes(away.get(), shown.get(), progress.get()) ? 0 : 3 * screen.width }] }));
+  // In between, on iOS, it lies over the window alone.
+  const pad = useAnimatedStyle(() => {
+    if (windowTakes(flying.get(), away.get(), awake.get(), goal.get())) {
+      const { height: tall, width: wide, x, y } = openingAt(flight.course, progress.get());
+      return { transform: [{ translateX: x + (wide - screen.width) / 2 }, { translateY: y + (tall - screen.height) / 2 }, { scaleX: wide / screen.width }, { scaleY: tall / screen.height }] };
+    }
+    return { transform: [{ translateX: layerTakes(away.get(), shown.get(), progress.get(), goal.get()) ? 0 : 3 * screen.width }, { translateY: 0 }, { scaleX: 1 }, { scaleY: 1 }] };
+  });
 
   // Before the tap and at rest in the trip there is nothing for a finger to take.
   const moves = flight.phase === 'out' || flight.phase === 'back' || flight.phase === 'landing';

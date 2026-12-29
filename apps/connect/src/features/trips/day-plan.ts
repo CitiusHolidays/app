@@ -98,9 +98,9 @@ const LIKE_A_TIME = new RegExp(`\\p{N}|[\\u{1F550}-\\u{1F567}]|(?<![\\p{L}\\p{M}
 const SPOKEN_TIME = /(?<![\p{L}\p{M}])(?:noon|mid-?\s?day|mid-?\s?night|o\s?['’‘`]?\s?clock|half past|quarter (?:to|past)|baje|बजे|दोपहर|आधी रात)(?![\p{L}\p{M}])/iu;
 /** "1 pm", "at 1", "till 1300", "१:३०": a time `CLOCK` does not read. `§` stands where it read one. */
 const UNREAD_TIME = /(?<=[\p{N}§]\s*)[ap]\s?\.?\s?m(?!\p{L})|(?:(?<!\p{L})(?:at|by|till|until)|@)\s*\d{1,2}(?![\p{N}:.]|\s*\p{L})|(?![0-9])\p{Nd}/iu;
-/** "1300", "0930 hrs"; not the number of a flight ("AI 1427"), a room or a bus, a height, or a year. */
+/** "1300", "0930 hrs", "AT 1300"; not the number of a flight ("AI 1427"), a room or a bus, a height, or a year. */
 const FOUR_FIGURES =
-  /(?<!\p{N}|\b(?:[A-Z]{2}|[A-Z]\d|\d[A-Z])[\s-]?|\b(?:[Ff]light|[Rr]oom|[Bb]us|[Cc]oach|[Tt]rain|[Gg]ate|[Nn]o\.?)\s)(?!20[23]\d)(?:[01]\d|2[0-3])[0-5]\d(?!\p{N}|\s?(?:m|mts?|met\p{L}+|ft|feet|kms?|kg)\b)/u;
+  /(?<!\p{N}|\b(?:(?!AT|BY|IN|IS|ON|OR|TO)[A-Z]{2}|[A-Z]\d|\d[A-Z])[\s-]?|\b(?:[Ff]light|[Rr]oom|[Bb]us|[Cc]oach|[Tt]rain|[Gg]ate|[Nn]o\.?)\s)(?!20[23]\d)(?:[01]\d|2[0-3])[0-5]\d(?!\p{N}|\s?(?:m|mts?|met\p{L}+|ft|feet|kms?|kg)\b)/u;
 
 /**
  * A time that ends a range: after "to", "till", "until" or "up to" wherever they stand, or after a dash
@@ -109,19 +109,24 @@ const FOUR_FIGURES =
  */
 const RANGE_END =
   /(?:(?<!\p{L})(?:to|till?|until{1,2}|up[\s-]?to)|(?:(?<!\p{N})\d{1,2}[:.]\d{2}\s*(?:[ap]\.?m\.?|hrs?\.?|hours?|h|noon)?|(?<![\p{N}:.]|(?<!\p{L})(?:flight|room|bus|coach|train|gate|hall|group|batch|platform|terminal|no\.?)\s*)(?:[01]?\d|2[0-3]))\s*[\p{Pd}−])\s*(?:[01]?\d|2[0-4])[:.][0-5]\d(?!\d)/iu;
+/** "2.30 hrs drive": a length of time or half past two. */
+const LENGTH = /(?<!\d)\d[:.]\d{2}\s*(?:hrs?|hours?)\b\.?\s*(?:drive|journey|ride)\b/i;
+/** The same as `RANGE_END` with an hour alone, straight after a time: "09:30 to 11", "09:30-11 session"; not "08:30 - 2 buses leave". */
+const RANGE_HOUR =
+  /§\s*(?:(?:hrs?|hours?|h)\.?\s*)?(?:to|till?|until|up[\s-]?to|[\p{Pd}−](?!\s+\d+\s+(?!h(?:ou)?rs?\b)\p{L}))\s*(?:[01]?\d|2[0-4])(?:hrs?|h)?(?![\p{N}\p{L}]|[:.]\d)/iu;
 
 /**
  * Whether the clock times in `text` can be told for certain. Not when an hour from 1 to 9 has no
  * leading zero and no am or pm, unless a 24-hour clock stands beside it and it does not run backwards;
  * nor 10 to 12 without am or pm beside a time that has one; nor when a time the app does not read
- * stands among them, or one of them ends a range. A text with no clock time has nothing to be unsure of.
+ * stands among them, one may be a length, or one of them ends a range. A text with no clock time has nothing to be unsure of.
  */
 function readsClearly(text: string) {
   const clocks = [...text.matchAll(CLOCK)].map((match) => ({ half: Boolean(match[3]), hour: match[1]!, time: clockText(match[1]!, match[2]!, match[3]) }));
   if (clocks.length === 0) return true;
-  if (RANGE_END.test(text)) return false;
+  if (RANGE_END.test(text) || LENGTH.test(text)) return false;
   const rest = text.replace(CLOCK_AND_NOON, '§');
-  if ([SPOKEN_TIME, UNREAD_TIME, FOUR_FIGURES].some((unread) => unread.test(rest))) return false;
+  if ([SPOKEN_TIME, UNREAD_TIME, FOUR_FIGURES, RANGE_HOUR].some((unread) => unread.test(rest))) return false;
   const halves = clocks.some(({ half }) => half);
   const by24 = clocks.some(({ half, hour }) => !half && (hour.startsWith('0') || Number(hour) > 12));
   return clocks.every(({ half, hour, time }, index) => {

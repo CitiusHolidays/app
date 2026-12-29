@@ -1,5 +1,5 @@
 import { customerDarkTheme, customerTheme } from '@citius/ui';
-import { act, render, screen } from '@testing-library/react-native';
+import { act, render, screen, within } from '@testing-library/react-native';
 import { Appearance, AppState, type AppStateStatus, StyleSheet, TurboModuleRegistry } from 'react-native';
 
 import RootLayout from './app/_layout';
@@ -46,6 +46,10 @@ jest.mock('expo-system-ui', () => ({ setBackgroundColorAsync: jest.fn(async () =
 const SystemUI = jest.requireMock<{ setBackgroundColorAsync: jest.Mock }>('expo-system-ui');
 /** Whether the launch screen has left (`useLaunchShown`). */
 let mockShown = true;
+jest.mock('@/components/journeys/fingers-heard', () => {
+  const { View } = jest.requireActual('react-native');
+  return { FingersHeard: ({ children }: { children: React.ReactNode }) => <View testID="fingers-heard">{children}</View> };
+});
 jest.mock('expo-status-bar', () => ({
   StatusBar: ({ style }: { style: string }) => {
     mockStatusBar.push(style);
@@ -159,4 +163,9 @@ it('gives the window the scheme’s ground only once the launch screen has left,
   mockPhone = 'dark';
   await act(async () => appearanceListeners.forEach((listener) => listener({ colorScheme: 'dark' })));
   expect(SystemUI.setBackgroundColorAsync).toHaveBeenLastCalledWith(customerDarkTheme.color.paper);
+});
+
+it('has every finger in the app heard, the ones on the tab bar too (`FingersHeard`)', async () => {
+  await renderRoot();
+  expect(within(screen.getByTestId('fingers-heard')).getByText('Citius is not configured')).toBeOnTheScreen();
 });
