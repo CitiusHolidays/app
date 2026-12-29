@@ -25,6 +25,72 @@ describe('what to dial', () => {
   });
 });
 
+describe('a number as offices write it', () => {
+  it.each([
+    ['+81 (0)3 3833 0111', '+81338330111'],
+    ['+44(0)20 7946 0000', '+442079460000'],
+    ['+1 (212) 555-0100', '+12125550100'],
+    ['+91.194.250.0001', '+911942500001'],
+    ['+39 06 6982 0000', '+390669820000'],
+    ['+39 (06) 6982 0000', '+390669820000'],
+    ['(0194) 250 0001', '01942500001'],
+    ['0(194) 250 0001', '01942500001'],
+    ['+91 98200 00000 (WhatsApp)', '+919820000000'],
+    ['000', '000'],
+  ])('dials %s', (value, number) => {
+    expect(dialled(value)).toBe(number);
+  });
+
+  it.each([
+    // An extension, in any form.
+    '+91 194 000 0001 (24)', '0194 250 0001 (24)', '+91 194 250 0001 ext. 24', '+91 194 250 0001 x24', '0194 250 0001 24', '+91 194 250 0001 245',
+    // Two numbers, or a range of them.
+    '0194 250 0001/2', '+91 194 250 0001 / +91 194 250 0002', '+91 194 250 0001 +91 194 250 0002', '0194-2500001-05', '2500001 - 2500002', '250 0001 250 0002',
+    // An area code with its own zero: Japan and India leave it out, Italy does not, so it is not guessed.
+    '+81 (03) 3501-0110', '+91 (0194) 250 0001', '+91 0194 250 0001', '+39 (0)6 6982 0000',
+    // From abroad in one country, an ordinary number in another.
+    '0081 3 3833 0111', '0088-22-1234',
+    '1-800-FLOWERS', '+91 194 250 0001 (fax)', '+91 (194', '+91', '+81 3 (3833) 0111',
+  ])('has no guess at %s', (value) => {
+    expect(dialled(value)).toBeNull();
+  });
+
+  it('is right or refused in every way of writing one, over many countries', () => {
+    // The same numbers every run.
+    let state = 7;
+    const next = (below: number) => (state = (state * 48271) % 2147483647) % below;
+    const digits = (length: number) => Array.from({ length }, (_, index) => (index ? next(10) : 1 + next(9))).join('');
+    const countries = [['1', 3, 7], ['91', 3, 7], ['91', 2, 8], ['81', 1, 8], ['44', 2, 8], ['33', 1, 8], ['971', 1, 7], ['977', 1, 7], ['975', 1, 6], ['66', 1, 7]] as const;
+    let [right, refused] = [0, 0];
+    for (let run = 0; run < 4000; run += 1) {
+      const [country, areaLength, length] = countries[next(countries.length)]!;
+      const [area, own] = [digits(areaLength), digits(length)];
+      const gap = [' ', '-', '.', '\u00a0', '\u2013'][next(5)]!;
+      const half = own.slice(0, -4) + gap + own.slice(-4);
+      const abroad = `+${country}${area}${own}`;
+      const extension = digits(1 + next(4));
+      const written: [string, string][] = [
+        [`+${country}${gap}${area}${gap}${half}`, abroad],
+        [`+${country} (${area}) ${half}`, abroad],
+        [`(0${area}) ${half}`, `0${area}${own}`],
+        [`0${area}${gap}${half}`, `0${area}${own}`],
+        ...(country === '1' ? [] : [[`+${country} (0)${area} ${half}`, abroad], [`+${country}(0) ${area}${gap}${half}`, abroad]] as [string, string][]),
+      ];
+      for (const [value, number] of written) {
+        expect([value, dialled(value)]).toEqual([value, number]);
+        right += 1;
+        for (const more of [` (${extension})`, ` ext ${extension}`, `x${extension}`, `/${extension}`, `, ${half}`, ` ${value}`, `\n${half}`]) {
+          expect([value + more, dialled(value + more)]).toEqual([value + more, null]);
+          refused += 1;
+        }
+      }
+      if (country !== '1') expect([area, dialled(`+${country} (0${area}) ${half}`)]).toEqual([area, null]);
+    }
+    expect(right).toBeGreaterThan(10_000);
+    expect(refused).toBeGreaterThan(70_000);
+  });
+});
+
 describe('two numbers in one value', () => {
   it.each(['100-112', '100 101', '112 (24)', '100 101 102', ' 1-1-2 ', '(100) (101)'])('are never dialled as one: %s', (value) => {
     expect(dialled(value)).toBeNull();

@@ -102,7 +102,7 @@ export function TripSheet({
       <View style={{ gap: space.sm }}>
         <SectionTitle>{t('trip.contacts')}</SectionTitle>
         <ListCard>
-          {detail.contacts.length === 0 ? (
+          {detail.contacts.length === 0 && !detail.localContacts?.length ? (
             <Text style={{ paddingVertical: space.md }} tone="quiet">
               {t('trip.noContacts')}
             </Text>

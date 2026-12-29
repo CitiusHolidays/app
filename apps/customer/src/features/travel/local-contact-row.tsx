@@ -3,7 +3,6 @@ import { Avatar, REST_OF_ROW, space, Text, useAppTheme, useLargeText } from '@ci
 import { StyleSheet, View } from 'react-native';
 
 import { CallButton } from '@/components/kit';
-import { dialled } from '@/features/destination/info';
 import { useI18n } from '@/i18n/i18n';
 
 import { written } from './words';
@@ -30,7 +29,7 @@ export function LocalContactRow({ contact }: { contact: LocalContact }) {
           </Text>
         ) : null}
       </View>
-      {phone && dialled(phone) ? <CallButton label={t('common.call', { name: contact.name })} phone={phone} /> : null}
+      {phone ? <CallButton label={t('common.call', { name: contact.name })} phone={phone} /> : null}
     </View>
   );
 }

@@ -5,6 +5,8 @@ import { Dimensions, Linking, Platform, StyleSheet } from 'react-native';
 
 import { TripSheet } from '@/components/trip/sheet';
 import { mapUrl } from '@/features/plan/day-plan';
+import { planSchedule } from '@/features/plan/plan-schedule';
+import { upNext } from '@/features/trips/up-next';
 import { translate } from '@/i18n/catalog';
 import { seedDetail } from '@/specimens/seed';
 import { darkTheme, lightColoursDrawn, renderWithTheme } from '@/test/render';
@@ -37,7 +39,10 @@ const HOME = flight('5218', { arriveTime: '15:55', date: '2026-12-14', departTim
 const TONIGHT = stay('Lake View Houseboats', { address: 'Ghat 9, Dal Lake, Srinagar', checkInDate: '2026-12-09', checkOutDate: '2026-12-12', city: 'Srinagar', mapPlace: 'Lake View Houseboats, Dal Lake', note: 'Ask for the Citius group.', phone: '+91 194 000 0001' });
 const LATER = stay('Lidder Pine Hotel', { address: 'Main Road, Pahalgam', checkInDate: '2026-12-12', checkOutDate: '2026-12-13', city: 'Pahalgam', mapPlace: 'Lidder Pine Hotel, Pahalgam', phone: '194 00/01' });
 
-type Added = Pick<TripDetail, 'flights' | 'localContacts' | 'stays'>;
+/** Its longest word is wider than the row of a small phone, at any text size. */
+const LONG = stay('Hotel am Schwarzenbergplatz', { address: 'Schwarzenbergplatz 9, Vienna', checkInDate: '2026-12-13' });
+
+type Added = Partial<Pick<TripDetail, 'contacts'>> & Pick<TripDetail, 'flights' | 'localContacts' | 'stays'>;
 const page = (added: Added, id = 'seed-planToday') => <TripSheet detail={{ ...seedDetail(id, MIDNIGHT)!, ...added }} live now={MIDNIGHT} offline={false} savedAt={null} tripId={id} />;
 const show = (added: Added, options: { id?: string; theme?: typeof darkTheme } = {}) => renderWithTheme(page(added, options.id), options.theme);
 /** The page as drawn, but for the numbers the gestures count up. */
@@ -162,6 +167,25 @@ describe('the hotels', () => {
 });
 
 describe('who to call', () => {
+  it('waits for the tour manager in words only while there is nobody else to call', async () => {
+    const waiting = translate('en', 'trip.noContacts');
+    const guide = { id: 'l1', name: 'Bashir Ahmed', phone: '+91 194 000 0002', role: 'Local guide' };
+    const alone = await show({ contacts: [], localContacts: [guide] });
+    expect(screen.queryByText(waiting)).toBeNull();
+    expect(button('Call Bashir Ahmed')).toBeOnTheScreen();
+    await alone.unmount();
+    await show({ contacts: [], localContacts: [] });
+    expect(screen.getByText(waiting)).toBeOnTheScreen();
+  });
+
+  it("dials a guide's and a hotel's number without the zero in brackets, and shows one it cannot be sure of", async () => {
+    await show({ localContacts: [{ id: 'l1', name: 'Yumi Tanaka', phone: '+81 (0)3 3833 0111', role: 'Guide' }], stays: [{ ...TONIGHT, phone: '+91 194 000 0001 (24)' }] });
+    await fireEvent.press(button('Call Yumi Tanaka'));
+    expect(Linking.openURL).toHaveBeenCalledWith('tel:+81338330111');
+    expect(screen.queryByRole('button', { name: `Call ${TONIGHT.name}` })).toBeNull();
+    expect(screen.getByText('+91 194 000 0001 (24)')).toBeOnTheScreen();
+  });
+
   it('has the local guides and drivers after the tour managers, with a call only for a real number', async () => {
     await show({ localContacts: [{ id: 'l1', name: 'Bashir Ahmed', phone: '+91 194 000 0002', role: 'Local guide' }, { id: 'l2', name: 'Farida Jan', phone: 'ask the desk', role: ' ' }] });
     const list = words();
@@ -203,10 +227,12 @@ async function laid(language: 'en' | 'hi', width: number, fontScale: number, tim
   const { TravelSection } = jest.requireActual<typeof import('./section')>('./section');
   const { LocalContactRow } = jest.requireActual<typeof import('./local-contact-row')>('./local-contact-row');
   const flights = [MORNING, { ...NIGHT, airline: 'Singapore Airlines', from: 'Singapore (SIN)', to: 'Tokyo Haneda (HND)' }];
+  const { plan, trip } = seedDetail('seed-planToday', MIDNIGHT)!;
+  const choice = upNext(planSchedule(plan, trip, MIDNIGHT).steps, { phase: 'ongoing' }, MIDNIGHT);
   const view = await renderWithTheme(
     <>
-      <FlightTodayCard choice={null} flights={flights} lastLeft={-1} onSeeDay={() => undefined} party={['Asha Rao']} today={MIDNIGHT} />
-      <TravelSection detail={{ flights: [...flights, HOME], stays: [TONIGHT, LATER] }} today={MIDNIGHT} />
+      <FlightTodayCard choice={choice} flights={flights} lastLeft={-1} onSeeDay={() => undefined} party={['Asha Rao']} today={MIDNIGHT} />
+      <TravelSection detail={{ flights: [...flights, HOME], stays: [TONIGHT, LATER, LONG] }} today={MIDNIGHT} />
       <LocalContactRow contact={{ id: 'l1', name: 'Bashir Ahmed', phone: '+91 194 000 0002', role: 'Houseboat manager' }} />
     </>,
     language === 'hi' ? themeForScript(customerTheme, 'indic') : customerTheme
@@ -237,7 +263,7 @@ async function laid(language: 'en' | 'hi', width: number, fontScale: number, tim
 it('fits every phone width at the usual and the largest text, in English and Hindi: nothing past its card, no word broken, every button a full target', async () => {
   const phones = (['en', 'hi'] as const).flatMap((language) => [320, 360, 390].flatMap((width) => [1, 3.12].map((fontScale) => ({ fontScale, language, width }))));
   const pages = [];
-  for (const phone of phones) pages.push({ phone, ...(await laid(phone.language, phone.width, phone.fontScale, at(8))) });
+  for (const phone of phones) pages.push({ phone, ...(await laid(phone.language, phone.width, phone.fontScale, at(11))) });
   const boxes = runLayout<Record<string, Box>[]>({ fonts: FONTS, trees: pages.flatMap(({ tree, wordTree }) => [tree, wordTree]) });
   for (const [index, { parts, phone }] of pages.entries()) {
     const box = (part: Part): Box => {
@@ -271,8 +297,10 @@ it('fits every phone width at the usual and the largest text, in English and Hin
       }
     }
     expect({ ...phone, past }).toEqual({ ...phone, past: [] });
-    // Tonight's row, its map and call, the other hotel's row, and the guide's call.
-    expect(buttons).toBe(5);
+    // See the day, tonight's row, its map and call, the other hotels' rows, and the guide's call.
+    expect(buttons).toBe(7);
+    // The plan's own words were laid out with the rest.
+    expect(parts.some(({ text }) => text?.includes('Kongdoori'))).toBe(true);
     // The flights and the hotels of the list start on one line.
     const lefts = parts.filter(({ text }) => text === MORNING.flightNumber || text === TONIGHT.name || text === LATER.name || text === TONIGHT.address).map((part) => ({ part, x: box(part)[0] }));
     const inList = lefts.filter(({ part }) => part.text !== MORNING.flightNumber).map(({ x }) => x);

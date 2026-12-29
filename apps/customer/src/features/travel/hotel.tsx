@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 
-import { wholeWord } from '@/components/one-line';
 import { dialled } from '@/features/destination/info';
 import { mapUrl } from '@/features/plan/day-plan';
 import { useCardRoom, WholeText } from '@/features/checklist/whole-text';
@@ -81,7 +80,10 @@ export function Hotel({ stay, today }: { stay: TripStay; today: number }) {
   /** The traveller's own choice, once made. */
   const [chosen, setChosen] = useState<boolean | null>(null);
   const { section } = theme.type;
-  const nameScale = wholeWordScale(stay.name, useCardRoom(CHEVRON_ROOM), section.fontSize);
+  // The largest size its longest word fits the row at: a very long one is drawn smaller, never broken.
+  const fits = wholeWordScale(stay.name, useCardRoom(CHEVRON_ROOM), 1);
+  const nameSize = Math.min(section.fontSize, fits);
+  const nameScale = Math.max(1, Math.min(section.maxFontSizeMultiplier ?? fits, fits / nameSize));
   const parts = hotelParts(stay);
   const opens = Object.values(parts).some(Boolean);
   const open = opens && (chosen ?? tonight);
@@ -91,7 +93,7 @@ export function Hotel({ stay, today }: { stay: TripStay; today: number }) {
   const words = (
     <View style={styles.words}>
       {tonight ? <NowMark>{i18n.t('travel.tonight')}</NowMark> : null}
-      <Text maxFontSizeMultiplier={Math.min(section.maxFontSizeMultiplier ?? nameScale, nameScale)} {...wholeWord(stay.name)} tone={over ? 'quiet' : 'ink'} variant="section">
+      <Text maxFontSizeMultiplier={nameScale} style={{ fontSize: nameSize }} tone={over ? 'quiet' : 'ink'} variant="section">
         {stay.name}
       </Text>
       {line ? (

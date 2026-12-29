@@ -33,21 +33,23 @@ function DayWords({ choice }: { choice: UpNext<PlanStep> }) {
   const words = upNextWords(i18n, choice, minutes);
   // A day still to come says how far off it is.
   const when = choice.kind === 'next' ? (words.day ? words.meta : words.figureNote) : null;
-  const lines = { numberOfLines: large ? undefined : 2, variant: 'secondary' } as const;
+  const lines = { numberOfLines: large ? undefined : 2, taken: WIDER_PAD, variant: 'secondary' } as const;
   return (
     <View accessible style={styles.day}>
       {when ? (
-        <Text tone="quiet" variant="secondary">
+        <WholeText taken={WIDER_PAD} tone="quiet" variant="secondary">
           {when}
-        </Text>
+        </WholeText>
       ) : null}
-      <Text {...lines}>{dayLine(words, ownStops)}</Text>
-      {words.meeting ? <Text variant="secondary">{words.meeting}</Text> : null}
-      {words.rest ? <Text {...lines}>{words.rest}</Text> : null}
+      <WholeText {...lines}>{dayLine(words, ownStops)}</WholeText>
+      {words.meeting ? <WholeText taken={WIDER_PAD} variant="secondary">
+          {words.meeting}
+        </WholeText> : null}
+      {words.rest ? <WholeText {...lines}>{words.rest}</WholeText> : null}
       {words.after ? (
-        <Text {...lines} tone="quiet">
+        <WholeText {...lines} tone="quiet">
           {words.after}
-        </Text>
+        </WholeText>
       ) : null}
     </View>
   );
