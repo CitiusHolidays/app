@@ -1,38 +1,42 @@
-import { SkeletonLine as Line, SkeletonPill as Pill, SkeletonPulse as Pulse, space, useAppTheme } from '@citius/ui';
+import { SkeletonLine as Line, SkeletonPulse as Pulse, space, useAppTheme, useLargeText } from '@citius/ui';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { cardSizes } from './sizes';
+import { nameStyle } from './name-style';
+import { windowSizes } from './sizes';
+import { TripWindow, WallWindow } from './trip-window';
 
 /**
- * Journeys' first rail while the first answer is on its way (board pick 31): the lead card at
- * its real size with the timing, name, group and dates on its foot, and the next card's edge, so
- * nothing moves when the trips land. The title and date above it are real text and stay put. The
- * bars breathe while a 3G answer is on its way. A photo-shaped block in the pale fill,
- * day and night: the photo's own navy is the page's colour at night, so a card in it would not show.
+ * Journeys while the first answer is on its way: the real windows, shut, and bars where the words
+ * go, each the height of the line it stands for, so nothing moves when the trips land. The title
+ * and date above are real. The bars breathe while a slow answer is on its way.
  */
 export function RailSkeleton({ label }: { label: string }) {
   const theme = useAppTheme();
-  const { fontScale, height, width } = useWindowDimensions();
-  const sizes = cardSizes(width - theme.frame * 2, height, fontScale);
-  const block = { backgroundColor: theme.color.fill, borderRadius: theme.radius.card, height: sizes.rail };
+  const { height, width } = useWindowDimensions();
+  const sizes = windowSizes({ height, large: useLargeText(), width });
   return (
-    <View style={[styles.rail, { paddingLeft: theme.frame }]}>
-      <View accessibilityLabel={label} accessible style={[styles.card, block, { width: sizes.peek }]} testID="rail-skeleton">
-        <Pulse>
-          <View style={{ gap: space.xs + 2 }}>
-            <Pill width={130} />
-            <Line variant="display" width="60%" />
-            <Line variant="meta" width="50%" />
-            <Line variant="secondary" width="70%" />
+    <View accessibilityLabel={label} accessible style={styles.rail} testID="rail-skeleton">
+      <TripWindow size="large" style={{ marginLeft: -sizes.outset }} unit={sizes.unit} up={0} />
+      <WallWindow size="large" />
+      <Pulse>
+        <View style={[styles.words, { marginLeft: theme.frame, marginTop: -sizes.words }]}>
+          <Line style={nameStyle(theme, 48, 1)} variant="hero" width={176} />
+          <Line variant="bodyStrong" width={122} />
+          <Line variant="secondary" width={236} />
+        </View>
+        {sizes.nextNamed ? (
+          <View style={[styles.next, { left: sizes.pitch + theme.frame, top: sizes.height - sizes.words + space.sm }]}>
+            <Line style={nameStyle(theme, 27, 1)} variant="hero" width={76} />
+            <Line variant="label" width={86} />
           </View>
-        </Pulse>
-      </View>
-      <View style={[block, { width: sizes.peek }]} />
+        ) : null}
+      </Pulse>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { justifyContent: 'flex-end', padding: space.lg + 4 },
-  rail: { flexDirection: 'row', gap: space.md, overflow: 'hidden', paddingBottom: space.lg },
+  next: { position: 'absolute' },
+  rail: { overflow: 'hidden' },
+  words: { minHeight: 102, paddingBottom: space.sm + 1 },
 });

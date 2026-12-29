@@ -9,6 +9,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { verticalGradient } from '@/components/gradient';
 import { VEIL_FADE, type VeilStops } from '@/components/status-veil';
 
+import { journeysMoved } from './flight';
 import { releasePhotoUnderStatusBar, setPhotoUnderStatusBar } from './status-bar';
 
 /** The ground colour with no alpha, for the gradient's clear end (a plain `transparent` greys the fade on Android). */
@@ -29,6 +30,7 @@ export function useJourneysScroll(photoEdge: number | null) {
   const onScroll = useAnimatedScrollHandler(
     (event) => {
       const y = event.contentOffset.y;
+      journeysMoved(0, y - scrollY.get());
       scrollY.set(y);
       if (photoEdge === null) return;
       const next = y < photoEdge;

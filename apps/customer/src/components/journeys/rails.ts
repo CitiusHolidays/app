@@ -33,17 +33,19 @@ export function journeyRails(rows: readonly JourneyRow[]): Rail[] {
   return rails.filter((rail) => rail.trips.length > 0);
 }
 
-/**
- * Where each rail's first card sits among Journeys' cards, counting from the top: every card of
- * every rail in order, the lead first. The first-load experiment (CH7) animates the first few by
- * this place.
- */
-export function railOrdinals(rails: readonly Rail[]): ReadonlyMap<string, number> {
-  const ordinals = new Map<string, number>();
-  let next = 0;
-  for (const rail of rails) {
-    ordinals.set(rail.key, next);
-    next += rail.trips.length;
-  }
-  return ordinals;
+export interface Wall {
+  /** The trips under the wall are older than the one at its front, so their heading says "earlier". */
+  earlier: boolean;
+  /** The windows on the wall, front first: the lead and the trips after it, or the latest one over. */
+  front: readonly TripSummary[];
+  /** The trips over, as rows under the wall. */
+  past: readonly TripSummary[];
+}
+
+/** Journeys' rows as its wall and the rows under it. With nothing to come, the latest past trip takes the front. */
+export function journeyWall(rows: readonly JourneyRow[]): Wall {
+  const rails = journeyRails(rows);
+  const front = rails.find((rail) => rail.headless)?.trips;
+  const past = rails.filter((rail) => !rail.headless).flatMap((rail) => rail.trips);
+  return front ? { earlier: false, front, past } : { earlier: true, front: past.slice(0, 1), past: past.slice(1) };
 }

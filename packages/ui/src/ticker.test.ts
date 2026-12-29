@@ -18,6 +18,50 @@ describe('ticker glyphs', () => {
   });
 });
 
+/** Letters that never stand alone: vowel signs, accents and joiners, which draw on a dotted circle without the letter before them. */
+const LEANS = /^[\p{M}\u200c\u200d]/u;
+const pieces = (value: string) => tickerGlyphs(value).map((glyph) => glyph.char);
+
+describe('ticker pieces', () => {
+  it('rolls plain figures and Latin letters one by one, as ever', () => {
+    for (const value of ['Day 3 of 8', 'Starts in 12 days', '12/40 here', 'All 28 here', '37', 'Kashmir’s “day” – 9:41']) {
+      expect(pieces(value)).toEqual(Array.from(value));
+    }
+  });
+
+  it('keeps the joined letters and vowel signs of a Hindi word in one piece, and rolls the figures beside it', () => {
+    expect(pieces('8 में से दिन 3')).toEqual(['8', ' ', 'में', ' ', 'से', ' ', 'दिन', ' ', '3']);
+    expect(pieces('12 दिन में शुरू')).toEqual(['1', '2', ' ', 'दिन', ' ', 'में', ' ', 'शुरू']);
+    expect(pieces('यात्राएँ, क्षत्रिय')).toEqual(['यात्राएँ', ',', ' ', 'क्षत्रिय']);
+    expect(pieces('12वाँ')).toEqual(['1', '2', 'वाँ']);
+    expect(pieces('दिन३')).toEqual(['दिन३']);
+    // Only the day rolls when a day goes by.
+    expect(tickerChanges('8 में से दिन 3', '8 में से दिन 4')).toEqual(['0:4']);
+    expect(tickerChanges('12 दिन में शुरू', '11 दिन में शुरू')).toEqual(['6:1']);
+  });
+
+  it('keeps an accent on its letter, written as one character or as two', () => {
+    expect(pieces('caf\u00e9 3')).toEqual(['c', 'a', 'f', '\u00e9', ' ', '3']);
+    expect(pieces('cafe\u0301 3')).toEqual(['c', 'a', 'f', 'e\u0301', ' ', '3']);
+  });
+
+  it('keeps an emoji whole, however many characters it is made of', () => {
+    expect(pieces('3 👩‍🚀 1️⃣ 🇮🇳 👍🏽')).toEqual(['3', ' ', '👩‍🚀', ' ', '1️⃣', ' ', '🇮🇳', ' ', '👍🏽']);
+  });
+
+  it('keeps a line that reads from the right in one piece, so its words stay in their order', () => {
+    expect(pieces('8 میں سے دن 3')).toEqual(['8 میں سے دن 3']);
+  });
+
+  it('never draws a piece that leans on a letter it was torn from, in any script the app is planned for', () => {
+    const lines = ['8 में से दिन 3', '৮ দিনের মধ্যে দিন 3', '3 ദിവസത്തിനുള്ളിൽ', '3 நாட்களில் தொடங்கும்', '3 రోజుల్లో ప్రారంభం', '3 ದಿನಗಳಲ್ಲಿ ಪ್ರಾರಂಭ', '3 દિવસમાં શરૂ', 'ਦਿਨ 3', '3 ଦିନରେ ଆରମ୍ଭ', 'क्\u200dष 3', 'e\u0301\u0302 3'];
+    for (const line of lines) {
+      expect(pieces(line).filter((piece) => LEANS.test(piece))).toEqual([]);
+      expect(pieces(line).join('')).toBe(line);
+    }
+  });
+});
+
 describe('ticker direction', () => {
   it('rolls up as a count grows, and when it holds', () => {
     expect(tickerDirection('12', '13')).toBe('up');

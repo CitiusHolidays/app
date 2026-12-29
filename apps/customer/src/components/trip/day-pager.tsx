@@ -1,12 +1,14 @@
 import type { ScheduleStep } from '@citius/core/src/schedule';
-import { DarkGlass, space, Text, useAppTheme } from '@citius/ui';
-import { StyleSheet, View } from 'react-native';
+import { DarkGlass, space, Text, textScale, useAppTheme, useLargeText, wholeWordScale } from '@citius/ui';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { corners } from '@/components/corners';
 import { dayAndDate } from '@/features/trips/card-text';
 import { stepTitle } from '@/features/trips/up-next';
 import { useI18n } from '@/i18n/i18n';
 
+import { fitWords } from './fit-words';
+import { CARD_MAX_SCALE, cardTitle } from './map-card';
 import { MapPager, type RouteStop } from './map-pager';
 import { stopForPage } from './pager-dots';
 
@@ -43,34 +45,75 @@ function renderDayCard(step: ScheduleStep, width: number) {
   return <DayCard step={step} width={width} />;
 }
 
+/** How many lines the title and the rest of the day may take at a large text size. */
+const LARGE_LINES = 3;
+/** The text face's letters are up to this much wider than the title's, which `fitWords` counts in. */
+const TEXT_WIDER = 1.25;
+
+/**
+ * A card's words as they are drawn. At a large text size what does not fit is left out by whole words, and no word is
+ * larger than its line; at any other the phone cuts the last line itself.
+ */
+function useCardWords(words: string, variant: 'secondary', room: number) {
+  const theme = useAppTheme();
+  const { fontScale } = useWindowDimensions();
+  const large = useLargeText();
+  if (!large) return { props: { numberOfLines: 2 }, words };
+  const { fontSize, maxFontSizeMultiplier } = theme.type[variant];
+  const cap = Math.min(maxFontSizeMultiplier ?? CARD_MAX_SCALE, CARD_MAX_SCALE, wholeWordScale(words, room, fontSize));
+  const ems = room / (fontSize * textScale(fontScale, cap));
+  return { props: { maxFontSizeMultiplier: cap, numberOfLines: undefined }, words: fitWords(words, LARGE_LINES, ems, TEXT_WIDER) };
+}
+
+/** A card's title, the same way, in the size at which its longest word is whole (`cardTitle`). */
+function useTitleWords(words: string, room: number) {
+  const type = useAppTheme().type.section;
+  const { fontScale } = useWindowDimensions();
+  const large = useLargeText();
+  const props = cardTitle(words, { large, room, type });
+  if (!large) return { props, words };
+  const ems = room / (props.style.fontSize * textScale(fontScale, props.maxFontSizeMultiplier));
+  return { props: { ...props, numberOfLines: undefined }, words: fitWords(words, LARGE_LINES, ems) };
+}
+
 function DayCard({ step, width }: { step: ScheduleStep; width: number }) {
   const theme = useAppTheme();
   const i18n = useI18n();
-  const [, ...rest] = step.text.split('\n');
-  const title = stepTitle(step) || (step.date ? i18n.weekday(step.date) : '');
+  const [, ...lines] = step.text.split('\n');
+  const room = width - space.lg * 2;
+  const wholeTitle = stepTitle(step) || (step.date ? i18n.weekday(step.date) : '');
+  const title = useTitleWords(wholeTitle, room);
+  const rest = useCardWords(lines.join(' '), 'secondary', room);
   const kicker = dayAndDate(i18n, step);
+  // At a large text size the date takes more lines rather than losing its month.
+  const large = useLargeText();
   return (
-    <DarkGlass accessible style={[styles.card, { width }]}>
-      <Text numberOfLines={2} tone="onNavy" variant="section">
-        {title}
+    <DarkGlass
+      // A screen reader hears the whole day, also what the card has no room for.
+      accessibilityLabel={[wholeTitle, kicker, step.state === 'current' ? i18n.t('trip.today') : null, ...lines].filter(Boolean).join(', ')}
+      accessible
+      style={[styles.card, { width }]}
+    >
+      <Text {...title.props} tone="onNavy" variant="section">
+        {title.words}
       </Text>
       {/* The day and its date, with Today beside them on the same line (it wraps under at a large size). */}
       <View style={styles.dayLine}>
-        <Text numberOfLines={1} style={styles.shrink} tone="onNavyQuiet" variant="meta">
+        <Text maxFontSizeMultiplier={CARD_MAX_SCALE} numberOfLines={large ? undefined : 1} style={styles.shrink} tone="onNavyQuiet" variant="meta">
           {kicker}
         </Text>
         {step.state === 'current' ? (
           <View style={[styles.today, { backgroundColor: theme.color.light, borderRadius: theme.radius.pill }]} testID="day-today">
             <View style={[styles.dot, { backgroundColor: theme.color.nowMark }]} />
-            <Text style={{ color: theme.color.nowOnLight }} variant="label">
+            <Text maxFontSizeMultiplier={CARD_MAX_SCALE} style={{ color: theme.color.nowOnLight }} variant="label">
               {i18n.t('trip.today')}
             </Text>
           </View>
         ) : null}
       </View>
-      {rest.length ? (
-        <Text numberOfLines={2} tone="onNavyQuiet" variant="secondary">
-          {rest.join(' ')}
+      {rest.words ? (
+        <Text {...rest.props} tone="onNavyQuiet" variant="secondary">
+          {rest.words}
         </Text>
       ) : null}
     </DarkGlass>

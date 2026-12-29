@@ -4,6 +4,7 @@ import { Platform, StyleSheet, View } from 'react-native';
 
 import { corners } from '@/components/corners';
 import { mapUrl, type PlanStop, type StopState } from '@/features/plan/day-plan';
+import { meetingLine } from '@/features/plan/up-next-words';
 import { useI18n } from '@/i18n/i18n';
 import { openUrl } from '@/lib/open-url';
 
@@ -86,13 +87,19 @@ function LeadStopCard({ now, onShow, stop }: { now: boolean; onShow?: () => void
   );
 }
 
-/** The place and the office's note. */
+/** The place, where to meet, and the office's note. */
 function Words({ done, stop }: { done: boolean; stop: PlanStop }) {
+  const meeting = meetingLine(useI18n(), stop);
   return (
     <>
       <Text tone={done ? 'quiet' : 'ink'} variant="rowTitle">
         {stop.place}
       </Text>
+      {meeting ? (
+        <Text tone={done ? 'quiet' : 'ink'} variant="secondary">
+          {meeting}
+        </Text>
+      ) : null}
       {stop.note ? (
         <Text tone="quiet" variant="secondary">
           {stop.note}

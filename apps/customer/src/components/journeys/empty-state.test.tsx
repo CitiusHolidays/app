@@ -1,9 +1,9 @@
 import { render, screen } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
 
-import { customerTheme, ThemeProvider } from '@citius/ui';
+import { type AppTheme, customerDarkTheme, customerTheme, ThemeProvider } from '@citius/ui';
 
 import Journeys from '@/app/(tabs)/index';
+import { WINDOW_ART } from '@/components/journeys/window-art';
 
 jest.mock('expo-image', () => {
   const { View } = jest.requireActual('react-native');
@@ -30,35 +30,24 @@ jest.mock('@/features/trips/use-trips', () => ({
 jest.mock('@/features/trips/prefetch-cover', () => ({ prefetchCover: jest.fn() }));
 jest.mock('@citius/core/clock', () => ({ ...jest.requireActual('@citius/core/clock'), useToday: () => Date.UTC(2026, 10, 9) }));
 jest.mock('@/lib/use-pull-refresh', () => ({ usePullRefresh: () => ({ onRefresh: jest.fn(), refreshing: false }) }));
-const mockLaunch = { shown: false };
-jest.mock('@/components/launch-curtain', () => ({ useLaunchShown: () => mockLaunch.shown }));
-// The suite's stand-in Reanimated (jest.setup.ts), watched for the delays each part starts with.
-const reanimated = jest.requireMock<{ withDelay: (delay: number, animation: unknown) => unknown }>('react-native-reanimated');
-const withDelay = jest.spyOn(reanimated, 'withDelay');
-const delays = () => withDelay.mock.calls.map(([delay]) => delay);
 
-const theme = (node: React.ReactElement) => <ThemeProvider theme={customerTheme}>{node}</ThemeProvider>;
-const PARTS = ['empty-mark', 'empty-ring-inner', 'empty-ring-outer'];
-const opacity = (testID: string) => (StyleSheet.flatten(screen.getByTestId(testID, { includeHiddenElements: true }).props.style) as { opacity?: number }).opacity;
+const withTheme = (theme: AppTheme) => <ThemeProvider theme={theme}><Journeys /></ThemeProvider>;
+const hidden = { includeHiddenElements: true };
+const sources = () => screen.getAllByTestId('window-large', hidden).map((picture) => picture.props.source);
 
 describe('Journeys with no trips', () => {
-  beforeEach(() => {
-    mockLaunch.shown = false;
-    withDelay.mockClear();
+  it('is a real window with its shade shut, and says how a trip gets here', async () => {
+    await render(withTheme(customerTheme));
+    expect(screen.getByRole('header', { name: 'No trips yet' })).toBeOnTheScreen();
+    expect(screen.getByText(/open the invite link on this phone/)).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'I have an invite link' })).toBeOnTheScreen();
+    // The window and the wall beside it, both shut; nothing behind either.
+    expect(sources().filter((source) => source === WINDOW_ART.light.large.frame.shut)).toHaveLength(2);
+    expect(screen.queryByTestId('drawn-sky', hidden)).toBeNull();
   });
 
-  it('holds the mark and its rings while the launch screen covers a cold start, then staggers them in (CH6)', async () => {
-    const view = await render(theme(<Journeys />));
-    expect(screen.getByText('No trips yet')).toBeOnTheScreen();
-    // Under the launch screen: nothing has started, so nothing plays out of sight.
-    expect(PARTS.map(opacity)).toEqual([0, 0, 0]);
-    expect(delays()).toEqual([]);
-
-    mockLaunch.shown = true;
-    await view.rerender(theme(<Journeys />));
-    // The mark leads; the inner ring follows 40 ms behind it and the outer one 70 ms (not uniform).
-    expect(delays()).toEqual([0, 40, 70]);
-    await view.rerender(theme(<Journeys />));
-    expect(PARTS.map(opacity)).toEqual([1, 1, 1]);
+  it('is drawn from the night pictures at night', async () => {
+    await render(withTheme(customerDarkTheme));
+    expect(new Set(sources())).toEqual(new Set([WINDOW_ART.dark.large.back, WINDOW_ART.dark.large.shade, WINDOW_ART.dark.large.frame.shut]));
   });
 });

@@ -6,8 +6,16 @@ import * as Reanimated from 'react-native-reanimated';
 import { customerTheme, ThemeProvider } from '@citius/ui';
 
 import TripScreen from '@/app/trip/[id]/index';
+import { clearFlight, flightMotion, flightStore, openThrough, turnFlight } from '@/components/journeys/flight';
+import { leavingColdTrip, UNSEEN_FADE_MS } from '@/components/journeys/grown-trip';
 import { ActionTray } from '@/components/trip/actions';
-const mockAddListener = jest.fn(() => () => undefined);
+import { picturesDrawn } from '@/test/flight';
+import * as seeded from '@/specimens/use-seeded-data';
+
+/** What holds the page back from closing, as the route last asked for it. */
+const mockHeld: { back: (event: object) => void; on: boolean } = { back: () => undefined, on: false };
+const mockOptions = jest.fn();
+const mockNavigation = { dispatch: jest.fn(), getState: () => ({ key: 'stack' }) };
 /** What each gesture detector drew around (its child) and with which gesture, and the drag-back pan's config. */
 const mockDetected: { child: ReactNode; gesture: unknown }[] = [];
 const mockPan: { config: Record<string, unknown>; gesture: object } = { config: {}, gesture: { pan: true } };
@@ -18,10 +26,12 @@ jest.mock('expo-image', () => {
 });
 jest.mock('expo-router', () => ({
   router: { back: jest.fn(), canGoBack: jest.fn(() => true), push: jest.fn(), replace: jest.fn() },
-  Stack: { Screen: () => null },
+  Stack: { Screen: ({ options }: { options: object }) => (mockOptions(options), null) },
   useFocusEffect: jest.fn(),
+  useIsFocused: () => true,
+  useNavigation: () => mockNavigation,
   useLocalSearchParams: () => ({ id: 'seed-kashmir' }),
-  useNavigation: () => ({ addListener: mockAddListener, removeListener: () => undefined }),
+  usePreventRemove: (on: boolean, back: (event: object) => void) => Object.assign(mockHeld, { back, on }),
 }));
 // The real module (its Jest setup mocks the native side) for the kit's press gestures; the drag-back pan is stubbed.
 jest.mock('react-native-gesture-handler', () => ({
@@ -37,8 +47,20 @@ jest.mock('react-native-gesture-handler', () => ({
   },
 }));
 jest.mock('@citius/ui/src/haptics', () => ({ haptic: jest.fn() }));
+jest.mock('@/lib/clients', () => ({ clients: null }));
+jest.mock('@/lib/app-store', () => {
+  const { createMemoryStore, LiveStore, useLiveValue } = jest.requireActual('@citius/data');
+  const live = new LiveStore(createMemoryStore());
+  return { useAppStore: () => ({ live }), useStoredValue: (key: string | null, initial: unknown) => useLiveValue(live, key, initial) };
+});
 jest.mock('@/lib/env', () => ({ WEBSITE_URL: 'https://www.citiusholidays.com' }));
-jest.mock('@/components/destination-cover', () => ({ DestinationCover: () => null }));
+// The photo is left out, but for the test of its place in the header, which draws the real one.
+let mockRealCover = false;
+jest.mock('@/components/destination-cover', () => {
+  const { DestinationCover } = jest.requireActual('@/components/destination-cover');
+  return { DestinationCover: (props: object) => (mockRealCover ? <DestinationCover {...props} /> : null) };
+});
+jest.mock('expo-network', () => ({ useNetworkState: () => ({ isConnected: true, isInternetReachable: true }) }));
 // The children's consent card writes to the server; its own tests cover it.
 jest.mock('@/components/family-card', () => ({ FamilyCard: () => null }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
@@ -57,18 +79,20 @@ jest.mock('@/features/trips/use-trips', () => ({
 jest.mock('@/specimens/use-specimen', () => ({ useSeed: () => 'trips', useUpNextMaterial: () => 'glass' }));
 jest.mock('@citius/core/clock', () => ({ ...jest.requireActual('@citius/core/clock'), useToday: () => new Date(2026, 10, 9).getTime() }));
 
-const show = () =>
-  render(
-    <ThemeProvider theme={customerTheme}>
-      <TripScreen />
-    </ThemeProvider>
-  );
+const page = () => (
+  <ThemeProvider theme={customerTheme}>
+    <TripScreen />
+  </ThemeProvider>
+);
+const show = () => render(page());
 
 type Instance = ReturnType<typeof screen.getByText>;
 
-/** The compact bar itself, whatever holds its title in the line. */
+/** The compact bar's title: it is drawn over the page, so it comes after the poster's own. */
+const compactTitle = () => screen.getAllByRole('header', { name: 'Kashmir', hidden: true }).at(-1) as Instance;
+/** The bar itself, whatever holds its title in the line. */
 function compactBar() {
-  let node = (screen.getByRole('header', { name: 'Kashmir', hidden: true }) as Instance).parent;
+  let node = compactTitle().parent;
   while (node && StyleSheet.flatten(node.props.style)?.borderBottomWidth === undefined) node = node.parent;
   return StyleSheet.flatten(node?.props.style);
 }
@@ -78,6 +102,18 @@ describe('the trip screen', () => {
     await show();
     expect(screen.getAllByText('Kashmir').length).toBeGreaterThan(0);
     expect(screen.getByRole('header', { name: /Kashmir/ })).toBeOnTheScreen();
+  });
+
+  it("gives the photo the header's size: Kashmir's boat clears the words over its own water, with no top scrim", async () => {
+    mockRealCover = true;
+    try {
+      await show();
+      expect(screen.getByTestId('cover-water', { includeHiddenElements: true })).toBeTruthy();
+      // The scrim's own colour at the top; the header's words bring their own shade.
+      expect(JSON.stringify(screen.toJSON())).not.toContain(customerTheme.color.scrimTop);
+    } finally {
+      mockRealCover = false;
+    }
   });
 
   it("says the party by first name beside their faces, and at a large text size leaves the poster to the destination", async () => {
@@ -91,8 +127,12 @@ describe('the trip screen', () => {
       const faces = screen.getAllByText('AR', { includeHiddenElements: true }).length;
       // The type block carries its own darkening, so the title reads on a white sky at any size.
       expect(screen.getByTestId('text-scrim', { includeHiddenElements: true })).toBeTruthy();
+      expect(screen.getAllByText('Rao family · Kashmir in December')).toHaveLength(1);
       await atScale(2);
       expect(screen.queryByText(/^Asha and Mira/)).toBeNull();
+      // The group and the dates are said once, on the sheet; the poster keeps the place and its days.
+      expect(screen.getAllByText('Rao family · Kashmir in December')).toHaveLength(1);
+      expect(screen.getAllByRole('header', { name: 'Kashmir', hidden: true })).toHaveLength(2);
       expect(screen.queryAllByText('AR', { includeHiddenElements: true })).toHaveLength(faces - 1);
       expect(screen.getByText('You: Asha Rao')).toBeOnTheScreen();
     } finally {
@@ -182,6 +222,19 @@ describe('the trip screen', () => {
     expect(within(line).getByText(/^Day \d+ · /)).toBeOnTheScreen();
   });
 
+  it("keeps a day card's title clear of its date at the largest text, in its own box", async () => {
+    const window = Dimensions.get('window');
+    await act(async () => Dimensions.set({ screen: { ...window, fontScale: 2 }, window: { ...window, fontScale: 2 } }));
+    await show();
+    const card = screen.getByTestId('day-today').parent!.parent as Instance;
+    const [title, date] = [card.children[0] as Instance, within(card).getByText(/^Day \d+ · /)];
+    expect(StyleSheet.flatten(title!.props.style).overflow).toBe('hidden');
+    // What does not fit is left out by whole words (day-pager.test.tsx), so the phone gets no line to cut at.
+    expect(title!.props.numberOfLines).toBeUndefined();
+    for (const text of [title!, date]) expect(text.props.maxFontSizeMultiplier).toBeLessThanOrEqual(1.4);
+    await act(async () => Dimensions.set({ screen: window, window }));
+  });
+
   it("draws the compact bar on the page's paper", async () => {
     await show();
     const bar = compactBar();
@@ -233,8 +286,10 @@ describe('the trip screen', () => {
     const { router } = jest.requireMock<{ router: { back: jest.Mock; canGoBack: jest.Mock; replace: jest.Mock } }>('expo-router');
     router.back.mockClear();
     router.replace.mockClear();
-    router.canGoBack.mockReturnValueOnce(false);
+    router.canGoBack.mockReturnValueOnce(false).mockReturnValueOnce(false);
     await show();
+    // Journeys takes its place with the same fade.
+    expect(leavingColdTrip()).toBe(true);
     const on = (name: string) => mockPan.config[name] as (event: object) => void;
     on('onTouchesDown')({ changedTouches: [{ absoluteX: 200, absoluteY: 300 }], numberOfTouches: 1 });
     on('onActivate')({});
@@ -244,9 +299,101 @@ describe('the trip screen', () => {
     expect(router.replace).toHaveBeenCalledWith('/');
   });
 
-  it('listens for the way back on iOS, to fly the card home', async () => {
-    mockAddListener.mockClear();
+  it('keeps Back over the page, not in what scrolls away under it', async () => {
     await show();
-    expect(mockAddListener).toHaveBeenCalledWith('transitionStart', expect.any(Function));
+    const backs = screen.getAllByRole('button', { name: 'Back' });
+    expect(backs).toHaveLength(1);
+    let node: Instance | null = backs[0]!;
+    const above: Record<string, unknown>[] = [];
+    for (; node; node = node.parent) above.push(node.props);
+    expect(above.some((props) => props.onScroll !== undefined)).toBe(false);
+    expect(above.some((props) => props.testID === 'pinned-back')).toBe(true);
+  });
+
+  it('fades in and out, and closes at once on Back, when it did not come through a window', async () => {
+    await show();
+    expect(mockHeld.on).toBe(false);
+    expect(mockOptions).toHaveBeenLastCalledWith(expect.objectContaining({ animation: 'fade', statusBarStyle: 'light' }));
+  });
+
+  describe('opened through its window', () => {
+    const closed = mockNavigation.dispatch;
+    const flight = { cardPixelWidth: 1200, trip: { cover: null, tripId: 'seed-kashmir' }, tripId: 'seed-kashmir' } as never;
+    beforeEach(() => {
+      jest.useFakeTimers();
+      closed.mockClear();
+      openThrough(flight, () => undefined);
+      picturesDrawn();
+    });
+    afterEach(async () => {
+      await act(async () => clearFlight());
+      jest.useRealTimers();
+    });
+    const pass = (ms: number) => act(async () => jest.advanceTimersByTime(ms));
+
+    it('has no animation anyone sees, and dark icons while the clock still stands on the wall', async () => {
+      await show();
+      expect(mockOptions).toHaveBeenLastCalledWith(expect.objectContaining({ animation: 'fade', animationDuration: UNSEEN_FADE_MS, statusBarStyle: 'dark' }));
+    });
+
+    it('goes back through the window on Back, by the button or the phone’s own, and closes only once it is in its seat', async () => {
+      await show();
+      await pass(1400);
+      expect(mockHeld.on).toBe(true);
+      const repeat = jest.fn();
+      await act(async () => mockHeld.back({ data: { action: { type: 'GO_BACK' } }, repeat }));
+      await pass(300);
+      expect(flightStore.get()?.phase).toBe('back');
+      expect(closed).not.toHaveBeenCalled();
+      await pass(700);
+      expect(flightMotion.progress.get()).toBe(0);
+      expect(mockHeld.on).toBe(false);
+      expect(closed).toHaveBeenCalledTimes(1);
+      expect(repeat).not.toHaveBeenCalled();
+    });
+
+    it('still closes when the trip is taken away on its way back, and says so on the page', async () => {
+      const view = await show();
+      await pass(1400);
+      await act(async () => mockHeld.back({ data: { action: { type: 'GO_BACK' } }, repeat: jest.fn() }));
+      await pass(150);
+      const real = seeded.useTripData;
+      const taken = jest.spyOn(seeded, 'useTripData').mockImplementation((id) => ({ ...real(id), summary: undefined, trip: { data: null, savedAt: null, status: 'live' } }));
+      try {
+        await view.rerender(page());
+        expect(screen.queryByText('Day-by-day plan')).toBeNull();
+        await pass(900);
+        expect(closed).toHaveBeenCalledTimes(1);
+      } finally {
+        taken.mockRestore();
+      }
+    });
+
+    it('turns round when Back is pressed as it opens', async () => {
+      await show();
+      await pass(200);
+      await act(async () => mockHeld.back({ data: { action: { type: 'POP' } }, repeat: jest.fn() }));
+      await pass(1200);
+      expect(closed).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays when it is opened again some other way as the last one lands', async () => {
+      await act(async () => turnFlight(0));
+      await pass(100);
+      expect(flightStore.get()?.phase).toBe('landing');
+      await show();
+      await pass(50);
+      expect(closed).not.toHaveBeenCalled();
+    });
+
+    it('lets a link that takes its place go ahead at once, with nothing left over it', async () => {
+      await show();
+      await pass(200);
+      const repeat = jest.fn();
+      await act(async () => mockHeld.back({ data: { action: { type: 'REPLACE' } }, repeat }));
+      expect(repeat).toHaveBeenCalledTimes(1);
+      expect(flightStore.get()).toBeNull();
+      expect(flightMotion.shown.get()).toBe(0);
+    });
   });
 });

@@ -1,5 +1,5 @@
 import type { ScheduleStep } from '@citius/core/src/schedule';
-import { EASE_OUT, motion, PressableScale, space, Text, TEXT_SWAP_IN, useAppTheme, useReducedMotion } from '@citius/ui';
+import { EASE_OUT, motion, PressableScale, space, Text, TEXT_SWAP_IN, useAppTheme, useLargeText, useReducedMotion } from '@citius/ui';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
@@ -48,18 +48,22 @@ export function DayBar({
   const theme = useAppTheme();
   const i18n = useI18n();
   const reduced = useReducedMotion();
-  const dayLine = useOneLine('lead');
+  const oneLine = useOneLine('lead');
+  // At a large text size the bar keeps to what fits it: the day and the next stop's time, both
+  // growing less than the list, which has them at full size with every place.
+  const large = useLargeText();
   const veil = useAnimatedStyle(() => ({
     opacity: interpolate(scrollY.get(), [0, VEIL_FADE], [0, 1], Extrapolation.CLAMP),
   }));
   const nextWords = next ? [next.stop.time, next.stop.place].filter(Boolean).join(' · ') : null;
+  const nextShown = large ? (next?.stop.time ?? nextWords) : nextWords;
   return (
     <View style={[styles.bar, { backgroundColor: theme.color.paper, paddingHorizontal: theme.frame }]}>
       {day ? (
         <LayoutAnimationConfig skipEntering>
           <Animated.View entering={reduced ? SWAP_FADE : TEXT_SWAP_IN} key={day.key} style={styles.day}>
             {day.state === 'current' ? <View style={[styles.dot, { backgroundColor: theme.color.nowMark }]} /> : null}
-            <Text numberOfLines={1} style={[styles.grow, dayLine]} variant="bodyStrong">
+            <Text maxFontSizeMultiplier={BAR_MAX_SCALE} numberOfLines={large ? undefined : 1} style={[styles.grow, large ? null : oneLine]} variant="bodyStrong">
               {dayAndDate(i18n, day)}
             </Text>
           </Animated.View>
@@ -74,13 +78,13 @@ export function DayBar({
           onPress={onNext}
           style={styles.next}
         >
-          <Text numberOfLines={1} style={styles.grow} tone="quiet" variant="meta">
+          <Text maxFontSizeMultiplier={BAR_MAX_SCALE} numberOfLines={1} style={styles.grow} tone="quiet" variant="meta">
             <Text tone="now" variant="meta">
               {i18n.t('plan.next')}
             </Text>
             {'  '}
             <Text tabular tone="ink" variant="meta">
-              {nextWords}
+              {nextShown}
             </Text>
           </Text>
         </PressableScale>
@@ -91,6 +95,8 @@ export function DayBar({
     </View>
   );
 }
+
+const BAR_MAX_SCALE = 1.4;
 
 /** The space between the bar's lines; a footer (the freshness line) takes it back while empty. */
 export const DAY_BAR_GAP = 2;

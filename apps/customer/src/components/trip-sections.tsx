@@ -59,7 +59,7 @@ export function DocumentsCard({ documents }: { documents: TripDetail['documents'
         <Text accessibilityRole="header" variant="section">
           {t('trip.documents')}
         </Text>
-        <Text tabular tone={done === total ? 'success' : 'quiet'} variant="bodyStrong">
+        <Text tabular tone="quiet" variant="bodyStrong">
           {done}/{total}
         </Text>
       </View>

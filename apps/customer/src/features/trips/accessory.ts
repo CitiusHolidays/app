@@ -1,16 +1,25 @@
-import { tripSchedule } from '@citius/core/src/schedule';
+import type { PlanStep } from '@/features/plan/day-plan';
+import { upNextWords } from '@/features/plan/up-next-words';
+import type { I18n } from '@/i18n/i18n';
 
-import type { TripStage } from './model';
-import { stepTitle, upNext } from './up-next';
+import { upNext } from './up-next';
+
+/** The stop, and the time it starts ("10:15") when the plan gives it one. */
+export interface TodayStop {
+  place: string;
+  time: string | null;
+}
 
 /**
- * Today's stop for the tab accessory (board pick 01): the first line of today's day in the plan,
- * while the trip is under way and the plan has today. Null otherwise, and the accessory falls
- * back to the trip's timing ("Starts in 12 days").
+ * Today's stop for the bar above the tabs. It is the stop that the trip page's Up next card leads
+ * with, for a trip under way, with its time only from a plan with its own stops: the bar has no room
+ * for the day's text, where a written time shows what it is for. Null when today has nothing to
+ * name (no plan, a day with no words, the last time gone by).
  */
-export function todayStop(plan: string, start: string, end: string, phase: TripStage['phase'], now: number) {
-  if (phase !== 'ongoing' || !plan.trim()) return null;
-  const choice = upNext(tripSchedule(plan, start, end, now).steps, { phase }, now);
+export function todayStop(i18n: I18n, steps: readonly PlanStep[], now: number, minutes: number): TodayStop | null {
+  const choice = upNext(steps, { phase: 'ongoing' }, now);
   if (choice?.kind !== 'today') return null;
-  return stepTitle(choice.step) || null;
+  const { day, figure, title } = upNextWords(i18n, choice, minutes);
+  if (!title) return null;
+  return { place: title, time: choice.step.stops && !day ? figure : null };
 }

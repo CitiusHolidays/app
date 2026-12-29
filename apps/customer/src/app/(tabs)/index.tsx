@@ -1,24 +1,25 @@
 import type { TripSummary } from '@citius/backend/customer';
 import { usePerfMark } from '@citius/core/perf';
 import { useToday } from '@citius/core/clock';
-import { Icon, motion, space, staggerDelay, Surface, Text, useAppTheme, useHeldEntrance, useReducedMotion } from '@citius/ui';
+import { useAppTheme, useLargeText, useReducedMotion } from '@citius/ui';
 import { ObserveInteractiveMarker } from 'expo-observe';
-import { router } from 'expo-router';
-import { useEffect, useMemo } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { corners } from '@/components/corners';
-import { COVER_GAP, JourneysCover } from '@/components/journeys/cover';
+import type { CardOpen } from '@/components/journeys/card-open';
+import { JourneysCover } from '@/components/journeys/cover';
 import { FirstViewportProvider, useFirstViewport } from '@/components/journeys/first-viewport';
-import { flightStore } from '@/components/journeys/flight';
-import { FlightOverlay } from '@/components/journeys/flight-overlay';
-import { InvitePass } from '@/components/journeys/invite-pass';
-import type { CardOpen } from '@/components/journeys/photo-card';
-import { Freshness } from '@/components/freshness';
-import { useLaunchShown } from '@/components/launch-curtain';
-import { NotSaved } from '@/components/trip-states';
-import { featuredTrip, journeyRows } from '@/features/trips/model';
+import { type Flight, flightMotion, flightStore, journeysBack, journeysHidden, journeysLeft, makeWay, openThrough, primeStore, readyFlight, type Rect, tripsHome } from '@/components/journeys/flight';
+import { flightCourse } from '@/components/journeys/flight-course';
+import { nearerAbout } from '@/components/journeys/flight-geometry';
+import { journeyWall } from '@/components/journeys/rails';
+import { shadeUp } from '@/components/journeys/shade';
+import { windowSizes } from '@/components/journeys/sizes';
+import { HERO_TOP_GAP, heroHeight } from '@/components/trip/hero-size';
+import { featuredTrip, journeyRows, tripStage } from '@/features/trips/model';
 import { prefetchCover } from '@/features/trips/prefetch-cover';
 import { formatLongDate } from '@/i18n/format';
 import { useI18n } from '@/i18n/i18n';
@@ -26,88 +27,23 @@ import { usePullRefresh } from '@/lib/use-pull-refresh';
 import { useJourneysData } from '@/specimens/use-seeded-data';
 import { useStaggerExperiment } from '@/specimens/use-specimen';
 
+/** After a tap opens a trip, how long another one is left alone: two fingers, or a double tap, open one trip. */
+const ONE_TAP_MS = 600;
+
+/** How far around the trip's back button a tap still counts as on it (`RoundBackButton`). */
+const BACK_SLOP = 8;
+
+const { course, drift, flying, progress, wall } = flightMotion;
+
 function openTrip(tripId: string) {
   router.push({ params: { id: tripId }, pathname: '/trip/[id]' });
 }
 
-/** The `index`-th part of the empty state's mark (CH6): fades in and settles from 96% over 250 ms. */
-const ringIn = (index: number) => ({ delay: staggerDelay(index) ?? 0, fromScale: motion.scale.surface });
-const MARK_IN = ringIn(0);
-const INNER_RING_IN = ringIn(1);
-const OUTER_RING_IN = ringIn(2);
-
 /**
- * First run: the mark settles, then the two soft rings around it, once (the owner's empty-state
- * reference). Each fades in from 96% over 250 ms, 0, 40 and 70 ms apart, without turning (CH6);
- * the words are there from the first frame. On a cold start it waits for the launch screen to
- * leave, so the stagger is seen. Reduced motion: they fade together over 150 ms.
- */
-function NoTrips() {
-  const theme = useAppTheme();
-  const { t } = useI18n();
-  const shown = useLaunchShown();
-  const markIn = useHeldEntrance(shown, MARK_IN);
-  const innerIn = useHeldEntrance(shown, INNER_RING_IN);
-  const outerIn = useHeldEntrance(shown, OUTER_RING_IN);
-  return (
-    <Surface variant="hero" style={styles.empty}>
-      {/* A picture: the mark and its rings say nothing a screen reader should read. */}
-      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.rings}>
-        <Animated.View style={[styles.outerRing, { borderColor: theme.color.line }, outerIn]} testID="empty-ring-outer" />
-        <Animated.View style={[styles.innerRing, { borderColor: theme.color.line }, innerIn]} testID="empty-ring-inner" />
-        <Animated.View style={[styles.mark, { backgroundColor: theme.color.fill }, markIn]} testID="empty-mark">
-          <Icon color={theme.color.link} ios="airplane.departure" md="flight_takeoff" size={28} />
-        </Animated.View>
-      </View>
-      <Text accessibilityRole="header" style={styles.emptyTitle} variant="section">
-        {t('journeys.emptyTitle')}
-      </Text>
-      <Text style={styles.emptyBody} tone="quiet">
-        {t('journeys.emptyBody')}
-      </Text>
-    </Surface>
-  );
-}
-
-/**
- * What sits above the trips: the freshness line (or "not saved"), the waiting invite and the empty
- * state. The freshness line comes first; the cover's gap falls under it only when a block follows.
- */
-function JourneysStatus({
-  count,
-  offline,
-  onInvite,
-  trips,
-  waiting,
-}: {
-  count: number;
-  offline: boolean;
-  onInvite: () => void;
-  trips: ReturnType<typeof useJourneysData>['trips'];
-  waiting: boolean;
-}) {
-  const shown = trips.status === 'live' || trips.status === 'saved';
-  const empty = shown && count === 0;
-  const followed = waiting || empty;
-  return (
-    <>
-      {trips.status === 'unavailable' ? (
-        <NotSaved />
-      ) : (
-        <Freshness edge="bottom" gap={followed ? COVER_GAP : 0} offline={offline} savedAt={trips.status === 'live' ? null : trips.savedAt} />
-      )}
-      {waiting ? <InvitePass kind="waiting" onPress={onInvite} /> : null}
-      {empty ? <NoTrips /> : null}
-      {shown ? <ObserveInteractiveMarker params={{ saved: trips.status === 'saved', trips: count }} /> : null}
-    </>
-  );
-}
-
-/**
- * Journeys: the trip happening now or next as a full-bleed cover, then upcoming and past trips
- * (past trips stay) as rails of peek cards, and the invite pass. Virtualised, so only the cards on
- * or near the screen are mounted and load their photos. A card opened grows into its trip; under
- * reduced motion the trip is pushed.
+ * Journeys: the trip happening now or next as a plane window onto the place, the trips after it
+ * beside it, past trips as rows, and the way in with an invite (see `JourneysCover`). A window
+ * opened is gone through into its trip (`flight.ts`); a past trip, and any trip under reduced
+ * motion, fades in.
  */
 export default function Journeys() {
   const theme = useAppTheme();
@@ -117,7 +53,7 @@ export default function Journeys() {
   // Every trip's phase, timing and the date above the title follow the calendar day alone, so the
   // rows are rebuilt at midnight rather than every minute.
   const today = useToday();
-  const { width } = useWindowDimensions();
+  const { height, width } = useWindowDimensions();
   const list = useMemo(() => trips.data ?? [], [trips.data]);
   const rows = useMemo(() => journeyRows(list, today), [list, today]);
   const refresh = usePullRefresh(trips.status === 'live');
@@ -129,51 +65,110 @@ export default function Journeys() {
   // The trip most likely to be opened next: start its header photo now.
   const leadCover = featuredTrip(list, today)?.cover ?? null;
   useEffect(() => {
-    prefetchCover(leadCover, width, 'disk');
-  }, [leadCover, width]);
+    prefetchCover(leadCover, { height, width }, 'disk');
+  }, [height, leadCover, width]);
 
-  const onPressIn = (trip: TripSummary) => prefetchCover(trip.cover, width, 'memory');
-  const onOpen = ({ pixelWidth, rect, trip }: CardOpen) => {
-    if (!reduced && rect && !flightStore.get()) {
-      flightStore.set({ card: rect, cardPixelWidth: pixelWidth, phase: 'out', photo: trip.cover, tripId: trip.tripId });
+  const front = useMemo(() => journeyWall(rows).front, [rows]);
+  const insets = useSafeAreaInsets();
+  const large = useLargeText();
+  const savedAt = trips.status === 'live' ? null : trips.savedAt;
+  /** All the layer needs to go through this trip's window, the middle of whose glass is at `middle` (not known until it is tapped). */
+  const flightOf = (trip: TripSummary, pixelWidth: number, middle?: { x: number; y: number }): Omit<Flight, 'phase'> => {
+    const up = shadeUp(tripStage(trip, today));
+    const screen = { height, width };
+    // No default in the parameters: the React Compiler leaves the whole screen alone for one.
+    const centre = middle ?? { x: width / 2, y: height / 2 };
+    const reach = theme.minTarget + 2 * BACK_SLOP;
+    return {
+      back: { height: reach, width: reach, x: theme.frame - BACK_SLOP, y: insets.top + HERO_TOP_GAP - BACK_SLOP },
+      cardPixelWidth: pixelWidth,
+      course: flightCourse({ centre, hero: heroHeight(height), photo: trip.cover, screen, unit: windowSizes({ height, large, width }).unit, up }),
+      trip,
+      tripId: trip.tripId,
+      up,
+    };
+  };
+
+  const onPressIn = (trip: TripSummary) => {
+    const prime = primeStore.get();
+    const through = !reduced && prime?.tripId === trip.tripId && front.some((item) => item.tripId === trip.tripId);
+    // Android decodes what is fetched ahead whole, under a key by its size that no view on the page
+    // ever asks for: for a wide photo 15 MB for nothing, just as the move's own pictures come. The
+    // page has the window's photo until its own is there.
+    if (!through || Platform.OS !== 'android') prefetchCover(trip.cover, { height, width }, 'memory');
+    if (through) readyFlight(flightOf(trip, prime.cardPixelWidth));
+  };
+  /** Where a window's middle stands. While another comes home Journeys still moves with it, so it is counted from there along the row, and by how far a finger has moved that since. */
+  const middleOf = (trip: TripSummary, { height: tall, width: wide, x, y }: Rect) => {
+    const coming = flightStore.get();
+    const place = (tripId: string) => front.findIndex((item) => item.tripId === tripId);
+    if (coming?.phase !== 'landing' || place(coming.tripId) < 0) return { x: x + wide / 2, y: y + tall / 2 };
+    const { centre } = coming.course;
+    const moved = drift.get();
+    return { x: centre.x + (place(trip.tripId) - place(coming.tripId)) * windowSizes({ height, large, width }).pitch - moved.x, y: centre.y - moved.y };
+  };
+  const openedAt = useRef({ home: 0, ms: -Infinity });
+  const onOpen = ({ at, pixelWidth, rect, trip }: CardOpen) => {
+    const inFlight = flightStore.get();
+    // Tapped again before it is home: the same trip turns round, any other waits its turn.
+    const again = inFlight !== null && inFlight.phase !== 'ready' && inFlight.tripId === trip.tripId && rect !== null;
+    const now = Date.now();
+    // A trip that has come home since the last tap was opened by it; this one is new.
+    if (!again && tripsHome() === openedAt.current.home && Math.abs(now - openedAt.current.ms) < ONE_TAP_MS) return;
+    openedAt.current = { home: tripsHome(), ms: now };
+    if (!reduced && rect) {
+      const from = () => flightOf(trip, pixelWidth, middleOf(trip, rect));
+      openThrough(from(), () => openTrip(trip.tripId), at, () => from().course);
       return;
     }
+    if (inFlight?.phase === 'landing') makeWay();
+    else if (inFlight && inFlight.phase !== 'ready') return;
     openTrip(trip.tripId);
   };
+  // In front again, whichever way the trip went.
+  useFocusEffect(
+    useCallback(() => {
+      journeysBack(Platform.OS === 'android' ? 'android' : 'ios');
+      return journeysLeft;
+    }, [])
+  );
+  // The wall the window is in: it comes nearer with it, so everything on it stays in its place beside it.
+  const size = useSharedValue({ height, width });
+  const nearer = useAnimatedStyle(() => {
+    const along = course.get();
+    const p = progress.get();
+    if (!along || p === 0) return { opacity: 1, transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 1 }] };
+    const { scale, x, y } = nearerAbout(along, p, { x: size.get().width / 2, y: size.get().height / 2 });
+    return { opacity: journeysHidden(flying.get(), p, wall.get()) ? 0 : 1, transform: [{ translateX: x }, { translateY: y }, { scale }] };
+  });
   const openInvite = () => {
     if (pendingInvite && pendingInvite !== 'seed') router.push({ params: { token: pendingInvite }, pathname: '/invite' });
     else router.push('/invite-entry');
   };
 
-  const waiting = Boolean(pendingInvite);
-  const status = <JourneysStatus count={list.length} offline={offline} onInvite={openInvite} trips={trips} waiting={waiting} />;
+  const { status } = trips;
   return (
-    <View style={{ backgroundColor: theme.color.paper, flex: 1 }}>
+    <View style={[styles.fill, { backgroundColor: theme.color.paper }]}>
+      <Animated.View onLayout={({ nativeEvent: { layout } }) => size.set({ height: layout.height, width: layout.width })} style={[styles.fill, nearer]} testID="journeys">
+      {shown ? <ObserveInteractiveMarker params={{ saved: status === 'saved', trips: list.length }} /> : null}
       <FirstViewportProvider value={firstViewport}>
         <JourneysCover
-          footer={waiting || trips.status === 'loading' ? null : <InvitePass kind="entry" onPress={openInvite} />}
+          invited={Boolean(pendingInvite)}
           kicker={formatLongDate(i18n.language.intl, today)}
-          loading={trips.status === 'loading'}
+          offline={offline}
+          onInvite={openInvite}
           onOpen={onOpen}
           onPressIn={onPressIn}
           refresh={refresh}
           rows={rows}
-          status={status}
-          title={i18n.t('journeys.title')}
+          savedAt={savedAt}
+          state={shown ? 'shown' : status === 'loading' ? 'loading' : 'unavailable'}
           today={today}
         />
       </FirstViewportProvider>
-      <FlightOverlay />
+      </Animated.View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  empty: { alignItems: 'center', gap: space.md, paddingVertical: space.xxl },
-  emptyBody: { maxWidth: 320, textAlign: 'center' },
-  emptyTitle: { textAlign: 'center' },
-  innerRing: { borderRadius: corners.pill, borderWidth: 1, height: 100, position: 'absolute', width: 100 },
-  outerRing: { ...StyleSheet.absoluteFill, borderRadius: corners.pill, borderWidth: 1 },
-  mark: { alignItems: 'center', borderRadius: corners.pill, height: 64, justifyContent: 'center', width: 64 },
-  rings: { alignItems: 'center', height: 136, justifyContent: 'center', width: 136 },
-});
+const styles = StyleSheet.create({ fill: { flex: 1 } });

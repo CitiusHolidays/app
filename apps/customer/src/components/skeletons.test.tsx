@@ -6,6 +6,7 @@ import Journeys from '@/app/(tabs)/index';
 import Updates from '@/app/(tabs)/updates';
 
 import { RailSkeleton } from './journeys/skeletons';
+import { WINDOW_ART } from './journeys/window-art';
 
 jest.mock('expo-image', () => {
   const { View } = jest.requireActual('react-native');
@@ -59,7 +60,7 @@ describe('loading placeholders', () => {
     mockTripsStatus = 'unavailable';
     await withTheme(<Journeys />);
     expect(screen.queryByLabelText('Loading')).toBeNull();
-    expect(screen.getByText(/isn't saved on this phone yet/)).toBeOnTheScreen();
+    expect(screen.getByText(/isn’t saved on this phone yet/)).toBeOnTheScreen();
   });
 
   it('Journeys shows its placeholder while trips load, not an empty screen', async () => {
@@ -74,11 +75,12 @@ describe('loading placeholders', () => {
     expect(screen.getByRole('header', { name: /Journeys/ })).toBeOnTheScreen();
   });
 
-  it('draws the loading rail in the paper skeleton colours in light mode, not the night layer', async () => {
+  it('draws the loading rail as the day windows, shut, in light mode, not the night ones', async () => {
     await withTheme(<RailSkeleton label="Loading" />);
     const fills: ({ backgroundColor?: string } | null | undefined)[] = [];
     for (let node = screen.getByTestId('rail-skeleton') as Rendered | null; node; node = node.parent) fills.push(...([node.props.style].flat(Infinity) as typeof fills));
-    expect(fills.some((style) => style?.backgroundColor === customerTheme.color.fill)).toBe(true);
+    const drawn = screen.getAllByTestId('window-large', { includeHiddenElements: true }).map((picture) => picture.props.source);
+    expect(new Set(drawn)).toEqual(new Set([WINDOW_ART.light.large.back, WINDOW_ART.light.large.shade, WINDOW_ART.light.large.frame.shut]));
     expect(fills.some((style) => style?.backgroundColor === customerTheme.color.navy)).toBe(false);
   });
 

@@ -36,11 +36,13 @@ jest.mock('expo-image', () => {
 });
 jest.mock('expo-router', () => ({
   Redirect: () => null,
-  router: { back: jest.fn(), navigate: jest.fn(), push: jest.fn(), replace: jest.fn() },
+  router: { back: jest.fn(), canGoBack: () => true, navigate: jest.fn(), push: jest.fn(), replace: jest.fn() },
   Stack: { Screen: () => null },
   useFocusEffect: jest.fn(),
   useLocalSearchParams: () => ({ id: mockTripId }),
-  useNavigation: () => ({ addListener: () => () => undefined, removeListener: () => undefined }),
+  useNavigation: () => ({ dispatch: () => undefined, getState: () => undefined, addListener: () => () => undefined, removeListener: () => undefined }),
+  useIsFocused: () => true,
+  usePreventRemove: jest.fn(),
 }));
 jest.mock('expo-router/native-tabs', () => ({ NativeTabs: { BottomAccessory: { usePlacement: () => 'regular' } } }));
 jest.mock('react-native-gesture-handler', () => ({
@@ -57,7 +59,12 @@ jest.mock('@citius/ui/src/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('@/lib/env', () => ({ WEBSITE_URL: 'https://www.citiusholidays.com' }));
 jest.mock('@/lib/network', () => ({ useOnline: () => true }));
 jest.mock('@/lib/safe-log', () => ({ logEvent: jest.fn() }));
-jest.mock('@/lib/app-store', () => ({ useStoredValue: (_key: string, initial: unknown) => [initial, jest.fn(async () => undefined), true] }));
+jest.mock('@/lib/clients', () => ({ clients: null }));
+jest.mock('@/lib/app-store', () => {
+  const { createMemoryStore, LiveStore } = jest.requireActual('@citius/data');
+  const live = new LiveStore(createMemoryStore());
+  return { useAppStore: () => ({ live }), useStoredValue: (_key: string, initial: unknown) => [initial, jest.fn(async () => undefined), true] };
+});
 jest.mock('@/lib/use-pull-refresh', () => ({ usePullRefresh: () => ({ onRefresh: jest.fn(), refreshing: false }) }));
 jest.mock('@/i18n/i18n', () => {
   const { createI18n } = jest.requireActual('@/i18n/create-i18n');
@@ -166,7 +173,7 @@ describe('every customer screen in the dark', () => {
   });
 
   it("today's stop above the tabs", async () => {
-    expect(await dark(<TodayAccessory cover={null} heading="Kashmir · Today" inline="Kashmir · Today: Gulmarg" label="Kashmir, today" line="Gulmarg" live onPress={jest.fn()} />)).toEqual([]);
+    expect(await dark(<TodayAccessory at="at 10:15" cover={null} heading="Kashmir, today" inline="Kashmir · Gulmarg" label="Kashmir, today" line="Gulmarg" onPress={jest.fn()} />)).toEqual([]);
   });
 
   it('a trip that is not available, and a screen that failed', async () => {

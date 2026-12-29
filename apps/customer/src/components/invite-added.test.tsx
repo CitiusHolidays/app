@@ -1,5 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
+import { Dimensions, StyleSheet } from 'react-native';
+
 import { customerTheme, ThemeProvider } from '@citius/ui';
 
 import { darkTheme, lightColoursDrawn } from '@/test/render';
@@ -11,9 +13,9 @@ const shown = (node: React.ReactElement) =>
     <ThemeProvider theme={customerTheme}>{node}</ThemeProvider>
   );
 
-jest.mock('expo-router', () => ({ router: { replace: jest.fn() } }));
+jest.mock('expo-router', () => ({ router: { canDismiss: () => false, replace: jest.fn() } }));
 jest.mock('@citius/ui/src/haptics', () => ({ haptic: jest.fn() }));
-jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }) }));
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 34, left: 0, right: 0, top: 62 }) }));
 jest.mock('@/i18n/i18n', () => {
   const { en } = jest.requireActual('@/i18n/locales/en');
   return {
@@ -49,6 +51,33 @@ describe('invite added moment', () => {
     expect(router.replace).not.toHaveBeenCalled();
     await act(async () => jest.advanceTimersByTime(1800));
     expect(router.replace).toHaveBeenCalledWith({ params: { id: 'trip-1' }, pathname: '/trip/[id]' });
+  });
+
+  it('scrolls when it is taller than the phone, from clear of the clock, and is centred when it is not', async () => {
+    await shown(<AddedMoment destination="Bali" tripId="trip-1" />);
+    const { props } = screen.getByTestId('added');
+    expect(props.scrollEnabled).not.toBe(false);
+    // Grows with its words, never held to the phone's height: a fixed height would push the badge off the top.
+    const { flex, flexGrow } = StyleSheet.flatten(props.contentContainerStyle);
+    expect({ flex, flexGrow }).toEqual({ flex: undefined, flexGrow: 1 });
+    const [above, words, below] = (screen.getByTestId('added').children[0] as ReturnType<typeof screen.getByTestId>).children.map((node) => StyleSheet.flatten((node as ReturnType<typeof screen.getByTestId>).props.style));
+    expect(words).toMatchObject({ flexGrow: 1, justifyContent: 'center' });
+    expect(above!.height).toBeGreaterThan(62);
+    expect(below!.height).toBeGreaterThan(34);
+  });
+
+  it('keeps "Documents" on its card at the largest text on a narrow phone, and the lines around it at its size', async () => {
+    const window = Dimensions.get('window');
+    await act(async () => Dimensions.set({ screen: { ...window, fontScale: 3.1, width: 360 }, window: { ...window, fontScale: 3.1, width: 360 } }));
+    await shown(<AddedMoment destination="Bali" tripId="trip-1" />);
+    const { maxFontSizeMultiplier } = screen.getByText('Documents').props;
+    // 360 less the page's and the card's edges, the mark and its gap: 258 points for the word.
+    expect(maxFontSizeMultiplier).toBeLessThan(3.1);
+    expect(maxFontSizeMultiplier).toBeGreaterThan(2);
+    // The other three lines are the same size, not each as large as its own words allow.
+    const others = ['Day-by-day plan', 'Who to call', 'Updates'].map((line) => screen.getByText(line).props.maxFontSizeMultiplier);
+    expect(others).toEqual([maxFontSizeMultiplier, maxFontSizeMultiplier, maxFontSizeMultiplier]);
+    await act(async () => Dimensions.set({ screen: window, window }));
   });
 
   it('has the button there to tap on the first frame: only the title and its line rise', async () => {

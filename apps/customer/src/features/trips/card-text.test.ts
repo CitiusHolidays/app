@@ -17,8 +17,8 @@ describe('the up-next card words', () => {
     const now = at(2026, 12, 9);
     const choice = upNext(tripSchedule(PLAN, '2026-12-07', '2026-12-10', now).steps, { phase: 'ongoing' }, now)!;
     const words = upNextText(i18n, choice);
-    expect(words).toMatchObject({ figure: 'Day 3', label: 'Today', rest: 'Lunch in the meadow.', title: 'Gulmarg gondola', today: true });
-    expect(words.after).toBe('After that: Day 4: Pahalgam');
+    expect(words).toMatchObject({ figure: 'Day\u00a03', label: 'Today', rest: 'Lunch in the meadow.', title: 'Gulmarg gondola', today: true });
+    expect(words.after).toBe('After that: Day\u00a04: Pahalgam');
     expect(words.weekday).toBe(i18n.weekday(new Date(2026, 11, 9).getTime()));
     // The date is said once, beside the figure: no second date line under the title today.
     expect(words.when).toBeNull();
@@ -27,8 +27,8 @@ describe('the up-next card words', () => {
   it('says how far away the first day is before the trip', () => {
     const now = at(2026, 12, 1);
     const words = upNextText(i18n, upNext(tripSchedule(PLAN, '2026-12-07', '2026-12-10', now).steps, { phase: 'upcoming' }, now)!);
-    expect(words).toMatchObject({ after: null, figure: 'Day 1', label: 'Up next', rest: null, today: false });
-    expect(words.when).toBe('In 6 days');
+    expect(words).toMatchObject({ after: null, figure: 'Day\u00a01', label: 'Up next', rest: null, today: false });
+    expect(words.when).toBe('In 6\u00a0days');
   });
 
   it('says tomorrow for the day after today', () => {
@@ -45,19 +45,26 @@ describe('the up-next figure', () => {
     const now = at(2026, 12, 9);
     const words = upNextText(i18n, upNext(tripSchedule(CLOCKED, '2026-12-07', '2026-12-09', now).steps, { phase: 'ongoing' }, now)!);
     expect(words).toMatchObject({ figure: '11:00', figureNote: 'today', label: 'Today', title: 'Check out by 11:00 and fly home' });
-    expect(words.meta).toBe(`Day 3 · ${i18n.weekday(new Date(2026, 11, 9).getTime())}`);
+    expect(words.meta).toBe(`Day\u00a03 · ${i18n.weekday(new Date(2026, 11, 9).getTime())}`);
+  });
+
+  it('leads with the day when the only time belongs to a later line, which stays in the text below', () => {
+    const now = at(2026, 12, 9);
+    const text = 'Day 3: Mughal gardens\nLunch\nCoach leaves 16:30';
+    const words = upNextText(i18n, upNext(tripSchedule(text, '2026-12-07', '2026-12-09', now).steps, { phase: 'ongoing' }, now)!);
+    expect(words).toMatchObject({ figure: 'Day\u00a03', rest: 'Lunch Coach leaves 16:30', title: 'Mughal gardens' });
   });
 
   it('says how far away a time is beside it', () => {
     const now = at(2026, 12, 6);
     const words = upNextText(i18n, upNext(tripSchedule(CLOCKED, '2026-12-07', '2026-12-09', now).steps, { phase: 'upcoming' }, now)!);
-    expect(words).toMatchObject({ figure: '09:30', figureNote: 'Tomorrow', meta: `Day 1 · ${i18n.weekday(new Date(2026, 11, 7).getTime())}` });
+    expect(words).toMatchObject({ figure: '09:30', figureNote: 'Tomorrow', meta: `Day\u00a01 · ${i18n.weekday(new Date(2026, 11, 7).getTime())}` });
   });
 
   it('keeps the day as the figure, with its date beside it, when the day names no time', () => {
     const now = at(2026, 12, 9);
     const words = upNextText(i18n, upNext(tripSchedule(PLAN, '2026-12-07', '2026-12-10', now).steps, { phase: 'ongoing' }, now)!);
-    expect(words).toMatchObject({ figure: 'Day 3', figureNote: i18n.weekday(new Date(2026, 11, 9).getTime()), meta: null });
+    expect(words).toMatchObject({ figure: 'Day\u00a03', figureNote: i18n.weekday(new Date(2026, 11, 9).getTime()), meta: null });
   });
 });
 
@@ -67,14 +74,14 @@ describe('a day with its date', () => {
 
   it('says the day and its date once', () => {
     const kicker = dayAndDate(i18n, day3);
-    expect(kicker).toBe(`Day 3 · ${i18n.weekday(day3.date!)}`);
+    expect(kicker).toBe(`Day\u00a03 · ${i18n.weekday(day3.date!)}`);
     const dayOfMonth = new Date(day3.date!).getDate();
     expect(kicker.match(new RegExp(`\\b${dayOfMonth}\\b`, 'g'))).toHaveLength(1);
     expect(kicker.match(/Dec/g)).toHaveLength(1);
   });
 
   it('leaves out what the day does not have', () => {
-    expect(dayAndDate(i18n, { date: null, dayLabel: 'Day 2' })).toBe('Day 2');
+    expect(dayAndDate(i18n, { date: null, dayLabel: 'Day 2' })).toBe('Day\u00a02');
     expect(dayAndDate(i18n, { date: day3.date, dayLabel: null })).toBe(i18n.weekday(day3.date!));
   });
 });

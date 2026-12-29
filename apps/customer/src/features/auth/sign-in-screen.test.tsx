@@ -1,14 +1,19 @@
-import { customerTheme, faceStyle } from '@citius/ui';
+import { customerDarkTheme, customerTheme, faceStyle } from '@citius/ui';
+import { contrast, over } from '@citius/ui/src/contrast-for-tests';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
+import * as Reanimated from 'react-native-reanimated';
 
 import SignIn from '@/app/sign-in';
-import { darkTheme, lightColoursDrawn, renderWithTheme } from '@/test/render';
+import { darkTheme, lightColoursDrawn, renderWithTheme, themed } from '@/test/render';
 
 import { initialSignIn, signInBody, signInReducer } from './sign-in-flow';
 
+const mockStackScreen = jest.fn((_props: { options: { statusBarStyle: string } }) => null);
 jest.mock('expo-router', () => ({
   Redirect: () => null,
+  Stack: { Screen: (props: { options: { statusBarStyle: string } }) => mockStackScreen(props) },
+  useFocusEffect: () => undefined,
   router: { back: jest.fn(), canGoBack: () => false, dismissTo: jest.fn(), replace: jest.fn(), setParams: jest.fn() },
   useLocalSearchParams: () => ({}),
 }));
@@ -28,6 +33,8 @@ jest.mock('@/features/auth/methods', () => ({
   ],
   verifyEmailLink: jest.fn(),
 }));
+// The sheet as it stands once it has risen in.
+jest.mock('@/components/launch-entrance', () => ({ useLaunchEntrance: () => undefined }));
 const mockHeroRenders = jest.fn();
 jest.mock('@/components/sign-in-hero', () => ({
   SignInHero: () => {
@@ -91,7 +98,7 @@ describe('sign-in screen', () => {
     await sendTo('asha@example');
     expect(haptic).toHaveBeenCalledWith('error');
     expect(requestEmailLink).not.toHaveBeenCalled();
-    expect(screen.getByText("That doesn't look like an email address.")).toBeOnTheScreen();
+    expect(screen.getByText('That doesn’t look like an email address.')).toBeOnTheScreen();
   });
 
   it('counts down to "Send it again" each second without re-rendering the rest of the screen', async () => {
@@ -154,5 +161,78 @@ describe('sign-in flow', () => {
   it('clears a problem when the address is edited', () => {
     const refused = signInReducer(initialSignIn(false), { problem: 'signIn.emailInvalid', type: 'refused-input' });
     expect(signInReducer(refused, { type: 'edited' }).send.problem).toBeNull();
+  });
+});
+
+describe('"Coming soon" beside the way in that is not open yet', () => {
+  type Box = { parent: Box | null; props: { style?: unknown } };
+  const styleOf = (node: Box) => (StyleSheet.flatten(node.props.style as never) ?? {}) as { backgroundColor?: string; color?: string; opacity?: number };
+
+  it.each([
+    ['day', customerTheme],
+    ['night', customerDarkTheme],
+  ])('reads at 4.5:1 in the colours drawn, by %s', async (_name, theme) => {
+    await renderWithTheme(<SignIn />, theme);
+    for (const words of ['Coming soon', 'Text message (SMS)']) {
+      const text = screen.getByText(words) as unknown as Box;
+      let strength = styleOf(text).opacity ?? 1;
+      let node = text.parent;
+      const opaque = (colour?: string) => colour !== undefined && colour !== 'transparent';
+      // The first ground painted behind the words, and any fading on the way to it.
+      while (node && !opaque(styleOf(node).backgroundColor)) {
+        strength *= styleOf(node).opacity ?? 1;
+        node = node.parent;
+      }
+      const ground = styleOf(node!).backgroundColor!;
+      const [r, g, b] = [1, 3, 5].map((at) => Number.parseInt(styleOf(text).color!.slice(at, at + 2), 16));
+      expect(contrast(over(`rgba(${r}, ${g}, ${b}, ${strength})`, ground), ground)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
+describe('what lies behind the clock as sign-in scrolls', () => {
+  type Box = { children: (Box | string)[]; props: { onLayout?: unknown; onScroll?: unknown; pointerEvents?: string; style?: unknown } };
+  const styleOf = (node: Box) => (StyleSheet.flatten(node.props.style as never) ?? {}) as { backgroundImage?: { colorStops: { color: string }[] }[]; opacity?: number };
+
+  // The suite's stand-in reads only the first and last stops; the band has four.
+  beforeEach(() => {
+    jest.spyOn(Reanimated, 'interpolate').mockImplementation(((value: number, input: number[], output: number[]) => {
+      const next = input.findIndex((stop) => stop > value);
+      if (next <= 0) return output.at(next)!;
+      return output[next - 1]! + ((value - input[next - 1]!) / (input[next]! - input[next - 1]!)) * (output[next]! - output[next - 1]!);
+    }) as never);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it.each([
+    ['day', customerTheme, customerTheme.color.paper],
+    ['night', customerDarkTheme, customerDarkTheme.color.raised],
+  ])("the photo's night from the first points, then the sheet's own ground, by %s", async (_name, theme, sheet) => {
+    // A photo 600 tall under a 47 point clock; the sheet laps 28 over it.
+    const view = await renderWithTheme(<SignIn />, theme);
+    const all = () => {
+      const found: Box[] = [];
+      const visit = (node: Box | string) => {
+        if (typeof node === 'string') return;
+        found.push(node);
+        node.children.forEach(visit);
+      };
+      visit(view.root as unknown as Box);
+      return found;
+    };
+    const scroll = () => all().find((node) => node.props.onScroll) as never;
+    await fireEvent(all().find((node) => node.props.onLayout && node.children.length === 0) as never, 'layout', { nativeEvent: { layout: { height: 600, width: 390, x: 0, y: 0 } } });
+    const behind = async (y: number) => {
+      await fireEvent.scroll(scroll(), { nativeEvent: { contentOffset: { x: 0, y } } });
+      await view.rerender(themed(<SignIn />, theme));
+      const shown = all().filter((node) => styleOf(node).backgroundImage && styleOf(node).opacity === 1);
+      return shown.map((node) => styleOf(node).backgroundImage![0]!.colorStops[0]!.color);
+    };
+    const icons = () => mockStackScreen.mock.calls.at(-1)![0].options.statusBarStyle;
+    expect(await behind(0)).toEqual([]);
+    expect(await behind(24)).toEqual([theme.color.navy]);
+    expect(icons()).toBe('light');
+    expect(await behind(900)).toEqual([sheet]);
+    expect(icons()).toBe(theme === customerTheme ? 'dark' : 'light');
   });
 });

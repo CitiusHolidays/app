@@ -10,7 +10,8 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { StatusBarBackdrop, useScrollY } from '@/components/journeys/top-backdrop';
 import { useRefreshColours } from '@/components/refresh-colours';
-import { statusVeilRange, tabScrollRest, veilIn } from '@/components/status-veil';
+import { statusVeilRange, veilIn } from '@/components/status-veil';
+import { titleTop } from '@/components/title-top';
 import { tripDates } from '@/features/trips/labels';
 import { NotSaved } from '@/components/trip-states';
 import { Freshness } from '@/components/freshness';
@@ -88,14 +89,13 @@ function useTripDetails(shown: TripSummary[]): TripDetailResult[] {
  * message landing in sight brings nothing. Decided in render from the newest message on the tab and
  * whether the list is away from the top, which the UI thread reports only as it crosses.
  */
-function useNewUpdatePill(scrollY: ReturnType<typeof useScrollY>['scrollY'], rest: number, newest: number) {
+function useNewUpdatePill(scrollY: ReturnType<typeof useScrollY>['scrollY'], newest: number) {
   const [away, setAway] = useState(false);
   useAnimatedReaction(
-    () => scrollY.get() - rest > SCROLLED_AWAY,
+    () => scrollY.get() > SCROLLED_AWAY,
     (now, was) => {
       if (now !== was) scheduleOnRN(setAway, now);
-    },
-    [rest]
+    }
   );
   const [seen, setSeen] = useState(newest);
   const [waiting, setWaiting] = useState(false);
@@ -122,17 +122,16 @@ export default function Updates() {
   const reduced = useReducedMotion();
   // No header bar: the list scrolls up under the clock, so the ground's veil comes in behind it.
   const { onScroll, scrollY } = useScrollY();
-  const { gap, rest } = tabScrollRest(Platform.OS, insets.top, space.sm, space.md);
   const loading = trips.status === 'loading';
   // The trips fade in once if they replace a skeleton that showed; a quick or saved answer is simply there.
   const arrive = useSkeletonSeen(loading);
   const list = useRef<FlatList<TripSummary>>(null);
   const details = useTripDetails(shown);
   const newest = Math.max(0, ...details.map((detail) => detail.data?.announcements[0]?.sharedAt ?? 0));
-  const pill = useNewUpdatePill(scrollY, rest, newest);
+  const pill = useNewUpdatePill(scrollY, newest);
   const toTop = () => {
     pill.hide();
-    list.current?.scrollToOffset({ animated: !reduced, offset: rest });
+    list.current?.scrollToOffset({ animated: !reduced, offset: 0 });
   };
   return (
     <View style={{ backgroundColor: theme.color.paper, flex: 1 }}>
@@ -152,11 +151,11 @@ export default function Updates() {
       contentContainerStyle={{
         paddingBottom: insets.bottom + TAB_BAR_CLEARANCE,
         paddingHorizontal: theme.frame,
-        paddingTop: Platform.OS === 'ios' ? space.sm : insets.top + space.md,
+        paddingTop: titleTop(insets.top),
       }}
-      contentInsetAdjustmentBehavior="automatic"
+      contentInsetAdjustmentBehavior="never"
       data={shown}
-      refreshControl={<RefreshControl {...refreshColours} onRefresh={refresh.onRefresh} refreshing={refresh.refreshing} />}
+      refreshControl={<RefreshControl {...refreshColours} onRefresh={refresh.onRefresh} progressViewOffset={Platform.OS === 'android' ? insets.top : undefined} refreshing={refresh.refreshing} />}
       initialNumToRender={2}
       keyExtractor={(trip) => trip.tripId}
       onScroll={onScroll}
@@ -169,7 +168,7 @@ export default function Updates() {
       scrollEventThrottle={16}
       style={{ backgroundColor: theme.color.paper }}
     />
-    <StatusBarBackdrop scrollY={scrollY} stops={veilIn(statusVeilRange(gap, rest))} />
+    <StatusBarBackdrop scrollY={scrollY} stops={veilIn(statusVeilRange(space.md))} />
     {pill.shown ? <NewUpdatePill onPress={toTop} top={insets.top + space.sm} /> : null}
     </View>
   );

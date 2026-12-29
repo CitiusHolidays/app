@@ -14,7 +14,8 @@ describe('destination covers', () => {
     expect(photoWidth(362 * 3)).toBe(1200);
     expect(photoWidth(402 * 3)).toBe(1920);
     expect(photoWidth(360 * 2)).toBe(750);
-    expect(photoWidth(5000)).toBe(1920);
+    expect(photoWidth(2560)).toBe(3840);
+    expect(photoWidth(5000)).toBe(3840);
   });
 
   it('counts nights between calendar days', () => {

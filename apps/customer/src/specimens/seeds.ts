@@ -7,10 +7,24 @@ export const SEEDS = {
   off: 'Real data',
   trips: 'Five trips: one under way, three to come, one past',
   one: 'One trip, under way',
+  // Journeys, the windows.
+  noPhoto: 'A trip under way with no photo, one to come, one past',
+  three: 'Three trips to come, the first with a very long name',
+  past: 'Only past trips',
+  inviteNew: 'An invite waiting, no trips yet',
+  notSaved: 'Offline, nothing saved on this phone',
   invite: 'Trips and an invite waiting',
   empty: 'No trips yet',
   loading: 'Still loading',
-  offline: 'Offline, saved yesterday',
+  offline: 'Offline, saved this morning',
+  // The trip page's plan with its own days.
+  planAhead: 'A trip not started, plan with its own days',
+  planToday: 'A trip under way, plan with its own days',
+  planLate: "A trip under way, today's last time passed",
+  planDone: 'A finished trip, plan with its own days',
+  // The trip page's later parts, each on a trip to come and one just over.
+  parts: 'Trips with destination information',
+  partsNone: 'The same trips from an older server, without it',
 } as const;
 export type Seed = keyof typeof SEEDS;
 

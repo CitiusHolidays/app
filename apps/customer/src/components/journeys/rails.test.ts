@@ -2,7 +2,7 @@ import type { TripSummary } from '@citius/backend/customer';
 
 import { journeyRows } from '@/features/trips/model';
 
-import { journeyRails, railOrdinals } from './rails';
+import { journeyRails, journeyWall } from './rails';
 
 const now = new Date(2026, 11, 7, 10).getTime();
 const trip = (tripId: string, start: string, end: string): TripSummary => ({
@@ -45,15 +45,19 @@ describe('journey rails', () => {
   });
 });
 
-describe('railOrdinals', () => {
-  it('numbers the cards from the top, every rail in order', () => {
-    const rails = [
-      { headless: true, key: 'now', section: 'now', trips: [trip('a', '2027-01-01', '2027-01-05'), trip('b', '2027-02-01', '2027-02-05')] },
-      { headless: false, key: 'past', section: 'past', trips: [trip('c', '2025-01-01', '2025-01-05')] },
-    ] as unknown as Parameters<typeof railOrdinals>[0];
-    expect([...railOrdinals(rails)]).toEqual([
-      ['now', 0],
-      ['past', 2],
-    ]);
+describe('the wall', () => {
+  const ids = (list: readonly TripSummary[]) => list.map((item) => item.tripId);
+  it('has the lead and the trips after it as windows, and the ones over as rows', () => {
+    const { earlier, front, past } = journeyWall(journeyRows(trips, now));
+    expect([ids(front), ids(past), earlier]).toEqual([['kashmir', 'japan', 'santorini'], ['bali'], false]);
+  });
+
+  it('gives the front to the latest trip over when nothing is coming up', () => {
+    const { earlier, front, past } = journeyWall(journeyRows([trip('old', '2025-07-20', '2025-07-24'), trip('bali', '2026-07-20', '2026-07-24')], now));
+    expect([ids(front), ids(past), earlier]).toEqual([['bali'], ['old'], true]);
+  });
+
+  it('is empty without trips', () => {
+    expect(journeyWall([])).toMatchObject({ front: [], past: [] });
   });
 });

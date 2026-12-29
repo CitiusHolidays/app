@@ -11,6 +11,7 @@ import { corners } from '@/components/corners';
 import { AddedMoment } from '@/components/invite-added';
 import { StatusBarBackdrop, useScrollY } from '@/components/journeys/top-backdrop';
 import { TripPass } from '@/components/journeys/trip-pass';
+import { OwnInsets } from '@/components/own-insets';
 import { RoundBackButton } from '@/components/round-button';
 import { InviteSkeleton } from '@/components/skeletons';
 import { statusVeilRange, veilIn } from '@/components/status-veil';
@@ -22,6 +23,7 @@ import { useReferenceNow } from '@/features/trips/reference-now';
 import { useI18n } from '@/i18n/i18n';
 import type { MessageKey } from '@/i18n/locales/en';
 import { useStoredValue } from '@/lib/app-store';
+import { backToJourneys } from '@/lib/navigation';
 import { logEvent } from '@/lib/safe-log';
 
 export { ScreenError as ErrorBoundary } from '@/components/error-boundary';
@@ -61,7 +63,7 @@ function Refusal({ body, title }: { body: MessageKey; title: MessageKey }) {
   return (
     <MessageScreen
       actions={
-        <Button label={t('common.close')} onPress={() => router.replace(gate.kind === 'signedIn' ? '/' : '/sign-in')} variant="secondary" />
+        <Button label={t('common.close')} onPress={() => (gate.kind === 'signedIn' ? backToJourneys() : router.replace('/sign-in'))} variant="secondary" />
       }
       icon={{ ios: 'link.badge.plus', md: 'link_off' }}
       kicker={t('invite.kicker')}
@@ -85,7 +87,7 @@ function CloseCorner() {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.corner, { left: theme.frame, top: insets.top + space.sm }]}>
+    <View testID="invite-close" style={[styles.corner, { left: theme.frame, top: insets.top + space.sm }]}>
       <RoundBackButton close onPaper />
     </View>
   );
@@ -202,10 +204,10 @@ function InviteDetails({
     <>
       <Animated.ScrollView contentContainerStyle={[styles.page, pagePadding]} onScroll={onScroll} scrollEventThrottle={16}>
         <View accessible accessibilityRole="header" style={styles.header}>
-          <Text tone="quiet" variant="meta">
+          <Text variant="display">{t('invite.greeting', { name: invite.firstName })}</Text>
+          <Text tone="quiet" variant="secondary">
             {t('invite.kicker')}
           </Text>
-          <Text variant="display">{t('invite.greeting', { name: invite.firstName })}</Text>
         </View>
         {/* The pass leads the screen in (CH12: settling from 96% over 250 ms) unless it replaces its
             placeholder; the consent and the buttons are there from the first frame. */}
@@ -329,6 +331,14 @@ function InviteForAccount({ token }: { token: string }) {
  * phone and the traveller signs in first; signed in, they see what the invite is for and accept it.
  */
 export default function Invite() {
+  return (
+    <OwnInsets>
+      <InviteLink />
+    </OwnInsets>
+  );
+}
+
+function InviteLink() {
   const { t } = useI18n();
   const { gate } = useCustomerSession();
   const params = useLocalSearchParams<{ token?: string }>();
@@ -372,6 +382,6 @@ const styles = StyleSheet.create({
   consent: { gap: space.sm },
   corner: { position: 'absolute', zIndex: 1 },
   fill: { flex: 1 },
-  header: { gap: space.sm },
+  header: { gap: 2 },
   page: { gap: space.xl },
 });

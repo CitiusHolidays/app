@@ -4,7 +4,7 @@ import { StyleSheet } from 'react-native';
 
 import { renderWithTheme } from '@/test/render';
 
-import { InvitePass } from './invite-pass';
+import { InvitePass, PassChips } from './invite-pass';
 
 jest.mock('@/i18n/i18n', () => {
   const { createI18n } = jest.requireActual('@/i18n/create-i18n');
@@ -35,6 +35,13 @@ describe('the invite pass', () => {
 
   it('adds the filled action to a waiting invite, the one to take', async () => {
     await renderWithTheme(<InvitePass kind="waiting" onPress={jest.fn()} />);
-    expect(screen.getByText('Open the invite')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Open the invite' })).toBeOnTheScreen();
+    expect(screen.getByText('Open')).toBeOnTheScreen();
+  });
+
+  it('keeps a long fact inside the pass, where large text would run it off the screen', async () => {
+    await renderWithTheme(<PassChips labels={['9–16 Dec 2026 · 7 nights']} />);
+    const chip = screen.getByText('9–16 Dec 2026 · 7 nights').parent;
+    expect(StyleSheet.flatten(chip?.props.style as never)).toMatchObject({ maxWidth: '100%' });
   });
 });

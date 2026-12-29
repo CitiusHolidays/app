@@ -302,11 +302,15 @@ describe('firstClock', () => {
     expect(firstClock('Breakfast, then the 9.15 a.m. ferry; lunch at 13:00')).toBe('9.15 a.m.');
     expect(firstClock('Dinner at 8 pm.')).toBe('8 pm');
     expect(firstClock('Boat 09:30–11:00 on the lake')).toBe('09:30');
-    expect(firstClock('Check out by 11:00\nCoach at 13:00 to the airport')).toBe('13:00');
+    expect(firstClock('Check out by 11:00\nCoach at 13:00 to the airport')).toBe('11:00');
   });
 
   it('leaves out a deadline later in the day: it is not what comes next', () => {
     expect(firstClock('Gulmarg gondola\nLunch in the meadow, back by 5 pm.')).toBeNull();
+    // Later on the day, or later on the line: the time is not the first thing's.
+    expect(firstClock('Mughal gardens\nLunch\nCoach leaves 16:30')).toBeNull();
+    expect(firstClock('Arrive in Srinagar. Dinner on the houseboat at 20:00.')).toBeNull();
+    expect(firstClock('Arrive in Srinagar; 15:00 shikara ride')).toBeNull();
   });
 
   it('gives nothing for a day with no time in it', () => {

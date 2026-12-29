@@ -7,7 +7,19 @@ import { RailSkeleton } from '@/components/journeys/skeletons';
 import { DeletionStepSkeleton, InviteSkeleton, PlanSkeleton, TripHeroSkeleton, TripSheetSkeleton } from '@/components/skeletons';
 import { ThreadSkeleton, UpdatesSkeleton } from '@/components/updates/thread';
 
+import { AboutSkeleton, PlaceNameSkeleton } from '@/features/destination/about-skeleton';
+
 import { renderWithTheme } from './render';
+
+jest.mock('@/lib/env', () => ({ WEBSITE_URL: 'https://www.citiusholidays.com' }));
+/** The name's bar lies on the header's navy or its photo. */
+function OnNavy() {
+  return (
+    <View style={{ backgroundColor: customerTheme.color.panel }}>
+      <PlaceNameSkeleton />
+    </View>
+  );
+}
 
 /** Every loading screen of the app, and the file its bars are in. */
 const SCREENS: { draw: () => ReactElement; file: string; screen: string }[] = [
@@ -19,6 +31,8 @@ const SCREENS: { draw: () => ReactElement; file: string; screen: string }[] = [
   { draw: () => <DeletionStepSkeleton label="Loading" />, file: 'components/skeletons.tsx', screen: 'delete account' },
   { draw: () => <UpdatesSkeleton label="Loading" />, file: 'components/updates/thread.tsx', screen: 'Updates' },
   { draw: () => <ThreadSkeleton label="Loading" />, file: 'components/updates/thread.tsx', screen: 'a trip\'s updates' },
+  { draw: () => <AboutSkeleton label="Loading" />, file: 'features/destination/about-skeleton.tsx', screen: 'about the place' },
+  { draw: () => <OnNavy />, file: 'features/destination/about-skeleton.tsx', screen: 'about the place, header' },
 ];
 
 /**

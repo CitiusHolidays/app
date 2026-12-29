@@ -95,7 +95,7 @@ export function ActionTray({
   // Navy on paper; at night the floating bars' own lifted navy, so it stands off the page.
   const ground = theme.scheme === 'dark' ? theme.color.bar : theme.color.navy;
   const actions = [
-    caller?.phone ? { icon: { ios: 'phone.fill', md: 'call' } as const, label: t('trip.actionCall'), onPress: () => call(caller.phone!) } : null,
+    caller?.phone ? { icon: { ios: 'phone', md: 'call' } as const, label: t('trip.actionCall'), onPress: () => call(caller.phone!) } : null,
     { icon: { ios: 'calendar', md: 'calendar_month' } as const, label: t('trip.actionPlan'), onPress: () => router.push({ params: { id: tripId }, pathname: '/trip/[id]/plan' }) },
     { icon: { ios: 'megaphone', md: 'campaign' } as const, label: t('trip.actionUpdates'), onPress: () => router.push({ params: { id: tripId }, pathname: '/trip/[id]/updates' }) },
     { icon: { ios: 'envelope', md: 'mail' } as const, label: t('trip.actionEmail'), onPress: () => openUrl(`mailto:${CITIUS_EMAIL}`) },

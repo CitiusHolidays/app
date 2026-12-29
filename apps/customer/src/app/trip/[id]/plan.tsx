@@ -1,6 +1,5 @@
 import type { TripDetail } from '@citius/backend/customer';
 import { useClock, useToday } from '@citius/core/clock';
-import { tripSchedule } from '@citius/core/src/schedule';
 import { PageTitle, SkeletonReveal, space, Text } from '@citius/ui';
 import { useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
@@ -13,6 +12,7 @@ import { DayPlanList } from '@/components/plan/day-plan-list';
 import { PlanSkeleton } from '@/components/skeletons';
 import { NotSaved, TripUnavailable } from '@/components/trip-states';
 import { dayPlan, minuteOfDay } from '@/features/plan/day-plan';
+import { planSchedule } from '@/features/plan/plan-schedule';
 import { tripDates } from '@/features/trips/labels';
 import { tripStage } from '@/features/trips/model';
 import { useI18n } from '@/i18n/i18n';
@@ -64,10 +64,7 @@ function Plan({ detail, offline, savedAt }: { detail: TripDetail; offline: boole
   const today = useToday();
   const minutes = useClock('minute', minuteOfDay);
   const { plan: programme, trip } = detail;
-  const content = programme?.content ?? '';
-  const start = trip.travelStartDate ?? '';
-  const end = trip.travelEndDate ?? '';
-  const schedule = useMemo(() => tripSchedule(content, start, end, today), [content, end, start, today]);
+  const schedule = useMemo(() => planSchedule(programme, trip, today), [programme, today, trip]);
   const phase = tripStage(trip, today).phase;
   const plan = useMemo(
     () => dayPlan(schedule.steps, { destination: trip.destination, minutes, phase }),
@@ -79,7 +76,7 @@ function Plan({ detail, offline, savedAt }: { detail: TripDetail; offline: boole
       header={
         <View style={{ gap: space.md, paddingBottom: space.xl }}>
           <PageTitle kicker={trip.groupName} meta={tripDates(i18n, trip)} title={programme?.title || trip.destination} />
-          {!content.trim() ? <Text tone="quiet">{i18n.t('trip.planEmpty')}</Text> : null}
+          {!schedule.published ? <Text tone="quiet">{i18n.t('trip.planEmpty')}</Text> : null}
           {schedule.summary ? <Text>{schedule.summary}</Text> : null}
         </View>
       }

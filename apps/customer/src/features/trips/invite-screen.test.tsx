@@ -1,6 +1,8 @@
 import type { InvitePreview } from '@citius/backend/customer';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 
+import { StyleSheet } from 'react-native';
+
 import Invite from '@/app/invite';
 import { darkTheme, lightColoursDrawn, renderWithTheme, themed } from '@/test/render';
 
@@ -120,7 +122,20 @@ describe('invite screen', () => {
     mockSession.offline = true;
     mockAnswers.preview = undefined;
     await renderWithTheme(<Invite />);
-    expect(screen.getByText("You're offline. Connect to the internet to see this invite.")).toBeVisible();
+    expect(screen.getByText('You’re offline. Connect to the internet to see this invite.')).toBeVisible();
+  });
+
+  it("counts its own sheet's safe area, not the window's: no clock to clear, so no empty band over Close", async () => {
+    await renderWithTheme(<Invite />);
+    const top = () => StyleSheet.flatten(screen.getByTestId('invite-close').props.style).top;
+    // Full screen, under the clock (47 in the test's window).
+    expect(top()).toBe(55);
+    // The screen's own, nearest, inside the window's.
+    const measured = [];
+    for (let node = screen.getByTestId('invite-close').parent; node; node = node.parent) if (node.props.onInsetsChange) measured.push(node);
+    expect(measured).toHaveLength(2);
+    await fireEvent(measured[0]!, 'insetsChange', { nativeEvent: { frame: { height: 780, width: 390, x: 0, y: 0 }, insets: { bottom: 34, left: 0, right: 0, top: 0 } } });
+    expect(top()).toBe(8);
   });
 
   it('draws from the dark tokens alone in the dark', async () => {

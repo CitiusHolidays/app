@@ -42,7 +42,7 @@ export function upNextText(i18n: I18n, choice: UpNext) {
   const when = choice.kind === 'next' ? (choice.daysAway === 1 ? i18n.t('trip.tomorrow') : i18n.tn('trip.inDays', choice.daysAway)) : null;
   const next = choice.kind === 'today' ? choice.next : null;
   const weekday = step.date ? i18n.weekday(step.date) : null;
-  // The hero is the day's first time when it names one (Direction A: "11:00"), the day otherwise.
+  // The hero is the title's own time when it has one (Direction A: "11:00"), the day otherwise.
   const clock = firstClock(step.text);
   return {
     after: next ? i18n.t('trip.after', { text: [dayName(i18n, next), stepTitle(next)].filter(Boolean).join(': ') }) : null,
