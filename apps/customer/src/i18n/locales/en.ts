@@ -130,7 +130,7 @@ export const en = {
   'trip.contactTrip': 'Tour manager for the whole trip',
   'trip.contacts': 'Who to call',
   'trip.documents': 'Documents',
-  'trip.documentsNote': 'Citius keeps your documents. This shows their status.',
+  'trip.documentsNote': 'This shows where each document stands.',
   'trip.family': 'Children on this trip',
   'trip.giveConsent': 'Give consent',
   'trip.giveTitle': 'Give consent for {name}?',

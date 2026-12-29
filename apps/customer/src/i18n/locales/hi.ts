@@ -131,7 +131,7 @@ export const hi: Messages = {
   'trip.contactTrip': 'पूरी यात्रा के टूर मैनेजर',
   'trip.contacts': 'किसे कॉल करें',
   'trip.documents': 'दस्तावेज़',
-  'trip.documentsNote': 'आपके दस्तावेज़ Citius के पास रहते हैं। यहाँ उनकी स्थिति दिखती है।',
+  'trip.documentsNote': 'यहाँ दिखता है कि हर दस्तावेज़ की स्थिति क्या है।',
   'trip.family': 'इस यात्रा पर बच्चे',
   'trip.giveConsent': 'सहमति दें',
   'trip.giveTitle': '{name} के लिए सहमति दें?',

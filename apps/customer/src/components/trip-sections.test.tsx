@@ -25,9 +25,9 @@ afterEach(async () => {
 });
 
 describe('documents card', () => {
-  it('says who keeps the documents, and that this is only where they stand', async () => {
+  it('says that it shows where each document stands', async () => {
     await renderWithTheme(<DocumentsCard documents={documents} />);
-    expect(screen.getByText('Citius keeps your documents. This shows their status.')).toBeOnTheScreen();
+    expect(screen.getByText('This shows where each document stands.')).toBeOnTheScreen();
   });
 
   it('gives a document its own line over the pill at a large text size, never "Tick/et" (C-M6)', async () => {
