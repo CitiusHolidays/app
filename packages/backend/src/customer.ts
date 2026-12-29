@@ -278,7 +278,7 @@ export interface FeedbackPhotoError {
  * A trip's map, cut out of our own map of the world. `askForTripMap` says which squares, `getTripMap` whether the piece is
  * there, and a GET to this path on EXPO_PUBLIC_CONVEX_SITE_URL, with `trip` and `key` in its query and
  * `Authorization: Bearer <the Convex token>`, answers with the file: 401 for a token that has run out, 404 when there is
- * nothing for this caller, 503 to try later. The app takes the file apart in `features/map/piece-file.ts`.
+ * nothing for this caller, 429 when this person has had all of the day's downloads, 503 for trouble that passes. The app takes the file apart in `features/map/piece-file.ts`.
  */
 export const TRIP_MAP_PATH = "/customer/trip-map";
 

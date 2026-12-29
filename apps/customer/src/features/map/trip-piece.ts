@@ -127,7 +127,7 @@ onWipe(() => {
   for (const listener of listeners) listener();
 });
 
-/** After a save, which may have cleared others away: each says it is on the phone only while it is. */
+/** After a save, also one that failed: it may have cleared others away before. Each says it is on the phone only while it is. */
 function lookAgain() {
   for (const entry of entries.values()) {
     const had = entry.has;
@@ -151,6 +151,8 @@ function restToday() {
 /** An app that reads other files looks at it anew. */
 const unreadName = ({ key, version }: Found) => `${KNOWN} ${key} ${version}`;
 
+/** The server's answer when this person has had all of the day's downloads. 503 is only trouble that passes: one more try that failed. */
+const ENOUGH = 429;
 /** The server's answer, where it is not the file. */
 class Refused extends Error {
   constructor(readonly status: number) {
@@ -258,24 +260,24 @@ async function bringPiece(entry: Entry) {
   Object.assign(entry, { asked: false, busy: false, came: false });
   // Signed out.
   if (entries.get(nameOf(entry)) !== entry) return;
+  if (came === 'failed') {
+    if (!asked) entry.tries += 1;
+    entry.failed = asked || refused === ENOUGH;
+  }
+  lookAgain();
   if (came === 'stopped') {
     // Asked for by hand just as it stopped, it begins again.
     if (asked) byHand(entry);
     else bringOnWifi(entry);
   } else if (came === 'saved') {
-    lookAgain();
     bringOnWifi(entry);
   } else if (came === 'unknown') {
     notePiece({ unread: [unreadName(found), ...pieceNotes().unread].slice(0, MOST_UNREAD) });
     if (entry.found?.version === found.version) entry.found = null;
-  } else {
-    if (!asked) entry.tries += 1;
-    entry.failed = asked || refused === 503;
-    if (refused === 503) restToday();
-    if (refused === 404) {
-      entry.gone = true;
-      askAgain(entry);
-    }
+  } else if (refused === ENOUGH) restToday();
+  else if (refused === 404) {
+    entry.gone = true;
+    askAgain(entry);
   }
   tell(entry);
 }

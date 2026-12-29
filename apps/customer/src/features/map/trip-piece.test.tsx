@@ -200,7 +200,7 @@ describe('a trip’s map from our own server', () => {
     expect(result.current.state).toBe('saved');
   });
 
-  it.each([404, 503])('is not there when the server says %i, and asks no second time at once', async (status) => {
+  it.each([404, 429, 503])('is not there when the server says %i, and asks no second time at once', async (status) => {
     await goTo('CELLULAR');
     const { result } = await open();
     await wait();
@@ -444,7 +444,7 @@ describe('a trip’s map from our own server', () => {
 
   it('is not fetched by itself until the next day once the server says it is enough, and the button says so', async () => {
     jest.setSystemTime(new Date(2026, 11, 7, 22));
-    answers(503);
+    answers(429);
     const { result } = await open();
     await wait();
     expect(result.current.state).toBe('failed');
@@ -463,8 +463,39 @@ describe('a trip’s map from our own server', () => {
     expect(tomorrow.result.current.state).toBe('saved');
   });
 
+  it('is tried again the same day after trouble that passes, twice and no more until a page opens', async () => {
+    answers(503, 503, 503);
+    const { result } = await open();
+    await wait();
+    expect([result.current.state, mockNotes.rest]).toEqual(['ready', 0]);
+    await say({ ...PIECE });
+    await say({ ...PIECE });
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    await open();
+    await wait();
+    await say({ ...PIECE });
+    expect(mockFetch).toHaveBeenCalledTimes(4);
+    expect(result.current.state).toBe('saved');
+  });
+
+  it.each(['failed', 'stopped', 'unknown'] as const)('is not said to be on the phone once the save of another has cleared it away, though that one %s', async (came) => {
+    const page = await open();
+    await wait();
+    expect(page.result.current.state).toBe('saved');
+    // Making room comes first, and then the other does not.
+    mockSaves = async () => {
+      for (const kept of [...mockHas.keys()]) if (kept.startsWith('trip 1 ')) mockHas.delete(kept);
+      await goTo('CELLULAR');
+      return came;
+    };
+    await open(PLAN, true, 'trip 2');
+    await wait();
+    expect(mockSave).toHaveBeenLastCalledWith('trip 2', PLAN, expect.anything());
+    expect(page.result.current.state).toBe('ready');
+  });
+
   it('can still be asked for by hand on that day', async () => {
-    answers(503);
+    answers(429);
     const { result } = await open();
     await wait();
     await act(async () => result.current.save());
