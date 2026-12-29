@@ -445,7 +445,7 @@ export const hi: Messages = {
   'travel.flightToday': 'आज की फ़्लाइट',
   'travel.flightsToday': 'आज की फ़्लाइटें',
   'travel.notLive': 'समय लाइव नहीं है। एयरपोर्ट की स्क्रीन देखें।',
-  'travel.lands': 'पहुँचेगी {time}',
+  'travel.lands': '{time} पर पहुँचेगी',
   'travel.noTime': 'समय दर्ज नहीं है',
   'travel.fromTo': '{from} से {to}',
   'travel.from': '{place} से',
