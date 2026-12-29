@@ -442,6 +442,20 @@ export const en = {
   'feedback.unsureBody': 'Citius has feedback from you for this trip. This phone could not check yet whether it is these words.',
   'feedback.unsureCard': 'Open to check what has arrived.',
   'feedback.unsureTitle': 'Not checked yet',
+  // Flights and hotels on the trip page.
+  'travel.flightToday': 'Flight today',
+  'travel.flightsToday': 'Flights today',
+  'travel.notLive': 'Times are not live. Check the airport screens.',
+  'travel.lands': 'Lands {time}',
+  'travel.noTime': 'Time not listed',
+  'travel.fromTo': '{from} to {to}',
+  'travel.from': 'From {place}',
+  'travel.to': 'To {place}',
+  'travel.until': 'Until {date}',
+  'travel.title': 'Flights and hotels',
+  'travel.flights': 'Flights',
+  'travel.hotels': 'Hotels',
+  'travel.tonight': 'Tonight',
 } as const;
 
 export type MessageKey = keyof typeof en;

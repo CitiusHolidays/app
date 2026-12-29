@@ -15,7 +15,7 @@ jest.mock('./sheet-places', () => {
     function Place({ detail }: { detail: TripDetail }) {
       return <Text>{`${name} ${detail.trip.tripId}`}</Text>;
     };
-  return { AboutPlace: place('about'), ChecklistPlace: place('checklist'), FeedbackPlace: place('feedback') };
+  return { AboutPlace: place('about'), ChecklistPlace: place('checklist'), FeedbackPlace: place('feedback'), TravelPlace: place('travel') };
 });
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 jest.mock('@/components/family-card', () => ({ FamilyCard: () => null }));
@@ -41,7 +41,7 @@ const rising = (places: number[]) => places.every((place, index) => place >= 0 &
 describe("the trip's sheet", () => {
   it('keeps the places for the checklist and the destination in their order', async () => {
     await show('seed-planAhead');
-    expect(rising(order('Up next', 'checklist seed-planAhead', 'Day-by-day plan', 'about seed-planAhead', 'Who to call', '"Updates"', 'Documents'))).toBe(true);
+    expect(rising(order('Up next', 'checklist seed-planAhead', 'Day-by-day plan', 'travel seed-planAhead', 'about seed-planAhead', 'Who to call', '"Updates"', 'Documents'))).toBe(true);
     expect(screen.queryByText(/^feedback/)).toBeNull();
   });
 

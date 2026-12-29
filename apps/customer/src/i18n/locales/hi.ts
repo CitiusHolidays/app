@@ -443,4 +443,18 @@ export const hi: Messages = {
   'feedback.unsureBody': 'इस यात्रा के बारे में आपकी राय Citius के पास है। यह फ़ोन अभी जाँच नहीं सका कि वह यही शब्द हैं या नहीं।',
   'feedback.unsureCard': 'क्या पहुँचा है, यह देखने के लिए खोलें।',
   'feedback.unsureTitle': 'अभी जाँचा नहीं गया',
+  // Flights and hotels on the trip page.
+  'travel.flightToday': 'आज की फ़्लाइट',
+  'travel.flightsToday': 'आज की फ़्लाइटें',
+  'travel.notLive': 'समय लाइव नहीं है। एयरपोर्ट की स्क्रीन देखें।',
+  'travel.lands': 'पहुँचेगी {time}',
+  'travel.noTime': 'समय दर्ज नहीं है',
+  'travel.fromTo': '{from} से {to}',
+  'travel.from': '{place} से',
+  'travel.to': '{place} तक',
+  'travel.until': '{date} तक',
+  'travel.title': 'फ़्लाइट और होटल',
+  'travel.flights': 'फ़्लाइट',
+  'travel.hotels': 'होटल',
+  'travel.tonight': 'आज रात',
 };
