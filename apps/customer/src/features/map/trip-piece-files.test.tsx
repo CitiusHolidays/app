@@ -1,10 +1,10 @@
 import { act, renderHook } from '@testing-library/react-native';
 
-import { phoneFiles, pieceOf } from '@/test/phone-files';
+import { heightOf, phoneFiles, pieceOf } from '@/test/phone-files';
 
 import { tilesOf } from './camera';
 import { deleteSavedMaps, savedMap, savePiece } from './saved-map';
-import { MAP_OPEN, squaresOfTrip, townsOf, wholeView } from './trip-map';
+import { MAP_OPEN, shortOf, squaresOfTrip, townsOf, wholeView } from './trip-map';
 import { tellTrips, useTripPiece } from './trip-piece';
 
 /** The piece as it goes from our own server to the phone's files, both sides of it at once: whose line it uses, and that what is said of it is true. */
@@ -16,12 +16,14 @@ jest.mock('@/lib/env', () => ({ publicConfig: { ok: true, siteUrl: 'https://site
 jest.mock('@/lib/safe-log', () => ({ logEvent: jest.fn() }));
 const mockTokens = jest.fn(async (): Promise<string | null> => 'token');
 jest.mock('@/lib/convex-token', () => ({ freshToken: () => mockTokens() }));
+/** The server gives heights too: all but one, which its source did not have. */
+let mockHilly = false;
 /** The size the server gives for each list of squares it was asked for. */
 const mockSizes = new Map<string, number>();
 jest.mock('@/lib/clients', () => ({
   clients: {
     convex: {
-      mutation: async (_ref: unknown, { tiles }: { tiles: string[] }) => ({ key: tiles.join('-') }),
+      mutation: async (_ref: unknown, { heights, tiles }: { heights?: string[]; tiles: string[] }) => ({ key: `${tiles.join('-')}${mockHilly && heights ? '+' : ''}` }),
       watchQuery: (_ref: unknown, { key }: { key: string }) => ({ localQueryResult: () => ({ bytes: mockSizes.get(key), version: 'v1' }), onUpdate: () => () => undefined }),
     },
   },
@@ -37,6 +39,9 @@ jest.mock('expo-network', () => ({
 const PLAN = ['12/1/1', '12/1/2'];
 const LONGER = [...PLAN, '12/9/9'];
 for (const plan of [PLAN, LONGER]) mockSizes.set(plan.join('-'), pieceOf(plan).length);
+const HILLY = { '12/1/1': heightOf('hill') };
+const fileOf = (key: string) => (key.endsWith('+') ? pieceOf(key.slice(0, -1).split('-'), 'town', 1, HILLY) : pieceOf(key.split('-')));
+mockSizes.set(`${PLAN.join('-')}+`, fileOf(`${PLAN.join('-')}+`).length);
 const onPhone = (trip: string, plan = PLAN) =>
   savedMap(
     trip,
@@ -56,7 +61,7 @@ interface Request {
 /** Every request made, and whether each is answered at once. */
 let requests: Request[] = [];
 let answersAtOnce = true;
-const fileFor = (url: URL) => ({ arrayBuffer: async () => pieceOf(url.searchParams.get('key')!.split('-')).buffer, ok: true, status: 200 });
+const fileFor = (url: URL) => ({ arrayBuffer: async () => fileOf(url.searchParams.get('key')!).buffer, ok: true, status: 200 });
 
 const open = (trip = 'trip1', squares: readonly string[] = PLAN) => renderHook((props: { squares: readonly string[] }) => useTripPiece(trip, props.squares, true), { initialProps: { squares } });
 const realTimeout = globalThis.setTimeout;
@@ -81,6 +86,7 @@ beforeEach(async () => {
   await settle();
   phoneFiles.disk.clear();
   requests = [];
+  mockHilly = false;
   answersAtOnce = true;
   mockTokens.mockReset();
   mockTokens.mockResolvedValue('token');
@@ -190,6 +196,37 @@ describe('a map asked for by hand', () => {
     await act(async () => requests[0]!.end(null));
     await settle();
     expect(requests.map(({ line, trip }) => [line, trip])).toEqual([['CELLULAR', 'trip1'], ['CELLULAR', 'trip2']]);
+  });
+});
+
+describe('a map with hills', () => {
+  const tiles = [{ x: 1, y: 1, z: 12 }, { x: 1, y: 2, z: 12 }];
+
+  it('is as large on its button as the whole file, and is saved with the heights there are', async () => {
+    mockHilly = true;
+    await goTo('CELLULAR');
+    const { result } = await open();
+    await settle();
+    expect(result.current).toMatchObject({ bytes: fileOf(`${PLAN.join('-')}+`).length, state: 'ready' });
+    expect(result.current.bytes).toBeGreaterThan(pieceOf(PLAN).length + HILLY['12/1/1'].length);
+    await act(async () => result.current.save());
+    await settle();
+    expect(result.current.state).toBe('saved');
+    const { hills } = savedMap('trip1', tiles)!;
+    const at = (y: number) => phoneFiles.disk.get(hills!.replace('{z}', '12').replace('{x}', '1').replace('{y}', String(y)));
+    expect([at(1), at(2)]).toEqual([HILLY['12/1/1'], undefined]);
+  });
+
+  it('is not fetched for its hills where a flat one is saved', async () => {
+    const flat = savePiece('trip1', PLAN, { squares: shortOf(PLAN.join()), version: 'v1' }, async () => pieceOf(PLAN));
+    await settle();
+    expect(await flat).toBe('saved');
+    mockHilly = true;
+    const { result } = await open();
+    await settle();
+    expect(result.current.state).toBe('saved');
+    expect(requests).toEqual([]);
+    expect(savedMap('trip1', tiles)).not.toHaveProperty('hills');
   });
 });
 
