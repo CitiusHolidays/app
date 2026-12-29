@@ -13,6 +13,8 @@ export const SEEDS = {
   past: 'Only past trips',
   inviteNew: 'An invite waiting, no trips yet',
   notSaved: 'Offline, nothing saved on this phone',
+  // The checklist, on /trip/seed-ready and /trip/seed-ready-done.
+  checklist: 'A trip in 12 days with a checklist half done, and one all done',
   invite: 'Trips and an invite waiting',
   empty: 'No trips yet',
   loading: 'Still loading',
@@ -22,9 +24,18 @@ export const SEEDS = {
   planToday: 'A trip under way, plan with its own days',
   planLate: "A trip under way, today's last time passed",
   planDone: 'A finished trip, plan with its own days',
+  // The feedback form, on the trip that is over (Bali).
+  feedback: 'Feedback: a trip just over, the form empty',
+  feedbackWritten: 'Feedback: written, with three photos',
+  feedbackSlow: 'Feedback: sending stays at the second photo',
+  feedbackNotSent: 'Feedback: the words do not go',
+  feedbackPhotoLeft: 'Feedback: the third photo does not go',
+  feedbackSent: 'Feedback: sent',
+  feedbackNewer: 'Feedback: sent, with later changes Citius did not take',
+  feedbackElsewhere: 'Feedback: given from another phone',
   // The trip page's later parts, each on a trip to come and one just over.
-  parts: 'Trips with destination information',
-  partsNone: 'The same trips from an older server, without it',
+  parts: 'Trips with a checklist, feedback and destination information',
+  partsNone: 'The same trips from an older server, with none of the three',
 } as const;
 export type Seed = keyof typeof SEEDS;
 

@@ -1,8 +1,9 @@
 import { customerApi } from '@citius/backend/customer';
-import { type AuthSessionState, readCached, runThen, SERVER_STALL_MS, sessionRejectedByServer, signOutDevice } from '@citius/data';
+import { type AuthSessionState, type LiveStore, readCached, runThen, SERVER_STALL_MS, sessionRejectedByServer, signOutDevice } from '@citius/data';
 import { useConvexAuth, useMutation } from 'convex/react';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
+import { deleteAllPhotos } from '@/features/feedback/photo-files';
 import { useAppStore, useStoredValue } from '@/lib/app-store';
 import { clearLocalAuthSession } from '@/lib/auth-storage';
 import { clients } from '@/lib/clients';
@@ -17,6 +18,12 @@ export { PENDING_INVITE_KEY, RETURN_TO_KEY } from '@/lib/store-keys';
 
 /** Kept through a wipe: the language, and an invite meant for whoever signs in next. */
 const KEPT_THROUGH_WIPE = [LANGUAGE_KEY, PENDING_INVITE_KEY];
+
+/**
+ * Deletes what this phone saved for the traveller. The photos go last: until the store is wiped, one
+ * just chosen could still be kept.
+ */
+const wipeSaved = (live: LiveStore) => runThen(() => live.wipe(KEPT_THROUGH_WIPE), deleteAllPhotos);
 
 interface CustomerSession {
   gate: Gate;
@@ -115,7 +122,7 @@ export function CustomerSessionProvider({ children }: { children: ReactNode }) {
             revoke: async () => {
               if (revoke) await clients?.auth.signOut();
             },
-            wipeData: () => live.wipe(KEPT_THROUGH_WIPE),
+            wipeData: () => wipeSaved(live),
           }),
         () => {
           profileLinked.current = false;
@@ -163,7 +170,7 @@ export function CustomerSessionProvider({ children }: { children: ReactNode }) {
     // Already signed out on screen, so no "signing out" state. A rejected session's cookie is
     // cleared and read again; an expired one already reads as none, so only the data goes.
     if (leftover === 'rejected') void clearPhone(false);
-    else void live.wipe(KEPT_THROUGH_WIPE).catch((error: unknown) => logEvent('session.leftover-wipe-failed', error));
+    else void wipeSaved(live).catch((error: unknown) => logEvent('session.leftover-wipe-failed', error));
   }, [clearPhone, leftover, live]);
 
   return (

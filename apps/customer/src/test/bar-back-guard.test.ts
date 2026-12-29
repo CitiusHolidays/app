@@ -17,7 +17,9 @@ const OWN = `${SRC}/components/trip/compact-bar.tsx`;
  */
 const CHECKED: Record<string, string> = {
   'app/trip/[id]/about.tsx': 'features/destination/about-back.test.tsx',
+  'app/trip/[id]/checklist.tsx': 'features/checklist/checklist-back.test.tsx',
   'app/trip/[id]/index.tsx': 'components/trip/trip-back.test.tsx',
+  'features/feedback/form.tsx': 'features/feedback/feedback-back.test.tsx',
 };
 
 /** Takes something from the bar's file, by whatever name it is then drawn. */

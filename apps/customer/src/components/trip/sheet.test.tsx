@@ -15,7 +15,7 @@ jest.mock('./sheet-places', () => {
     function Place({ detail }: { detail: TripDetail }) {
       return <Text>{`${name} ${detail.trip.tripId}`}</Text>;
     };
-  return { AboutPlace: place('about') };
+  return { AboutPlace: place('about'), ChecklistPlace: place('checklist'), FeedbackPlace: place('feedback') };
 });
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 jest.mock('@/components/family-card', () => ({ FamilyCard: () => null }));
@@ -39,14 +39,15 @@ function order(...words: (string | RegExp)[]) {
 const rising = (places: number[]) => places.every((place, index) => place >= 0 && (index === 0 || place > places[index - 1]!));
 
 describe("the trip's sheet", () => {
-  it('keeps the place for the destination in its order', async () => {
+  it('keeps the places for the checklist and the destination in their order', async () => {
     await show('seed-planAhead');
-    expect(rising(order('Up next', 'Day-by-day plan', 'about seed-planAhead', 'Who to call', '"Updates"', 'Documents'))).toBe(true);
+    expect(rising(order('Up next', 'checklist seed-planAhead', 'Day-by-day plan', 'about seed-planAhead', 'Who to call', '"Updates"', 'Documents'))).toBe(true);
+    expect(screen.queryByText(/^feedback/)).toBeNull();
   });
 
-  it("has nothing up next once it is over", async () => {
+  it("asks how the trip was in Up next's place, only once it is over", async () => {
     await show('seed-planDone');
-    expect(rising(order('Day-by-day plan', 'about seed-planDone'))).toBe(true);
+    expect(rising(order('feedback seed-planDone', 'checklist seed-planDone', 'Day-by-day plan'))).toBe(true);
     expect(screen.queryByTestId('up-next')).toBeNull();
   });
 

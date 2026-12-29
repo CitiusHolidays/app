@@ -5,6 +5,8 @@ import { StyleSheet, View } from 'react-native';
 
 import { RailSkeleton } from '@/components/journeys/skeletons';
 import { DeletionStepSkeleton, InviteSkeleton, PlanSkeleton, TripHeroSkeleton, TripSheetSkeleton } from '@/components/skeletons';
+import { ChecklistSkeleton } from '@/features/checklist/skeleton';
+import { FeedbackSkeleton } from '@/features/feedback/skeleton';
 import { ThreadSkeleton, UpdatesSkeleton } from '@/components/updates/thread';
 
 import { AboutSkeleton, PlaceNameSkeleton } from '@/features/destination/about-skeleton';
@@ -31,6 +33,8 @@ const SCREENS: { draw: () => ReactElement; file: string; screen: string }[] = [
   { draw: () => <DeletionStepSkeleton label="Loading" />, file: 'components/skeletons.tsx', screen: 'delete account' },
   { draw: () => <UpdatesSkeleton label="Loading" />, file: 'components/updates/thread.tsx', screen: 'Updates' },
   { draw: () => <ThreadSkeleton label="Loading" />, file: 'components/updates/thread.tsx', screen: 'a trip\'s updates' },
+  { draw: () => <ChecklistSkeleton label="Loading" />, file: 'features/checklist/skeleton.tsx', screen: 'checklist' },
+  { draw: () => <FeedbackSkeleton back={null} label="Loading" trip={undefined} />, file: 'features/feedback/skeleton.tsx', screen: 'feedback' },
   { draw: () => <AboutSkeleton label="Loading" />, file: 'features/destination/about-skeleton.tsx', screen: 'about the place' },
   { draw: () => <OnNavy />, file: 'features/destination/about-skeleton.tsx', screen: 'about the place, header' },
 ];

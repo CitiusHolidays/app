@@ -14,7 +14,7 @@ import { useI18n } from '@/i18n/i18n';
 import { openUrl } from '@/lib/open-url';
 
 import { DayPager } from './day-pager';
-import { AboutPlace } from './sheet-places';
+import { AboutPlace, ChecklistPlace, FeedbackPlace } from './sheet-places';
 import { UpNextCard } from './up-next-card';
 
 const openPlan = (tripId: string) => router.push({ params: { id: tripId }, pathname: '/trip/[id]/plan' });
@@ -51,8 +51,9 @@ function Plan({ detail, now, schedule, tripId }: { detail: TripDetail; now: numb
 
 /**
  * The trip's sheet, in the order a traveller needs it: how fresh it is, the one thing up next
- * (board pick 23), the day plan, about the place, who to call, the latest updates, then documents
- * and the traveller's children.
+ * (board pick 23; after the trip, how it was), the checklist, the day plan, about the place, who
+ * to call, the latest updates, then documents (unless this traveller has checklist rows) and the traveller's
+ * children.
  */
 export function TripSheet({
   detail,
@@ -89,6 +90,8 @@ export function TripSheet({
           trip={detail.trip}
         />
       ) : null}
+      {stage.phase === 'past' ? <FeedbackPlace detail={detail} /> : null}
+      <ChecklistPlace detail={detail} />
       <Plan detail={detail} now={now} schedule={schedule} tripId={tripId} />
       <AboutPlace detail={detail} />
 
@@ -136,7 +139,8 @@ export function TripSheet({
         </ListCard>
       </View>
 
-      {detail.documents.length ? <DocumentsCard documents={detail.documents} /> : null}
+      {/* Hidden while this traveller has checklist rows. */}
+      {detail.documents.length && !detail.checklist?.length ? <DocumentsCard documents={detail.documents} /> : null}
       {detail.minors.length ? <FamilyCard detail={detail} tripId={tripId} /> : null}
     </>
   );

@@ -82,6 +82,9 @@ export function AppShell() {
           <Stack.Screen name="trip/[id]/index" options={({ route }) => grownTripOptions(Platform.OS, flownThrough((route.params as { id?: string } | undefined)?.id))} />
           <Stack.Screen name="trip/[id]/plan" options={{ title: t('trip.plan') }} />
           <Stack.Screen name="trip/[id]/updates" options={{ title: t('trip.updates') }} />
+          <Stack.Screen name="trip/[id]/checklist" options={{ headerShown: false }} />
+          {/* Its own way back stands beside the trip's window. */}
+          <Stack.Screen name="trip/[id]/feedback" options={{ headerShown: false }} />
           <Stack.Screen name="trip/[id]/about" options={{ headerShown: false }} />
           {/* A short interruption (paste a link): the platform's own sheet on iOS, with its grabber and
               drag-to-dismiss; Android form sheets cannot carry a header, so it stays a modal there. */}
