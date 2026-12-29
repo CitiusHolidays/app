@@ -53,7 +53,7 @@ jest.mock('@/features/map/maps-answer', () => ({
   },
 }));
 
-const KEPT: SavedMap = { letters: 'l', tiles: 't' };
+const KEPT: SavedMap = { tiles: 't' };
 const MAP: TripMap = { check: false, from: null, keptAt: () => null, known: true, online: true, piece: { bytes: null, save: jest.fn(), state: 'none' }, places: {}, ready: true, whole: [] };
 const stop = (key: string, number: number, title: string, lat: number): LargeMapStop => ({ key, label: `Stop ${number} of 2: ${title}`, lat, lng: 75.8507, look: 'ahead', name: title, number, open: { lat, lng: 75.8507, name: title } as unknown as LargeMapStop['open'], title });
 const STOPS = [stop('a', 1, 'Amber Fort', 26.9859), stop('b', 2, 'Hawa Mahal', 26.924)];
