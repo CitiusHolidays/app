@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { CallButton } from '@/components/kit';
 import { useI18n } from '@/i18n/i18n';
 
+import { copyable } from './phone-number';
 import { written } from './words';
 
 /** A guide or driver at the destination, as a tour manager's row is drawn. The Call button is there only for a number the phone can dial. */
@@ -16,7 +17,7 @@ export function LocalContactRow({ contact }: { contact: LocalContact }) {
   return (
     <View style={[styles.row, { borderBottomColor: theme.color.line, borderBottomWidth: StyleSheet.hairlineWidth }]}>
       <Avatar name={contact.name} size={44} />
-      <View accessible style={[styles.words, large ? styles.fullLine : null]}>
+      <View accessibilityLabel={[contact.name, role, phone].filter(Boolean).join(', ')} accessible style={[styles.words, large ? styles.fullLine : null]}>
         <Text variant="rowTitle">{contact.name}</Text>
         {role ? (
           <Text tone="quiet" variant="secondary">
@@ -24,7 +25,7 @@ export function LocalContactRow({ contact }: { contact: LocalContact }) {
           </Text>
         ) : null}
         {phone ? (
-          <Text tabular tone="quiet" variant="label">
+          <Text {...copyable(phone)} tabular tone="quiet" variant="label">
             {phone}
           </Text>
         ) : null}

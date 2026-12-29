@@ -1,6 +1,6 @@
 import type { TripDetail } from '@citius/backend/customer';
 
-import { dialled } from '@/features/destination/info';
+import { dialled } from '@/features/travel/phone-number';
 
 /**
  * The person the trip's Call action rings: the group's own tour manager, else the trip's, else

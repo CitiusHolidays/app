@@ -4,13 +4,13 @@ import { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 
-import { dialled } from '@/features/destination/info';
 import { mapUrl } from '@/features/plan/day-plan';
 import { useCardRoom, WholeText } from '@/features/checklist/whole-text';
 import { useI18n } from '@/i18n/i18n';
 import { openUrl } from '@/lib/open-url';
 
 import { NowMark } from './flight-lines';
+import { dialled } from './phone-number';
 import { isStayTonight, localDay } from './travel';
 import { stayWords, written } from './words';
 
@@ -80,9 +80,9 @@ export function Hotel({ stay, today }: { stay: TripStay; today: number }) {
   /** The traveller's own choice, once made. */
   const [chosen, setChosen] = useState<boolean | null>(null);
   const { section } = theme.type;
-  // The largest size its longest word fits the row at: a very long one is drawn smaller, never broken.
-  const fits = wholeWordScale(stay.name, useCardRoom(CHEVRON_ROOM), 1);
-  const nameSize = Math.min(section.fontSize, fits);
+  // The largest size its longest word fits the row at, a hyphen being a place to break. A longer one is drawn smaller, but never under the size of the page's own words: past that it breaks.
+  const fits = wholeWordScale(stay.name.replace(/[-\u2010]/g, '$& '), useCardRoom(CHEVRON_ROOM), 1);
+  const nameSize = Math.max(theme.type.body.fontSize, Math.min(section.fontSize, fits));
   const nameScale = Math.max(1, Math.min(section.maxFontSizeMultiplier ?? fits, fits / nameSize));
   const parts = hotelParts(stay);
   const opens = Object.values(parts).some(Boolean);

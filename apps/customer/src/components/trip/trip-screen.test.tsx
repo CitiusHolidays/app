@@ -169,9 +169,17 @@ describe('the trip screen', () => {
     expect(growing).toEqual([]);
   });
 
-  it('floats Call, Plan, Updates and Email in the tray', async () => {
+  it('says whom the tray’s Call rings, under the one word seen', async () => {
     await show();
-    for (const label of ['Call', 'Plan', 'Updates', 'Email']) expect(screen.getByRole('button', { name: label })).toBeOnTheScreen();
+    // The manager's own row has a round Call button of the same name, with no word on it.
+    const named = screen.getAllByRole('button', { name: 'Call Rahul Mehta' });
+    expect(named.filter((button) => within(button).queryByText('Call'))).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Call' })).toBeNull();
+  });
+
+  it('floats Plan, Updates and Email in the tray beside it', async () => {
+    await show();
+    for (const label of ['Plan', 'Updates', 'Email']) expect(screen.getByRole('button', { name: label })).toBeOnTheScreen();
   });
 
   // Android gives touches to a view at no opacity: at the top of the page the unseen tray opened the
@@ -275,7 +283,7 @@ describe('the trip screen', () => {
     router.back.mockClear();
     await show();
     // The escape scrub goes from what VoiceOver is on up through what holds it: from a tray button up.
-    let at = screen.getByRole('button', { name: 'Call' }).parent;
+    let at = screen.getByRole('button', { name: 'Email' }).parent;
     while (at && typeof at.props.onAccessibilityEscape !== 'function') at = at.parent;
     expect(at).not.toBeNull();
     at?.props.onAccessibilityEscape();

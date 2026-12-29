@@ -10,6 +10,7 @@ import type { PlanStep } from '@/features/plan/day-plan';
 import { planSchedule } from '@/features/plan/plan-schedule';
 import { FlightTodayCard } from '@/features/travel/flight-today-card';
 import { LocalContactRow } from '@/features/travel/local-contact-row';
+import { dialled } from '@/features/travel/phone-number';
 import { flightsOn, hasLeft } from '@/features/travel/travel';
 import { useLastLeft } from '@/features/travel/use-left';
 import { CITIUS_EMAIL } from '@/features/support/contacts';
@@ -102,7 +103,7 @@ export function TripSheet({
       <View style={{ gap: space.sm }}>
         <SectionTitle>{t('trip.contacts')}</SectionTitle>
         <ListCard>
-          {detail.contacts.length === 0 && !detail.localContacts?.length ? (
+          {detail.contacts.length === 0 && !detail.localContacts?.some(({ phone }) => dialled(phone)) ? (
             <Text style={{ paddingVertical: space.md }} tone="quiet">
               {t('trip.noContacts')}
             </Text>

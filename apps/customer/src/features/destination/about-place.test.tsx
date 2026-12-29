@@ -97,6 +97,9 @@ describe('the page about the place', () => {
     await show(only({ kind: 'emergencyNumbers', rows: [{ label: 'Police', value: '110 or 112' }] }));
     expect(screen.getByText('110 or 112')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: /^Call/ })).toBeNull();
+    // It can be copied, and the line is still read as one.
+    expect(screen.getByText('110 or 112').props).toMatchObject({ importantForAccessibility: 'no', selectable: true });
+    expect(screen.getByLabelText('Police, 110 or 112').props.accessible).toBe(true);
   });
 
   it('leads a word pair with the word to say, on the baseline of its meaning', async () => {

@@ -5,7 +5,7 @@ import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { StatusBarBackdrop, useScrollY } from '@/components/journeys/top-backdrop';
-import { dialled } from '@/features/destination/info';
+import { dialled } from '@/features/travel/phone-number';
 import { statusVeilRange, tabScrollRest, veilIn } from '@/components/status-veil';
 import { openUrl } from '@/lib/open-url';
 import { useRevealEndOnKeyboard } from '@/lib/use-reveal-end-on-keyboard';

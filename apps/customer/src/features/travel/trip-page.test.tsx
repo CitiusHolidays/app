@@ -158,6 +158,17 @@ describe('the hotels', () => {
     expect(open(/^Tonight/)).toBe(false);
   });
 
+  it('have names no smaller than the page’s own words, a hyphen being a place to break', async () => {
+    const size = (name: string) => StyleSheet.flatten(screen.getByText(name).props.style).fontSize;
+    await act(async () => Dimensions.set({ screen: { ...device.screen, fontScale: 1, width: 320 }, window: { ...device.window, fontScale: 1, width: 320 } }));
+    const [usual, parted, endless] = ['Lidder Pine Hotel', 'Schloss-Schwarzenberg-Residenz', 'Donaudampfschifffahrtsgesellschaft'];
+    await show({ stays: [usual, parted, endless].map((name) => stay(name!, { address: 'Vienna' })) });
+    expect(size(usual!)).toBe(customerTheme.type.section.fontSize);
+    // Its longest piece decides, not its whole length.
+    expect(size(parted!)).toBeGreaterThan(20);
+    expect(size(endless!)).toBe(customerTheme.type.body.fontSize);
+  });
+
   it('offer no map without words for one, and are no button with nothing to open', async () => {
     await show({ stays: [{ ...TONIGHT, mapPlace: ' ' }, stay('Plain Inn', {})] });
     expect(screen.queryByRole('button', { name: translate('en', 'plan.mapLabel', { place: 'Lake View Houseboats' }) })).toBeNull();
@@ -174,8 +185,24 @@ describe('who to call', () => {
     expect(screen.queryByText(waiting)).toBeNull();
     expect(button('Call Bashir Ahmed')).toBeOnTheScreen();
     await alone.unmount();
+    // A guide who cannot be rung is nobody to call yet.
+    const silent = await show({ contacts: [], localContacts: [{ ...guide, phone: 'ask the desk' }] });
+    expect(screen.getByText(waiting)).toBeOnTheScreen();
+    await silent.unmount();
     await show({ contacts: [], localContacts: [] });
     expect(screen.getByText(waiting)).toBeOnTheScreen();
+  });
+
+  it('lets a number with no button be copied, the row still read as one', async () => {
+    const [manager, desk] = seedDetail('seed-planToday', MIDNIGHT)!.contacts;
+    await show({ contacts: [{ ...manager!, phone: '+91 98200 00000 / 1' }, desk!], localContacts: [{ id: 'l1', name: 'Yumi Tanaka', phone: '+81 3 3833 0111 245', role: 'Guide' }] });
+    for (const [name, role, phone] of [[manager!.name, translate('en', 'trip.contactGroup'), '+91 98200 00000 / 1'], ['Yumi Tanaka', 'Guide', '+81 3 3833 0111 245']] as const) {
+      expect(screen.getByLabelText(`${name}, ${role}, ${phone}`).props.accessible).toBe(true);
+      expect(screen.getByText(phone).props).toMatchObject({ importantForAccessibility: 'no', selectable: true });
+      expect(screen.queryByRole('button', { name: `Call ${name}` })).toBeNull();
+    }
+    expect(screen.getByText(desk!.phone!).props.selectable).toBeUndefined();
+    expect(button(`Call ${desk!.name}`)).toBeOnTheScreen();
   });
 
   it("dials a guide's and a hotel's number without the zero in brackets, and shows one it cannot be sure of", async () => {
