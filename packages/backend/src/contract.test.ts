@@ -6,7 +6,14 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { staffFunctionManifest } from "./functions";
-import { EXPENSE_CURRENCIES } from "./types";
+import {
+  EXPENSE_CURRENCIES,
+  MAX_PART_UPLOAD_BYTES,
+  PART_UPLOAD_ERRORS,
+  UPLOAD_ID_HEADER,
+  UPLOAD_PART_HEADER,
+  UPLOAD_PART_PATH,
+} from "./types";
 
 const websiteDir = process.env.CITIUS_WEBSITE_DIR;
 const describeWithWebsite = websiteDir ? describe : describe.skip;
@@ -31,6 +38,33 @@ describeWithWebsite("staff API contract with the website backend", () => {
     const list = source.slice(source.indexOf("export const listFieldPassports"));
     const returns = list.slice(list.indexOf("returns:"), list.indexOf("});"));
     expect(returns).toMatch(/mimeType: v\.union\(v\.string\(\), v\.null\(\)\)/);
+  });
+
+  it("takes a receipt in parts where and how the app sends it, and answers in the words the app knows", () => {
+    const routes = readFileSync(join(convexDir, "http.ts"), "utf8");
+    expect(routes).toMatch(new RegExp(`handler: uploadPart, method: "POST", path: "${UPLOAD_PART_PATH}"`));
+    const handler = readFileSync(join(convexDir, "partUploadHttp.ts"), "utf8");
+    for (const header of [UPLOAD_ID_HEADER, UPLOAD_PART_HEADER]) {
+      expect(handler).toContain(`request.headers.get("${header.toLowerCase()}")`);
+    }
+    expect(handler).toContain("{ stored: true }");
+    const limits = readFileSync(join(convexDir, "lib/partUploads.ts"), "utf8");
+    const largest = limits.match(/MAX_PART_UPLOAD_BYTES = (\d+) \* (\d+) \* (\d+);/)?.slice(1).map(Number);
+    expect(largest?.reduce((product, factor) => product * factor, 1)).toBe(MAX_PART_UPLOAD_BYTES);
+    const words = limits.match(
+      /PART_UPLOAD_ERRORS = \{([\s\S]*?)\} as const/
+    );
+    const serverWords = Object.fromEntries(
+      [...(words?.[1] ?? "").matchAll(/(\w+): "([A-Z_]+)"/g)].map((match) => [match[1], match[2]])
+    );
+    expect(serverWords).toEqual(PART_UPLOAD_ERRORS);
+
+    const answers = readFileSync(join(convexDir, "lib/partUploadValidators.ts"), "utf8");
+    const states = (from: string) =>
+      [...answers.slice(answers.indexOf(from)).split(";")[0]!.matchAll(/state: v\.literal\("(\w+)"\)/g)].map((match) => match[1]);
+    expect(states("hasReceiptValidator =")).toEqual(["hasReceipt"]);
+    expect(states("startedPartUploadValidator =")).toEqual(["open", "finished"]);
+    expect(states("finishedPartUploadValidator =")).toEqual(["incomplete", "damaged", "finished"]);
   });
 
   it("offers the same expense currencies as the server validator", () => {

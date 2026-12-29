@@ -1,3 +1,5 @@
+import { AppState } from 'react-native';
+
 import { deleteAllReceipts, deleteReceipt, keepReceipt, receiptOnPhone, receiptSize, settleReceipts, uploadReceipt } from './receipt-files';
 
 const mockResize = jest.fn();
@@ -40,6 +42,8 @@ const mockBackupExcluded: string[] = [];
 const mockExclusion = { fails: false };
 const mockUpload = { body: '', status: 200 };
 const mockUploaded: string[] = [];
+/** The options of the last upload; `hangs` makes it end only when it is cancelled, as on a line too slow. */
+const mockSending: { hangs: boolean; options?: { sessionType?: string; signal?: AbortSignal } } = { hangs: false };
 
 jest.mock('react-native-blob-util', () => ({
   __esModule: true,
@@ -88,9 +92,15 @@ jest.mock('expo-file-system', () => {
       if (!this.exists) throw new Error(`No file at ${this.uri}`);
       mockDisk.delete(this.uri);
     }
-    async upload() {
+    async upload(_url: string, options: { sessionType?: string; signal?: AbortSignal }) {
       if (!this.exists) throw new Error(`No file at ${this.uri}`);
       mockUploaded.push(this.uri);
+      mockSending.options = options;
+      if (mockSending.hangs) {
+        await new Promise((_resolve, reject) => {
+          options.signal?.addEventListener('abort', () => reject(Object.assign(new Error('The operation was aborted.'), { name: 'AbortError' })));
+        });
+      }
       return { ...mockUpload };
     }
   }
@@ -336,6 +346,67 @@ describe('uploadReceipt', () => {
       await expect(failure).rejects.toBeInstanceOf(TypeError);
       await expect(failure).rejects.toThrow('Upload returned no storage id');
     }
+  });
+});
+
+describe('an upload the line cannot carry', () => {
+  const receipt = receiptAt(`${KEPT}/ob_1.jpg`);
+  const start = () => {
+    const ended = jest.fn();
+    void uploadReceipt('https://upload.example.test/1', receipt).catch(ended);
+    return ended;
+  };
+  beforeEach(() => {
+    onDisk(receipt.uri);
+    mockSending.hangs = true;
+    jest.useFakeTimers();
+  });
+  afterEach(() => {
+    mockSending.hangs = false;
+    jest.restoreAllMocks();
+    jest.useRealTimers();
+  });
+
+  it('is cancelled after 125 seconds, and that is a failed try, no refusal', async () => {
+    const ended = start();
+    await jest.advanceTimersByTimeAsync(124_999);
+    expect(mockSending.options?.signal?.aborted).toBe(false);
+    expect(ended).not.toHaveBeenCalled();
+    await jest.advanceTimersByTimeAsync(1);
+    expect(mockSending.options?.signal?.aborted).toBe(true);
+    expect(ended).toHaveBeenCalledTimes(1);
+    expect(ended.mock.calls[0][0]).not.toHaveProperty('data');
+  });
+
+  it('counts the time the phone had the app suspended, looked at on coming back', async () => {
+    const listen = jest.spyOn(AppState, 'addEventListener');
+    const ended = start();
+    await jest.advanceTimersByTimeAsync(5000);
+    const comeBack = listen.mock.calls.at(-1)![1] as (state: string) => void;
+    // The app's timers stood still meanwhile; the clock did not.
+    jest.setSystemTime(Date.now() + 60_000);
+    comeBack('active');
+    await jest.advanceTimersByTimeAsync(0);
+    expect(ended).not.toHaveBeenCalled();
+    jest.setSystemTime(Date.now() + 60_000);
+    comeBack('active');
+    await jest.advanceTimersByTimeAsync(0);
+    expect(ended).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not hand the photo to the iPhone's background session, which sends it again and again by itself, even once the app is gone", async () => {
+    start();
+    expect(mockSending.options?.sessionType).toBe('foreground');
+  });
+
+  it('leaves nothing waiting once the answer came', async () => {
+    mockSending.hangs = false;
+    Object.assign(mockUpload, { body: JSON.stringify({ storageId: 'storage_1' }), status: 200 });
+    const remove = jest.fn();
+    jest.spyOn(AppState, 'addEventListener').mockReturnValue({ remove });
+    await expect(uploadReceipt('https://upload.example.test/1', receipt)).resolves.toBe('storage_1');
+    expect(jest.getTimerCount()).toBe(0);
+    expect(remove).toHaveBeenCalledTimes(1);
   });
 });
 

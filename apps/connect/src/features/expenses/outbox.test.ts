@@ -38,6 +38,7 @@ function fakeDeps(overrides: Partial<OutboxDeps> = {}) {
       calls.push(`url:${expenseId}`);
       return 'https://upload.example.test/1';
     },
+    lookUp: async () => ({ approved: false, receiptId: 'att_1', submitted: false }),
     now: () => NOW,
     save: async (item) => {
       saved.push(item);

@@ -1,11 +1,17 @@
+import { UPLOAD_ID_HEADER, UPLOAD_PART_HEADER, UPLOAD_PART_PATH } from '@citius/backend';
+import { CryptoDigestAlgorithm, digest } from 'expo-crypto';
 import { Directory, File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import { fetch } from 'expo/fetch';
 
+import { publicConfig } from '@/lib/env';
 import { logEvent } from '@/lib/safe-log';
 import { keepOutOfBackup } from '@/lib/storage/backup';
+import { timeLimit } from '@/lib/time-limit';
 
 import { type CropShare, pixelCrop } from './crop-frame';
 import type { ReceiptFile } from './outbox';
+import type { PartPost, PartsDeps, ReceiptBytes } from './receipt-parts';
 import { storageIdOf } from './upload-answer';
 
 /**
@@ -214,13 +220,29 @@ function storageIdFrom(body: string) {
   return storageIdOf(answer);
 }
 
-/** Uploads the receipt bytes to a Convex upload URL and returns the storage id. */
+/** The refusal of a receipt whose photo is no longer on this phone (`refusalMessage` has its words). */
+const receiptMissing = () => Object.assign(new Error('Receipt file missing'), { data: 'Receipt file missing' });
+
+/** Convex takes no upload that lasts longer than two minutes: a little after that, no good answer can come. */
+const WHOLE_UPLOAD_LIMIT_MS = 125_000;
+
+/**
+ * Uploads the receipt bytes to a Convex upload URL and returns the storage id. An upload without an
+ * answer at the limit is cancelled, and rejects once the phone has stopped sending.
+ *
+ * On iOS it stays out of the background session `expo-file-system` uses by default. That session
+ * sends a file again and again without telling the app, and goes on when iOS has ended the app;
+ * nothing in JavaScript can cancel it then, and it would take the slow line the parts need.
+ */
 export async function uploadReceipt(url: string, receipt: ReceiptFile) {
   const file = receiptFile(receipt);
   if (!file) {
-    throw Object.assign(new Error('Receipt file missing'), { data: 'Receipt file missing' });
+    throw receiptMissing();
   }
-  const result = await file.upload(url, { headers: { 'Content-Type': receipt.mimeType }, httpMethod: 'POST' });
+  const limit = timeLimit(WHOLE_UPLOAD_LIMIT_MS);
+  const result = await file
+    .upload(url, { headers: { 'Content-Type': receipt.mimeType }, httpMethod: 'POST', sessionType: 'foreground', signal: limit.signal })
+    .finally(limit.clear);
   if (result.status < 200 || result.status >= 300) {
     throw new TypeError(`Upload failed with status ${result.status}`);
   }
@@ -230,3 +252,38 @@ export async function uploadReceipt(url: string, receipt: ReceiptFile) {
   }
   return storageId;
 }
+
+/** The whole photo with its hash, which is how the server knows it again. */
+async function readReceipt(receipt: ReceiptFile): Promise<ReceiptBytes> {
+  const file = receiptFile(receipt);
+  if (!file) throw receiptMissing();
+  const bytes = await file.bytes();
+  const hash = new Uint8Array(await digest(CryptoDigestAlgorithm.SHA256, bytes));
+  return { bytes, sha256: Array.from(hash, (byte) => byte.toString(16).padStart(2, '0')).join('') };
+}
+
+/**
+ * Sends one part of a receipt and returns the answer as it came. It goes through `expo/fetch`,
+ * which sends bytes as they are, sets no time limit of its own on either phone (the caller's
+ * `signal` does), and on Android uses React Native's own client, dead-connection limit included.
+ */
+async function postPart(siteUrl: string, { bytes, index, signal, token, uploadId }: PartPost) {
+  const response = await fetch(`${siteUrl}${UPLOAD_PART_PATH}`, {
+    body: bytes,
+    credentials: 'omit',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/octet-stream',
+      [UPLOAD_ID_HEADER]: uploadId,
+      [UPLOAD_PART_HEADER]: String(index),
+    },
+    method: 'POST',
+    signal,
+  });
+  return { body: await response.text(), status: response.status };
+}
+
+/** What sending in parts needs from the phone, or null where receipts only go whole. */
+export const receiptParts: Pick<PartsDeps, 'postPart' | 'readReceipt'> | null = publicConfig.ok
+  ? { postPart: postPart.bind(null, publicConfig.siteUrl), readReceipt }
+  : null;

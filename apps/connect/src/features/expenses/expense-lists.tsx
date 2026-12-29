@@ -9,9 +9,10 @@ import { expenseDay } from '@/features/expenses/submitted-items';
 import { formatDateRange } from '@/lib/dates';
 import { useToast } from '@/lib/toast';
 import { useUndoable } from '@/lib/undo';
+import { useAnnounce } from '@/lib/use-announce';
 
 import { formatMoney } from './format';
-import type { OutboxItem } from './outbox';
+import type { OutboxItem, ReceiptChoice } from './outbox';
 import type { ServerExpenses } from './server-expenses';
 
 const CATEGORY_ICONS: Record<string, IconNames> = {
@@ -36,8 +37,9 @@ export interface PhoneExpense {
   otherTrip: string | null;
 }
 
-/** `sending`: this expense is the one being sent at this moment. */
-function outboxStatus(item: OutboxItem, sending: boolean): StatusPillProps {
+/** `sending`: this expense is the one being sent at this moment; `percent`: how much of its receipt has arrived, in parts. */
+function outboxStatus(item: OutboxItem, sending: boolean, percent: number | null): StatusPillProps {
+  if (percent !== null && item.status === 'pending') return { kind: 'neutral', label: `Sending receipt, ${percent}%` };
   if (item.status === 'done') return { kind: 'good', label: 'Sent' };
   if (item.status === 'needsAttention') return { kind: 'attention', label: 'Needs attention' };
   return { kind: 'neutral', label: item.stage === 'queued' && !sending ? 'Saved on phone' : 'Sending' };
@@ -55,6 +57,8 @@ function approvalPill(row: ExpenseRow): StatusPillProps {
  * draft there, and the app has no way to delete it, so it says the draft stays on the portal.
  */
 function deletedDetail(item: OutboxItem) {
+  // Approved or deleted at the office: there is no draft.
+  if (item.final) return 'Removed from this phone.';
   return item.expenseId ? 'Its draft stays on the Citius portal; delete it there if it is not needed.' : 'Removed from this phone. Nothing was sent.';
 }
 
@@ -68,42 +72,80 @@ function Amount({ amount, currency }: { amount: number; currency: string }) {
 
 /**
  * A status pill that crossfades when the expense moves on (Saved on phone, Sending): 150 ms, so the
- * change reads as progress rather than a flicker. Shows still when the screen opens.
+ * change reads as progress rather than a flicker. Shows still when the screen opens, and while only
+ * the percentage in it counts up.
  */
 function SwapPill({ kind, label }: StatusPillProps) {
   return (
     <LayoutAnimationConfig skipEntering>
-      <Animated.View entering={PILL_IN} key={label}>
+      <Animated.View entering={PILL_IN} key={label.replace(/\d+%/, '')}>
         <StatusPill kind={kind} label={label} />
       </Animated.View>
     </LayoutAnimationConfig>
   );
 }
 
+/**
+ * Why an expense stopped and the ways on: try again or delete it (only delete it when no try can
+ * work), or, when it already has another receipt, which of the two stays. The words are spoken
+ * once, when they appear.
+ */
+function Stopped({ item, onChoose, onDelete, onRetry }: { item: Extract<OutboxItem, { status: 'needsAttention' }>; onChoose: (choice: ReceiptChoice) => void; onDelete: () => void; onRetry: () => void }) {
+  const choices =
+    item.otherReceipt === undefined
+      ? [
+          ...(item.final ? [] : [{ label: 'Try again', onPress: onRetry }]),
+          { label: 'Delete', onPress: onDelete },
+        ]
+      : [
+          { label: 'Use my photo', onPress: () => onChoose('mine') },
+          { label: 'Keep that one', onPress: () => onChoose('theirs') },
+        ];
+  return (
+    <>
+      <Text accessibilityLiveRegion="polite" variant="secondary">
+        {item.problem}
+      </Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+        {choices.map(({ label, onPress }) => (
+          <View key={label} style={styles.choice}>
+            <Button label={label} onPress={onPress} variant="secondary" />
+          </View>
+        ))}
+      </View>
+    </>
+  );
+}
+
 function OutboxRow({
   entry,
   last,
+  onChoose,
   onDelete,
   onRetry,
+  percent,
   sending,
 }: {
   entry: PhoneExpense;
   last: boolean;
+  onChoose: (choice: ReceiptChoice) => void;
   onDelete: () => void;
   onRetry: () => void;
+  percent: number | null;
   sending: boolean;
 }) {
   const theme = useAppTheme();
   const { item, otherTrip } = entry;
-  const status = outboxStatus(item, sending);
+  const status = outboxStatus(item, sending, percent);
   const { amount, category, currency, expenseDate, particulars } = item.draft;
   const title = particulars || category;
   const date = formatDateRange(expenseDate, expenseDate);
   const subtitle = [otherTrip, particulars ? category : null, date].filter(Boolean).join(' · ');
-  const attention = item.status === 'needsAttention';
   // Waiting to send (no signal, or between tries), it can still be deleted; not while it is sending,
-  // nor once submitted for approval (the app was closed before it could mark it sent).
-  const deletable = item.status === 'pending' && item.stage !== 'submitted' && !sending;
+  // nor once submitted for approval (the app was closed before it could mark it sent). A receipt
+  // going in parts can take many minutes, and stops when its expense is deleted.
+  const deletable = item.status === 'pending' && item.stage !== 'submitted' && (!sending || percent !== null);
+  useAnnounce(item.problem);
   return (
     <View>
       <FieldRow
@@ -114,26 +156,18 @@ function OutboxRow({
           ) : undefined
         }
         detail={<SwapPill kind={status.kind} label={status.label} />}
-        last={last || attention}
+        last={last || item.status === 'needsAttention'}
         leading={<IconTile icon={iconFor(category)} />}
         subtitle={subtitle}
         title={title}
         trailing={<Amount amount={amount} currency={currency} />}
       />
-      {attention ? (
+      {item.status === 'needsAttention' ? (
         <Surface style={{ gap: space.md, marginBottom: last ? space.md : 0 }} variant="inset">
-          <Text variant="secondary">{item.problem}</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-            <View style={styles.choice}>
-              <Button label="Try again" onPress={onRetry} variant="secondary" />
-            </View>
-            <View style={styles.choice}>
-              <Button label="Delete" onPress={onDelete} variant="secondary" />
-            </View>
-          </View>
+          <Stopped item={item} onChoose={onChoose} onDelete={onDelete} onRetry={onRetry} />
         </Surface>
       ) : null}
-      {attention && !last ? <View style={{ backgroundColor: theme.color.line, height: 1, marginTop: space.md }} /> : null}
+      {item.status === 'needsAttention' && !last ? <View style={{ backgroundColor: theme.color.line, height: 1, marginTop: space.md }} /> : null}
     </View>
   );
 }
@@ -145,7 +179,8 @@ function OutboxRow({
  * Delete asks nothing: the row leaves at once and a toast offers Undo for 5 s; the expense and
  * its photo are removed only when that toast goes without Undo (CH9). One still waiting to send can
  * be deleted too, and is held back from sending while its toast shows (`holdBack`); Undo lets it
- * go again. The one being sent at that moment cannot: it may already be on the server.
+ * go again. The one being sent at that moment cannot, unless its receipt is going in parts: it may
+ * already be on the server.
  *
  * The section comes and goes as one block in its own room (`NoticeRoom`): when the first expense
  * lands (the queue is read just after launch) it fades in while the blocks under it slide down,
@@ -153,18 +188,22 @@ function OutboxRow({
  * the screen keeps between its blocks.
  */
 export function OnThisPhone({
+  arrived,
   entries,
   gap,
   holdBack,
   letGo,
+  onChoose,
   onDiscard,
   onRetry,
   sending,
 }: {
+  arrived: { id: string; percent: number } | null;
   entries: PhoneExpense[];
   gap: number;
   holdBack: (id: string) => boolean;
   letGo: (id: string) => void;
+  onChoose: (id: string, choice: ReceiptChoice) => void;
   onDiscard: (id: string) => void;
   onRetry: (id: string) => void;
   sending: string | null;
@@ -204,8 +243,10 @@ export function OnThisPhone({
                   <OutboxRow
                     entry={entry}
                     last={index === shown.length - 1}
+                    onChoose={(choice) => onChoose(entry.item.id, choice)}
                     onDelete={() => remove(entry.item)}
                     onRetry={() => onRetry(entry.item.id)}
+                    percent={arrived?.id === entry.item.id && entry.item.stage === 'created' ? arrived.percent : null}
                     sending={sending === entry.item.id}
                   />
                 </Animated.View>

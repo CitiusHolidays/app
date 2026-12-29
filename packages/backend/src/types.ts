@@ -225,6 +225,54 @@ export interface CreateExpenseArgs {
   particulars?: string;
 }
 
+/** `crm/expenseAttachments:startProofUpload`. The same person, expense and file get the same upload back. */
+export interface StartProofUploadArgs {
+  [key: string]: unknown;
+  expenseId: string;
+  fileName: string;
+  fileSize: number;
+  mimeType: string;
+  /** The receipt the person agreed to replace, from an earlier `hasReceipt`. */
+  replaces?: string;
+  /** 64 lower-case hex digits, of the whole file. */
+  sha256: string;
+}
+
+/** The expense has another receipt, which the person must agree to replace first. */
+export interface HasReceipt {
+  attachmentId: string;
+  state: "hasReceipt";
+}
+
+export type StartedPartUpload =
+  | { expiresAt: number; missingParts: number[]; partBytes: number; state: "open"; uploadId: string }
+  | { state: "finished" }
+  | HasReceipt;
+
+export type FinishedPartUpload =
+  | { missingParts: number[]; state: "incomplete" }
+  | { state: "damaged" }
+  | { state: "finished" }
+  | HasReceipt;
+
+/** On the Convex site address: one part of an upload as raw bytes, with the Convex token as bearer. */
+export const UPLOAD_PART_PATH = "/upload-part";
+export const UPLOAD_ID_HEADER = "X-Upload-Id";
+export const UPLOAD_PART_HEADER = "X-Upload-Part";
+
+/** The largest file the server joins from parts. A larger one goes whole. */
+export const MAX_PART_UPLOAD_BYTES = 8 * 1024 * 1024;
+
+/** What the server says about an upload in parts, word for word. */
+export const PART_UPLOAD_ERRORS = {
+  conflict: "UPLOAD_PART_CONFLICT",
+  invalid: "UPLOAD_PART_INVALID",
+  limit: "UPLOAD_LIMIT_REACHED",
+  notFound: "UPLOAD_NOT_FOUND",
+  tooLarge: "UPLOAD_TOO_LARGE_FOR_PARTS",
+  unauthorized: "UNAUTHORIZED",
+} as const;
+
 export interface NotificationRow {
   body: string;
   createdAt: string;

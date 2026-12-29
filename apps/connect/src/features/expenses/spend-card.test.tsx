@@ -67,6 +67,13 @@ describe('the category colours', () => {
 });
 
 describe('the spend card', () => {
+  it('speaks the same share of a category as it shows, also of one under a half percent', async () => {
+    const spent = (category: string, amount: number) => ({ amount, category, currency: 'INR' }) as const;
+    await renderWithTheme(<SpendCard entries={[spent('Hotel', 99_800), spent('Tips', 200)]} label="Spent on this trip" loading={false} partial={false} />);
+    expect(screen.getByText('1%', { includeHiddenElements: true })).toBeOnTheScreen();
+    expect(screen.getByLabelText('INR by category: Hotel 100 percent, Tips 1 percent')).toBeOnTheScreen();
+  });
+
   it('draws the total smaller rather than cutting it, and says it whole', async () => {
     await renderWithTheme(<SpendCard entries={[{ amount: 1_298_500, category: 'Hotel', currency: 'INR' }]} label="Spent on this trip" loading={false} partial={false} />);
     const amount = () => screen.getByText(/12,98,500|1,298,500/);

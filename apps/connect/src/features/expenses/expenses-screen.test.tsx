@@ -1,11 +1,12 @@
 import type { ExpenseRow } from '@citius/backend';
 import { staffThemes } from '@citius/ui';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
-import { AccessibilityInfo, Alert, StyleSheet } from 'react-native';
+import { AccessibilityInfo, Alert, Dimensions, StyleSheet } from 'react-native';
 
 import Expenses from '@/app/(app)/expenses';
 import { ToastProvider } from '@/lib/toast';
-import { darkTheme, faintWords, lightColoursDrawn, renderWithTheme } from '@/test/render';
+import { layOut } from '@/test/lay-out';
+import { darkTheme, faintWords, lightColoursDrawn, renderWithTheme, withTheme } from '@/test/render';
 
 import { submittedItems } from './submitted-items';
 import { createOutboxItem, type OutboxItem } from './outbox';
@@ -14,7 +15,7 @@ import { serverExpenses } from './server-expenses';
 const tripA = { clientName: 'Client A', destination: 'Bali', id: 'jc_a', jobCode: 'JC-A', status: 'Confirmed', travelBatchCount: 1, travelEndDate: '2026-11-10', travelStartDate: '2026-11-04' };
 const tripB = { ...tripA, clientName: 'Client B', id: 'jc_b', jobCode: 'JC-B' };
 const mockTrips = { selected: tripA as typeof tripA | null, trips: [tripA, tripB] };
-const mockOutbox = { discard: jest.fn(), holdBack: jest.fn((_id: string) => true), items: [] as OutboxItem[], letGo: jest.fn(), retry: jest.fn(), sending: null as string | null };
+const mockOutbox = { arrived: null as { id: string; percent: number } | null, choose: jest.fn(), discard: jest.fn(), holdBack: jest.fn((_id: string) => true), items: [] as OutboxItem[], letGo: jest.fn(), retry: jest.fn(), sending: null as string | null };
 const mockSession = { gate: { kind: 'staff', offline: false }, online: true };
 let mockServer: { continueCursor: string; isDone: boolean; page: ExpenseRow[] } | undefined;
 
@@ -56,7 +57,7 @@ function row(id: string, particulars: string): ExpenseRow {
 
 /** The screen under the app's toast layer, as it runs in the app. */
 async function renderWithToasts() {
-  await renderWithTheme(
+  return renderWithTheme(
     <ToastProvider>
       <Expenses />
     </ToastProvider>
@@ -70,6 +71,8 @@ describe('expenses screen', () => {
     mockOutbox.holdBack.mockReset().mockReturnValue(true);
     mockOutbox.letGo.mockReset();
     mockOutbox.sending = null;
+    mockOutbox.arrived = null;
+    mockOutbox.choose.mockReset();
     mockOutbox.items = [];
     mockTrips.selected = tripA;
     mockTrips.trips = [tripA, tripB];
@@ -94,6 +97,17 @@ describe('expenses screen', () => {
     expect(screen.getByText('This trip is no longer assigned to you.')).toBeOnTheScreen();
   });
 
+  it('offers only Delete for an expense no further try can send, and says what the delete does', async () => {
+    mockOutbox.items = [{ ...item('ob_a', 'jc_a', 'Tips'), expenseId: 'exp_a', final: true, problem: 'This expense is already approved, so its receipt can’t be changed.', stage: 'created', status: 'needsAttention' }];
+    await renderWithToasts();
+    expect(screen.getByText(/already approved/)).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Delete' })));
+    // Not that a draft stays on the portal: there is none.
+    expect(screen.getByText('Removed from this phone.')).toBeOnTheScreen();
+    expect(screen.queryByText(/draft/)).toBeNull();
+  });
+
   it('lists a sent expense once, under Submitted, not again on the phone', async () => {
     mockOutbox.items = [{ ...item('ob_a', 'jc_a', 'Airport taxi'), expenseId: 'exp_a', stage: 'submitted', status: 'done' }];
     mockServer = { continueCursor: '', isDone: true, page: [row('exp_a', 'Airport taxi')] };
@@ -101,6 +115,98 @@ describe('expenses screen', () => {
     expect(screen.getAllByText('Airport taxi')).toHaveLength(1);
     expect(screen.queryByText('On this phone')).not.toBeOnTheScreen();
     expect(screen.queryByLabelText('Sent')).not.toBeOnTheScreen();
+  });
+
+  describe('a receipt that goes in parts', () => {
+    const inParts = (id: string, particulars: string) => ({ ...item(id, 'jc_a', particulars), expenseId: `exp_${id}`, parts: { damaged: 0 }, stage: 'created' as const });
+    const question = (id: string, particulars: string): OutboxItem => ({ ...inParts(id, particulars), otherReceipt: 'att_1', problem: 'This expense already has another receipt.', status: 'needsAttention' });
+
+    it('says how much has arrived, to the eye and to a screen reader, and can still be deleted', async () => {
+      mockOutbox.items = [inParts('ob_a', 'Tips'), inParts('ob_b', 'Ferry')];
+      mockOutbox.sending = 'ob_a';
+      mockOutbox.arrived = { id: 'ob_a', percent: 40 };
+      await renderWithToasts();
+      expect(screen.getByText('Sending receipt, 40%', { includeHiddenElements: true })).toBeOnTheScreen();
+      expect(screen.getByLabelText(/^₹900\.00, Tips, .*, Sending receipt, 40%$/)).toBeOnTheScreen();
+      expect(screen.getAllByText(/^Sending/, { includeHiddenElements: true })).toHaveLength(2);
+      await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Delete, Tips, ₹900.00' })));
+      expect(mockOutbox.holdBack).toHaveBeenCalledWith('ob_a');
+    });
+
+    it('asks which receipt stays, with two buttons of 44 pt or more in place of Try again and Delete', async () => {
+      mockOutbox.items = [question('ob_a', 'Tips')];
+      await renderWithTheme(<Expenses />);
+      expect(screen.getByText('This expense already has another receipt.')).toBeOnTheScreen();
+      expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Delete/ })).toBeNull();
+      for (const name of ['Use my photo', 'Keep that one']) {
+        const heights = screen
+          .getByRole('button', { name })
+          .queryAll(() => true, { includeSelf: true })
+          .map((node) => StyleSheet.flatten(node.props.style)?.minHeight ?? 0);
+        expect(Math.max(...heights)).toBeGreaterThanOrEqual(44);
+      }
+      await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Use my photo' })));
+      await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Keep that one' })));
+      expect(mockOutbox.choose.mock.calls).toEqual([
+        ['ob_a', 'mine'],
+        ['ob_a', 'theirs'],
+      ]);
+    });
+
+    it('keeps its words, buttons and progress whole and in reach at the largest text on a narrow phone', async () => {
+      const window = Dimensions.get('window');
+      mockOutbox.items = [question('ob_a', 'Tips'), inParts('ob_b', 'Ferry')];
+      mockOutbox.sending = 'ob_b';
+      mockOutbox.arrived = { id: 'ob_b', percent: 100 };
+      try {
+        for (const fontScale of [1, 3.571]) {
+          for (const width of [320, 402]) {
+            await act(async () => Dimensions.set({ screen: { ...window, fontScale, width }, window: { ...window, fontScale, width } }));
+            const view = await renderWithToasts();
+            // The page keeps 20 pt at each side. The "!" of the state above is drawn in the phone's own font, so the two are laid out apart.
+            const row = () => {
+              let up = screen.getByLabelText(/Ferry.*Sending receipt, 100%$/);
+              while (StyleSheet.flatten(up.props.style)?.flexDirection !== 'row') up = up.parent!;
+              return up;
+            };
+            const laid = { fontScale, width: width - 40 };
+            const placed = [...(await layOut(() => screen.getByText('This expense already has another receipt.').parent!, laid)), ...(await layOut(row, laid))];
+            const buttons = placed.filter(({ element }) => element.props.accessibilityRole === 'button');
+            expect(buttons.map(({ element }) => element.props.accessibilityLabel)).toEqual(['Use my photo', 'Keep that one', 'Delete, Ferry, ₹900.00']);
+            for (const { box: [, , , high] } of buttons) expect(high).toBeGreaterThanOrEqual(44);
+            for (const { box: [x, , wide] } of buttons.slice(0, 2)) {
+              expect(x).toBeGreaterThanOrEqual(0);
+              expect(x + wide).toBeLessThanOrEqual(width - 40);
+            }
+            const [mine, theirs] = buttons.map(({ box }) => box);
+            expect(theirs![0] >= mine![0] + mine![2] || theirs![1] >= mine![1] + mine![3]).toBe(true);
+            for (const words of ['This expense already has another receipt.', 'Sending receipt, 100%']) {
+              const text = placed.find(({ element }) => element.type === 'Text' && element.props.children === words)!;
+              expect(text.element.props.numberOfLines).toBeUndefined();
+              expect(text.box[0] + text.box[2]).toBeLessThanOrEqual(width - 40);
+            }
+            await view.unmount();
+          }
+        }
+      } finally {
+        await act(async () => Dimensions.set({ screen: window, window }));
+      }
+    });
+
+    it('is spoken once, when the question appears', async () => {
+      const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+      mockOutbox.items = [inParts('ob_a', 'Tips')];
+      const view = await renderWithTheme(<Expenses />);
+      expect(announce).not.toHaveBeenCalled();
+      mockOutbox.items = [question('ob_a', 'Tips')];
+      await view.rerender(withTheme(<Expenses />));
+      await view.rerender(withTheme(<Expenses />));
+      expect(announce.mock.calls).toEqual([['This expense already has another receipt.']]);
+      // Android speaks it through the live region instead.
+      expect(screen.getByText('This expense already has another receipt.').props.accessibilityLiveRegion).toBe('polite');
+      announce.mockRestore();
+    });
   });
 
   describe('submitted rows (mockup A, #100 review)', () => {

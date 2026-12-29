@@ -60,6 +60,9 @@ function Total({ fraction, whole }: { fraction: string; whole: string }) {
   );
 }
 
+/** A category's share as shown and spoken, in percent: never 0 for something that was spent. */
+const percentOf = (share: number) => Math.max(1, Math.round(share * 100));
+
 /** "What have I spent?" The total per currency, then how the main one splits by category. */
 export function SpendCard({ entries, label, loading, partial }: { entries: SpendEntry[]; label: string; loading: boolean; partial: boolean }) {
   const theme = useAppTheme();
@@ -108,7 +111,7 @@ export function SpendCard({ entries, label, loading, partial }: { entries: Spend
       {main && split.length > 0 ? (
         <View
           accessible
-          accessibilityLabel={`${main.currency} by category: ${split.map((part) => `${part.category} ${Math.round(part.share * 100)} percent`).join(', ')}`}
+          accessibilityLabel={`${main.currency} by category: ${split.map((part) => `${part.category} ${percentOf(part.share)} percent`).join(', ')}`}
           style={{ gap: space.md }}
         >
           {others.length > 0 ? (
@@ -132,7 +135,7 @@ export function SpendCard({ entries, label, loading, partial }: { entries: Spend
                 <Text style={{ flexShrink: 1 }} variant="label">
                   {part.category}{' '}
                   <Text tabular tone="quiet" variant="label">
-                    {Math.max(1, Math.round(part.share * 100))}%
+                    {percentOf(part.share)}%
                   </Text>
                 </Text>
               </View>

@@ -8,6 +8,7 @@ import type {
   FieldPassportFile,
   FieldPassports,
   FieldPushResult,
+  FinishedPartUpload,
   HeadcountStopArgs,
   IdResult,
   JobCardRow,
@@ -15,6 +16,8 @@ import type {
   PaginationOpts,
   PaginationResult,
   PortalAccess,
+  StartedPartUpload,
+  StartProofUploadArgs,
   TourManagerRow,
   TravelBatchRow,
   TravellerRow,
@@ -39,6 +42,12 @@ export const staffApi = {
     "crm/finance",
     "createExpense",
     "create:expenses; a Job Card must be visible to the caller (getVisibleJob); clientRef replays return the first expense"
+  ),
+  finishProofUpload: define<"mutation", { uploadId: string }, FinishedPartUpload>(
+    "mutation",
+    "crm/expenseAttachments",
+    "finishProofUpload",
+    "own upload only (UPLOAD_NOT_FOUND otherwise); expense proof mutate scope checked again; the joined file's SHA-256 must be the announced one"
   ),
   generateExpenseUploadUrl: define<"action", { expenseId: string }, string>(
     "action",
@@ -159,6 +168,12 @@ export const staffApi = {
     "crm/fieldSync",
     "recordAnnouncement",
     "view:travellers; Job Card visible; batch inside the caller's group; upsert keyed by author, Job Card and clientAnnouncementId"
+  ),
+  startProofUpload: define<"mutation", StartProofUploadArgs, StartedPartUpload>(
+    "mutation",
+    "crm/expenseAttachments",
+    "startProofUpload",
+    "create:expenses, manage:expenses or manageAll:expenses; expense proof mutate scope; MIME, size and open-upload limits; another receipt is never replaced without its id in `replaces`"
   ),
   submitExpense: define<"mutation", { expenseId: string }, IdResult>(
     "mutation",
