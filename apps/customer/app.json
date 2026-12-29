@@ -16,6 +16,7 @@
       },
       "infoPlist": {
         "CFBundleAllowMixedLocalizations": true,
+        "NSLocationWhenInUseUsageDescription": "Citius does not use your location.",
         "CFBundleLocalizations": [
           "en",
           "hi",
@@ -119,6 +120,10 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": true,
+      "blockedPermissions": [
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
+      ],
       "intentFilters": [
         {
           "action": "VIEW",
@@ -287,6 +292,7 @@
         }
       ],
       "expo-status-bar",
+      "@maplibre/maplibre-react-native",
       [
         "../../packages/ui/plugin/with-android-dialog-theme.js",
         {

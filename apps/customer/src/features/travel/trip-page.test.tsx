@@ -4,7 +4,7 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import { Dimensions, Linking, Platform, StyleSheet } from 'react-native';
 
 import { TripSheet } from '@/components/trip/sheet';
-import { mapUrl } from '@/features/plan/day-plan';
+import { mapsAppUrl } from '@/features/map/links';
 import { planSchedule } from '@/features/plan/plan-schedule';
 import { upNext } from '@/features/trips/up-next';
 import { translate } from '@/i18n/catalog';
@@ -14,6 +14,8 @@ import { runLayout } from '@/test/run-layout';
 import type { Box, Drawn } from '@/test/touch';
 
 let mockLanguage: 'en' | 'hi' = 'en';
+// No list of places here: the search goes by its words alone.
+jest.mock('@/features/map/places-list', () => ({ findNames: async () => new Map() }));
 jest.mock('@/i18n/i18n', () => {
   const { createI18n } = jest.requireActual('@/i18n/create-i18n');
   const { languageFor } = jest.requireActual('@/i18n/languages');
@@ -141,7 +143,7 @@ describe('the hotels', () => {
     expect(screen.getByText('Ghat 9, Dal Lake, Srinagar')).toBeOnTheScreen();
     await fireEvent.press(button(translate('en', 'plan.mapLabel', { place: 'Lake View Houseboats' })));
     await fireEvent.press(button('Call Lake View Houseboats'));
-    expect(jest.mocked(Linking.openURL).mock.calls).toEqual([[mapUrl(Platform.OS, 'Lake View Houseboats, Dal Lake')], ['tel:+911940000001']]);
+    expect(jest.mocked(Linking.openURL).mock.calls).toEqual([[mapsAppUrl(Platform.OS, { query: 'Lake View Houseboats, Dal Lake, Srinagar' }, String(Platform.Version))], ['tel:+911940000001']]);
   });
 
   it('open and close with a tap, and say which they are', async () => {
@@ -259,7 +261,7 @@ async function laid(language: 'en' | 'hi', width: number, fontScale: number, tim
   const view = await renderWithTheme(
     <>
       <FlightTodayCard choice={choice} flights={flights} lastLeft={-1} onSeeDay={() => undefined} party={['Asha Rao']} today={MIDNIGHT} />
-      <TravelSection detail={{ flights: [...flights, HOME], stays: [TONIGHT, LATER, LONG] }} today={MIDNIGHT} />
+      <TravelSection detail={{ flights: [...flights, HOME], stays: [TONIGHT, LATER, LONG], trip: { destination: 'Kashmir' } }} today={MIDNIGHT} />
       <LocalContactRow contact={{ id: 'l1', name: 'Bashir Ahmed', phone: '+91 194 000 0002', role: 'Houseboat manager' }} />
     </>,
     language === 'hi' ? themeForScript(customerTheme, 'indic') : customerTheme

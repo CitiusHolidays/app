@@ -41,6 +41,9 @@ jest.mock('@/lib/clients', () => ({
 const mockPhotosWent: unknown[] = [];
 let mockSavedNow = (): unknown => null;
 jest.mock('@/features/feedback/photo-files', () => ({ deleteAllPhotos: () => void mockPhotosWent.push(mockSavedNow()) }));
+const mockMapsWent = jest.fn();
+const mockWipeDue = jest.fn();
+jest.mock('@/features/map/saved-map', () => ({ deleteSavedMaps: () => mockMapsWent(mockSavedNow()), finishWipe: jest.fn(), wipeDue: () => mockWipeDue(mockSavedNow()) }));
 let mockOnline = true;
 jest.mock('@/lib/network', () => ({ useOnline: () => mockOnline }));
 jest.mock('@/features/trips/consent-send', () => ({ dropConsentChoices: jest.fn() }));
@@ -164,6 +167,17 @@ describe('customer session at launch', () => {
     expect(mockPhotosWent).toEqual([]);
     await act(async () => signOuts.at(-1)?.());
     expect(mockPhotosWent).toEqual([null]);
+  });
+
+  it('deletes the saved maps at sign-out, after the saved trips, so the next person on the phone finds none', async () => {
+    mockMapsWent.mockClear();
+    mockWipeDue.mockClear();
+    await openApp({ [TRIPS_KEY]: SAVED_TRIPS });
+    expect(mockMapsWent).not.toHaveBeenCalled();
+    await act(async () => signOuts.at(-1)?.());
+    expect(mockMapsWent.mock.calls).toEqual([[null]]);
+    // Said to be due while the trips are still there: cut short in between, the next start knows of it.
+    expect(mockWipeDue.mock.calls).toEqual([[SAVED_TRIPS]]);
   });
 
   it('deletes them too when the session was rejected, or ran out on the phone', async () => {

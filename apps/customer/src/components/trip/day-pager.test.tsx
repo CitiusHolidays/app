@@ -5,13 +5,20 @@ import { Dimensions, StyleSheet } from 'react-native';
 
 import { renderWithTheme } from '@/test/render';
 
+import type { TripMap } from '@/features/map/use-trip-map';
+
 import { DayPager } from './day-pager';
+import type { MapPagerProps } from './map-pager';
 
 jest.mock('@/lib/env', () => ({ WEBSITE_URL: 'https://www.citiusholidays.com' }));
+const mockPager = jest.fn();
+let mockTripMap: TripMap;
+jest.mock('@/features/map/map-built', () => ({ MAP_BUILT: true }));
+jest.mock('@/features/map/use-trip-map', () => ({ useTripMap: () => mockTripMap }));
 jest.mock('./map-pager', () => ({
   // As wide as the real pager makes its cards.
-  MapPager: ({ pages, renderCard }: { pages: unknown[]; renderCard: (page: unknown, width: number) => React.ReactNode }) =>
-    pages.map((page) => renderCard(page, Math.round((jest.requireActual('react-native').Dimensions.get('window').width - 40) * 0.84))),
+  MapPager: ({ pages, renderCard, ...rest }: { pages: unknown[]; renderCard: (page: unknown, width: number) => React.ReactNode }) =>
+    (mockPager(rest), pages).map((page) => renderCard(page, Math.round((jest.requireActual('react-native').Dimensions.get('window').width - 40) * 0.84))),
 }));
 jest.mock('@/i18n/i18n', () => {
   const { createI18n } = jest.requireActual('@/i18n/create-i18n');
@@ -70,5 +77,32 @@ describe('a day’s card', () => {
     await size({ ...before, fontScale: 1, width: 360 });
     await renderWithTheme(<DayPager initialIndex={0} steps={[{ ...step, text: 'Mahabalipuram by the sea' }]} />);
     expect(StyleSheet.flatten(screen.getByText('Mahabalipuram by the sea').props.style).fontSize).toBe(customerTheme.type.section.fontSize);
+  });
+});
+
+describe('the days on the map', () => {
+  const told = () => mockPager.mock.lastCall![0] as MapPagerProps<ScheduleStep>;
+  const days = [
+    { ...step, dayLabel: null, key: 'intro', text: 'Welcome' },
+    { ...step, key: 'day-1-1', state: 'done' as const, text: 'Arrive in Srinagar' },
+    { ...step, dayLabel: 'Day 2', key: 'day-2-2', state: 'current' as const, text: 'Free day' },
+  ];
+
+  it('pins each day where it is spent, numbered as the days are, and leaves out one with no place', async () => {
+    const srinagar = { lat: 34.084, lng: 74.797, name: 'Srinagar' };
+    mockTripMap = { check: false, destination: 'Kashmir', from: null, keptAt: () => null, online: true, ready: true, places: { 'day-1-1-0': srinagar } };
+    await renderWithTheme(<DayPager initialIndex={0} steps={days} trip={{ destination: 'Kashmir', tripId: 't' }} />);
+    expect(told().map).toBe(mockTripMap);
+    expect(told().stops).toEqual([
+      { at: srinagar, key: 'day-1-1', label: 'Day\u00a01, Srinagar', look: 'done', search: null, title: 'Srinagar' },
+      { at: null, key: 'day-2-2', label: 'Day\u00a02', look: 'live', search: null, title: '' },
+    ]);
+    // The line before the first day belongs to it.
+    expect(told().pageStops).toEqual([0, 0, 1]);
+  });
+
+  it('has the cards alone where it is not told the trip', async () => {
+    await renderWithTheme(<DayPager initialIndex={0} steps={days} />);
+    expect(told().map).toBeNull();
   });
 });

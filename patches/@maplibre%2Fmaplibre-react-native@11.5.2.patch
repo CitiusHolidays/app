@@ -1,0 +1,65 @@
+diff --git a/android/src/main/java/org/maplibre/reactnative/components/mapview/MLRNMapView.kt b/android/src/main/java/org/maplibre/reactnative/components/mapview/MLRNMapView.kt
+index b088909a48c4265219e4e95c529f6c0a63ae7e11..e854cdb9192a27a00013c3ab20e41fca13a0d320 100644
+--- a/android/src/main/java/org/maplibre/reactnative/components/mapview/MLRNMapView.kt
++++ b/android/src/main/java/org/maplibre/reactnative/components/mapview/MLRNMapView.kt
+@@ -122,6 +122,7 @@ open class MLRNMapView(
+     private var lifeCycleListener: LifecycleEventListener? = null
+     private var paused = false
+     private var destroyed = false
++    private var disposing = false
+ 
+     private var camera: MLRNCamera? = null
+     private val children: MutableList<MapChild>
+@@ -316,11 +317,18 @@ open class MLRNMapView(
+ 
+     fun getFeatureAt(i: Int): MapChild? = children().getOrNull(i)
+ 
++    /**
++     * Destroys the map, never before the next message of the main thread. A map must not be destroyed while it is
++     * delivering a call to its own listeners: it goes on using itself after they return, and crashes in
++     * Map::Impl::onUpdate (maplibre-native issue 4710). Fabric can drop this view inside such a call: an event reaches
++     * its listeners at once, and one of them may commit and mount on this thread.
++     */
+     @Synchronized
+     fun dispose() {
+-        if (destroyed) {
++        if (disposing || destroyed) {
+             return
+         }
++        disposing = true
+ 
+         if (!layerWaiters.isEmpty()) {
+             layerWaiters.clear()
+@@ -329,12 +337,15 @@ open class MLRNMapView(
+         val reactContext = context as ReactContext
+         reactContext.removeLifecycleEventListener(lifeCycleListener)
+ 
+-        if (!paused) {
+-            onPause()
+-        }
++        // Not View.post: the view is detached by now, and its own queue may never run.
++        handler.post {
++            if (!paused) {
++                onPause()
++            }
+ 
+-        onStop()
+-        onDestroy()
++            onStop()
++            onDestroy()
++        }
+     }
+ 
+     val cameraPosition: CameraPosition
+@@ -1565,6 +1576,11 @@ open class MLRNMapView(
+         eventName: String,
+         withViewState: Boolean? = null,
+     ) {
++        // Nobody listens any more.
++        if (disposing) {
++            return
++        }
++
+         val event =
+             if (withViewState == true) {
+                 MapChangeEvent(surfaceId, id, eventName, makeViewState(null))

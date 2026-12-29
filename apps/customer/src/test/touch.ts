@@ -15,7 +15,7 @@ const APP = process.cwd();
 /** The font files, by the name each system asks for a face with: iPhone its own name, Android its family and weight. */
 const FONTS = Object.fromEntries(
   Object.values(faces)
-    .filter(({ file }) => /\/fonts\/(allo|halant)\//.test(file))
+    .filter(({ file }) => /\/(fonts\/(allo|halant)|noto-sans-devanagari)\//.test(file))
     .flatMap(({ family, file, postScriptName, weight }) => [postScriptName, `${family} ${weight}`].map((name) => [name, `${APP}/../../${file}`]))
 );
 

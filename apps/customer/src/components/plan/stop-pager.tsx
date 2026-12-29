@@ -5,30 +5,37 @@ import { StyleSheet, View } from 'react-native';
 
 import { corners } from '@/components/corners';
 import { CARD_MAX_SCALE, cardTitle } from '@/components/trip/map-card';
-import { MapPager, type MapPagerHandle, type RouteStopLook } from '@/components/trip/map-pager';
+import type { StopLook } from '@/components/map/stop-map';
+import { MapPager, type MapPagerHandle } from '@/components/trip/map-pager';
+import type { TripMap } from '@/features/map/use-trip-map';
 import type { StopState } from '@/features/plan/day-plan';
 import type { PagerStop } from '@/features/plan/stop-pager';
 import { meetingLine } from '@/features/plan/up-next-words';
 import { useI18n } from '@/i18n/i18n';
 
-const LOOK: Record<StopState, RouteStopLook> = { ahead: 'ahead', done: 'done', next: 'ahead', now: 'live' };
+const LOOK: Record<StopState, StopLook> = { ahead: 'ahead', done: 'done', next: 'ahead', now: 'live' };
 
 /**
- * One day's stops on the map palette (board picks 16 and 17): a stop on the route for each stop
- * of the day, the one happening now in Citius orange (23), and a navy card
- * per stop to page through. A stop on the route pages to its card; a card shows its stop in the
- * list below. `day` is the day's place in the plan, `step` the day itself.
+ * One day's stops over the real map (board picks 16 and 17): a numbered pin where each stop is, the one
+ * happening now in Citius orange (23), and a navy card per stop to page through. A pin pages to its
+ * card; a card shows its stop in the list below. `day` is the day's place in the plan, `step` the day itself.
  */
 export function StopPager({
   day,
+  every,
   initialIndex,
+  map,
   onShowRow,
   ref,
   step,
   stops,
 }: {
   day: number;
+  /** The stops of every day. */
+  every: readonly PagerStop[];
   initialIndex: number;
+  /** The trip's map; null: there is none, and the cards stand alone. */
+  map: TripMap | null;
   onShowRow: (row: number) => void;
   ref?: Ref<MapPagerHandle>;
   step: ScheduleStep;
@@ -41,19 +48,26 @@ export function StopPager({
     (stop: PagerStop, width: number) => <StopPagerCard dayName={dayName} onShowRow={onShowRow} stop={stop} width={width} />,
     [dayName, onShowRow],
   );
-  const stopLabel = (index: number) => t('plan.stopOf', { place: stops[index]?.stop.place ?? '', stop: index + 1, total: stops.length });
   return (
     <MapPager
       bodyKey={step.key}
+      everyPage={every}
       initialIndex={initialIndex}
       low={low}
+      map={map}
       pageKey={pagerStopKey}
       pageStops={stops.map((_, index) => index)}
       pages={stops}
       ref={ref}
       renderCard={renderCard}
-      stopLabel={stopLabel}
-      stops={stops.map((stop) => ({ key: stop.stop.key, look: LOOK[stop.state] }))}
+      stops={stops.map(({ state, stop }, index) => ({
+        at: map?.places[stop.key] ?? null,
+        key: stop.key,
+        label: t('plan.stopOf', { place: stop.place, stop: index + 1, total: stops.length }),
+        look: LOOK[state],
+        search: map?.places[stop.key]?.loose ? stop.place : null,
+        title: stop.place,
+      }))}
     />
   );
 }
@@ -97,9 +111,10 @@ function StopFacts({ stop: { state, stop } }: { stop: PagerStop }) {
   );
 }
 
-/** The place in the serif, "Day 3 · 09:30–13:00", Now or Up next, and the office's note. */
+/** The place in the serif, its time, Now or Up next, and the office's note. The bar over the plan names the day; read out, the card does. */
 function StopPagerCard({ dayName, onShowRow, stop, width }: { dayName: string; onShowRow: (row: number) => void; stop: PagerStop; width: number }) {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const { state } = stop;
   const done = state === 'done';
   const glass = useDarkGlass();
@@ -107,20 +122,26 @@ function StopPagerCard({ dayName, onShowRow, stop, width }: { dayName: string; o
   // under it, which has every word at full size, needs the room.
   const large = useLargeText();
   const theme = useAppTheme();
+  const lead = state === 'now' ? t('plan.now') : state === 'next' ? t('trip.upNext') : null;
+  const spoken = [stop.stop.place, dayName, stop.stop.time, ...(large ? [] : [lead, meetingLine(i18n, stop.stop), stop.stop.note])].filter(Boolean).join(', ');
   const title = cardTitle(stop.stop.place, { large, most: large ? 1 : CARD_MAX_SCALE, room: width - 2 * (large ? space.md : space.lg), type: theme.type.section });
   return (
     <PressableScale
       accessibilityHint={t('plan.showNext')}
+      accessibilityLabel={spoken}
       accessibilityRole="button"
       onPress={() => onShowRow(stop.row)}
-      style={[glass, large ? styles.low : styles.card, { width }]}
+      // Solid: the map's own words would show through the glass, among the card's.
+      style={[glass, large ? styles.low : styles.card, { backgroundColor: theme.color.navy, width }]}
     >
       <Text {...title} tone={done ? 'onNavyQuiet' : 'onNavy'} variant="section">
         {stop.stop.place}
       </Text>
-      <Text maxFontSizeMultiplier={CARD_MAX_SCALE} numberOfLines={1} tabular tone="onNavyQuiet" variant="meta">
-        {[dayName, stop.stop.time].filter(Boolean).join(' · ')}
-      </Text>
+      {stop.stop.time ? (
+        <Text maxFontSizeMultiplier={CARD_MAX_SCALE} numberOfLines={1} tabular tone="onNavyQuiet" variant="meta">
+          {stop.stop.time}
+        </Text>
+      ) : null}
       {large ? null : <StopFacts stop={stop} />}
     </PressableScale>
   );

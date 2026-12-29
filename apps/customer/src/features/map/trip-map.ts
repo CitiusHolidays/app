@@ -1,0 +1,146 @@
+import type { ScheduleStep } from '@citius/core/src/schedule';
+
+import { dayStops, type PlanStep, type PlanStop } from '@/features/plan/day-plan';
+
+import { lookAt, onScreen, type Point, roamOf, type Tile, tileName, tilesOf, type View, zoomFor } from './camera';
+import type { LineToPlace, Placed, TripToPlace } from './place';
+import type { PlaceToOpen } from './links';
+
+/** What the map knows of a trip: the place of each stop that has one, by the stop's key. */
+export type TripPlaces = Readonly<Record<string, Placed>>;
+
+export const NO_PLACES: TripPlaces = {};
+
+const titleKey = (step: ScheduleStep) => `${step.key}-title`;
+
+function linesOf(step: PlanStep, destination: string): LineToPlace[] {
+  const stops = step.stops ?? dayStops(step.text, destination, step.key);
+  // Only the server's own days say what to search for; read out of the text, the line itself says more.
+  const lines = stops.map((stop) => ({ key: stop.key, map: step.stops ? stop.mapQuery : null, words: stop.place }));
+  return step.title ? [{ key: titleKey(step), map: null, words: step.title }, ...lines] : lines;
+}
+
+/** The trip's lines, a list for each dated day, as both pagers show them. */
+export function tripToPlace(steps: readonly PlanStep[], destination: string): TripToPlace {
+  return { days: steps.filter((step) => step.dayLabel).map((step) => linesOf(step, destination)), destination };
+}
+
+/** Where a day is on the trip's own map: where its title says, else its first stop that has a place. */
+export function placeOfDay(step: PlanStep, places: TripPlaces): Placed | null {
+  const title = places[titleKey(step)];
+  if (title) return title;
+  const own = `${step.key}-`;
+  // The days of a plan are "day-1-0", "day-10-9": each key ends in a dash of its own, so none begins another.
+  const first = step.stops ? step.stops.find((stop) => places[stop.key])?.key : Object.keys(places).find((key) => key.startsWith(own));
+  return (first && places[first]) || null;
+}
+
+/** The map lies under the whole pager; the cards leave its top free. The pin of the page is in the middle of that. */
+export const MAP_OPEN = { low: 40, usual: 148 } as const;
+/** The tallest the pager is drawn, for the files a saved map needs. */
+const MAP_HEIGHT = 420;
+
+/** How far from the pin the nearest other may be drawn, whatever the text size: both sizes use the same files. */
+const REACH = { x: 130, y: 57 };
+
+/** One view for each pin: it in the middle of the open part, close enough for its streets, wide enough for the nearest other. */
+export function viewOf(point: Point, all: readonly Point[], room: { height: number; open: number; width: number }): View {
+  return lookAt(point, zoomFor(point, all, REACH), room.height, room.open);
+}
+
+/** The least and the most of the large map that its words cover, at the usual text size and the largest. */
+const LARGE_FOOT = [170, 340];
+
+/** The files the trip's views are drawn from, small and large: each day among the days, and each stop among its day's. */
+export function tilesOfTrip(steps: readonly PlanStep[], places: TripPlaces, phone: { height: number; width: number }, width: number): Tile[] {
+  const room = { height: MAP_HEIGHT, open: MAP_OPEN.usual, width };
+  const dated = steps.filter((step) => step.dayLabel);
+  const days = dated.flatMap((step) => placeOfDay(step, places) ?? []);
+  const groups = [days, ...dated.map((step) => Object.keys(places).flatMap((key) => (key.startsWith(`${step.key}-`) && key !== titleKey(step) ? [places[key]!] : [])))];
+  const tiles = new Map<string, Tile>();
+  for (const group of groups) {
+    for (const point of group) {
+      const large = LARGE_FOOT.map((foot) => viewOf(point, group, { ...phone, open: phone.height - foot }));
+      for (const tile of [...tilesOf(viewOf(point, group, room), width, MAP_HEIGHT), ...large.flatMap((view) => tilesOf(view, phone.width, phone.height))]) tiles.set(tileName(tile), tile);
+    }
+  }
+  return [...tiles.values()];
+}
+
+/** A short name for what was asked, so an answer kept on the phone is used only for the same plan. */
+export function askedOf(trip: TripToPlace, version: string) {
+  const text = JSON.stringify([version, trip]);
+  let hash = 5381;
+  for (let index = 0; index < text.length; index += 1) hash = (Math.imul(hash, 33) ^ text.charCodeAt(index)) >>> 0;
+  return `${text.length}-${hash.toString(36)}`;
+}
+
+/**
+ * With no line, the large map of one stop: only as far out, and as far to each side, as the files on the phone go. Its
+ * depth stays the files' own, and it opens closer in where they are too few for the whole screen. Null: there are none.
+ */
+export function keptView(point: Point, all: readonly Point[], room: { height: number; open: number; width: number }, isKept: (tiles: readonly Tile[]) => boolean) {
+  const zoom = zoomFor(point, all, REACH);
+  const deepest = Math.floor(zoom);
+  for (let closer = 0; closer <= 3; closer += 0.5) {
+    const view = lookAt(point, zoom + closer, room.height, room.open);
+    if (isKept(tilesOf(view, room.width, room.height, deepest))) return { bounds: roamOf(view, room.width, room.height, deepest), deepest, view };
+  }
+  return null;
+}
+
+/** What a stop's map button opens: its own spot when that is known, else a search. A pin that is only the town is no spot. */
+export function openingOf(stop: Pick<PlanStop, 'mapQuery' | 'place'>, at: Placed | null | undefined): PlaceToOpen | null {
+  if (at && !at.loose) return { at, query: at.name };
+  const query = at ? stop.place : stop.mapQuery;
+  return query ? { query } : null;
+}
+
+/** The least of a pin that the pager needs to write on it. */
+interface NamedPin extends Point {
+  key: string;
+  /** Empty: no room for it. */
+  name: string;
+  number: number;
+}
+
+export interface PinWord {
+  key: string;
+  /** Where its name is written, or null where another pin or name is in the way. */
+  name: { left: number; text: string; top: number; width: number } | null;
+  number: string;
+  /** The middle of the pin on the panel. */
+  x: number;
+  y: number;
+}
+
+/** A pin's own reach, and the ring's; a name's widest under its pin and beside it, one letter's width and one line's height at the size it is written in. */
+export const PIN_WORDS = { beside: 132, letter: 7.4, line: 18, pin: 15, ring: 20, under: 168 };
+
+/**
+ * What the pager writes on its pins, the first pin's before all others: each number in the middle of its pin, each name
+ * under it (`low`: beside it), and no name over another, over a pin, or cut by the panel's side. The app writes these itself:
+ * the map takes no touch and rests where it was sent, so where each pin is on the screen is known.
+ */
+export function wordsOf(pins: readonly NamedPin[], view: View, room: { height: number; low: boolean; width: number }): PinWord[] {
+  const { beside, letter, line, pin: edge, ring, under } = PIN_WORDS;
+  const spots = pins.map((pin) => onScreen(pin, view, room.width, room.height));
+  type Box = readonly [left: number, top: number, right: number, bottom: number];
+  const taken: Box[] = spots.map(({ x, y }) => [x - edge, y - edge, x + edge, y + edge]);
+  return pins.map((pin, index) => {
+    const { x, y } = spots[index]!;
+    const width = room.low ? beside : under;
+    const wide = pin.name.length * letter;
+    const drawn = Math.min(width, wide);
+    const tall = line * (wide > width ? 2 : 1);
+    const gap = index === 0 ? ring : edge;
+    const [left, top] = room.low ? [x + gap + 3, y - tall / 2] : [x - width / 2, y + gap + 2];
+    const from = room.low ? left : x - drawn / 2;
+    const box: Box = [from, top, from + drawn, top + tall];
+    const free = taken.every((other, at) => at === index || box[0] >= other[2] || box[2] <= other[0] || box[1] >= other[3] || box[3] <= other[1]);
+    // The page's own pin always has its name.
+    const written = pin.name !== '' && (index === 0 || (free && box[0] >= 0 && box[2] <= room.width));
+    if (written) taken.push(box);
+    return { key: pin.key, name: written ? { left, text: pin.name, top, width } : null, number: String(pin.number), x, y };
+  });
+}

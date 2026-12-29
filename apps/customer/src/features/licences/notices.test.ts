@@ -1,7 +1,7 @@
 import { families } from '@citius/ui';
 import { FAMILY_NOTICES, OFL_TEXT } from '@citius/ui/src/licences';
 
-import { CUSTOMER_FONT_NOTICES, FONT_USE } from './notices';
+import { CUSTOMER_FONT_NOTICES, FONT_USE, MAP_NOTICES, MIT_TEXT } from './notices';
 
 // Node's file reading, for this test alone: the app's own types leave Node out. Jest runs in the app's folder.
 const { readFileSync } = jest.requireActual<{ readFileSync: (path: string, encoding: 'utf8') => string }>('node:fs');
@@ -45,5 +45,18 @@ describe('the customer app’s font notices', () => {
 
   it('says what every face does, in the traveller’s language', () => {
     for (const notice of [...CUSTOMER_FONT_NOTICES, ...Object.values(FAMILY_NOTICES)]) expect(FONT_USE[notice.name]).toBeDefined();
+  });
+});
+
+describe('the map’s notices', () => {
+  it('quotes MapLibre’s licence and copyright word for word from its package', () => {
+    const file = words(read('node_modules/@maplibre/maplibre-react-native/LICENSE.md'));
+    for (const paragraph of MIT_TEXT) expect(file).toContain(paragraph);
+    for (const line of MAP_NOTICES.find(({ name }) => name === 'MapLibre React Native')!.lines.slice(0, 2)) expect(file).toContain(line);
+  });
+
+  it('names every source of the map and its places, with the licence', () => {
+    expect(MAP_NOTICES.map(({ name }) => name)).toEqual(expect.arrayContaining(['OpenStreetMap', 'OpenMapTiles', 'GeoNames', 'Wikidata']));
+    expect(MAP_NOTICES.find(({ name }) => name === 'GeoNames')!.lines.join(' ')).toMatch(/shortened.*Attribution 4\.0/);
   });
 });

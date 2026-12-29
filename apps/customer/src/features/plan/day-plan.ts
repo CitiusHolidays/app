@@ -1,5 +1,6 @@
 import type { ScheduleStep } from '@citius/core/src/schedule';
 
+import { mapsAppUrl } from '@/features/map/links';
 import type { TripStage } from '@/features/trips/model';
 import { planStart } from '@/features/trips/up-next';
 
@@ -58,6 +59,8 @@ export interface DayPlan {
   rows: PlanRow[];
   /** The days, in order: the bar names the one at the top of the list. */
   days: PlanStep[];
+  /** Where the trip goes, as its days' places are looked for there. */
+  destination: string;
   /** The stop happening now, on today's day. */
   now: NextStop | null;
   next: NextStop | null;
@@ -333,6 +336,12 @@ function placeName(place: string, label: boolean) {
   return null;
 }
 
+/** The part of a destination that helps a search: "Japan" of "Japan: Tokyo and Kyoto"; none of "Santorini and Athens", as it may be either. */
+function searchedIn(destination: string) {
+  const [whole = ''] = destination.split(':');
+  return /,|&|\+|\band\b/i.test(whole) ? '' : whole.trim();
+}
+
 /**
  * Words for a maps search, when the place names somewhere (see `placeName`): that name and the
  * trip's destination, unless the name already says it. Never the whole sentence.
@@ -342,14 +351,13 @@ export function mapQuery(place: string, destination: string, label: boolean) {
   if (!words) return null;
   const name = words.join(' ').replace(/^["'‘“(]+/, '').replace(/["'’”,;:!?)\s.\-–—]+$/, '');
   if (!name) return null;
-  const where = destination.trim();
+  const where = searchedIn(destination);
   return where && !name.toLowerCase().includes(where.toLowerCase()) ? `${name}, ${where}` : name;
 }
 
-/** The maps app's search for `query`: Apple Maps on iOS, the phone's maps app on Android. */
+/** The maps app's search for `query`. A button uses `openPlace`, which also has a way on a phone with no maps app. */
 export function mapUrl(os: string, query: string) {
-  const q = encodeURIComponent(query);
-  return os === 'ios' ? `https://maps.apple.com/?q=${q}` : `geo:0,0?q=${q}`;
+  return mapsAppUrl(os, { query });
 }
 
 /** A day's text as its stops, in the order written. */
@@ -493,5 +501,5 @@ export function dayPlan(steps: readonly PlanStep[], options: { destination: stri
     const row = pick ? stopRows.get(pick.stop) : undefined;
     return pick && row !== undefined ? { row, step: days[pick.day]!.step, stop: pick.stop, today: pick.today ?? true } : null;
   };
-  return { days: dated, next: found(next), now: found(now), open, rows };
+  return { days: dated, destination: options.destination, next: found(next), now: found(now), open, rows };
 }

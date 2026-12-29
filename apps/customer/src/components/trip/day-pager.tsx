@@ -3,38 +3,57 @@ import { DarkGlass, space, Text, textScale, useAppTheme, useLargeText, wholeWord
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { corners } from '@/components/corners';
+import { MAP_BUILT } from '@/features/map/map-built';
+import { placeOfDay } from '@/features/map/trip-map';
+import { type TripMap, type TripMapTrip, useTripMap } from '@/features/map/use-trip-map';
+import type { PlanStep } from '@/features/plan/day-plan';
 import { dayAndDate } from '@/features/trips/card-text';
 import { stepTitle } from '@/features/trips/up-next';
 import { useI18n } from '@/i18n/i18n';
 
 import { fitWords } from './fit-words';
 import { CARD_MAX_SCALE, cardTitle } from './map-card';
-import { MapPager, type RouteStop } from './map-pager';
+import { MapPager, type PagerMapStop } from './map-pager';
 import { stopForPage } from './pager-dots';
 
+interface DayPagerProps {
+  initialIndex: number;
+  steps: PlanStep[];
+  /** The trip the days are of; without it, or in a build with no map, the cards stand alone. */
+  trip?: TripMapTrip;
+}
+
 /**
- * The trip's days as a card pager on the map palette (`MapPager`): the trip's days as stops on the
- * route (today's in Citius orange), and over it one navy card per line of the plan
+ * The trip's days as a card pager over the real map (`MapPager`): each day a numbered pin where it is spent
+ * (today's in Citius orange), and over the map one navy card per line of the plan
  * (Direction A): its first line in the serif, the day and date in small, a bright Today pill, and
  * the rest of the day. It opens on
  * today, or the next day to come.
  */
-export function DayPager({ initialIndex, steps }: { initialIndex: number; steps: ScheduleStep[] }) {
-  const i18n = useI18n();
+export function DayPager({ trip, ...props }: DayPagerProps) {
+  return MAP_BUILT && trip ? <MappedDays {...props} trip={trip} /> : <Days {...props} map={null} />;
+}
+
+function MappedDays({ trip, ...props }: DayPagerProps & { trip: TripMapTrip }) {
+  return <Days {...props} map={useTripMap(trip, props.steps)} />;
+}
+
+function Days({ initialIndex, map, steps }: DayPagerProps & { map: TripMap | null }) {
+  const { t } = useI18n();
   const dated = steps.filter((step) => step.dayLabel);
-  const current = dated.findIndex((step) => step.state === 'current');
-  const stops = dated.map((step): RouteStop => ({ key: step.key, look: step.state === 'current' ? 'live' : step.state === 'done' ? 'done' : 'ahead' }));
-  return (
-    <MapPager
-      initialIndex={initialIndex}
-      pageKey={stepKey}
-      pageStops={stopForPage(steps)}
-      pages={steps}
-      renderCard={renderDayCard}
-      routeLabel={current >= 0 ? i18n.t('trip.dayCard', { day: current + 1, total: dated.length }) : undefined}
-      stops={stops}
-    />
-  );
+  const stops = dated.map((step, index): PagerMapStop => {
+    const at = map ? placeOfDay(step, map.places) : null;
+    return {
+      at,
+      key: step.key,
+      label: [t('plan.day', { day: index + 1 }), at?.name].filter(Boolean).join(', '),
+      // A day's pin is the town it is spent in: that is what to open.
+      search: null,
+      look: step.state === 'current' ? 'live' : step.state === 'done' ? 'done' : 'ahead',
+      title: at?.name ?? '',
+    };
+  });
+  return <MapPager initialIndex={initialIndex} map={map} pageKey={stepKey} pageStops={stopForPage(steps)} pages={steps} renderCard={renderDayCard} stops={stops} />;
 }
 
 function stepKey(step: ScheduleStep) {
@@ -83,7 +102,7 @@ function DayCard({ step, width }: { step: ScheduleStep; width: number }) {
   const room = width - space.lg * 2;
   const wholeTitle = stepTitle(step) || (step.date ? i18n.weekday(step.date) : '');
   const title = useTitleWords(wholeTitle, room);
-  const rest = useCardWords(lines.join(' '), 'secondary', room);
+  const rest = useCardWords(lines.join(' · '), 'secondary', room);
   const kicker = dayAndDate(i18n, step);
   // At a large text size the date takes more lines rather than losing its month.
   const large = useLargeText();
@@ -92,7 +111,8 @@ function DayCard({ step, width }: { step: ScheduleStep; width: number }) {
       // A screen reader hears the whole day, also what the card has no room for.
       accessibilityLabel={[wholeTitle, kicker, step.state === 'current' ? i18n.t('trip.today') : null, ...lines].filter(Boolean).join(', ')}
       accessible
-      style={[styles.card, { width }]}
+      // Solid: the map's own words would show through the glass, among the card's.
+      style={[styles.card, { backgroundColor: theme.color.navy, width }]}
     >
       <Text {...title.props} tone="onNavy" variant="section">
         {title.words}

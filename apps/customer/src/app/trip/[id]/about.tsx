@@ -81,7 +81,7 @@ export default function AboutPlaceScreen() {
         >
           <SkeletonReveal loading={loading} skeleton={<AboutSkeleton label={t('common.loading')} />}>
             {info ? (
-              <AboutSheet bar={bar} info={info} keys={keys} onChipsHeight={setChips} reader={reader} sections={sections} sheetAt={hero - SHEET_LIP + SHEET_TOP} />
+              <AboutSheet bar={bar} destination={summary?.destination ?? ''} info={info} keys={keys} onChipsHeight={setChips} reader={reader} sections={sections} sheetAt={hero - SHEET_LIP + SHEET_TOP} />
             ) : detail ? (
               <QuietState text={t('about.none')} />
             ) : (

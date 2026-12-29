@@ -454,6 +454,7 @@ export const en = {
   'travel.flights': 'Flights',
   'travel.hotels': 'Hotels',
   'travel.tonight': 'Tonight',
+  'licences.map': 'Maps and places',
 } as const;
 
 export type MessageKey = keyof typeof en;

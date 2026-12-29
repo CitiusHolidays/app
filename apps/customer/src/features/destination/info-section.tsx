@@ -1,11 +1,11 @@
 import type { DestinationSection } from '@citius/backend/customer';
 import { Icon, type IconNames, ListCard, PressableScale, Row, space, Text, useAppTheme, useLargeText } from '@citius/ui';
 import type { ComponentRef, ReactNode, Ref } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { corners } from '@/components/corners';
-import { mapUrl } from '@/features/plan/day-plan';
 import { copyable, dialled } from '@/features/travel/phone-number';
+import { openSearch } from '@/features/map/search';
 import { useI18n } from '@/i18n/i18n';
 import { openUrl } from '@/lib/open-url';
 
@@ -18,6 +18,8 @@ const rowKeys = (rows: readonly Pair[]) => uniqueKeys(rows.map((row) => `${row.l
 const placeKeys = (places: readonly Place[]) => uniqueKeys(places.map((place) => `${place.name} ${place.mapQuery}`));
 
 interface SectionProps {
+  /** The trip's destination, where the maps app is to look. */
+  destination: string;
   /** The heading, for a screen reader to land on after a jump. */
   heading?: Ref<ComponentRef<typeof View>>;
   /** A rule above it, between two sections on the page's paper. */
@@ -54,7 +56,7 @@ function WordPair({ first, meaning, word }: { first: boolean; meaning: string; w
   );
 }
 
-function Places({ places }: { places: readonly Place[] }) {
+function Places({ destination, places }: { destination: string; places: readonly Place[] }) {
   const theme = useAppTheme();
   const { t } = useI18n();
   const large = useLargeText();
@@ -76,7 +78,7 @@ function Places({ places }: { places: readonly Place[] }) {
                   </View>
                 )
               }
-              onPress={query ? () => openUrl(mapUrl(Platform.OS, query)) : undefined}
+              onPress={query ? () => void openSearch({ destination, query }) : undefined}
               subtitle={query ? t('about.openMaps') : undefined}
               title={place.name}
               trailing={query && !large ? <Icon color={theme.color.quiet} ios="arrow.up.right" md="arrow_outward" size={18} /> : null}
@@ -130,11 +132,11 @@ function EmergencyNumber({ first, row }: { first: boolean; row: Pair }) {
 }
 
 /** A place to go in an emergency, a hospital say, with a button that finds it in maps. */
-function EmergencyPlace({ first, place }: { first: boolean; place: Place }) {
+function EmergencyPlace({ destination, first, place }: { destination: string; first: boolean; place: Place }) {
   const { t } = useI18n();
   const query = place.mapQuery.trim();
   return (
-    <PanelLine button={query ? { icon: { ios: 'map', md: 'map' }, label: t('plan.mapLabel', { place: place.name }), onPress: () => openUrl(mapUrl(Platform.OS, query)) } : null} first={first}>
+    <PanelLine button={query ? { icon: { ios: 'map', md: 'map' }, label: t('plan.mapLabel', { place: place.name }), onPress: () => void openSearch({ destination, query }) } : null} first={first}>
       <Text tone="onNavy" variant="rowTitle">
         {place.name}
       </Text>
@@ -143,7 +145,7 @@ function EmergencyPlace({ first, place }: { first: boolean; place: Place }) {
 }
 
 /** Emergency numbers stand apart from the reading, on the navy panel, with any places that go with them. */
-function EmergencyPanel({ heading, section }: Omit<SectionProps, 'ruled'>) {
+function EmergencyPanel({ destination, heading, section }: Omit<SectionProps, 'ruled'>) {
   const theme = useAppTheme();
   const { places = [], rows = [] } = section;
   const numbers = rowKeys(rows);
@@ -160,7 +162,7 @@ function EmergencyPanel({ heading, section }: Omit<SectionProps, 'ruled'>) {
         <EmergencyNumber first={index === 0} key={numbers[index]} row={row} />
       ))}
       {places.map((place, index) => (
-        <EmergencyPlace first={index === 0 && !rows.length} key={spots[index]} place={place} />
+        <EmergencyPlace destination={destination} first={index === 0 && !rows.length} key={spots[index]} place={place} />
       ))}
     </View>
   );
@@ -171,9 +173,9 @@ function EmergencyPanel({ heading, section }: Omit<SectionProps, 'ruled'>) {
  * only the server's own `rows` make word pairs and call buttons, and only its `places` open maps. A
  * kind this build does not know is a plain section.
  */
-export function InfoSection({ heading, ruled, section }: SectionProps) {
+export function InfoSection({ destination, heading, ruled, section }: SectionProps) {
   const theme = useAppTheme();
-  if (section.kind === 'emergencyNumbers') return <EmergencyPanel heading={heading} section={section} />;
+  if (section.kind === 'emergencyNumbers') return <EmergencyPanel destination={destination} heading={heading} section={section} />;
   const words = section.kind === 'usefulWords';
   const { rows = [] } = section;
   const pairs = rowKeys(rows);
@@ -185,7 +187,7 @@ export function InfoSection({ heading, ruled, section }: SectionProps) {
         // "usefulWords" pairs what to say with the local word; the word to say leads.
         <WordPair first={index === 0} key={pairs[index]} meaning={words ? row.label : row.value} word={words ? row.value : row.label} />
       ))}
-      {section.places?.length ? <Places places={section.places} /> : null}
+      {section.places?.length ? <Places destination={destination} places={section.places} /> : null}
     </View>
   );
 }

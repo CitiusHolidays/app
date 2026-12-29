@@ -1,12 +1,16 @@
 import { space, StatusPill, Text, useAppTheme, useLargeText, useReducedMotion } from '@citius/ui';
 import type { FlashListRef, ViewToken } from '@shopify/flash-list';
+import { useLocalSearchParams } from 'expo-router';
 import { type ReactElement, type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { type LayoutChangeEvent, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AnimatedFlashList } from '@/components/journeys/animated-list';
 import { useScrollY } from '@/components/journeys/top-backdrop';
 import type { MapPagerHandle } from '@/components/trip/map-pager';
+import { MAP_BUILT } from '@/features/map/map-built';
+import { NO_PLACES, type TripPlaces } from '@/features/map/trip-map';
+import { type TripMap, useTripMap } from '@/features/map/use-trip-map';
 import type { DayPlan, PlanRow } from '@/features/plan/day-plan';
 import { focusOfRow, type PagerFocus, pagerFocus, stopsByDay } from '@/features/plan/stop-pager';
 import { dayAndDate } from '@/features/trips/card-text';
@@ -22,7 +26,8 @@ const VIEWABILITY = { itemVisiblePercentThreshold: 1 };
 /**
  * The whole plan as one virtualised list, so a long day (or a sixty-day tour) mounts only what is
  * on screen: each day's heading, then its stop and hotel cards. It opens on today, or the next day
- * to come, with the sticky day bar above it. `header` is what sits above the first day (the
+ * to come, with the sticky day bar above it. Under the last day is room enough for it to come to the
+ * top too (`useTail`): else the bar would name a day before it, on the last days of every trip. `header` is what sits above the first day (the
  * title, the plan's summary).
  *
  * Under the bar, out of the list, the day's map pager (C9b, board picks 16 and 17): the stops of
@@ -31,7 +36,23 @@ const VIEWABILITY = { itemVisiblePercentThreshold: 1 };
  * stop's day first, until the list moves on to another day); a card tapped in it brings its stop
  * into view in the list.
  */
-export function DayPlanList({ footer, header, plan }: { footer?: ReactNode; header: ReactElement; plan: DayPlan }) {
+export function DayPlanList(props: DayPlanListProps) {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return MAP_BUILT && id ? <MappedList {...props} tripId={id} /> : <PlanList {...props} map={null} />;
+}
+
+interface DayPlanListProps {
+  footer?: ReactNode;
+  header: ReactElement;
+  plan: DayPlan;
+}
+
+function MappedList({ tripId, ...props }: DayPlanListProps & { tripId: string }) {
+  const { days, destination } = props.plan;
+  return <PlanList {...props} map={useTripMap({ destination, tripId }, days)} />;
+}
+
+function PlanList({ footer, header, map, plan }: DayPlanListProps & { map: TripMap | null }) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
@@ -54,7 +75,9 @@ export function DayPlanList({ footer, header, plan }: { footer?: ReactNode; head
     }
   }, []);
   const days = useMemo(() => stopsByDay(plan), [plan]);
+  const every = useMemo(() => days.flat(), [days]);
   const todays = useMemo(() => plan.days.map((step) => step.state === 'current'), [plan.days]);
+  const { onListLayout, onRowLayout, tail } = useTail(plan, insets.bottom + space.xxl);
   const focus = view.picked ?? pagerFocus(days, todays, view.top);
   const focusStep = focus ? plan.days[focus.day] : undefined;
 
@@ -71,8 +94,9 @@ export function DayPlanList({ footer, header, plan }: { footer?: ReactNode; head
       const target = focusOfRow(days, row);
       const step = target ? plan.days[target.day] : undefined;
       if (!target || !step) return;
-      // The pager on that day pages there; another day's pager swaps in, opening on the stop.
-      if (!pager.current?.show(target.page, step.key)) setView((current) => ({ ...current, picked: target }));
+      // The pager on that day pages there; another day's pager swaps in, opening on the stop. The bar names the day too.
+      pager.current?.show(target.page, step.key);
+      setView((current) => ({ ...current, picked: target }));
     },
     [days, plan.days],
   );
@@ -82,32 +106,49 @@ export function DayPlanList({ footer, header, plan }: { footer?: ReactNode; head
     scrollToRow(next.row);
     showOnPager(next.row);
   }, [next, scrollToRow, showOnPager]);
+  const places = map?.places ?? NO_PLACES;
+  const { destination } = plan;
+  const lastRow = plan.rows.length - 1;
+  const lastDay = plan.days.length - 1;
   const renderRow = useCallback(
-    ({ index, item }: { index: number; item: PlanRow }) => <Row index={index} onShow={showOnPager} row={item} />,
-    [showOnPager],
+    ({ index, item }: { index: number; item: PlanRow }) => {
+      const row = <Row destination={destination} index={index} onShow={showOnPager} places={places} row={item} />;
+      if (index !== lastRow && (item.kind === 'text' || item.day !== lastDay)) return row;
+      return (
+        <>
+          {/* A view of its own for each row: one the list uses again at the same height would not say how high it is. */}
+          <View key={item.key} onLayout={(event) => onRowLayout(item.key, event.nativeEvent.layout.height)} testID={`last-day ${index}`}>
+            {row}
+          </View>
+          {index === lastRow ? <View style={{ height: tail }} testID="plan-tail" /> : null}
+        </>
+      );
+    },
+    [destination, lastDay, lastRow, onRowLayout, places, showOnPager, tail],
   );
   return (
     <View style={[styles.fill, { backgroundColor: theme.color.paper }]}>
       <DayBar
-        day={plan.days[view.top] ?? null}
+        day={plan.days[view.picked?.day ?? view.top] ?? null}
         footer={footer}
         next={next}
         onNext={showNext}
         panel={
           mapped && focus && focusStep ? (
-            <StopPager day={focus.day} initialIndex={focus.page} onShowRow={scrollToRow} ref={pager} step={focusStep} stops={days[focus.day]!} />
+            <StopPager day={focus.day} every={every} initialIndex={focus.page} map={map} onShowRow={scrollToRow} ref={pager} step={focusStep} stops={days[focus.day]!} />
           ) : null
         }
         scrollY={scrollY}
       />
       <AnimatedFlashList
         ListHeaderComponent={header}
-        contentContainerStyle={{ paddingBottom: insets.bottom + space.xxl, paddingHorizontal: theme.frame, paddingTop: space.lg }}
+        contentContainerStyle={{ paddingHorizontal: theme.frame, paddingTop: space.lg }}
         contentInsetAdjustmentBehavior="never"
         data={plan.rows}
         getItemType={itemType}
         initialScrollIndex={plan.open ?? undefined}
         keyExtractor={rowKey}
+        onLayout={onListLayout}
         onScroll={onScroll}
         onViewableItemsChanged={onViewableItemsChanged}
         ref={list}
@@ -118,6 +159,24 @@ export function DayPlanList({ footer, header, plan }: { footer?: ReactNode; head
       />
     </View>
   );
+}
+
+/**
+ * The room under the last row: `least`, or as much more as the last day needs to stand at the top of the list with nothing
+ * of the day before it in sight. It is part of the last row, for the list takes only its rows for its length, and goes no
+ * further than that when it is sent to one. Until the last day is measured there is room to spare, so that the list can
+ * open on it.
+ */
+function useTail({ days, rows }: DayPlan, least: number) {
+  const window = useWindowDimensions();
+  const [list, setList] = useState<number | null>(null);
+  const [heights, setHeights] = useState<Readonly<Record<string, number>>>({});
+  const onListLayout = useCallback((event: LayoutChangeEvent) => setList(event.nativeEvent.layout.height), []);
+  const onRowLayout = useCallback((key: string, height: number) => setHeights((now) => (now[key] === height ? now : { ...now, [key]: height })), []);
+  const last = days.length - 1;
+  const tall = rows.reduce((sum, row) => (row.kind !== 'text' && row.day === last ? sum + (heights[row.key] ?? 0) : sum), 0);
+  // One more: a row counts as in sight for a fraction of a point.
+  return { onListLayout, onRowLayout, tail: Math.max(least, Math.ceil((list ?? window.height) - tall) + 1) };
 }
 
 /** The least height of a screen that holds the map over half a screen of list, at a large text size. */
@@ -132,7 +191,7 @@ function itemType(row: PlanRow) {
   return row.kind === 'stop' && (row.state === 'now' || row.state === 'next') ? 'lead' : row.kind;
 }
 
-function Row({ index, onShow, row }: { index: number; onShow: (row: number) => void; row: PlanRow }) {
+function Row({ destination, index, onShow, places, row }: { destination: string; index: number; onShow: (row: number) => void; places: TripPlaces; row: PlanRow }) {
   if (row.kind === 'day') return <DayHeading first={index === 0} row={row} />;
   if (row.kind === 'text') {
     return (
@@ -143,7 +202,7 @@ function Row({ index, onShow, row }: { index: number; onShow: (row: number) => v
   }
   return (
     <View style={styles.stop}>
-      <StopCard onShow={onShow} row={index} state={row.state} stop={row.stop} />
+      <StopCard at={places[row.stop.key]} destination={destination} onShow={onShow} row={index} state={row.state} stop={row.stop} />
     </View>
   );
 }

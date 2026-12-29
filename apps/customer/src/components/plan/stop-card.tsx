@@ -1,12 +1,21 @@
 import { ActionPill, Icon, PressableScale, space, Text, useAppTheme } from '@citius/ui';
 import { memo, type ReactNode } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { corners } from '@/components/corners';
-import { mapUrl, type PlanStop, type StopState } from '@/features/plan/day-plan';
+import { openPlace } from '@/features/map/links';
+import { openSearch } from '@/features/map/search';
+import type { Placed } from '@/features/map/place';
+import { openingOf } from '@/features/map/trip-map';
+import type { PlanStop, StopState } from '@/features/plan/day-plan';
 import { meetingLine } from '@/features/plan/up-next-words';
 import { useI18n } from '@/i18n/i18n';
-import { openUrl } from '@/lib/open-url';
+
+/** Where a stop is, as far as it is known. */
+interface Where {
+  at?: Placed | null;
+  destination?: string;
+}
 
 /**
  * One stop of the day plan, in the anatomy of board pick 12: the time, the place, the office's
@@ -16,10 +25,10 @@ import { openUrl } from '@/lib/open-url';
  * orange with its dot, the time as the figure, and a Citius-blue edge. Stops already done are muted. With
  * `onShow`, the card's words are a button that brings the stop to the map pager above.
  */
-export const StopCard = memo(function StopCard({ onShow, row, state, stop }: { onShow?: (row: number) => void; row?: number; state: StopState; stop: PlanStop }) {
+export const StopCard = memo(function StopCard({ at, destination = '', onShow, row, state, stop }: Where & { onShow?: (row: number) => void; row?: number; state: StopState; stop: PlanStop }) {
   const show = onShow && row !== undefined ? () => onShow(row) : undefined;
-  if (state === 'now' || state === 'next') return <LeadStopCard now={state === 'now'} onShow={show} stop={stop} />;
-  return <PlainStopCard done={state === 'done'} onShow={show} stop={stop} />;
+  if (state === 'now' || state === 'next') return <LeadStopCard at={at} destination={destination} now={state === 'now'} onShow={show} stop={stop} />;
+  return <PlainStopCard at={at} destination={destination} done={state === 'done'} onShow={show} stop={stop} />;
 });
 
 /** The card's words: a button showing the stop on the map pager when there is one, else one line for a screen reader. */
@@ -39,7 +48,7 @@ function WordsArea({ children, onShow }: { children: ReactNode; onShow?: () => v
   );
 }
 
-function PlainStopCard({ done, onShow, stop }: { done: boolean; onShow?: () => void; stop: PlanStop }) {
+function PlainStopCard({ done, onShow, stop, ...where }: Where & { done: boolean; onShow?: () => void; stop: PlanStop }) {
   const theme = useAppTheme();
   const head = stop.time || stop.stay;
   return (
@@ -57,12 +66,12 @@ function PlainStopCard({ done, onShow, stop }: { done: boolean; onShow?: () => v
         ) : null}
         <Words done={done} stop={stop} />
       </WordsArea>
-      <MapAction stop={stop} />
+      <MapAction {...where} stop={stop} />
     </View>
   );
 }
 
-function LeadStopCard({ now, onShow, stop }: { now: boolean; onShow?: () => void; stop: PlanStop }) {
+function LeadStopCard({ now, onShow, stop, ...where }: Where & { now: boolean; onShow?: () => void; stop: PlanStop }) {
   const theme = useAppTheme();
   const { t } = useI18n();
   return (
@@ -82,7 +91,7 @@ function LeadStopCard({ now, onShow, stop }: { now: boolean; onShow?: () => void
         ) : null}
         <Words done={false} stop={stop} />
       </WordsArea>
-      <MapAction stop={stop} />
+      <MapAction {...where} stop={stop} />
     </View>
   );
 }
@@ -123,18 +132,18 @@ function StayMark() {
   );
 }
 
-/** The maps app, searching for the place: only when the place names somewhere. */
-function MapAction({ stop }: { stop: PlanStop }) {
+/** The maps app at the place, or searching for it: only when the place names somewhere. */
+function MapAction({ at, destination = '', stop }: Where & { stop: PlanStop }) {
   const { t } = useI18n();
-  const query = stop.mapQuery;
-  if (!query) return null;
+  const place = openingOf(stop, at);
+  if (!place) return null;
   return (
     <View style={styles.action}>
       <ActionPill
         accessibilityLabel={t('plan.mapLabel', { place: stop.place })}
         icon={{ ios: 'map', md: 'map' }}
         label={t('plan.map')}
-        onPress={() => openUrl(mapUrl(Platform.OS, query))}
+        onPress={() => void (place.at ? openPlace(place) : openSearch({ destination, query: place.query }))}
       />
     </View>
   );

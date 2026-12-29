@@ -91,7 +91,7 @@ for (const [name, edge] of Object.entries(EDGES)) {
   if (name && !/al$/.test(name)) SET[name.toLowerCase()] = (node, value) => node.setPosition(edge, value);
 }
 /** Styles that move nothing. Any other style this file does not know is an error, never ignored. */
-const PAINT = /^(backgroundColor|backgroundImage|border\w*(Color|Radius|Style)|boxShadow|color|font\w+|letterSpacing|lineHeight|opacity|pointerEvents|textAlign|textTransform|transform|zIndex|tintColor|resizeMode|userSelect|verticalAlign|includeFontPadding)$/;
+const PAINT = /^(transition\w*|backgroundColor|backgroundImage|border\w*(Color|Radius|Style)|boxShadow|textShadow\w*|color|font\w+|letterSpacing|lineHeight|opacity|pointerEvents|textAlign|textTransform|transform|zIndex|tintColor|resizeMode|userSelect|verticalAlign|includeFontPadding)$/;
 
 const config = Yoga.Config.create();
 config.setErrata(Errata.All);

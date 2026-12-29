@@ -11,7 +11,7 @@ import { useLastLeft } from './use-left';
 import { flightWords } from './words';
 
 /** The trip's flights and hotels as one list, in the order of the trip. Nothing at all when there are none. */
-export function TravelSection({ detail, today }: { detail: Pick<TripDetail, 'flights' | 'stays'>; today: number }) {
+export function TravelSection({ detail, today }: { detail: Pick<TripDetail, 'flights' | 'stays'> & { trip: Pick<TripDetail['trip'], 'destination'> }; today: number }) {
   const theme = useAppTheme();
   const i18n = useI18n();
   const { flights, stays } = detail;
@@ -27,7 +27,7 @@ export function TravelSection({ detail, today }: { detail: Pick<TripDetail, 'fli
           if (row.kind === 'stay') {
             return (
               <View key={row.key} style={rule}>
-                <Hotel stay={row.stay} today={today} />
+                <Hotel destination={detail.trip.destination} stay={row.stay} today={today} />
               </View>
             );
           }

@@ -44,7 +44,7 @@ function Plan({ detail, now, schedule, tripId }: { detail: TripDetail; now: numb
   return (
     <View style={{ gap: space.sm }}>
       <SectionTitle action={{ label: t('trip.planFull'), onPress: () => openPlan(tripId) }}>{t('trip.plan')}</SectionTitle>
-      <DayPager initialIndex={planStart(steps, tripStage(detail.trip, now).phase)} steps={steps} />
+      <DayPager initialIndex={planStart(steps, tripStage(detail.trip, now).phase)} steps={steps} trip={detail.trip} />
       {changed ? <Text variant="secondary">{changed}</Text> : null}
     </View>
   );

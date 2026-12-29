@@ -19,6 +19,14 @@ describe('iOS privacy manifest', () => {
     }
   });
 
+  // The map's own code can ask for a location, so Apple wants the words; the app never asks, and Android is not even allowed to.
+  it('asks nobody where they are', () => {
+    const { permissions, ...android } = { permissions: [] as string[], ...appJson.expo.android };
+    expect(android.blockedPermissions).toEqual(['android.permission.ACCESS_COARSE_LOCATION', 'android.permission.ACCESS_FINE_LOCATION']);
+    expect(permissions).toEqual([]);
+    expect(manifest.NSPrivacyCollectedDataTypes.map((entry) => entry.NSPrivacyCollectedDataType).filter((type) => /Location/.test(type))).toEqual([]);
+  });
+
   it('uses the scheme the website hands links to', () => {
     expect(appJson.expo.scheme).toBe('citius');
   });

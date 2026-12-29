@@ -1,38 +1,35 @@
-import { FADE_IN, haptic, space, Text, useAppTheme, useReducedMotion } from '@citius/ui';
+import { CSS_EASE_OUT, haptic, Icon, motion, NOTICE_OUT, space, Text, useAppTheme, useReducedMotion } from '@citius/ui';
 import type { FlashListRef } from '@shopify/flash-list';
-import { type ReactElement, type Ref, useImperativeHandle, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, {
-  LayoutAnimationConfig,
-  useAnimatedScrollHandler,
-  useAnimatedStyle,
-  useSharedValue,
-} from 'react-native-reanimated';
+import { type ComponentRef, type ReactElement, type Ref, type RefObject, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type GestureResponderEvent, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { corners } from '@/components/corners';
 import { AnimatedFlashList } from '@/components/journeys/animated-list';
+import { LargeMap, type LargeMapStop } from '@/components/map/large-map';
+import { LazyMap } from '@/components/map/lazy-map';
+import type { StopLook, StopMapProps } from '@/components/map/stop-map';
+import { onScreen, type View as MapView } from '@/features/map/camera';
+import type { Placed } from '@/features/map/place';
+import { MAP_CREDIT } from '@/features/map/style';
+import { MAP_OPEN, viewOf, wordsOf } from '@/features/map/trip-map';
+import type { TripMap } from '@/features/map/use-trip-map';
+import { useI18n } from '@/i18n/i18n';
 
-import { dottedPath, onPage, pageAt, PIN_BORDER, pinNumberSize, pinSize, releaseCorrection, pageCentres, ringCentre, routeY, stopCentres, stopTarget, trailingRoom } from './pager-dots';
+import { onPage, pageAt, releaseCorrection, trailingRoom } from './pager-dots';
+import { PinDots, PinWords } from './pin-words';
 
-/**
- * The route's height, its curve swinging through it with the pins on it, and what the curve keeps
- * clear above and below, so a pin and its ring stay inside. Low, where the map must leave the room
- * to the list: as tall as a finger needs.
- */
-const ROUTE = { low: { height: 44, pad: 17 }, usual: { height: 92, pad: 20 } } as const;
-/** The dotted path: dots this far apart along the curve, this big. */
-const DOT_SPACING = 9;
-const DOT_SIZE = 4;
-/** How far the ring around the page's stop stands out from the stop. */
-const RING_GAP = 4;
-
-/** How a stop on the route looks: happening (Citius orange), done, or still to come. */
-export type RouteStopLook = 'live' | 'done' | 'ahead';
-
-export interface RouteStop {
+export interface PagerMapStop {
+  /** Where it is; null: it has no pin, only its card. */
+  at: Placed | null;
   key: string;
-  look: RouteStopLook;
+  /** The stop as read out: "Stop 2 of 5: Hawa Mahal". */
+  label: string;
+  look: StopLook;
+  /** What the maps app is to look for, where `at` is only the town it is in. */
+  search: string | null;
+  /** Its name on the large map. */
+  title: string;
 }
 
 export interface MapPagerHandle {
@@ -44,103 +41,408 @@ export interface MapPagerHandle {
 }
 
 export interface MapPagerProps<T> {
+  /** The cards of every body there is (`bodyKey`): the panel has room for the tallest from the start. Unset: there is only this one. */
+  everyPage?: readonly T[];
   /** One card per page. */
   pages: readonly T[];
   pageKey: (page: T) => string;
   renderCard: (page: T, width: number) => ReactElement;
-  /** The stops along the route, in order, and the stop each page belongs to. */
-  stops: readonly RouteStop[];
+  /** The stops in order, numbered from 1, and the stop each page belongs to. */
+  stops: readonly PagerMapStop[];
   pageStops: readonly number[];
   initialIndex: number;
-  /** A new key swaps in a new route and pager (they fade in); the panel stays. */
+  /** A new key swaps in new cards, once they can be drawn; the map stays, and moves to the new stops. */
   bodyKey?: string;
-  /** A low map: a flatter route close over its cards. */
+  /** A low map, close over its cards. */
   low?: boolean;
-  /** The route read as one line; for a route whose stops are not buttons. */
-  routeLabel?: string;
-  /** With it, each stop is a button, named by it, that pages to the stop's first page. */
-  stopLabel?: (stop: number) => string;
+  /** What is known of the trip's map; null: this build has none, and the cards stand alone. */
+  map: TripMap | null;
   ref?: Ref<MapPagerHandle>;
 }
 
 /** Read once: a worklet takes plain values, not `Platform` itself. */
 const OS = Platform.OS;
+/** A tap this near a pin's middle is on the pin. */
+const PIN_REACH = 26;
+/** From a pin's middle to its edge, and the height of a name of two lines under it. */
+const PIN = 15;
+const NAME = 38;
+/** The credit's height. */
+const CREDIT = 20;
 
 /**
- * A card pager on the map palette (board picks 16 and 17). The app ships no map and the plans
- * carry no coordinates, so the panel is the palette, not a map: blue water, green parks and pale
- * roads drawn as a quiet backdrop, with the stops as numbered pins scattered along a curved route
- * walked in orange dots. Under it, one dark card per page, the next one peeking, snapping card by
- * card.
+ * A card pager over the real map (board picks 16 and 17): the stops as numbered pins where they are, one dark card per
+ * page under them, the next one peeking, snapping card by card. The ring marks the stop of the page on screen, and the
+ * map moves to it once the pager settles. Each time the pager settles on a different page, one `selection` tick, in the
+ * frame it settles; a drag back to the same page gives none.
  *
- * A ring on the route marks the stop of the page on screen and follows the scroll along the curve, frame by frame
- * (reduced motion: it moves to the stop once the pager settles). Each time the pager settles on a
- * different page, one `selection` tick, in the frame it settles; a drag back to the same page
- * gives none. Every page, the last too, rests one interval after the one before
- * (`trailingRoom`), so the ring meets each page's stop.
+ * The map itself takes no touch. The list of cards lies over it, each card with the open part above it as a clear button:
+ * so a finger that starts on the map turns the cards as one on a card does, up and down scrolls the page, and only a tap
+ * is a tap. On a pin it shows its card; anywhere else on the open map it opens the map large.
+ *
+ * Nothing on the page moves because of the map (`useRoom`): whether there is room for one is decided once, as the page
+ * comes up. The room then has the pins on plain ground from its first frame, written by the app, and the streets come in
+ * under them when they are drawn. They may never come, or go again; the pins stay. With no room, the cards stand alone.
+ *
+ * The panel keeps its height too. Under it, on the plan page, is a list that is being scrolled as the day of the cards
+ * changes; a list that moves under a finger takes that for the finger's own speed, and runs away once let go. A new day's
+ * cards are a new list, which is empty until it has measured itself, so the height is held for it (`holds`), and the
+ * last day's cards stay on the screen until it has its own (`Turning`).
+ *
+ * A card whose stop has no place has only the ground and a mark above it, for the streets of another stop would be taken
+ * for its own.
  *
  * The trip's day pager pages through its days; the day plan's pages through one day's stops.
  */
-export function MapPager<T>({ bodyKey, low = false, ref, ...body }: MapPagerProps<T>) {
+export function MapPager<T>({ bodyKey, everyPage, initialIndex, low = false, map, ref, stops, ...body }: MapPagerProps<T>) {
   const theme = useAppTheme();
+  const { t } = useI18n();
+  const id = bodyKey ?? '';
+  const pager = useRef<MapPagerHandle>(null);
+  const { pageKey, pages, renderCard } = body;
+  const turn = useTurn(id);
+  const [settled, setSettled] = useState({ page: initialIndex, turn });
+  const page = settled.turn === turn ? settled.page : initialIndex;
+  const { at, current, pins, ring } = usePins(stops, body.pageStops[page] ?? -1);
+  // The cards' own height: the map lies under them too.
+  const [cards, setCards] = useState(0);
+  const taller = (tall: number) => setCards((was) => Math.max(was, Math.round(tall)));
+  const box = useRef<ComponentRef<typeof View>>(null);
+  const room = useRoom(map, box);
+  const streets = useStreets(map);
+  const [large, setLarge] = useState(false);
+  const { above, foot, height, open, seen, view, width } = usePanel(current, pins, { cards, low, mapped: room });
+  useImperativeHandle(ref, () => ({ show: (to, key) => pager.current?.show(to, key) ?? false }));
+  const showStop = (key: string) => {
+    if (key !== at) pager.current?.show(body.pageStops.indexOf(stops.findIndex((stop) => stop.key === key)), id);
+  };
+  const press = ({ nativeEvent: { locationY, pageX } }: GestureResponderEvent) => {
+    if (!view || !current || ring === null) return;
+    const pin = pinAt({ x: pageX - (theme.frame - space.xs), y: locationY }, seen, view, { height, width });
+    if (pin && pin.key !== at) showStop(pin.key);
+    else setLarge(true);
+  };
   return (
-    <View style={[styles.panel, low && styles.lowPanel, { backgroundColor: theme.color.mapGround, borderRadius: theme.radius.card, marginHorizontal: -space.xs }]}>
-      <MapBackdrop />
-      <LayoutAnimationConfig skipEntering>
-        <Animated.View entering={FADE_IN} key={bodyKey} style={low ? styles.lowBody : styles.body}>
-          <PagerBody {...body} low={low} handle={ref} id={bodyKey ?? ''} />
-        </Animated.View>
-      </LayoutAnimationConfig>
+    <View ref={box} style={[styles.outer, room && [styles.clip, { backgroundColor: theme.color.mapGround, borderRadius: theme.radius.card, paddingBottom: foot }]]} testID="map-panel">
+      {room && cards > 0 ? <MapBehind {...streets} at={ring} height={height} low={low} map={map} open={open} stops={seen} view={view} width={width} /> : null}
+      <View style={{ minHeight: above + cards }} testID="pager-holds">
+        <Turning cards={{ initialIndex, page, pageKey, pages, renderCard }} turn={`${turn} ${room}`}>
+          {({ cards: shown, onReady, waits }) => (
+            <PagerBody
+              {...shown}
+              above={above}
+              handle={shown.leaves ? null : pager}
+              id={id}
+              inset={room ? theme.frame : space.xs}
+              mapLabel={room && ring !== null && !shown.leaves && !waits ? [t('plan.map'), ...pins.map((pin) => pin.label)].join('. ') : null}
+              onCard={taller}
+              onMap={press}
+              onReady={onReady}
+              onSettled={(to) => setSettled({ page: to, turn })}
+            />
+          )}
+        </Turning>
+      </View>
+      {everyPage ? <Tallest cardWidth={cardOf(width).card} onHeight={taller} pageKey={body.pageKey} pages={everyPage} renderCard={body.renderCard} /> : null}
+      <LargeWhen initial={large ? current?.key : undefined} map={map} onClose={(left) => {
+        setLarge(false);
+        showStop(left);
+      }} stops={pins} />
+    </View>
+  );
+}
+
+/** A number of its own for each time `id` changes: a day come back to is a new list too, on its own opening card. */
+function useTurn(id: string) {
+  const [turn, setTurn] = useState({ count: 0, id });
+  if (turn.id === id) return turn.count;
+  const next = { count: turn.count + 1, id };
+  setTurn(next);
+  return next.count;
+}
+
+type Cards<T> = Pick<MapPagerProps<T>, 'initialIndex' | 'pageKey' | 'pages' | 'renderCard'> & { page: number };
+
+/**
+ * The cards of `turn`. When it changes, the last ones stay, out of reach, until the new list has drawn its own unseen in
+ * the same place; then the two change over by a fade, or at once with reduced motion. Of several changes in a row only
+ * the last is waited for.
+ */
+function Turning<T>({ cards, children, turn }: {
+  cards: Cards<T>;
+  children: (body: { cards: Cards<T> & { leaves: boolean }; onReady: () => void; waits: boolean }) => ReactElement;
+  turn: string;
+}) {
+  const reduced = useReducedMotion();
+  const [drawn, setDrawn] = useState({ cards, turn });
+  const waits = drawn.turn !== turn;
+  // What is on the screen, as last told: it is what stays.
+  if (!waits && (drawn.cards.pages !== cards.pages || drawn.cards.page !== cards.page || drawn.cards.renderCard !== cards.renderCard)) setDrawn({ cards, turn });
+  const fade = reduced ? null : { transitionDuration: motion.quick, transitionProperty: 'opacity', transitionTimingFunction: CSS_EASE_OUT } as const;
+  const bodies = waits ? [{ ...drawn, leaves: true }, { cards, leaves: false, turn }] : [{ cards, leaves: false, turn }];
+  return bodies.map((body) => {
+    const hidden = waits && !body.leaves;
+    return (
+      <Animated.View
+        accessibilityElementsHidden={waits}
+        exiting={body.leaves && !reduced ? NOTICE_OUT : undefined}
+        importantForAccessibility={waits ? 'no-hide-descendants' : 'auto'}
+        key={body.turn}
+        pointerEvents={waits ? 'none' : 'auto'}
+        style={[body.leaves ? styles.leaves : null, { opacity: hidden ? 0 : 1 }, fade]}
+        testID={body.leaves ? 'cards-leaving' : hidden ? 'cards-coming' : 'cards'}
+      >
+        {children({ cards: { ...body.cards, leaves: body.leaves }, onReady: () => (body.leaves ? undefined : setDrawn({ cards, turn })), waits })}
+      </Animated.View>
+    );
+  });
+}
+
+/** `value`, or the last one when that says the same. */
+function useSame<T>(value: T): T {
+  const [last, keep] = useState(value);
+  if (last === value) return last;
+  if (JSON.stringify(last) === JSON.stringify(value)) return last;
+  keep(value);
+  return value;
+}
+
+/** The stops that have a place, numbered as their cards are, the key of the page's own stop, and the pin the map stands at. */
+function usePins(stops: readonly PagerMapStop[], shown: number) {
+  // The clock makes the stops anew each minute: the same pins are the same map.
+  const pins = useSame(useMemo(
+    (): LargeMapStop[] => stops.flatMap(({ at, ...stop }, index) => (at ? [{ ...stop, lat: at.lat, lng: at.lng, name: at.name, number: index + 1 }] : [])),
+    [stops],
+  ));
+  const at = stops[shown]?.key ?? null;
+  // A page whose stop has no pin leaves the map on the last one that had.
+  const [last, setLast] = useState(at);
+  const current = pins.find((pin) => pin.key === at) ?? pins.find((pin) => pin.key === last) ?? pins[0];
+  if (current && current.key !== last) setLast(current.key);
+  return { at, current, pins, ring: current?.key === at ? at : null };
+}
+
+/** The open part of the map, with the gap under it, and what is left of it under the cards: its bottom corner, with the credit in it. No pin is ever there. */
+function roomOf(low: boolean, mapped: boolean) {
+  const open = low ? MAP_OPEN.low : MAP_OPEN.usual;
+  return { above: mapped ? open + space.sm : 0, foot: mapped ? (low ? CREDIT : CREDIT + space.xs) : 0, open };
+}
+
+/** The panel's size, where its map looks, and the pins drawn on it. */
+function usePanel(current: LargeMapStop | undefined, pins: readonly LargeMapStop[], { cards, low, mapped }: { cards: number; low: boolean; mapped: boolean }) {
+  const theme = useAppTheme();
+  const { width: phone } = useWindowDimensions();
+  const { above, foot, open } = roomOf(low, mapped);
+  // The panel is the column, out by `space.xs` each side.
+  const width = phone - theme.frame * 2 + space.xs * 2;
+  const height = above + cards + foot;
+  const view = useMemo(() => (current && mapped ? viewOf(current, pins, { height, open, width }) : null), [current, height, mapped, open, pins, width]);
+  const seen = useMemo(() => (current && view ? pinsInSight(current, pins, view, { height, low, open, width }) : pins), [current, height, low, open, pins, view, width]);
+  return { above, foot, height, open, seen, view, width };
+}
+
+/** The pin under a finger, or null. */
+function pinAt(finger: { x: number; y: number }, pins: readonly LargeMapStop[], view: MapView, { height, width }: { height: number; width: number }) {
+  const near = pins.map((pin) => {
+    const spot = onScreen(pin, view, width, height);
+    return { apart: Math.hypot(spot.x - finger.x, spot.y - finger.y), pin };
+  });
+  const closest = near.reduce((best, one) => (one.apart < best.apart ? one : best), near[0]!);
+  return closest.apart <= PIN_REACH ? closest.pin : null;
+}
+
+/**
+ * The pins to draw, the page's own first. No pin and no name lies under a card, or half under it: a pin is drawn where it
+ * is whole, and its name where that is.
+ */
+function pinsInSight(current: LargeMapStop, pins: readonly LargeMapStop[], view: MapView, { height, low, open, width }: { height: number; low: boolean; open: number; width: number }) {
+  const others = pins.flatMap((pin) => {
+    if (pin === current) return [];
+    const { y } = onScreen(pin, view, width, height);
+    if (y < PIN || y > open - PIN) return [];
+    return [low || y <= open - PIN - NAME ? pin : { ...pin, name: '' }];
+  });
+  const pinned = [current, ...others];
+  // The map keeps its own names off what is written here, so it is told of no other.
+  return wordsOf(pinned, view, { height, low, width }).map(({ name }, index) => (name || !pinned[index]!.name ? pinned[index]! : { ...pinned[index]!, name: '' }));
+}
+
+/** Below the screen by this much more, a page being flung up does not show it opening. */
+const OUT_OF_SIGHT = 160;
+
+/**
+ * Whether the panel has room for a map. Decided once, as the page comes up: the trip has places on the map, and there is a
+ * line or a whole copy on the phone. What comes later changes nothing on the page: not the streets, however late, not a
+ * line lost or back, not a new theme, not the clock. A finger on its way to a number would land on the next one.
+ *
+ * The first time a trip is ever opened its places are found only after the page is up. The room opens then only if all it
+ * moves is still below the screen; else it is there the next time.
+ */
+function useRoom(map: TripMap | null, box: RefObject<ComponentRef<typeof View> | null>) {
+  const { height } = useWindowDimensions();
+  const could = map !== null && map.ready && Object.keys(map.places).length > 0;
+  const [open, setOpen] = useState(could);
+  const waits = could && !open;
+  useEffect(() => {
+    if (!waits) return;
+    box.current?.measureInWindow((_x, y) => {
+      if (y >= height + OUT_OF_SIGHT) setOpen(true);
+    });
+    // Looked at when there is something to show, and not again as the page is scrolled.
+  }, [box, height, waits]);
+  return open;
+}
+
+/** Whether the streets are on the screen. They come and go in the room there is. */
+function useStreets(map: TripMap | null) {
+  const [state, set] = useState<'blank' | 'drawn' | 'none'>('none');
+  return {
+    // A stop with nothing kept of it, and no line.
+    onBlank: map?.check ? (blank: boolean) => set((now) => (now === 'none' ? now : blank ? 'blank' : 'drawn')) : undefined,
+    onDrawn: () => set('drawn'),
+    // Another map in its place (a new theme) has drawn nothing yet.
+    onLost: () => set('none'),
+    streets: state === 'drawn',
+  };
+}
+
+type Behind = Pick<StopMapProps, 'at' | 'onBlank' | 'onDrawn' | 'onLost'> & { height: number; low: boolean; map: TripMap | null; open: number; stops: readonly LargeMapStop[]; streets: boolean; view: MapView | null; width: number };
+
+/** The map itself under the cards, the ground it comes in on, what is written on its pins, and its credit. */
+function MapBehind({ at, height, low, map, onBlank, onDrawn, onLost, open, stops, streets, view, width }: Behind) {
+  const theme = useAppTheme();
+  const here = at !== null && view !== null;
+  // Once there, the map stays for as long as the page does: on a day with no pins it lies under the ground where it was. To
+  // take it away and make another is slow, and on Android each time is a chance to crash (`map-library-patch.test.ts`).
+  const [last, setLast] = useState(view);
+  if (view && view !== last) setLast(view);
+  const stands = view ?? last;
+  return (
+    <>
+      {/*
+        In a box of its own that ends where the cards do, and under a sheet of the map's plain ground until it is drawn:
+        what Android puts up for a map with no picture yet is solid black, however clear the map is made. It is not made
+        clear: a view that is wholly clear is never drawn at all, so the map would never come.
+      */}
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={styles.box} testID="map-box">
+        {stands ? (
+          <View style={[styles.map, { height }]} testID="stop-map">
+            <LazyMap at={at} from={map?.from ?? null} low={low} onBlank={onBlank} onDrawn={onDrawn} onLost={onLost} stops={stops} view={stands} wordless />
+          </View>
+        ) : null}
+        {streets && here ? null : (
+          <Animated.View exiting={NOTICE_OUT} style={[StyleSheet.absoluteFill, { backgroundColor: theme.color.mapGround }]} testID="map-ground">
+            {here ? <PinDots height={height} at={at} stops={stops} view={view} width={width} /> : <View style={[styles.nowhere, { height: open }]}><Icon color={theme.color.quiet} ios="mappin.slash" md="location_off" size={24} /></View>}
+          </Animated.View>
+        )}
+      </View>
+      {here ? <PinWords height={height} low={low} still={!streets} stops={stops} view={view} width={width} /> : null}
+      {streets && here ? (
+        <View pointerEvents="none" style={[styles.credit, { backgroundColor: theme.color.mapGround }]} testID="map-credit">
+          <Text allowFontScaling={false} numberOfLines={1} tone="quiet" variant="label">
+            {MAP_CREDIT}
+          </Text>
+        </View>
+      ) : null}
+    </>
+  );
+}
+
+/** The large map, while there is a stop to open it on. */
+function LargeWhen({ initial, map, ...large }: { initial: string | undefined; map: TripMap | null; onClose: (stop: string) => void; stops: readonly LargeMapStop[] }) {
+  return initial !== undefined && map ? <LargeMap {...large} initial={initial} map={map} /> : null;
+}
+
+/** A card's width in a panel this wide, and from one card to the next. */
+function cardOf(panel: number) {
+  const card = Math.round((panel - space.xs * 2) * 0.84);
+  return { card, interval: card + space.md };
+}
+
+/** Every card side by side, unseen, unheard and out of reach, for as long as it takes to say how high the tallest is. */
+function Tallest<T>({ cardWidth, onHeight, pageKey, pages, renderCard }: Pick<MapPagerProps<T>, 'pageKey' | 'pages' | 'renderCard'> & { cardWidth: number; onHeight: (height: number) => void }) {
+  const { fontScale } = useWindowDimensions();
+  const size = `${cardWidth} ${fontScale} ${pages.map(pageKey).join()}`;
+  const [measured, setMeasured] = useState<string | null>(null);
+  const row = useRef<ComponentRef<typeof View>>(null);
+  const tell = (height: number) => {
+    onHeight(height);
+    setMeasured(size);
+  };
+  // Before the first picture, so the panel is never seen to grow; `onLayout` where a view cannot be asked.
+  useLayoutEffect(() => {
+    const height = row.current?.getBoundingClientRect?.().height;
+    if (height) tell(height);
+  });
+  if (measured === size) return null;
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      onLayout={(event) => tell(event.nativeEvent.layout.height)}
+      pointerEvents="none"
+      ref={row}
+      style={styles.tallest}
+      testID="pager-tallest"
+    >
+      {pages.map((page) => (
+        <View key={pageKey(page)}>{renderCard(page, cardWidth)}</View>
+      ))}
     </View>
   );
 }
 
 function PagerBody<T>({
+  above,
   handle,
   id,
   initialIndex,
-  low,
+  inset,
+  mapLabel,
+  onCard,
+  onMap,
+  onReady,
+  onSettled,
+  page: shownPage,
   pageKey,
-  pageStops,
   pages,
   renderCard,
-  routeLabel,
-  stopLabel,
-  stops,
-}: Omit<MapPagerProps<T>, 'bodyKey' | 'ref'> & { handle?: Ref<MapPagerHandle>; id: string }) {
+}: Pick<MapPagerProps<T>, 'initialIndex' | 'pageKey' | 'pages' | 'renderCard'> & {
+  /** The open part of the map and the gap under it, as a clear button over each card; 0: there is no map. */
+  above: number;
+  handle: Ref<MapPagerHandle>;
+  id: string;
+  inset: number;
+  /** The map as read out, once; null while it is not to be seen. */
+  mapLabel: string | null;
+  onCard: (height: number) => void;
+  onMap: (event: GestureResponderEvent) => void;
+  /** The list has its cards on it, at the card it opens on. */
+  onReady: () => void;
+  onSettled: (page: number) => void;
+  page: number;
+}) {
   const theme = useAppTheme();
-  const route = low ? ROUTE.low : ROUTE.usual;
   const { width } = useWindowDimensions();
   const reduced = useReducedMotion();
   const list = useRef<FlashListRef<T>>(null);
   const column = width - theme.frame * 2;
-  const cardWidth = Math.round(column * 0.84);
-  const interval = cardWidth + space.md;
+  const { card: cardWidth, interval } = cardOf(column + space.xs * 2);
   const pageCount = pages.length;
-  // The panel is the column, out by `space.xs` each side, until it is laid out.
-  const [measured, setMeasured] = useState(0);
-  const routeWidth = measured || column + space.xs * 2;
-  const size = pinSize(stops.length, column - space.lg);
-  const target = stopLabel ? stopTarget(stops.length, routeWidth, theme.frame, size) : size;
-  const centres = stopCentres(stops.length, routeWidth, theme.frame, target);
-  const xs = pageCentres(pageStops, centres);
-  const ys = xs.map((x) => routeY(x, routeWidth, route.height, route.pad));
-  const ring = size + RING_GAP * 2;
-  const first = centres[0] ?? 0;
-  const last = centres.at(-1) ?? 0;
-  // The React Compiler keeps this until the pins or the width change.
-  const dots = dottedPath(first, last, (x) => routeY(x, routeWidth, route.height, route.pad), DOT_SPACING);
+  // The panel is the column, out by `space.xs` each side.
+  const viewport = column + space.xs * 2;
 
-  const scrollX = useSharedValue(initialIndex * interval);
   const settled = useSharedValue(initialIndex);
-  // A finger, or the page turn it or a tap began, is moving the list: only then the ring follows it.
-  const moving = useSharedValue(false);
+  const turned = (page: number) => {
+    haptic('selection');
+    onSettled(page);
+  };
   const settle = (offset: number) => {
     'worklet';
     const page = pageAt(offset, interval, pageCount);
     if (page === settled.get()) return;
     settled.set(page);
-    scheduleOnRN(haptic, 'selection');
+    scheduleOnRN(turned, page);
   };
   // The page a drag began on, so a release turns at most one page from it.
   const begun = useSharedValue(initialIndex);
@@ -148,7 +450,6 @@ function PagerBody<T>({
   const onScroll = useAnimatedScrollHandler({
     onBeginDrag: (event) => {
       begun.set(pageAt(event.contentOffset.x, interval, pageCount));
-      moving.set(true);
     },
     onEndDrag: (event) => {
       const x = event.contentOffset.x;
@@ -161,23 +462,11 @@ function PagerBody<T>({
         return;
       }
       // Let go without a fling, right on a card: no momentum follows, so it has settled here.
-      if (onPage(x, interval)) {
-        settle(x);
-        moving.set(false);
-      }
+      if (onPage(x, interval)) settle(x);
     },
     onMomentumEnd: (event) => {
       settle(event.contentOffset.x);
-      moving.set(false);
     },
-    onScroll: (event) => scrollX.set(event.contentOffset.x),
-  });
-  const ringStyle = useAnimatedStyle(() => {
-    const at = { interval, moving: moving.get() && !reduced, offset: scrollX.get(), page: settled.get() };
-    const x = ringCentre({ ...at, centres: xs });
-    const y = ringCentre({ ...at, centres: ys });
-    if (x === null || y === null) return { opacity: 0 };
-    return { opacity: 1, transform: [{ translateX: x - ring / 2 }, { translateY: y - ring / 2 }] };
   });
 
   const show = (page: number) => {
@@ -186,8 +475,7 @@ function PagerBody<T>({
     // Settled first, so the scroll's own end (where the platform reports one) finds no change.
     if (to !== settled.get()) {
       settled.set(to);
-      haptic('selection');
-      if (!reduced) moving.set(true);
+      turned(to);
     }
     list.current?.scrollToOffset({ animated: !reduced, offset: to * interval });
   };
@@ -200,124 +488,62 @@ function PagerBody<T>({
   }));
 
   return (
-    <>
-      <View
-        accessibilityLabel={stopLabel ? undefined : routeLabel}
-        accessible={!stopLabel}
-        onLayout={(event) => setMeasured(event.nativeEvent.layout.width)}
-        style={[{ height: route.height, paddingHorizontal: theme.frame }]}
-      >
-        {/* The route: orange dots along the curve from the first stop to the last. */}
-        <View importantForAccessibility="no-hide-descendants" pointerEvents="none" style={StyleSheet.absoluteFill} testID="route-path">
-          {dots.map((dot) => (
-            <View key={dot.x} style={[styles.pathDot, { backgroundColor: theme.color.nowMark, left: dot.x - DOT_SIZE / 2, top: dot.y - DOT_SIZE / 2 }]} />
-          ))}
-        </View>
-        <Animated.View pointerEvents="none" style={[styles.ring, { borderColor: theme.color.ink, borderRadius: ring / 2, height: ring, width: ring }, ringStyle]} />
-        {stops.map((stop, index) => {
-          const x = centres[index] ?? 0;
-          // The whole height of the route, its pin where the curve is: screen readers go by where a
-          // button starts, from the top, and buttons scattered along the curve were read 3, 4, 2, 1.
-          const place = { left: x - target / 2, paddingTop: routeY(x, routeWidth, route.height, route.pad) - size / 2, width: target };
-          const pin = <StopPin look={stop.look} number={index + 1} size={size} />;
-          if (!stopLabel) {
-            return (
-              <View key={stop.key} style={[styles.target, { height: route.height }, place]}>
-                {pin}
-              </View>
-            );
-          }
-          return (
-            <Pressable
-              accessibilityLabel={stopLabel(index)}
-              accessibilityRole="button"
-              key={stop.key}
-              onPress={() => show(pageStops.indexOf(index))}
-              style={[styles.target, { height: route.height }, place]}
-            >
-              {pin}
-            </Pressable>
-          );
-        })}
-      </View>
-      {/* Open map between the route and the cards, so the panel reads as a map (Direction A). */}
-      {low ? null : <View style={styles.open} />}
-      <AnimatedFlashList
-        contentContainerStyle={{ paddingLeft: theme.frame, paddingRight: trailingRoom(routeWidth, theme.frame, interval) }}
-        data={pages}
-        decelerationRate="fast"
-        disableIntervalMomentum
-        horizontal
-        initialScrollIndex={initialIndex}
-        // FlashList scrolls to the page's x plus the list's leading padding (its first item
-        // offset), which would open every pager one frame past its page: the card off its inset
-        // and the ring that far toward the next stop. Take the padding back off.
-        initialScrollIndexParams={{ viewOffset: -theme.frame }}
-        keyExtractor={pageKey}
-        onScroll={onScroll}
-        ref={list}
-        // Every page the same width, its gap included, the last too: the list takes the pages it has not
-        // drawn to be as wide as those it has, so one narrower page put its later ones short of their place.
-        renderItem={({ item }) => <View style={{ paddingRight: space.md }}>{renderCard(item, cardWidth)}</View>}
-        scrollEventThrottle={16}
-        showsHorizontalScrollIndicator={false}
-        snapToAlignment="start"
-        snapToInterval={interval}
-      />
-    </>
+    <AnimatedFlashList
+      contentContainerStyle={{ paddingLeft: inset, paddingRight: trailingRoom(viewport, inset, interval) }}
+      data={pages}
+      decelerationRate="fast"
+      extraData={`${shownPage} ${mapLabel ?? ''}`}
+      disableIntervalMomentum
+      horizontal
+      initialScrollIndex={initialIndex}
+      // FlashList scrolls to the page's x plus the list's leading padding (its first item
+      // offset), which would open every pager one frame past its page. Take the padding back off.
+      initialScrollIndexParams={{ viewOffset: -inset }}
+      keyExtractor={pageKey}
+      onLoad={onReady}
+      onScroll={onScroll}
+      ref={list}
+      // Every page the same width, its gap included, the last too: the list takes the pages it has not
+      // drawn to be as wide as those it has, so one narrower page put its later ones short of their place.
+      renderItem={({ index, item }) => {
+        const read = mapLabel !== null && index === shownPage;
+        return (
+          <View>
+            {above ? (
+              <Pressable
+                accessibilityElementsHidden={!read}
+                accessibilityLabel={read ? mapLabel : undefined}
+                accessibilityRole="button"
+                accessible={read}
+                disabled={mapLabel === null}
+                importantForAccessibility={read ? 'yes' : 'no-hide-descendants'}
+                onPress={onMap}
+                style={{ height: above, width: interval }}
+                testID="open-map"
+              />
+            ) : null}
+            <View onLayout={(event) => onCard(event.nativeEvent.layout.height)} testID="pager-card" style={{ paddingRight: space.md }}>
+              {renderCard(item, cardWidth)}
+            </View>
+          </View>
+        );
+      }}
+      scrollEventThrottle={16}
+      showsHorizontalScrollIndicator={false}
+      snapToAlignment="start"
+      snapToInterval={interval}
+    />
   );
 }
 
-/**
- * A stop on the route as a numbered pin: happening (filled Citius orange, its number in the
- * orange's dark ink), done (the map's block blue) or still to come.
- */
-function StopPin({ look, number, size }: { look: RouteStopLook; number: number; size: number }) {
-  const theme = useAppTheme();
-  const fill = look === 'live' ? theme.color.nowMark : look === 'done' ? theme.color.mapBlock : theme.color.paper;
-  const edge = look === 'live' ? theme.color.nowMark : theme.color.mapBlock;
-  const ink = look === 'live' ? theme.color.onNowMark : look === 'done' ? theme.color.quiet : theme.color.ink;
-  return (
-    <View style={[styles.stop, { backgroundColor: fill, borderColor: edge, borderRadius: size / 2, height: size, width: size }]}>
-      <Text allowFontScaling={false} style={[styles.pinNumber, { color: ink, fontSize: pinNumberSize(size) }]} tabular variant="label">
-        {String(number)}
-      </Text>
-    </View>
-  );
-}
-
-/** The palette as shapes: a river across the panel, two parks and a road grid. Decoration only. */
-function MapBackdrop() {
-  const theme = useAppTheme();
-  return (
-    <View importantForAccessibility="no-hide-descendants" pointerEvents="none" style={StyleSheet.absoluteFill}>
-      {[0.18, 0.46, 0.74].map((left) => (
-        <View key={left} style={[styles.street, { backgroundColor: theme.color.mapRoad, left: `${left * 100}%` }]} />
-      ))}
-      <View style={[styles.avenue, { backgroundColor: theme.color.mapRoad }]} />
-      <View style={[styles.block, { backgroundColor: theme.color.mapBlock, left: '22%', top: '12%' }]} />
-      <View style={[styles.block, { backgroundColor: theme.color.mapBlock, left: '50%', top: '64%' }]} />
-      <View style={[styles.park, { backgroundColor: theme.color.mapPark, left: '58%', top: '8%' }]} />
-      <View style={[styles.park, { backgroundColor: theme.color.mapPark, height: 70, left: '4%', top: '70%', width: 90 }]} />
-      <View style={[styles.river, { backgroundColor: theme.color.mapWater }]} />
-    </View>
-  );
-}
 
 const styles = StyleSheet.create({
-  avenue: { height: 10, left: -20, position: 'absolute', right: -20, top: '58%', transform: [{ rotate: '-6deg' }] },
-  block: { borderRadius: corners.small, height: 46, opacity: 0.7, position: 'absolute', width: 64 },
-  body: { gap: space.md },
-  lowBody: { gap: space.sm },
-  lowPanel: { paddingBottom: space.sm, paddingTop: space.sm },
-  open: { height: space.sm },
-  panel: { overflow: 'hidden', paddingBottom: space.lg + 4, paddingTop: space.lg },
-  park: { borderRadius: corners.inner, height: 84, opacity: 0.85, position: 'absolute', width: 120 },
-  river: { borderRadius: corners.pill, height: 34, left: -40, opacity: 0.9, position: 'absolute', right: -40, top: '30%', transform: [{ rotate: '8deg' }] },
-  pathDot: { borderRadius: DOT_SIZE / 2, height: DOT_SIZE, position: 'absolute', width: DOT_SIZE },
-  pinNumber: { textAlign: 'center' },
-  ring: { borderWidth: 2, left: 0, position: 'absolute', top: 0 },
-  stop: { alignItems: 'center', borderWidth: PIN_BORDER, justifyContent: 'center' },
-  street: { bottom: -20, position: 'absolute', top: -20, transform: [{ rotate: '12deg' }], width: 8 },
-  target: { alignItems: 'center', position: 'absolute', top: 0 },
+  box: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
+  clip: { overflow: 'hidden' },
+  leaves: { left: 0, position: 'absolute', right: 0, top: 0 },
+  credit: { alignItems: 'flex-end', bottom: 0, height: CREDIT, justifyContent: 'center', left: 0, paddingHorizontal: space.lg, position: 'absolute', right: 0 },
+  nowhere: { alignItems: 'center', justifyContent: 'center' },
+  map: { left: 0, position: 'absolute', right: 0, top: 0 },
+  tallest: { alignItems: 'flex-start', flexDirection: 'row', left: 0, opacity: 0, position: 'absolute', top: 0 },
+  outer: { marginHorizontal: -space.xs },
 });

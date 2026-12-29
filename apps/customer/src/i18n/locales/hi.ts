@@ -455,4 +455,5 @@ export const hi: Messages = {
   'travel.flights': 'फ़्लाइट',
   'travel.hotels': 'होटल',
   'travel.tonight': 'आज रात',
+  'licences.map': 'नक्शे और जगहें',
 };

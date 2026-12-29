@@ -1,11 +1,11 @@
 import type { TripStay } from '@citius/backend/customer';
 import { Button, Icon, ICON_TEXT_SCALE_MAX, NOTICE_IN, NOTICE_OUT, NoticeRoom, PressableScale, space, Text, useAppTheme, useLargeText, wholeWordScale } from '@citius/ui';
 import { useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 
-import { mapUrl } from '@/features/plan/day-plan';
 import { useCardRoom, WholeText } from '@/features/checklist/whole-text';
+import { openSearch } from '@/features/map/search';
 import { useI18n } from '@/i18n/i18n';
 import { openUrl } from '@/lib/open-url';
 
@@ -24,8 +24,10 @@ function hotelParts(stay: TripStay) {
   return { address: written(stay.address), map: written(stay.mapPlace), note: written(stay.note), number, /** A number the phone cannot dial is still there to read. */ phone: number ? null : phone };
 }
 
+type Find = (query: string) => void;
+
 /** Map and Call, side by side; at a large text size each on a line. */
-function HotelActions({ map, name, number }: { map: string | null; name: string; number: string | null }) {
+function HotelActions({ find, map, name, number }: { find: Find; map: string | null; name: string; number: string | null }) {
   const theme = useAppTheme();
   const { t } = useI18n();
   const large = useLargeText();
@@ -33,7 +35,7 @@ function HotelActions({ map, name, number }: { map: string | null; name: string;
     <View style={large ? styles.actionsLarge : styles.actions}>
       {map ? (
         <View style={large ? null : styles.action}>
-          <Button accessibilityLabel={t('plan.mapLabel', { place: name })} icon={<Icon color={theme.color.link} ios="map" md="map" scaleWithText />} label={t('plan.map')} onPress={() => openUrl(mapUrl(Platform.OS, map))} variant="secondary" />
+          <Button accessibilityLabel={t('plan.mapLabel', { place: name })} icon={<Icon color={theme.color.link} ios="map" md="map" scaleWithText />} label={t('plan.map')} onPress={() => find(map)} variant="secondary" />
         </View>
       ) : null}
       {number ? (
@@ -46,7 +48,7 @@ function HotelActions({ map, name, number }: { map: string | null; name: string;
 }
 
 /** The address in reading size, to show a driver, what Citius wrote, then Map and Call. */
-function HotelDetails({ name, parts }: { name: string; parts: ReturnType<typeof hotelParts> }) {
+function HotelDetails({ find, name, parts }: { find: Find; name: string; parts: ReturnType<typeof hotelParts> }) {
   const theme = useAppTheme();
   const { address, map, note, number, phone } = parts;
   return (
@@ -64,7 +66,7 @@ function HotelDetails({ name, parts }: { name: string; parts: ReturnType<typeof 
           </WholeText>
         </View>
       ) : null}
-      {map || number ? <HotelActions map={map} name={name} number={number} /> : null}
+      {map || number ? <HotelActions find={find} map={map} name={name} number={number} /> : null}
     </View>
   );
 }
@@ -73,7 +75,7 @@ function HotelDetails({ name, parts }: { name: string; parts: ReturnType<typeof 
  * One hotel: its name, place and dates, and under them the address, a map and a call. Tonight's is
  * open from the start; any other opens with a tap, the rows under it sliding to make room.
  */
-export function Hotel({ stay, today }: { stay: TripStay; today: number }) {
+export function Hotel({ destination, stay, today }: { destination: string; stay: TripStay; today: number }) {
   const theme = useAppTheme();
   const i18n = useI18n();
   const tonight = isStayTonight(stay, today);
@@ -120,7 +122,7 @@ export function Hotel({ stay, today }: { stay: TripStay; today: number }) {
         <LayoutAnimationConfig skipEntering>
           {open ? (
             <Animated.View entering={NOTICE_IN} exiting={NOTICE_OUT}>
-              <HotelDetails name={stay.name} parts={parts} />
+              <HotelDetails find={(query) => openSearch({ destination, query, said: [stay.city, stay.address] })} name={stay.name} parts={parts} />
             </Animated.View>
           ) : null}
         </LayoutAnimationConfig>

@@ -1,5 +1,5 @@
 import type { DestinationInfo, DestinationSection, TripDetail } from '@citius/backend/customer';
-import { act, fireEvent, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, screen, within, waitFor } from '@testing-library/react-native';
 import { AccessibilityInfo, Dimensions, Linking, ScrollView, StyleSheet } from 'react-native';
 import * as Reanimated from 'react-native-reanimated';
 
@@ -126,7 +126,7 @@ describe('the page about the place', () => {
   it('shows places under an empty body and opens each in maps', async () => {
     await show(only({ kind: 'places', places: [{ mapQuery: 'Kyoto Station', name: 'Kyoto Station' }], title: 'Places' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Find Kyoto Station in Maps' }));
-    expect(opened).toHaveBeenCalledWith(expect.stringMatching(/Kyoto%20Station$/));
+    await waitFor(() => expect(opened).toHaveBeenCalledWith(expect.stringMatching(/Kyoto%20Station$/)));
   });
 
   it('draws the places of an emergency section too, with nothing else in it', async () => {
@@ -135,7 +135,7 @@ describe('the page about the place', () => {
     expect(screen.getByText('The hotel desk')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: /hotel desk/ })).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Find AIIMS hospital in Maps' }));
-    expect(opened).toHaveBeenCalledWith(expect.stringMatching(/AIIMS%20New%20Delhi$/));
+    await waitFor(() => expect(opened).toHaveBeenCalledWith(expect.stringMatching(/AIIMS%20New%20Delhi$/)));
   });
 
   it('shows two numbers in one value as text, with nothing to call', async () => {

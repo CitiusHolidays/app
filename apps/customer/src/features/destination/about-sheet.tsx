@@ -37,6 +37,7 @@ function StickyRow({ bar, children, onHeight, scrollY, sheetAt }: { bar: number;
 /** Everything Citius says about the place, as one page: its welcome, this trip's own note, then the sections. */
 export function AboutSheet({
   bar,
+  destination,
   info,
   keys,
   onChipsHeight,
@@ -46,6 +47,7 @@ export function AboutSheet({
 }: {
   /** The height of the bar the chips stop under. */
   bar: number;
+  destination: string;
   info: DestinationInfo;
   /** One for each section, in order. */
   keys: readonly string[];
@@ -77,7 +79,7 @@ export function AboutSheet({
       ) : null}
       {sections.map((section, index) => (
         <View key={keys[index]} onLayout={(event) => place(index, sheetAt + event.nativeEvent.layout.y)}>
-          <InfoSection heading={heading(index)} ruled={index > 0 && sections[index - 1]?.kind !== 'emergencyNumbers'} section={section} />
+          <InfoSection destination={destination} heading={heading(index)} ruled={index > 0 && sections[index - 1]?.kind !== 'emergencyNumbers'} section={section} />
         </View>
       ))}
       <Text style={styles.updated} tone="quiet" variant="label">
