@@ -52,6 +52,8 @@ jest.mock('expo-status-bar', () => ({
     return null;
   },
 }));
+// The phone's notifications, which the checklist sets up as the root loads.
+jest.mock('expo-notifications', () => ({ setNotificationHandler: () => undefined }));
 // Without a backend the root shows its configuration screen: the providers and theme are the real ones.
 jest.mock('@/lib/clients', () => ({ clients: null }));
 jest.mock('@/lib/env', () => ({ publicConfig: { missing: ['EXPO_PUBLIC_CONVEX_URL'], ok: false }, WEBSITE_URL: 'https://example.com' }));

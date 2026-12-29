@@ -1,6 +1,8 @@
 import type { DestinationPhoto, TripDetail, TripPlan, TripSummary } from '@citius/backend/customer';
 
 import { PLAN_SEEDS } from './plan-seeds';
+import { seedChecklist } from './checklist-seeds';
+import { seedFeedback } from './feedback-seeds';
 import { ABOUT_SEEDS } from './about-seeds';
 import type { Seed } from './seeds';
 
@@ -37,7 +39,7 @@ interface SeedTrip {
   id: string;
   minors: string[];
   /** Which examples of the page's later parts it borrows (its own by default); null for a trip from a server that sends none. */
-  parts?: { about: string } | null;
+  parts?: { about: string; checklist: string } | null;
   /** The plan with its own days, instead of `days` as text. */
   plan?: (now: number, dayAt: typeof day) => TripPlan;
   role?: TripSummary['role'];
@@ -150,8 +152,10 @@ const WALL_TRIPS: SeedTrip[] = [
   place('summer', 'Bali', COVERS.bali, -140, -136, ['noPhoto', 'past', 'three']),
   place('udaipur', 'Udaipur', null, -280, -277, ['past']),
   place('spring', 'Japan', COVERS.japan, -618, -611, ['past']),
+  { ...place('ready', 'Japan', COVERS.japan, 12, 19, ['checklist']), minors: ['Mira Rao'] },
+  { ...place('ready-done', 'Japan', COVERS.japan, 12, 19, ['checklist']), minors: ['Mira Rao'] },
   ...[
-    { parts: { about: 'seed-japan' }, seed: 'parts' as const },
+    { parts: { about: 'seed-japan', checklist: 'seed-ready' }, seed: 'parts' as const },
     { parts: null, seed: 'partsNone' as const },
   ].flatMap(({ parts, seed }) =>
     [
@@ -167,6 +171,7 @@ export function seedTrips(seed: Seed, now: number): TripSummary[] | null {
     case 'empty':
     case 'inviteNew':
       return [];
+    case 'checklist':
     case 'noPhoto':
     case 'parts':
     case 'partsNone':
@@ -193,7 +198,7 @@ export function seedDetail(tripId: string | undefined, now: number): TripDetail 
   const trip = [...TRIPS, ...WALL_TRIPS, ...PLAN_TRIPS].find((item) => item.id === tripId);
   if (!trip) return undefined;
   const sharedAt = now - 3 * 3_600_000;
-  const parts = trip.parts === undefined ? { about: trip.id } : trip.parts;
+  const parts = trip.parts === undefined ? { about: trip.id, checklist: trip.id } : trip.parts;
   const about = parts && ABOUT_SEEDS.get(parts.about);
   return {
     announcements: [
@@ -201,6 +206,7 @@ export function seedDetail(tripId: string | undefined, now: number): TripDetail 
       { authorName: 'Rahul Mehta', body: 'Dinner tonight is on the houseboat at 8 pm.', id: 'a2', sharedAt: sharedAt - 86_400_000 },
       { authorName: 'Citius Holidays', body: 'Your e-tickets are ready. Your tour manager has a printed copy.', id: 'a3', sharedAt: sharedAt - 3 * 86_400_000 },
     ],
+    ...(parts ? seedChecklist(parts.checklist, (offset) => day(now, offset)) : null),
     contacts: [
       { id: 'c1', name: 'Rahul Mehta', phone: '+91 98200 00000', reportingInstructions: 'Meet at the hotel lobby at 08:15 each morning.', scope: 'group' },
       { id: 'c2', name: 'Citius trip desk', phone: '+91 22 0000 0000', reportingInstructions: null, scope: 'trip' },
@@ -218,6 +224,7 @@ export function seedDetail(tripId: string | undefined, now: number): TripDetail 
         visaStatus: 'Applied',
       })),
     ],
+    ...(parts ? { feedback: seedFeedback(summary(trip, now).phase) } : null),
     me: { fullName: 'Asha Rao', groupCode: summary(trip, now).groupCode ?? null, travellerId: 'me' },
     minors: trip.minors.map((fullName, index) => ({ consent: 'none' as const, fullName, travellerId: `minor-${index}` })),
     plan: trip.plan

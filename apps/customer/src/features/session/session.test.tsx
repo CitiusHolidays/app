@@ -35,6 +35,10 @@ const mockEnsureProfile = jest.fn(async () => undefined);
 jest.mock('@/lib/clients', () => ({
   clients: { auth: { signOut: jest.fn(async () => undefined), useSession: () => jest.requireActual('react').useSyncExternalStore(mockServer.subscribe, () => mockServer.session) } },
 }));
+/** What was still saved each time the photos went. */
+const mockPhotosWent: unknown[] = [];
+let mockSavedNow = (): unknown => null;
+jest.mock('@/features/feedback/photo-files', () => ({ deleteAllPhotos: () => void mockPhotosWent.push(mockSavedNow()) }));
 jest.mock('@/lib/network', () => ({ useOnline: () => true }));
 jest.mock('@/lib/safe-log', () => ({ logEvent: jest.fn() }));
 jest.mock('@/lib/auth-storage', () => ({
@@ -52,8 +56,11 @@ const SAVED_TRIPS = { savedAt: 1, shape: 1, value: [{ id: 'bali' }] };
 /** Every session the screens saw, in order. */
 const seen: { gate: Gate; live: boolean }[] = [];
 
+const signOuts: (() => Promise<void>)[] = [];
+
 function Probe() {
-  const { gate, live } = useCustomerSession();
+  const { gate, live, signOut } = useCustomerSession();
+  signOuts.push(signOut);
   seen.push({ gate, live });
   return null;
 }
@@ -66,6 +73,7 @@ async function openApp(saved: Record<string, unknown>) {
     await live.preload(BOOT_KEYS);
     return live;
   });
+  mockSavedNow = () => live.snapshot(TRIPS_KEY)?.value;
   await act(async () => {
     await store;
   });
@@ -82,6 +90,7 @@ async function openApp(saved: Record<string, unknown>) {
 describe('customer session at launch', () => {
   beforeEach(() => {
     seen.length = 0;
+    mockPhotosWent.length = 0;
     jest.mocked(logEvent).mockClear();
     Object.assign(mockCookie, { readAtBoot: true, stored: true });
     mockServer.convex = { isAuthenticated: false, isLoading: true };
@@ -139,5 +148,23 @@ describe('customer session at launch', () => {
   it('waits for the server when a cookie is stored but nothing is saved', async () => {
     await openApp({});
     expect(seen[0]?.gate).toEqual({ kind: 'loading' });
+  });
+
+  // Unsent feedback photos are files beside the store; they go after it, once nothing can be kept for this traveller.
+  it('deletes the feedback photos at sign-out, after the saved trips', async () => {
+    await openApp({ [TRIPS_KEY]: SAVED_TRIPS });
+    expect(mockPhotosWent).toEqual([]);
+    await act(async () => signOuts.at(-1)?.());
+    expect(mockPhotosWent).toEqual([null]);
+  });
+
+  it('deletes them too when the session was rejected, or ran out on the phone', async () => {
+    await openApp({ [TRIPS_KEY]: SAVED_TRIPS });
+    await act(async () => mockServer.set({ convex: { isAuthenticated: false, isLoading: false }, session: { data: null, error: { status: 401 }, isPending: false } }));
+    expect(mockPhotosWent).toEqual([null]);
+    mockCookie.stored = false;
+    await openApp({ [TRIPS_KEY]: SAVED_TRIPS });
+    await act(async () => {});
+    expect(mockPhotosWent).toEqual([null, null]);
   });
 });

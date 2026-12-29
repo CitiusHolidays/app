@@ -22,6 +22,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AppShell, Waiting } from '@/components/app-shell';
 import { AppErrorBoundary } from '@/components/error-boundary';
 import { LaunchCurtain, useLaunchDone, useLaunchShown } from '@/components/launch-curtain';
+import { ChecklistRuntime } from '@/features/checklist/runtime';
 import { CustomerSessionProvider, useCustomerSession } from '@/features/session/session';
 import { I18nProvider, useI18n } from '@/i18n/i18n';
 import { AppStoreProvider } from '@/lib/app-store';
@@ -96,6 +97,8 @@ function StoredApp() {
         <ScriptTheme>
           {clients ? (
             <CustomerSessionProvider>
+              {/* Beside the screens, not inside them: it also takes the reminders away at sign-out. */}
+              <ChecklistRuntime />
               <GuardedShell />
             </CustomerSessionProvider>
           ) : (
