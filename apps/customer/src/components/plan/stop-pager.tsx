@@ -8,7 +8,7 @@ import { CARD_MAX_SCALE, cardTitle } from '@/components/trip/map-card';
 import type { StopLook } from '@/components/map/stop-map';
 import { MapPager, type MapPagerHandle } from '@/components/trip/map-pager';
 import type { TripMap } from '@/features/map/use-trip-map';
-import { openingOf } from '@/features/map/trip-map';
+import { openingOf, placeOfStop, townSaid } from '@/features/map/trip-map';
 import type { StopState } from '@/features/plan/day-plan';
 import type { PagerStop } from '@/features/plan/stop-pager';
 import { meetingLine } from '@/features/plan/up-next-words';
@@ -62,11 +62,11 @@ export function StopPager({
       ref={ref}
       renderCard={renderCard}
       stops={stops.map(({ state, stop }, index) => ({
-        at: map?.places[stop.key] ?? null,
+        at: map ? placeOfStop(step, stop, map.places) : null,
         key: stop.key,
         label: t('plan.stopOf', { place: stop.place, stop: index + 1, total: stops.length }),
         look: LOOK[state],
-        open: openingOf(stop, map?.places[stop.key]),
+        open: openingOf(stop, map && townSaid(stop, map.places)),
         title: stop.place,
       }))}
     />

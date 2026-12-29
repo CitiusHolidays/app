@@ -9,7 +9,7 @@ import { AnimatedFlashList } from '@/components/journeys/animated-list';
 import { useScrollY } from '@/components/journeys/top-backdrop';
 import type { MapPagerHandle } from '@/components/trip/map-pager';
 import { MAP_BUILT } from '@/features/map/map-built';
-import { NO_PLACES, type TripPlaces } from '@/features/map/trip-map';
+import { NO_PLACES, type TripPlaces, townSaid } from '@/features/map/trip-map';
 import { type TripMap, useTripMap, useTripPlaces } from '@/features/map/use-trip-map';
 import type { DayPlan, PlanRow } from '@/features/plan/day-plan';
 import { focusOfRow, type PagerFocus, pagerFocus, stopsByDay } from '@/features/plan/stop-pager';
@@ -212,7 +212,7 @@ function Row({ holds, index, onShow, places, row }: { holds: boolean; index: num
   }
   return (
     <View style={styles.stop}>
-      <StopCard at={places[row.stop.key]} holds={holds} onShow={onShow} row={index} state={row.state} stop={row.stop} />
+      <StopCard at={townSaid(row.stop, places)} holds={holds} onShow={onShow} row={index} state={row.state} stop={row.stop} />
     </View>
   );
 }

@@ -146,7 +146,7 @@ const page = () => (
   </ThemeProvider>
 );
 const show = () => render(page());
-const JAIPUR = { lat: 26.915, lng: 75.82, loose: true, name: 'Jaipur' } as const;
+const JAIPUR = { lat: 26.915, lng: 75.82, loose: true, name: 'Jaipur', said: ['Jaipur', ''] } as const;
 
 afterAll(() => atPhone(jestWindow));
 beforeEach(async () => {
@@ -237,7 +237,7 @@ describe('the day plan', () => {
       savedAt: null,
       status: 'live',
     };
-    mockTripMap = { ...mockNoMap, places: { 'day-3-2-0': { lat: -8.7, lng: 115.4, loose: true, name: 'Sampalan', region: 'Bali' } } };
+    mockTripMap = { ...mockNoMap, places: { 'day-3-2-0': { lat: -8.7, lng: 115.4, loose: true, name: 'Sampalan', said: ['Sampalan', 'Bali'] } } };
     await show();
     const list = within(screen.getByTestId('list'));
     expect(list.getByText('Dealers conference at the hotel ballroom')).toBeOnTheScreen();

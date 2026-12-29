@@ -62,7 +62,7 @@ describe('the map of a trip', () => {
     expect(mockFind).not.toHaveBeenCalled();
     await wait(400);
     // The sight has no pin, and its button looks for it in the town it is in.
-    expect(first.result.current.places['day-1-0-0']).toMatchObject({ lat: 26.915, loose: true, name: 'Jaipur', region: 'Rajasthan' });
+    expect(first.result.current.places['day-1-0-0']).toMatchObject({ lat: 26.915, loose: true, name: 'Jaipur', said: ['Jaipur', 'Rajasthan'] });
     expect(first.result.current.whole).toMatchObject([{ name: 'Jaipur' }]);
     await first.unmount();
     const again = await open();

@@ -83,12 +83,14 @@ describe('a trip on the map', () => {
 
   it('opens the town a line is about, and has the maps app look for any other place in the town it is in', () => {
     const near = { lat: DAL.lat, lng: DAL.lng, reach: 20 };
-    const town = { ...DAL, loose: true, name: 'Srinagar', region: 'Kashmir' } as const;
+    const town = { ...DAL, loose: true, name: 'Srinagar', said: ['Srinagar', 'Kashmir'] } as const;
     expect(openingOf({ mapQuery: 'Gulmarg' }, GULMARG)).toEqual({ at: GULMARG, query: 'Gulmarg' });
     expect(openingOf({ mapQuery: 'Mughal gardens' }, town)).toEqual({ near, query: 'Mughal gardens, Srinagar, Kashmir' });
     // What the name says already is not said twice, and the town is called as the plan calls it.
     expect(openingOf({ mapQuery: 'Srinagar Golf Club' }, town)).toEqual({ near, query: 'Srinagar Golf Club, Kashmir' });
-    expect(openingOf({ mapQuery: 'Zoo, Trivandrum' }, { ...town, name: 'Thiruvananthapuram', region: 'Kerala', written: 'Trivandrum' })?.query).toBe('Zoo, Trivandrum, Kerala');
+    expect(openingOf({ mapQuery: 'Zoo, Trivandrum' }, { ...town, name: 'Thiruvananthapuram', said: ['Trivandrum', 'Kerala'] })?.query).toBe('Zoo, Trivandrum, Kerala');
+    // In a town that only its day names, it has no search.
+    expect(openingOf({ mapQuery: 'Mughal gardens' }, { ...DAL, loose: true, name: 'Srinagar' }, 'ios')).toBeNull();
     // "Breakfast" names nothing to look for.
     expect(openingOf({ mapQuery: null }, town)).toBeNull();
   });

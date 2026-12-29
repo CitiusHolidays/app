@@ -20,7 +20,7 @@ import type { MapStop } from './stop-map';
 export interface LargeMapStop extends MapStop {
   /** The stop as read out: "Stop 2 of 5: Hawa Mahal". */
   label: string;
-  /** What the maps app opens for it, where the pin is only the town; null: the pin. */
+  /** What the maps app opens for it; null: it has no button (`offered`). */
   open: PlaceToOpen | null;
   title: string;
 }
@@ -136,7 +136,10 @@ export function LargeMap({ initial, map, onClose, stops }: { initial: string; ma
               <Text numberOfLines={2} variant="section">
                 {stop.title}
               </Text>
-              <Button label={t('about.openMaps')} onPress={() => openPlace(stop.open ?? { at: stop, query: stop.name })} />
+              {/* Its place is kept, so that the map does not move from stop to stop. */}
+              <View accessibilityElementsHidden={!stop.open} importantForAccessibility={stop.open ? 'auto' : 'no-hide-descendants'} pointerEvents={stop.open ? 'auto' : 'none'} style={stop.open ? null : styles.held}>
+                <Button label={t('about.openMaps')} onPress={() => (stop.open ? openPlace(stop.open) : undefined)} />
+              </View>
             </View>
           </View>
         </View>
@@ -150,6 +153,7 @@ const styles = StyleSheet.create({
   card: { gap: space.md, paddingTop: space.lg },
   credit: { alignSelf: 'flex-start', borderTopRightRadius: corners.small, paddingHorizontal: space.sm, paddingVertical: 3 },
   fill: { flex: 1 },
+  held: { opacity: 0 },
   number: { alignItems: 'center', borderRadius: corners.pill, justifyContent: 'center', paddingHorizontal: space.sm },
   numbers: { gap: space.sm },
   top: { left: 0, position: 'absolute', right: 0, top: 0 },

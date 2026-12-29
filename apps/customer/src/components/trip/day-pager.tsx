@@ -48,7 +48,7 @@ function Days({ initialIndex, map, steps }: DayPagerProps & { map: TripMap | nul
       key: step.key,
       label: [t('plan.day', { day: index + 1 }), at?.name].filter(Boolean).join(', '),
       // A day's pin is the town it is spent in: that is what to open.
-      open: null,
+      open: at && { at, query: at.name },
       look: step.state === 'current' ? 'live' : step.state === 'done' ? 'done' : 'ahead',
       title: at?.name ?? '',
     };

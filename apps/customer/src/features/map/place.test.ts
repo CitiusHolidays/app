@@ -156,7 +156,7 @@ describe('the place a line comes to', () => {
   });
 
   it('is where a journey ends', () => {
-    expect(day('Rajasthan', 'Drive from Jaipur to Udaipur via Ajmer')).toEqual(['Udaipur']);
+    expect(day('Rajasthan', 'Drive from Jaipur to Jodhpur via Ajmer')).toEqual(['Jodhpur']);
   });
 
   it('forgives a slip of the pen, not another name', () => {
@@ -171,9 +171,10 @@ describe('the place a line comes to', () => {
 
   it('tells two places of one name apart by the town beside them, else by the day, else leaves both', () => {
     const palace = (...lines: string[]) => place('Rajasthan', lines).get(`0-${lines.length - 1}`);
-    expect(palace('City Palace, Udaipur')!.lat).toBeCloseTo(24.576, 1);
+    // Two towns of Rajasthan are called Udaipur.
+    expect(palace('City Palace, Udaipur')).toBeUndefined();
     expect(palace('City Palace, Jaipur')!.lat).toBeCloseTo(26.926, 1);
-    expect(palace('Jagdish Temple, Udaipur', 'City Palace')?.lat ?? 24.576).toBeCloseTo(24.576, 1);
+    expect(palace('Hawa Mahal, Jaipur', 'City Palace')!.lat).toBeCloseTo(26.926, 1);
     expect(palace('City Palace')).toBeUndefined();
   });
 
@@ -181,7 +182,7 @@ describe('the place a line comes to', () => {
     expect(day('India', 'Hawa Mahal, Jaipur', 'Amber Fort')).toEqual(['Hawa Mahal', 'Amber Fort']);
     expect(day('India', 'Hawa Mahal, Jaipur', 'Amber Fort', 'Charminar')).toEqual(['Hawa Mahal', null, null]);
     // Where the day began is not said.
-    expect(day('Rajasthan', 'Hawa Mahal', 'Drive to Udaipur')).toEqual([null, 'Udaipur']);
+    expect(day('Rajasthan', 'Hawa Mahal', 'Drive to Bikaner')).toEqual([null, 'Bikaner']);
   });
 });
 

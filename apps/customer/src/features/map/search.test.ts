@@ -30,7 +30,7 @@ describe('a search for a place no maps app knows', () => {
   it.each([
     ['Kashmir', 'Srinagar', 34.09, 74.81],
     ['India', 'Jaipur', 26.92, 75.82],
-    ['Rajasthan', 'Udaipur', 24.58, 73.69],
+    ['Rajasthan', 'Jodhpur', 26.29, 73.03],
     ['Tripura', 'Udaipur', 23.53, 91.49],
     ['Maharashtra', 'Aurangabad', 19.88, 75.33],
     ['Bihar', 'Aurangabad', 24.75, 84.37],
@@ -88,6 +88,15 @@ describe('a search for a place no maps app knows', () => {
     expect(aim({ destination, query: `${query}, ${city}` })).toEqual({ near: null, query: `${query}, ${city}` });
   });
 
+  it.each(['India', 'North India', 'Delhi', 'Gujarat'])('starts nowhere when an address names two towns far from each other: %s', (destination) => {
+    expect(aim({ destination, query: 'Radisson Blu', said: ['Dwarka', 'Sector 13, Dwarka, New Delhi 110075'] })).toEqual({ near: null, query: 'Radisson Blu, Dwarka' });
+  });
+
+  it('starts at the town that a sight’s own name holds', () => {
+    expect(kilometres(aim({ destination: 'Japan', query: 'Kyoto Station' }).near!, { lat: 35.01, lng: 135.77 })).toBeLessThan(6);
+    expect(aim({ destination: 'Bali', query: 'Kyoto Station' }).near).toBeNull();
+  });
+
   it('goes by the last town of an address, and by no other when that one is not certain', () => {
     // Dwarka of Gujarat is in this trip; this one is a part of Delhi.
     expect(aim({ destination: 'Gujarat', query: 'Radisson Blu, Dwarka, New Delhi' }).near).toBeNull();
@@ -101,6 +110,9 @@ describe('a search for a place no maps app knows', () => {
     ['United Kingdom', HOTEL, 'Richmond'],
     // Several towns of the country have the name.
     ['India', HOTEL, 'Srinagar'],
+    ['Rajasthan', HOTEL, 'Udaipur'],
+    ['North India', HOTEL, 'Chamba'],
+    ['England', HOTEL, 'Newport'],
     ['Japan', HOTEL, 'Kochi'],
     ['North India', HOTEL, 'Bilaspur'],
     ['Santorini and Athens', HOTEL, 'Quexley'],
@@ -126,7 +138,6 @@ describe('a search for a place no maps app knows', () => {
     ['Italy: Florence', 'Trattoria Napoli'],
     ['Italy', 'Trattoria Napoli'],
     ['Thailand', 'Novotel Bangkok'],
-    ['Japan', 'Kyoto Station'],
     ['Bali', 'Novotel Bangkok'],
     ['Japan', 'AIIMS New Delhi'],
     ['Himachal Pradesh', 'Hotel Shimla'],

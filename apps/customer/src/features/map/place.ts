@@ -1,21 +1,19 @@
 import { ISLAND, KIND_WORDS, misspelt, placeKey, plainName, plainWords, sortOf } from './words';
 
 /**
- * One question, for the pins and for what the maps app is asked: which town is this stop in, for certain? A wrong place is
- * worse than none, and the right one may be missing from the list (`places-list.ts`), so a town has to show it is meant.
- * - The stop's own line says it: "Amber Fort, Jaipur".
- * - Or its day does: title and lines together name one town, and nothing that could be another, known or not. On a day with
- *   a journey, that is so only between the journeys, where the town is named.
- * - Or the trip does: it goes to that one town, and nothing in the whole plan names a place outside it, known or not.
- * - Never another day.
- * - A name that several towns of a country share is none of them, unless the trip, the line or the day tells which.
+ * Which town a stop or a day is in, for certain. A wrong place is worse than none, and the right one may be missing from the
+ * list (`places-list.ts`), so a town has to show it is meant.
+ * - A stop is in the town that its own words say: "Amber Fort, Jaipur", "Mysore Zoo". Only that town goes into a search.
+ * - A day is in the one town that its title and lines name, with nothing that could be another, known or not; or in the
+ *   trip's one town, when nothing in the whole plan names a place outside it. That is for the panel, and for no search.
+ * - A name that several towns have is none of them, unless the line itself tells which: by a state, or a town beside it.
  * Only towns have a pin (`SIGHTS_HAVE_PINS`), and only on the lines that name them.
  */
 
 /**
  * Whether a temple, a fort, a beach or an airport has a pin of its own. Off: four reviews each found some in the wrong
  * place, as the list's sources put a few of them wrong and nothing on the phone can tell which. On, a sight is pinned by its
- * whole name where the town it is in for certain has the only one.
+ * whole name where the town of its line or its day has the only one.
  */
 export const SIGHTS_HAVE_PINS: boolean = false;
 
@@ -54,10 +52,8 @@ export interface Placed {
   /** It is the town the line is in, and the line is about something there: the maps app has to look for the words. */
   loose?: true;
   name: string;
-  /** Of the town a stop is in: the part of the trip it is in ("Rajasthan"), as the office calls it. */
-  region?: string;
-  /** And its name as the plan writes it, where that is another. */
-  written?: string;
+  /** Its own words say it is there: the town as they write it, and the part of the trip it is in, as the office calls it. */
+  said?: readonly string[];
 }
 
 export interface LineToPlace {
@@ -95,7 +91,7 @@ const BY_TOWN = 25;
 const DISTRICT = 12;
 /** A state no larger than this is as good as a town (Goa, Bali). */
 const SMALL_AREA = 45;
-/** The most between two towns of a day, when no journey is between them. */
+/** The most between two towns of a line, for the one to tell which the other is; and of a day with no journey. */
 const ONE_DAY = 150;
 /** How well known a town has to be to be the one of its name; and to go by another name than its own. */
 const FAMOUS = 20;
@@ -267,7 +263,8 @@ function cityOf(could: readonly Found[]) {
 
 /** In the state or country `area`, or just over its border. */
 function within(place: Found, area: Found) {
-  if (area.country !== place.country) return false;
+  // England ends at its borders.
+  if (area.country !== place.country || (area.country === 'GB' && area.area !== '' && place.area.split(' ')[0] !== area.area)) return false;
   return !area.area || ` ${place.area} `.includes(` ${area.area} `) || kilometres(area, place) <= NEAR_AREA;
 }
 
@@ -277,10 +274,10 @@ const isTownFound = (found: Found) => found.kind === 'town';
 /** In the very state or country. */
 const isIn = (place: Found, area: Found) => area.country === place.country && (!area.area || ` ${place.area} `.includes(` ${area.area} `));
 
-function inScope(place: Found, scope: readonly Found[], slip = false) {
+function inScope(place: Found, scope: readonly Found[], slip = false, least = 12) {
   // Somewhere in a whole country there is a hamlet of nearly any name: there, only places that are known count.
   return scope.some((part) => {
-    if (isCountry(part)) return part.country === place.country && place.rank >= 12;
+    if (isCountry(part)) return part.country === place.country && place.rank >= least;
     return part.kind === 'area' ? within(place, part) : kilometres(part, place) <= (place.rank >= RENOWNED && !slip ? DAY_TRIP : NEAR_TOWN);
   });
 }
@@ -301,6 +298,8 @@ interface Span {
   outside?: true;
   /** How well known the best known place of this very name is that is not in the trip. */
   rival: number;
+  /** Several towns of the trip have the name, however little known. */
+  shared: readonly Found[];
   /** The name as written. */
   text: string;
   to: number;
@@ -356,8 +355,9 @@ function spansOf(words: readonly Word[], names: Names, scope: readonly Found[]):
     const isPart = scope.some((part) => part.kind === 'area' && exact.some((place) => place.id === part.id));
     // "On Dal lake" is no Ondal: a name abroad has its capitals.
     const abroad = rival >= FAMOUS && !isPart && inside[0]!.capital && inside.at(-1)!.capital && (found.how === 'slip' || (found.could.every(isTownFound) && (((most(found.could) < FAMOUS || onlyTowns) && rival >= 3 * most(found.could)) || (rival > most(found.could) && !found.could.some(isExactName)))));
+    const shared = exact.filter((place) => isTownFound(place) && inScope(place, scope, false, 0));
     if (abroad) {
-      spans.push({ could: [], from: run.from, how: 'whole', outside: true, rival, text, to: run.to });
+      spans.push({ could: [], from: run.from, how: 'whole', outside: true, rival, shared, text, to: run.to });
       upTo = run.to;
       continue;
     }
@@ -365,7 +365,7 @@ function spansOf(words: readonly Word[], names: Names, scope: readonly Found[]):
     // A state or the destination itself is accounted for, and is no pin.
     const isArea = areas.length > 0 && !found.could.some((place) => isTownFound(place) && place.rank >= 20);
     const area = areas.find((place) => place.plain === run.name);
-    spans.push({ ...found, could: isArea ? [] : found.could, from: run.from, rival, text, to: run.to, ...(area ? { area } : {}), ...(doubted && whole.length ? { doubted } : {}) });
+    spans.push({ ...found, could: isArea ? [] : found.could, from: run.from, rival, shared, text, to: run.to, ...(area ? { area } : {}), ...(doubted && whole.length ? { doubted } : {}) });
     upTo = run.to;
   }
   return spans;
@@ -383,15 +383,13 @@ interface Read {
   loose: boolean;
   /** Null: the line is about no place, or about one that is not known. */
   span: Span | null;
-  /** It names the town a journey starts from: "Depart Jaipur". */
-  starts: boolean;
   /** All the towns it names, in the trip or not. */
   towns: readonly Span[];
   /** A name nobody knows, that may be a town's: alone on the line, or where a journey ends. */
   unknown: boolean;
 }
 
-const NOWHERE: Read = { areas: [], by: null, leaves: false, loose: false, span: null, starts: false, towns: [], unknown: false };
+const NOWHERE: Read = { areas: [], by: null, leaves: false, loose: false, span: null, towns: [], unknown: false };
 
 /** The sights a line can be about: the words right after the name, up to the next comma, colon or joining word, have to fit. */
 function sightsOf(words: readonly Word[], { could, to }: Span) {
@@ -403,8 +401,6 @@ function sightsOf(words: readonly Word[], { could, to }: Span) {
 
 /** A journey from one town to another, not a ride within one. */
 const FAR_JOURNEY = /\b(?:arrive|arrival|bullet|drive|ferry|flight|fly|flies|head|onward|proceed|road trip|sail|train|travel)\b/i;
-/** "Fly home from Jaipur", "Depart Jaipur": the town is where the journey starts. */
-const STARTS = /^(?:depart|departs|departing|ex|from|leave|leaves|leaving)$/;
 /** "From Delhi" is where it began. */
 const COMES_FROM = /^(?:from|ex)$/;
 const beside = ({ plain }: Word) => OF_TOWN.has(plain) || IN.has(plain) || /^\d/.test(plain);
@@ -440,7 +436,7 @@ function readLine(text: string, names: Names, scope: readonly Found[]): Read {
   const nameless = !spans.length && !isStreet && rest.length > 0 && rest.every(isName) && !MEAL.test(text);
   const isStray = (word: Word, index: number) => isName(word) && !spans.some(({ from, to }) => index >= from && index < to);
   const leaves = isJourney(text) && !words.some(({ plain }) => LODGING.has(plain)) && words.some(isStray);
-  const read = { ...NOWHERE, areas, leaves, starts: towns.some(({ from }) => STARTS.test(words[from - 1]?.plain ?? '')), towns, unknown: nameless || spans.some((span) => span.doubted) || goesNowhereKnown(text, words, spans) };
+  const read = { ...NOWHERE, areas, leaves, towns, unknown: nameless || spans.some((span) => span.doubted) || goesNowhereKnown(text, words, spans) };
   if (OWN_TIME.test(text)) return read;
   const [town, ...others] = towns;
   // After a comma or an "in", or before a colon: "Hotel Shimla" may be anywhere.
@@ -535,30 +531,46 @@ function isExactName({ name, plain }: Found) {
   return plain === own || own === `${plain}shi` || (own.length === plain.length && placeKey(plain) === placeKey(name));
 }
 
-/** What tells towns of one name apart: states that are named, and towns that are near. */
+/** What a line says beside a town's name, and where the trip is. */
 interface Told {
   areas: readonly Found[];
   bases: readonly Base[];
-  /** Somewhere in a whole country: a name that several of its towns have is none of them, until something tells which. */
-  wide: boolean;
+  /** The other towns of the line. */
+  beside: readonly Found[];
 }
 
-/** The town a name means: one well known, or the only one by where the trip is. */
-function settleTown({ could, how, rival }: Pick<Span, 'could' | 'how' | 'rival'>, { areas, bases, wide }: Told): Found | null {
-  const all = could.filter(isTownFound);
-  const inArea = all.filter((town) => areas.some((area) => area.area && isIn(town, area)));
-  const near = all.filter((town) => bases.length && away(town, bases) <= ONE_DAY);
-  const told = [inArea, near].find((some) => some.length);
-  const written = all.filter((town) => town.plain === plainName(town.name));
-  const own = written.length ? written : all;
-  if (wide && !told && own.some((town) => kilometres(town, own[0]!) > BY_TOWN)) return null;
-  const towns = told ?? all;
+/** The town a name means: the only one of the trip that has it, or that the line tells it by; and one well known, or close to where the trip is. */
+function settleTown({ could, how, rival, shared }: Pick<Span, 'could' | 'how' | 'rival' | 'shared'>, { areas, bases, beside }: Told): Found | null {
+  const inArea = (town: Found) => areas.some((area) => area.area && isIn(town, area));
+  const near = (town: Found) => beside.some((other) => kilometres(other, town) <= ONE_DAY);
+  const tells = [inArea, near].find((told) => shared.some(told)) ?? (() => true);
+  const written = shared.filter((town) => town.plain === plainName(town.name));
+  const own = (written.length ? written : shared).filter(tells);
+  if (own.some((town) => kilometres(town, own[0]!) > BY_TOWN)) return null;
+  const towns = could.filter((found) => isTownFound(found) && tells(found));
   const known = outstanding(towns, SAME_TOWN, 3);
   // By another of its names ("Hiroshima" is also a small Kitahiroshima), only a town that is well known indeed.
   if (known && known.rank >= (isOwnName(known) ? FAMOUS : RENOWNED) && (isExactName(known) || known.rank > rival)) return known;
   const close = outstanding(towns.filter((found) => bases.length && away(found, bases) <= BY_TOWN), SAME_TOWN, 3);
-  // One close by, and a better known one of its name in the trip as well: either may be meant.
-  return close && how === 'whole' && close.rank >= most(all) && 3 * close.rank > rival ? close : null;
+  return close && how === 'whole' && 3 * close.rank > rival ? close : null;
+}
+
+/** The town in a sight's own name, when the list has that sight by that town: "Mysore Zoo", "Udaipur City Palace". */
+function townInName(text: string, names: Names, scope: readonly Found[]): { text: string; town: Found } | null {
+  const words = wordsOf(text);
+  const joined = (from: number, to: number) => words.slice(from, to).map((word) => word.plain).join('');
+  for (const { from, name, to } of runs(words)) {
+    if (words.slice(from + 1, to).some((word) => word.cut)) continue;
+    for (const part of runs(words.slice(from, to))) {
+      const sights = (called: string) => calledSo(names, called).exact.filter((found) => found.kind === 'sight' || found.kind === 'station');
+      // The whole name is of one place; "City Palace", after the town, may be of many.
+      const [whole, rest] = [sights(name).filter((sight) => inScope(sight, scope, false, 0)), part.from === 0 ? sights(joined(from + part.to, to)) : []];
+      const isBy = (town: Found) => (whole.length ? whole.every((sight) => kilometres(sight, town) <= BY_TOWN) : rest.some((sight) => kilometres(sight, town) <= BY_TOWN));
+      const towns = part.name === name ? [] : calledSo(names, part.name).exact.filter((found) => isTownFound(found) && found.rank >= FAMOUS && inScope(found, scope) && isBy(found));
+      if (towns[0]) return { text: words.slice(from + part.from, from + part.to).map((word) => word.text).join(' '), town: towns[0] };
+    }
+  }
+  return null;
 }
 
 /** The sight a line means by the towns `bases`: the only one of its name there, or far the best known. */
@@ -573,7 +585,7 @@ function readBoth(line: LineToPlace, names: Names, scope: readonly Found[]): Rea
   if (!line.map) return shown;
   const mapped = readLine(line.map, names, scope);
   // A town that either names is a town of the day.
-  const both = { areas: [...mapped.areas, ...shown.areas], by: mapped.by ?? (mapped.towns.length ? null : shown.by), leaves: shown.leaves || mapped.leaves, starts: shown.starts, towns: [...mapped.towns, ...shown.towns], unknown: shown.unknown };
+  const both = { areas: [...mapped.areas, ...shown.areas], by: mapped.by ?? (mapped.towns.length ? null : shown.by), leaves: shown.leaves || mapped.leaves, towns: [...mapped.towns, ...shown.towns], unknown: shown.unknown };
   return mapped.span ? { ...mapped, ...both } : { ...shown, ...both };
 }
 
@@ -584,8 +596,6 @@ function regionOf(town: Found, scope: readonly Found[], destination: string) {
   return area && plainName(whole) && plainName(area.name).includes(plainName(whole)) ? whole.trim() : (area?.name ?? '');
 }
 
-/** On a day with a flight or a train, a town is not by another of that day. */
-const CROSSES = /\b(?:airport|express|flight|fly|flies|land(?:ing|s)?|rail|train)\b/i;
 /** From this line on the day is somewhere else. */
 const TRAVELS = /\b(?:back|depart|departs|departure|leave|leaves|return|returns|returning)\b/i;
 /** One comes back from it, and no line says when. */
@@ -641,7 +651,9 @@ export interface TripTowns {
   days: (Placed | null)[];
   /** The stops that have a pin, by their key. */
   pins: Map<string, Placed>;
-  /** The town each stop is in, for those where it is certain, by their key. */
+  /** The town in the stop's own name, by its key: it is for the search, and no pin. */
+  named: Map<string, Placed>;
+  /** The town that a stop's own words say it is in, by its key. */
   towns: Map<string, Placed>;
 }
 
@@ -649,18 +661,13 @@ export interface TripTowns {
 export function placeTrip({ aside = [], days, destination }: TripToPlace, names: Names, sights = SIGHTS_HAVE_PINS): TripTowns {
   const trip = { days: days.map((day) => day.map((line) => ({ ...line, map: line.map && noStreet(line.map), notes: line.notes?.map(noStreet) ?? [], words: noStreet(line.words) }))), destination };
   const scope = scopeOf(trip.destination, names);
-  const parts = scope.filter((part) => isTownFound(part) || isSmall(part)).map(baseOf);
-  const wide = scope.some(isCountry);
+  const bases = scope.filter((part) => isTownFound(part) || isSmall(part)).map(baseOf);
   // "Jumeirah" is a part of Dubai, and says nothing of where in Dubai the rest of the day is.
   const isPart = (town: Found) => !scope.includes(town) && scope.some((city) => isTownFound(city) && kilometres(city, town) <= DISTRICT);
-  const found: TripTowns = { days: [], pins: new Map(), towns: new Map() };
+  const found: TripTowns = { days: [], named: new Map(), pins: new Map(), towns: new Map() };
   const placed = ({ lat, lng, name }: Found, loose: boolean): Placed => ({ lat, lng, ...(loose ? { loose: true as const } : {}), name });
-  /** The town a stop is in, as it is searched for. */
-  const inTown = (at: Found, spans: readonly Span[]): Placed => {
-    const region = regionOf(at, scope, trip.destination);
-    const span = spans.find(({ could, how }) => how === 'whole' && could.includes(at));
-    return { ...placed(at, true), ...(region ? { region } : {}), ...(span && span.text !== at.name ? { written: span.text } : {}) };
-  };
+  /** The town that a line says, as it says it. */
+  const inTown = (at: Found, text?: string): Placed => ({ ...placed(at, true), said: [text ?? at.name, regionOf(at, scope, trip.destination)] });
   const readDays = trip.days.map((day) => day.map((line) => readBoth(line, names, scope)));
   const notesLeave = (notes: readonly string[], town: Found) => notes.some((text) => namesOther(text, readLine(text, names, scope), town, names));
   const only = onlyTown(trip.destination, names, scope);
@@ -671,14 +678,10 @@ export function placeTrip({ aside = [], days, destination }: TripToPlace, names:
   const home = isOnly ? only : null;
   for (const [at, day] of trip.days.entries()) {
     const reads = readDays[at]!;
-    const settle = (span: Span, areas: readonly Found[], bases: readonly Base[]) => (span.outside ? null : settleTown(span, { areas: [...areas, ...scope], bases, wide }));
-    const firm = day.some(({ words }) => CROSSES.test(words)) ? [] : reads.flatMap((read) => read.towns.flatMap((span) => settle(span, read.areas, parts) ?? [])).map(baseOf);
-    const areas = reads.flatMap((read) => read.areas);
-    const lines = day.map((line, index) => {
-      const read = reads[index]!;
-      const settled = new Map(read.towns.map((span) => [span, settle(span, read.areas.length ? read.areas : areas, [...parts, ...firm])]));
-      return { line, read, settled };
-    });
+    const settle = (read: Read, by: readonly Base[]) => new Map(read.towns.map((span) => [span, span.outside ? null : settleTown(span, { areas: read.areas, bases: by, beside: read.towns.flatMap((other) => (other === span ? [] : other.could)) })]));
+    // A village that only one place of the trip is called may be too little known, but for a town of its day close by.
+    const firm = reads.flatMap((read) => [...settle(read, bases).values()].flatMap((town) => (town ? [baseOf(town)] : [])));
+    const lines = day.map((line, index) => ({ line, read: reads[index]!, settled: settle(reads[index]!, [...bases, ...firm]) }));
     // With no journey to it, a town far from a better known one of the day is a part of that one ("Ribeira", in Porto).
     const known = lines.flatMap(({ settled }) => [...settled.values()].flatMap((town) => town ?? []));
     for (const { line, settled } of lines) {
@@ -686,19 +689,23 @@ export function placeTrip({ aside = [], days, destination }: TripToPlace, names:
       for (const [span, town] of settled) if (town && known.some((other) => other.rank > town.rank && kilometres(other, town) > ONE_DAY) && known.every((other) => other.id === town.id || kilometres(other, town) > ONE_DAY)) settled.set(span, null);
     }
     const named = dayTown(lines.map(({ line, read, settled }) => ({ line, read, towns: [...settled.values()] })), isPart);
-    // "Then drive to Mathura", under a stop in Agra: nobody knows which of the two the other stops are in.
-    const certain = named && !notesLeave(day.flatMap(({ notes }) => notes), named.town) ? named : null;
-    const spans = reads.flatMap((read) => read.towns);
-    const whole = home ?? certain?.town;
+    // "Then drive to Mathura", under a stop in Agra: nobody knows which of the two the day is in.
+    const certain = named && !notesLeave(day.flatMap(({ notes }) => notes), named) ? named : null;
+    const whole = home ?? certain;
     found.days.push(whole?.sure ? placed(whole, false) : null);
-    lines.forEach(({ line, read, settled }, index) => {
-      const by = read.by && settled.get(read.by);
-      const town = by ?? home ?? (certain && !settled.size && certain.holds(index) ? certain.town : null);
-      if (town) found.towns.set(line.key, inTown(town, by ? read.towns : spans));
-      const { span } = read;
-      const at = span && isTown(span) ? settled.get(span) : span && sights && town ? settleSight(span, [baseOf(town)]) : null;
-      if (at?.sure) found.pins.set(line.key, placed(at, read.loose));
-      else if (by?.sure && span) found.pins.set(line.key, inTown(by, read.towns));
+    lines.forEach(({ line, read, settled }) => {
+      const { by, loose, span } = read;
+      const said = by && settled.get(by);
+      const about = span && isTown(span) ? settled.get(span) : null;
+      const own = said ? inTown(said, by.how === 'whole' ? by.text : undefined) : about && loose ? inTown(about) : null;
+      const inName = own || about || read.towns.length > 1 ? null : townInName(line.map ?? line.words, names, scope);
+      if (own) found.towns.set(line.key, own);
+      else if (inName) found.named.set(line.key, inTown(inName.town, inName.text));
+      const base = said ?? whole;
+      const sight = sights && span && !isTown(span) && base ? settleSight(span, [baseOf(base)]) : null;
+      const at = about ?? sight;
+      if (at?.sure) found.pins.set(line.key, loose && own ? own : placed(at, false));
+      else if (said?.sure && span && own) found.pins.set(line.key, own);
     });
   }
   return found;
@@ -711,29 +718,20 @@ interface ReadLine {
   towns: readonly (Found | null)[];
 }
 
-/** The one town that the lines of a day name, and which of them are there (`holds`); null: they may be in more than one place. */
-function dayTown(lines: readonly ReadLine[], isPart: (town: Found) => boolean): { holds: (index: number) => boolean; town: Found } | null {
+/** The one town that the lines of a day name; null: it may be in more than one place. */
+function dayTown(lines: readonly ReadLine[], isPart: (town: Found) => boolean): Found | null {
   const all = lines.flatMap(({ towns }) => towns);
   const [town] = all.flatMap((one) => one ?? []).sort((a, b) => b.rank - a.rank);
   // A line is about the town, or says that it is there; in a sight's own name it only stands in the way of another.
   if (!town || isPart(town) || !lines.some(({ read: { by, span } }) => by || (span && isTown(span))) || all.some((one) => !one || kilometres(one, town) > DISTRICT) || lines.some(({ read }) => read.unknown)) return null;
   // A sight that the list has, and not by this town: the day goes there too.
-  if (lines.some(({ read: { span } }) => span && !isTown(span) && span.could.every((sight) => kilometres(sight, town) > BY_TOWN))) return null;
-  const goes = lines.map(({ line: { words }, read: { starts }, towns }) => ({ back: AND_BACK.test(words), ends: towns.length > 0 && !starts, travels: TRAVELS.test(words) || FAR_JOURNEY.test(words) || AND_BACK.test(words) }));
-  // Of a title nobody knows which part of the day it means.
-  const titled = lines.some(({ line }, index) => line.title && goes[index]!.travels) || (goes.some(({ travels }) => travels) && lines.some(({ line, towns }) => line.title && towns.length > 0));
-  if (titled && !lines.some(({ line, towns }) => !line.title && towns.length > 0)) return { holds: () => false, town };
-  let part = 0;
-  const partOf = goes.map(({ travels }) => (part += travels ? 1 : 0));
-  const there = new Set(lines.flatMap(({ line, towns }, index) => (line.title && titled ? [] : towns.length ? [goes[index]!.travels && !goes[index]!.ends ? partOf[index]! - 1 : partOf[index]!] : [])));
-  const away = new Set(goes.flatMap(({ back }, index) => (back ? [partOf[index]!] : [])));
-  return { holds: (index) => !lines[index]!.line.title && there.has(partOf[index]!) && !away.has(partOf[index]!) && !(goes[index]!.travels && !goes[index]!.ends), town };
+  return lines.some(({ read: { span } }) => span && !isTown(span) && span.could.every((sight) => kilometres(sight, town) > BY_TOWN)) ? null : town;
 }
 
 /**
  * The town that an address says for certain, of `parts`, its pieces, the surest first: one of the trip's, or one anywhere
- * when another piece names its state or country. The first piece that is a town at all decides. `region` is the part of the
- * trip it is in; empty: it is in none.
+ * when another piece names its state or country. The first piece that is a town at all decides, and another one far from it
+ * makes both uncertain. `region` is the part of the trip it is in; empty: it is in none.
  */
 export function townOf(parts: readonly string[], destination: string, names: Names): (Point & { part: string; region: string }) | null {
   const scope = scopeOf(destination, names);
@@ -744,14 +742,23 @@ export function townOf(parts: readonly string[], destination: string, names: Nam
     const isWhole = exact.some(isTownFound);
     const all = isWhole ? exact.filter(isTownFound) : slip.filter((found) => isTownFound(found) && found.rank >= 8 && inScope(found, scope, true));
     if (!all.length) continue;
-    const areas = pieces.flatMap((piece) => (piece.plain === plain ? [] : piece.exact.filter((found) => found.kind === 'area')));
-    const could = all.filter((town) => (areas.length ? areas.some((area) => isIn(town, area)) : inScope(town, scope)));
+    const others = pieces.filter((piece) => piece.plain !== plain);
+    const areas = others.flatMap((piece) => piece.exact.filter((found) => found.kind === 'area'));
+    const isMeant = (town: Found, least?: number) => (areas.length ? areas.some((area) => isIn(town, area)) : inScope(town, scope, false, least));
     const rival = areas.length ? 0 : most(exact.filter((found) => found.kind !== 'station' && !inScope(found, scope)));
     const bases = scope.filter((area) => isTownFound(area) || isSmall(area)).map(baseOf);
-    const town = settleTown({ could, how: isWhole ? 'whole' : 'slip', rival }, { areas: [...areas, ...scope], bases, wide: scope.some(isCountry) || areas.length > 0 });
+    const beside = others.flatMap((piece) => piece.exact.filter(isTownFound));
+    const town = settleTown({ could: all.filter((found) => isMeant(found)), how: isWhole ? 'whole' : 'slip', rival, shared: all.filter((found) => isMeant(found, 0)) }, { areas, bases, beside });
     // One of the trip's that is hardly known, and far better known outside it: either may be meant.
     if (!town || (town.rank < FAMOUS && 3 * town.rank <= rival)) return null;
+    // "Dwarka, New Delhi" is not the Dwarka of Gujarat.
+    if (others.some((piece) => piece.exact.some((found) => isTownFound(found) && found.country === town.country) && !piece.exact.some((found) => isTownFound(found) && kilometres(found, town) <= BY_TOWN))) return null;
     return { lat: town.lat, lng: town.lng, part, region: regionOf(town, scope, destination) };
   }
   return null;
+}
+
+/** The town that the place's own name holds (`townInName`). */
+export function townNamed(name: string, destination: string, names: Names): Point | null {
+  return townInName(name, names, scopeOf(destination, names))?.town ?? null;
 }

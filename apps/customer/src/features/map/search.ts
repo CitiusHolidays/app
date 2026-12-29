@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { logEvent } from '@/lib/safe-log';
 
 import { offered, type PlaceToOpen, TOWN_REACH } from './links';
-import { keysOf, type Names, townOf } from './place';
+import { keysOf, type Names, townNamed, townOf } from './place';
 import { findNames } from './places-list';
 import { join, says } from './words';
 
@@ -19,7 +19,6 @@ export interface Sought {
   said?: readonly (string | null | undefined)[];
 }
 
-
 const written = (texts: readonly (string | null | undefined)[]) => texts.flatMap((text) => (text?.trim() ? [text.trim()] : []));
 /** Without the number a post office gives it: "Gulmarg 193403". */
 const bare = (part: string) => part.replace(/[\s-]*\d[\d\s-]*$/, '').trim();
@@ -33,7 +32,7 @@ const addressOf = ({ query, said = [] }: Sought) => {
 };
 
 export const searchKeys = (sought: Sought) =>
-  keysOf({ days: [addressOf(sought).map((words, index) => ({ key: String(index), map: null, words }))], destination: sought.destination });
+  keysOf({ days: [[...addressOf(sought), sought.query].map((words, index) => ({ key: String(index), map: null, words }))], destination: sought.destination });
 
 /**
  * What the maps app is asked: the words as they are written. Only where what is written of this very place names its town,
@@ -44,9 +43,11 @@ export const searchKeys = (sought: Sought) =>
 export function aimed(sought: Sought, names: Names): PlaceToOpen {
   const { destination, query, said = [] } = sought;
   const asked = query.trim();
-  const town = townOf(addressOf(sought), destination, names);
-  const near = town && { lat: town.lat, lng: town.lng, reach: TOWN_REACH };
   const [city] = written(said);
+  const town = townOf(addressOf(sought), destination, names);
+  // "Kyoto Station" says it in its name.
+  const at = town ?? (city || asked.includes(',') ? null : townNamed(asked, destination, names));
+  const near = at && { lat: at.lat, lng: at.lng, reach: TOWN_REACH };
   if (!city) return { near, query: asked };
   if (!town) return { near, query: join(asked, city) };
   return { near, query: says(asked, town.part) ? asked : join(join(asked, town.part), town.region) };

@@ -12,6 +12,8 @@ export type TripPlaces = Readonly<Record<string, Placed>>;
 
 export const NO_PLACES: TripPlaces = {};
 
+/** The town in a stop's own name: under no key of a day, so that no map draws it. */
+const nameKey = (stop: string) => `name ${stop}`;
 const titleKey = (step: ScheduleStep) => `${step.key}-title`;
 
 const sentencesOf = (text: string | null | undefined) => (text ?? '').split(/[.!?;\n]+/).map((part) => part.trim()).filter(Boolean);
@@ -35,13 +37,21 @@ export function tripToPlace(steps: readonly PlanStep[], destination: string, hot
   return { aside, days: steps.filter((step) => step.dayLabel).map(linesOf), destination };
 }
 
-/** Where the trip's stops are: each at its pin, else in the town it is in for certain, and each day's own town under its title. */
+/** Where the trip's stops are: each at its pin, else in the town that its own words say, and each day's own town under its title. */
 export function placesOf(trip: TripToPlace, steps: readonly PlanStep[], names: Names): TripPlaces {
-  const { days, pins, towns } = placeTrip(trip, names);
+  const { days, named, pins, towns } = placeTrip(trip, names);
   const dated = steps.filter((step) => step.dayLabel);
   const own = days.flatMap((town, index) => (town ? [[titleKey(dated[index]!), town] as const] : []));
-  return Object.fromEntries([...own, ...towns, ...pins]);
+  return Object.fromEntries([...own, ...[...named].map(([key, town]) => [nameKey(key), town] as const), ...towns, ...pins]);
 }
+
+export const hasPins = (places: TripPlaces) => Object.keys(places).some((key) => !key.startsWith(nameKey('')));
+
+/** The town that a stop's own words say, for its button. */
+export const townSaid = (stop: Pick<PlanStop, 'key'>, places: TripPlaces) => places[stop.key] ?? places[nameKey(stop.key)];
+
+/** Where a stop is on its day's map: where its own words say, else in the town of its day. */
+export const placeOfStop = (step: PlanStep, stop: Pick<PlanStop, 'key'>, places: TripPlaces): Placed | null => places[stop.key] ?? places[titleKey(step)] ?? null;
 
 /** Where a day is on the trip's own map: where its title says or its town is, else its first stop that has a place. */
 export function placeOfDay(step: PlanStep, places: TripPlaces): Placed | null {
@@ -122,11 +132,11 @@ export function keptView(point: Point, all: readonly Point[], room: { height: nu
   return null;
 }
 
-/** What a stop's map button opens: the town it is about, else a search in the town it is in. Null: it has no button. */
+/** What a stop's map button opens: the town it is about, else a search, in the town that its own words say. Null: it has no button. */
 export function openingOf({ mapQuery }: Pick<PlanStop, 'mapQuery'>, at: Placed | null | undefined, os?: string): PlaceToOpen | null {
   if (at && !at.loose) return { at, query: at.name };
   if (!mapQuery) return null;
-  return offered(at ? { near: { lat: at.lat, lng: at.lng, reach: TOWN_REACH }, query: join(join(mapQuery, at.written ?? at.name), at.region ?? '') } : { query: mapQuery }, os);
+  return offered(at?.said ? { near: { lat: at.lat, lng: at.lng, reach: TOWN_REACH }, query: at.said.reduce(join, mapQuery) } : { query: mapQuery }, os);
 }
 
 /** The least of a pin that the pager needs to write on it. */

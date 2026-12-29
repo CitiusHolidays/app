@@ -116,7 +116,7 @@ describe('a stop card from the plan text', () => {
     expect(mapQuery('Note', true)).toBeNull();
   });
 
-  it.each(['City Palace', 'Gardens by the Bay', 'Museum of Islamic Art', 'Basilica of Bom Jesus', 'Gateway of India', 'Temple of the Tooth', 'Tea Museum', 'The Ridge', 'Night Safari', 'Kuta Beach', 'Forbidden City', 'A Famosa'])('sends every word of a name: %s', (name) => {
+  it.each(['City Palace', 'Gardens by the Bay', 'Museum of Islamic Art', 'Basilica of Bom Jesus', 'Gateway of India', 'Temple of the Tooth', 'Tea Museum', 'The Ridge', 'Night Safari', 'Kuta Beach', 'Forbidden City', 'A Famosa', 'Hotel Yak and Yeti'])('sends every word of a name: %s', (name) => {
     for (const line of [name, `Visit ${name}`, `Dinner at ${name}`, `Evening at ${name}, 7 pm`]) expect(dayStops(line, 'd')[0]!.mapQuery).toBe(name);
   });
 });

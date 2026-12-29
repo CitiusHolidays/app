@@ -94,7 +94,7 @@ describe('the days on the map', () => {
     await renderWithTheme(<DayPager initialIndex={0} steps={days} trip={{ destination: 'Kashmir', hotels: '', tripId: 't' }} />);
     expect(told().map).toBe(mockTripMap);
     expect(told().stops).toEqual([
-      { at: srinagar, key: 'day-1-1', label: 'Day\u00a01, Srinagar', look: 'done', open: null, title: 'Srinagar' },
+      { at: srinagar, key: 'day-1-1', label: 'Day\u00a01, Srinagar', look: 'done', open: { at: srinagar, query: 'Srinagar' }, title: 'Srinagar' },
       { at: null, key: 'day-2-2', label: 'Day\u00a02', look: 'live', open: null, title: '' },
     ]);
     // The line before the first day belongs to it.

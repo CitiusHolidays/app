@@ -13,7 +13,7 @@ import { onScreen, type View as MapView } from '@/features/map/camera';
 import type { PlaceToOpen } from '@/features/map/links';
 import type { Placed } from '@/features/map/place';
 import { MAP_CREDIT } from '@/features/map/style';
-import { MAP_OPEN, onePerSpot, viewOf, wholeView, wordsOf } from '@/features/map/trip-map';
+import { hasPins, MAP_OPEN, onePerSpot, viewOf, wholeView, wordsOf } from '@/features/map/trip-map';
 import type { TripMap } from '@/features/map/use-trip-map';
 import { useI18n } from '@/i18n/i18n';
 
@@ -27,7 +27,7 @@ export interface PagerMapStop {
   /** The stop as read out: "Stop 2 of 5: Hawa Mahal". */
   label: string;
   look: StopLook;
-  /** What the maps app opens for it; null: `at`. */
+  /** What the maps app opens for it; null: it has no button. */
   open: PlaceToOpen | null;
   /** Its name on the large map. */
   title: string;
@@ -292,7 +292,7 @@ const OUT_OF_SIGHT = 160;
  */
 function useRoom(map: TripMap | null, box: RefObject<ComponentRef<typeof View> | null>) {
   const { height } = useWindowDimensions();
-  const could = map !== null && map.ready && Object.keys(map.places).length > 0;
+  const could = map !== null && map.ready && hasPins(map.places);
   const [open, setOpen] = useState(could);
   const waits = could && !open;
   useEffect(() => {

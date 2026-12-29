@@ -311,6 +311,7 @@ function trimmed(words: string[], from: number, to: number) {
   return words.slice(start, end).some((word) => !isGeneric(word)) ? { end, start } : null;
 }
 
+const HOUSE = /^(?:bar|cafe|hotel|inn|resort|restaurant)$/i;
 /** Small words inside a name: "Gateway of India", "Gardens by the Bay". */
 const IN_NAME = /^(?:(?:of|de|del|della|di|da|du|des)(?: the| la| los)?|by the|the|la) (?=[A-ZÀ-Þ])/;
 /** How many of the words from `at` on join a name to the rest of it. */
@@ -344,7 +345,8 @@ function placeName(place: string, label: boolean) {
     while (index < words.length && capital(words[index]!)) {
       index += 1;
       if (/[,;:)]$/.test(words[index - 1]!)) break;
-      index += joining(words, index);
+      // "Hotel Yak and Yeti" is one house.
+      index += joining(words, index) || (/^(?:and|&)$/.test(words[index] ?? '') && CAPITAL.test(words[index + 1] ?? '') && words.slice(from, index).some((word) => HOUSE.test(word)) ? 1 : 0);
     }
     const span = trimmed(words, from, index);
     if (span && !(span.start === 0 && span.end === 1 && !AFTER_COMMA.test(place))) return words.slice(span.start, span.end);
