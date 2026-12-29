@@ -27,8 +27,8 @@ const FORMS: [name: string, day: string, times: string[], words?: string][] = [
   ['o1', 'Day 3: 08:30 leave, lunch 13h00', ['08:30']],
   ['o2', 'Day 3: 08:30 leave, lunch at one', ['08:30']],
   ['o3', 'Day 3: 08:30 leave, lunch around 1', ['08:30']],
-  ['o4', 'Day 3: 08:30 LEAVE, LUNCH AT 1300', ['08:30']],
-  ['o5', 'Day 3: 08:30 LEAVE, BACK BY 1700', ['08:30']],
+  ['o4', 'Day 3: 08:30 LEAVE, LUNCH AT 1300', []],
+  ['o5', 'Day 3: 08:30 LEAVE, BACK BY 1700', []],
   ['o6', 'Day 3: 08:30 leave, dinner 8ish', ['08:30']],
   ['o7', 'Day 3: 08:30 leave, lunch 13-14', ['08:30']],
   ['o8', 'Day 3: 08:30 leave, lunch @ 13', []],
@@ -195,4 +195,31 @@ describe('a line separator (U+2028) at the end of a line', () => {
     expect(planGroups(pack(TEXT), at(7, 0)).bar!.title).toBe('08:30 Leave');
     expect(typedDays('Day 3: Gulmarg\n  - Warm layer \nDay 4: Home')[0]!.text).toBe('Gulmarg\n  - Warm layer');
   });
+});
+
+/** More ways staff type a day, beside `FORMS`. */
+const MORE = [
+  'Day 3: Breakfast 8 am onwards, 10:30 am city tour, 7 pm dinner', 'Day 3: 08:30 LEAVE, LUNCH AT 1300, 17:00 RETURN', 'Day 3: 08:30 leave, lunch at one, 17:00 return', 'Day 3: Leisure', 'Day 3:', 'Day 3',
+  '\tDay 3: 08:30 leave, 14:00 lunch  ', '· Day 3: 08:30 leave, 14:00 lunch', '* Day 3 (11 Dec): 08:30 leave, 14:00 lunch', '- - Day 3: 08:30 leave', 'Day 3: 08:30 leave, 14:00 lunch\u2028', '- Day 3: 08:30 leave, 14:00 lunch\u2029',
+  'Day 3: 23:30 flight', 'Day 3: 00:15 flight, 14:00 lunch', 'Day 3 (12 Dec): 08:30 leave', 'Day 2-4: 09:00 workshop, 17:00 end', 'Conference week, all days 09:30', 'Day 3: 14:00 lunch, 08:30 leave',
+  '- Day 3: Gulmarg\n10:15 Gondola', '• Day 3: 9 am breakfast', 'Day 3: Free morning; 14:30 shikara; dinner late', 'Day 3: 08:30 leave, 09:30 to 11 session, 17:00 return', 'Day 3: 08:30 leave, 2.30 hrs drive, 17:00 return',
+];
+
+it('never says that no time is left, or points to tomorrow, at any ten minutes of the day, however the day is typed', () => {
+  const wrong: string[] = [];
+  let read = 0;
+  for (const day of [...FORMS.map(([, form]) => form), ...MORE]) {
+    for (const after of [TOMORROW, '']) {
+      const text = among(day, after);
+      for (const trip of [pack(text), coaches(typed(text, null)), coaches(typed('Day 3: Rest', null), typed(text, 'K02'))]) {
+        for (let minutes = 0; minutes < 24 * 60; minutes += 10) {
+          read += 1;
+          const words = said(planGroups(trip, at(0, minutes)));
+          if (NEVER_SAID.test(words)) wrong.push(`${minutes} ${JSON.stringify(text)}: ${words}`);
+        }
+      }
+    }
+  }
+  expect(wrong.slice(0, 5)).toEqual([]);
+  expect(read).toBe((FORMS.length + MORE.length) * 864);
 });

@@ -1,6 +1,6 @@
 import { customerDarkTheme, customerTheme } from '@citius/ui';
-import { screen } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { act, screen } from '@testing-library/react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 
 import { renderWithTheme } from '@/test/render';
 
@@ -43,5 +43,21 @@ describe('the invite pass', () => {
     await renderWithTheme(<PassChips labels={['9–16 Dec 2026 · 7 nights']} />);
     const chip = screen.getByText('9–16 Dec 2026 · 7 nights').parent;
     expect(StyleSheet.flatten(chip?.props.style as never)).toMatchObject({ maxWidth: '100%' });
+  });
+});
+
+describe('a waiting invite after large text', () => {
+  const window = Dimensions.get('window');
+  const textSize = (fontScale: number) => act(async () => Dimensions.set({ screen: { ...window, fontScale }, window: { ...window, fontScale } }));
+  afterEach(() => textSize(window.fontScale));
+
+  it('gives its words the width that Open leaves', async () => {
+    await textSize(3.1);
+    await renderWithTheme(<InvitePass kind="waiting" onPress={jest.fn()} />);
+    await textSize(1);
+    const card = screen.getByText('Open').parent!.parent!;
+    const words = card.children.at(-2) as typeof card;
+    // Not `flex: 1`: the phone keeps that basis from the large text, as tall as the words were there.
+    expect(StyleSheet.flatten(words.props.style)).toEqual({ flexGrow: 1, gap: 2, width: 0 });
   });
 });

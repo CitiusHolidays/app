@@ -21,6 +21,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AppShell, Waiting } from '@/components/app-shell';
 import { AppErrorBoundary } from '@/components/error-boundary';
+import { FingersHeard } from '@/components/journeys/fingers-heard';
 import { LaunchCurtain, useLaunchDone, useLaunchShown } from '@/components/launch-curtain';
 import { ChecklistRuntime } from '@/features/checklist/runtime';
 import { CustomerSessionProvider, useCustomerSession } from '@/features/session/session';
@@ -147,6 +148,7 @@ function RootLayout() {
   // The gesture root: the trip's drag-back (board pick 33) runs its pan on the UI thread from here.
   return (
     <GestureHandlerRootView style={styles.root}>
+    <FingersHeard>
     <LaunchCurtain>
       {/* Mounted first, so the loading screen's light status bar wins while it is up. */}
       <SchemeChrome />
@@ -159,6 +161,7 @@ function RootLayout() {
         <StoredApp />
       )}
     </LaunchCurtain>
+    </FingersHeard>
     </GestureHandlerRootView>
   );
 }

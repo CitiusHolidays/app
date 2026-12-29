@@ -343,12 +343,23 @@ it('ends the page where the Send button begins, so nothing that scrolls it leave
 });
 
 it('tells the page about every letter, so it goes with the field again', async () => {
-  const sight = { inset: 0, onField: jest.fn(), onLeave: jest.fn(), onRoom: jest.fn(), onType: jest.fn(), room: null };
+  const sight = { inset: 0, onDrag: jest.fn(), onDrop: jest.fn(), onField: jest.fn(), onLeave: jest.fn(), onRoom: jest.fn(), onStill: jest.fn(), onType: jest.fn(), room: null };
   const spy = jest.spyOn(fieldInSight, 'useFieldInSight').mockReturnValue(sight);
   await open();
   expect(sight.onType).not.toHaveBeenCalled();
   await fireEvent.changeText(box('Itinerary'), 'Calm');
   expect(sight.onType).toHaveBeenCalledTimes(1);
+  // And about a finger on it, and a scroll that has ended.
+  const page = screen.getByTestId('feedback-form');
+  await fireEvent(page, 'scrollBeginDrag');
+  expect(sight.onDrag).toHaveBeenCalledTimes(1);
+  await fireEvent(page, 'scrollEndDrag');
+  expect(sight.onDrop).toHaveBeenCalledTimes(1);
+  // Android can take a touch away without a word: the next one, on a field too, says the last finger is gone.
+  await fireEvent(box('Itinerary'), 'touchStart');
+  expect(sight.onDrop).toHaveBeenCalledTimes(2);
+  await fireEvent(page, 'momentumScrollEnd');
+  expect(sight.onStill).toHaveBeenCalledTimes(1);
   spy.mockRestore();
 });
 

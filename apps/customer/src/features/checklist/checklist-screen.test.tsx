@@ -83,6 +83,15 @@ jest.mock('expo-notifications', () => ({
   setNotificationHandler: () => undefined,
 }));
 
+/** What the view that holds `text` takes of its row: the nearest one that says so. */
+function shareOf(text: ReturnType<typeof screen.getByText>) {
+  for (let at = text.parent; at; at = at.parent) {
+    const { flex, flexBasis, flexGrow, width } = (StyleSheet.flatten(at.props.style) ?? {}) as Record<string, unknown>;
+    if (flex !== undefined || flexGrow !== undefined) return { flex, flexBasis, flexGrow, width };
+  }
+  return null;
+}
+
 /** The example trip, under a real trip's id. */
 function trip(change: (detail: TripDetail) => TripDetail = (detail) => detail) {
   const detail = seedDetail('seed-ready', NOW)!;
@@ -482,5 +491,33 @@ describe('reminders on this phone', () => {
     await tap();
     expect(mockPush.mock.calls).toEqual([[LIST]]);
     expect(mockServer.query).not.toHaveBeenCalled();
+  });
+});
+
+describe('the checklist after a large text size is put back', () => {
+  const before = Dimensions.get('window');
+  const textSize = (fontScale: number) => act(async () => Dimensions.set({ screen: { ...before, fontScale }, window: { ...before, fontScale } }));
+  afterEach(() => textSize(before.fontScale));
+  const REST = { flex: undefined, flexBasis: undefined, flexGrow: 1, width: 0 };
+
+  it('gives the words of every row, and of the reminder card, the width the rest leaves', async () => {
+    await textSize(3.1);
+    await show();
+    await textSize(1);
+    // Not `flex: 1`: the phone keeps that basis from the large text, as tall as the words were there.
+    expect(shareOf(screen.getByText('Read the trip briefing'))).toEqual(REST);
+    expect(shareOf(screen.getByText('Remind me'))).toEqual(REST);
+    // What Citius says under one of its own rows, beside the call button.
+    const call = screen.getByRole('button', { name: 'Call Rahul Mehta' });
+    let row = call.parent!;
+    while (StyleSheet.flatten(row.props.style)?.flexDirection !== 'row') row = row.parent!;
+    expect(StyleSheet.flatten((row.children[0] as typeof row).props.style)).toMatchObject({ flexGrow: 1, width: 0 });
+  });
+
+  it('does so on the trip page, beside the call button of a row Citius is late with', async () => {
+    await textSize(3.1);
+    await show(<ChecklistSection detail={trip()} />);
+    await textSize(1);
+    expect(shareOf(screen.getByText('Passport for Mira'))).toEqual(REST);
   });
 });

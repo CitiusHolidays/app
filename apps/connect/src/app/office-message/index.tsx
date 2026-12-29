@@ -1,3 +1,4 @@
+import type { OfficeAnnouncement } from '@citius/backend';
 import { useToday } from '@citius/core/clock';
 import { PlaceholderRows, QuietState, SkeletonReveal, Surface, Text } from '@citius/ui';
 
@@ -5,9 +6,14 @@ import { FreshnessStamp } from '@/components/freshness';
 import { SCREEN_GAP, ScreenList } from '@/components/kit';
 import { OfficeMessageCell } from '@/features/inbox/office-messages';
 import { officeHint } from '@/features/inbox/office-words';
+import { type TopRow, underTop } from '@/features/inbox/top-row';
 import { useOfficeMessages } from '@/features/inbox/use-office-messages';
 import { useRefreshSavedTrip } from '@/features/inbox/use-refresh-saved-trip';
 import { useTrips } from '@/features/trips/trips-context';
+
+type Row = OfficeAnnouncement | TopRow;
+const rowKey = (row: Row) => ('id' in row ? row.id : row.kind);
+const rowType = (row: Row) => ('id' in row ? 'message' : row.kind);
 
 /** Inbox → See all: every message the office sent to this trip's travellers, newest first. Read-only. */
 export default function OfficeMessages() {
@@ -18,11 +24,12 @@ export default function OfficeMessages() {
   const today = useToday();
   return (
     <ScreenList
-      data={messages}
-      keyExtractor={(message) => message.id}
+      data={underTop(messages)}
+      getItemType={rowType}
+      keyExtractor={rowKey}
       onRefresh={onRefresh}
       refreshing={refreshing}
-      renderItem={({ index, item }) => <OfficeMessageCell first={index === 0} last={index === messages.length - 1} message={item} today={today} />}
+      renderItem={({ item }) => ('id' in item ? <OfficeMessageCell first={item === messages[0]} last={item === messages.at(-1)} message={item} today={today} /> : null)}
       tabBar={false}
     >
       <Text tone="quiet" variant="secondary">

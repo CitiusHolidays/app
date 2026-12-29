@@ -1,16 +1,17 @@
-import { space, Text, useAppTheme, useReducedMotion } from '@citius/ui';
+import { PressableScale, RoundFace, space, Text, useAppTheme, useReducedMotion } from '@citius/ui';
 import { StyleSheet, View } from 'react-native';
 import Animated, { type SharedValue, useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RoundBackButton } from '@/components/round-button';
+import { useI18n } from '@/i18n/i18n';
+import { closeScreen } from '@/lib/navigation';
 
 import { backSolid, barIn, HERO_TOP_GAP } from './hero-size';
 
 interface OverPhoto {
   /** There is a bar to come in: not before the trip is known. */
   bar: boolean;
-  onSheet: boolean;
   paper?: false;
   scrollY: SharedValue<number>;
   sheetTop: SharedValue<number>;
@@ -48,34 +49,37 @@ function BackOnPaper({ scrollY, sheetTop }: OnPaper) {
   );
 }
 
+const BACK = { ios: 'chevron.left', md: 'arrow_back' } as const;
+
 /**
  * Over the photo it is glass; under it anything of the header's words, its disc is solid, as
  * glass would let them show through (Android draws no blur at all). When the compact bar is half in
- * it takes the bar's look, from one frame to the next: there are never two arrows.
+ * it takes the bar's look, from one frame to the next: there are never two arrows. Both looks lie in
+ * one button that is itself never clear, so whichever shows, it is there to a finger and a screen reader.
  */
-function BackOverPhoto({ bar, onSheet, scrollY, sheetTop, wordsTop }: OverPhoto) {
+function BackOverPhoto({ bar, scrollY, sheetTop, wordsTop }: OverPhoto) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
+  const { t } = useI18n();
   const top = insets.top + HERO_TOP_GAP;
   const foot = top + theme.minTarget;
   const place = useBackPlace(bar, scrollY, sheetTop);
   const disc = useAnimatedStyle(() => ({ opacity: backSolid(scrollY.get(), wordsTop.get(), foot) }));
   const onPhoto = useAnimatedStyle(() => ({ opacity: bar && barIn(scrollY.get(), sheetTop.get()) >= 0.5 ? 0 : 1 }));
   const onBar = useAnimatedStyle(() => ({ opacity: barIn(scrollY.get(), sheetTop.get()) >= 0.5 ? 1 : 0 }));
-  const turned = bar && onSheet;
-  // The look not taken is out of the way of touches and of the screen reader.
-  const away = { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants', pointerEvents: 'none' } as const;
   return (
     <Animated.View pointerEvents="box-none" style={[styles.pinned, { left: theme.frame, top }, place]} testID="pinned-back">
-      <Animated.View {...(turned ? away : { pointerEvents: 'box-none' as const })} style={onPhoto}>
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: theme.color.navy, borderRadius: theme.minTarget / 2 }, disc]} testID="back-disc" />
-        <RoundBackButton />
-      </Animated.View>
-      {bar ? (
-        <Animated.View {...(turned ? { pointerEvents: 'box-none' as const } : away)} style={[StyleSheet.absoluteFill, onBar]}>
-          <RoundBackButton onPaper />
+      <PressableScale accessibilityLabel={t('common.back')} accessibilityRole="button" hitSlop={8} onPress={closeScreen}>
+        <Animated.View style={onPhoto}>
+          <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: theme.color.navy, borderRadius: theme.minTarget / 2 }, disc]} testID="back-disc" />
+          <RoundFace glass icon={BACK} />
         </Animated.View>
-      ) : null}
+        {bar ? (
+          <Animated.View style={[StyleSheet.absoluteFill, onBar]}>
+            <RoundFace icon={BACK} />
+          </Animated.View>
+        ) : null}
+      </PressableScale>
     </Animated.View>
   );
 }

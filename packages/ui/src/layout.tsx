@@ -49,7 +49,8 @@ export function PageTitle({ kicker, meta, title, trailing }: { kicker?: string; 
         {trailing ? (
           <View style={styles.titleTrailing}>
             {/* Yoga lines a row up by the first thing in it: this, so never by the piece's own first child. */}
-            <View style={styles.titleFoot} />
+            {/* Keyed by the layout: while Yoga measures, it reads where the foot stood last, so the tall pill of large text left the row taller. */}
+            <View key={large ? "large" : "row"} style={styles.titleFoot} />
             <View style={styles.titlePiece}>{trailing}</View>
           </View>
         ) : null}

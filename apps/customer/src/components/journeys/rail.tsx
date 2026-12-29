@@ -1,7 +1,7 @@
 import type { TripSummary } from '@citius/backend/customer';
 import { perfMark } from '@citius/core/perf';
 import { PressableScale, useAppTheme, useLargeText } from '@citius/ui';
-import { type ComponentProps, type ReactNode, useMemo, useState } from 'react';
+import { type ComponentProps, type ComponentRef, type ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { type SharedValue, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -15,6 +15,7 @@ import { AnimatedFlatList } from './animated-list';
 import { type CardOpen, useCardOpen } from './card-open';
 import { FirstViewportRise } from './first-viewport';
 import { journeysMoved } from './flight';
+import type { RowFoot } from './row-foot';
 import { shadeUp, viewHeight } from './shade';
 import { firstLarge, nextNameOpacity, windowDraws, windowSizes, wordsAt, wordsOpacity } from './sizes';
 import { TripWindow, WallWindow } from './trip-window';
@@ -25,14 +26,24 @@ function markLeadCoverSharp() {
   perfMark('customer', 'lead-cover-sharp');
 }
 
+/** How tall a trip's words are. `first` is read as they appear, and gives way to any height the phone has laid out. */
+type OnHeight = (tripId: string, height: number, first?: boolean) => void;
+
 /** A trip's words under its window, seen and touched while it is at the front. Its window's own label says all of this. */
-function BayWords({ at, index, last, now, onPress, onPressIn, touched, trip }: { at: SharedValue<number>; index: number; last: boolean; now: number; onPress: () => void; onPressIn: () => void; touched: boolean; trip: TripSummary }) {
+function BayWords({ at, index, last, now, onHeight, onPress, onPressIn, touched, trip }: { at: SharedValue<number>; index: number; last: boolean; now: number; onHeight: OnHeight; onPress: () => void; onPressIn: () => void; touched: boolean; trip: TripSummary }) {
   const theme = useAppTheme();
   const { height, width } = useWindowDimensions();
   const sizes = windowSizes({ height, large: useLargeText(), width });
   const words = useAnimatedStyle(() => ({ opacity: wordsOpacity(at.get() - index) }));
+  const box = useRef<ComponentRef<typeof View>>(null);
+  const { tripId } = trip;
+  // Read before the first frame is drawn; `onLayout` comes after it, and says every change since.
+  useLayoutEffect(() => {
+    const tall = box.current?.getBoundingClientRect?.().height;
+    if (tall) onHeight(tripId, tall, true);
+  }, [onHeight, tripId]);
   return (
-    <Animated.View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents={touched ? 'auto' : 'none'} style={words} testID={`words-${trip.tripId}`}>
+    <Animated.View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" onLayout={({ nativeEvent: { layout } }) => onHeight(tripId, layout.height)} pointerEvents={touched ? 'auto' : 'none'} ref={box} style={words} testID={`words-${tripId}`}>
       {/* The words start above the end of the window's place (`WindowWords`). The button starts there
           with them, so all of their row takes a tap: the boxes that only lay them out are not
           there on the phone. It ends where the next trip's small name begins, if that shows, and
@@ -48,8 +59,8 @@ function BayWords({ at, index, last, now, onPress, onPressIn, touched, trip }: {
 
 /**
  * The small name of the next trip at the screen's edge, beside the words of the trip at the front
- * (`previous`). While those take touches (`touched`), it opens its own trip. It lies over them and
- * takes no more than its own box: the clear room a title keeps on iPhone stays with the trip behind.
+ * (`previous`). While those take touches (`touched`), it opens its own trip, from the clear room over
+ * its capitals too. It lies over them and takes no more than its own words: all beside it stays with the trip behind.
  */
 function NextName({ at, index, now, onPress, onPressIn, previous, touched, trip }: { at: SharedValue<number>; index: number; now: number; onPress: () => void; onPressIn: () => void; previous: string; touched: boolean; trip: TripSummary }) {
   const next = useAnimatedStyle(() => ({ opacity: nextNameOpacity(at.get() - index) }));
@@ -70,6 +81,7 @@ function TripBay({
   draws,
   index,
   now,
+  onHeight,
   onOpen,
   onPressIn,
   touched,
@@ -81,6 +93,8 @@ function TripBay({
   draws: WindowSize | null;
   index: number;
   now: number;
+  /** How tall this trip's words are, once laid out. */
+  onHeight: OnHeight;
   onOpen: (open: CardOpen) => void;
   onPressIn: (trip: TripSummary) => void;
   /** The trip whose words show and take touches, with the small name of the one after it; -1 for none. */
@@ -149,7 +163,7 @@ function TripBay({
           )}
         </PressableScale>
       </FirstViewportRise>
-      <BayWords at={at} index={index} last={last} now={now} onPress={open} onPressIn={pressIn} touched={index === touched} trip={trip} />
+      <BayWords at={at} index={index} last={last} now={now} onHeight={onHeight} onPress={open} onPressIn={pressIn} touched={index === touched} trip={trip} />
       {previous && sizes.nextNamed ? (
         <NextName at={at} index={index} now={now} onPress={open} onPressIn={pressIn} previous={previous.destination} touched={index === touched + 1} trip={trip} />
       ) : null}
@@ -170,9 +184,10 @@ function Place({ children, onFocusCapture, onLayout, style }: { children?: React
  * The trips on one wall, a window each: the one happening now or next at the front, the one after it
  * showing at the screen's edge. It stops window by window. Only the windows near the screen are
  * drawn, and at most two of them from the large pictures (see `firstLarge`). With
- * nothing to come, the latest trip that is over stands here alone.
+ * nothing to come, the latest trip that is over stands here alone. `foot` is told where the row and
+ * its words stand, for what lies under it.
  */
-export function JourneyRail({ now, onOpen, onPressIn, trips }: { now: number; onOpen: (open: CardOpen) => void; onPressIn: (trip: TripSummary) => void; trips: readonly TripSummary[] }) {
+export function JourneyRail({ foot, now, onOpen, onPressIn, trips }: { foot?: RowFoot; now: number; onOpen: (open: CardOpen) => void; onPressIn: (trip: TripSummary) => void; trips: readonly TripSummary[] }) {
   const theme = useAppTheme();
   const { height, width } = useWindowDimensions();
   const { pitch } = windowSizes({ height, large: useLargeText(), width });
@@ -186,6 +201,7 @@ export function JourneyRail({ now, onOpen, onPressIn, trips }: { now: number; on
       const next = event.contentOffset.x / pitch;
       journeysMoved((next - at.get()) * pitch, 0);
       at.set(next);
+      foot?.at.set(next);
       const from = firstLarge(next);
       if (from !== first.get()) {
         first.set(from);
@@ -196,7 +212,21 @@ export function JourneyRail({ now, onOpen, onPressIn, trips }: { now: number; on
       wordsShown.set(showing);
       scheduleOnRN(setWords, showing);
     },
-    [pitch]
+    [foot, pitch]
+  );
+  const heights = useRef(new Map<string, number>());
+  const tellHeights = useCallback(() => {
+    foot?.onHeights(trips.map(({ tripId }) => heights.current.get(tripId) ?? 0));
+  }, [foot, trips]);
+  // A trip gone or come changes the row even when no words are laid out again.
+  useLayoutEffect(tellHeights, [tellHeights]);
+  const onHeight = useCallback(
+    (tripId: string, height: number, first = false) => {
+      if (first && heights.current.has(tripId)) return;
+      heights.current.set(tripId, height);
+      tellHeights();
+    },
+    [tellHeights]
   );
   const stops = useMemo(() => trips.map((_, index) => index * pitch), [pitch, trips]);
   // Trips can go while the row is on a later one; the row then ends sooner.
@@ -222,6 +252,7 @@ export function JourneyRail({ now, onOpen, onPressIn, trips }: { now: number; on
           draws={windowDraws(index, front, furthest)}
           index={index}
           now={now}
+          onHeight={onHeight}
           onOpen={onOpen}
           onPressIn={onPressIn}
           touched={touched}

@@ -65,7 +65,7 @@ export default function AboutPlaceScreen() {
   return (
     <View style={{ backgroundColor: theme.color.paper, flex: 1 }}>
       <Stack.Screen options={{ headerShown: false, statusBarStyle: statusBarStyleOver(reader.onSheet ? 'paper' : 'photo', theme.scheme) }} />
-      <PinnedBack bar={title !== null} onSheet={reader.onSheet} scrollY={reader.scrollY} sheetTop={barAt} wordsTop={wordsTop} />
+      <PinnedBack bar={title !== null} scrollY={reader.scrollY} sheetTop={barAt} wordsTop={wordsTop} />
       <Animated.ScrollView bounces={false} contentInsetAdjustmentBehavior="never" onContentSizeChange={reader.onContentSizeChange} onLayout={reader.onLayout} onScroll={reader.onScroll} ref={scroll} scrollEventThrottle={16} testID="about-page">
         <PlaceHero scrollY={reader.scrollY} title={loading ? null : title} trip={summary} wordsTop={wordsTop} />
         <View

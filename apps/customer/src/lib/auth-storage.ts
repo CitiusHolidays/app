@@ -1,3 +1,4 @@
+import { clearWithoutRequests } from '@citius/core/session-guard';
 import {
   clearLocalAuthSession as clearSession,
   deleteStoredSession as deleteSessionKeys,
@@ -18,5 +19,5 @@ export function deleteStoredSession(storage: Parameters<typeof deleteSessionKeys
  * cache, and empties the in-memory session so Convex drops its token at once.
  */
 export function clearLocalAuthSession() {
-  return clearSession(clients?.auth, SESSION_STORAGE_KEYS);
+  return clearSession(clients?.auth, SESSION_STORAGE_KEYS, clearWithoutRequests);
 }

@@ -2,7 +2,14 @@ import type { TripSummary } from '@citius/backend/customer';
 
 import { picturesDrawn } from '@/test/flight';
 
-import { clearFlight, DRAWN_WAIT_MS, type Flight, flightMotion, flightStore, flownThrough, journeysBack, journeysHidden, journeysMoved, layerDrawn, layerGone, layerKey, makeWay, openThrough, pageGone, pageHere, readyFlight, runTo, sendTo, settleFlight, takeHold, turnFlight } from './flight';
+import { clearFlight, DRAWN_WAIT_MS, fingerDown, type Flight, flightMotion, flightStore, flownThrough, journeysBack, journeysHidden, journeysMoved, layerDrawn, layerGone, layerKey, makeWay, openThrough, pageGone, pageHere, readyFlight, runTo, sendTo, settleFlight, tabPressed, takeHold, turnFlight } from './flight';
+
+/** While there is a list, what the frames say to React waits in it, as it does on a phone; else it is heard at once. */
+const mockSaid: { waiting: (() => void)[] | null } = { waiting: null };
+jest.mock('react-native-worklets', () => ({
+  scheduleOnRN: (run: (...args: unknown[]) => void, ...args: unknown[]) => (mockSaid.waiting ? void mockSaid.waiting.push(() => run(...args)) : run(...args)),
+  scheduleOnUI: (run: (...args: unknown[]) => void, ...args: unknown[]) => run(...args),
+}));
 
 const flight = (tripId = 'kashmir') => ({ cardPixelWidth: 1200, trip: { cover: null, tripId } as TripSummary, tripId }) as Omit<Flight, 'phase'>;
 const { goal, held, progress, shown, wall } = flightMotion;
@@ -34,6 +41,7 @@ beforeEach(() => {
   layerGone();
 });
 afterEach(() => {
+  mockSaid.waiting = null;
   clearFlight();
   jest.useRealTimers();
 });
@@ -252,6 +260,25 @@ describe('going through a window', () => {
     expect(goal.get()).toBe(0);
   });
 
+  it('goes in again when it is asked for just as it gets home, before the app has been told of that', () => {
+    const go = open();
+    wait(1300);
+    turnFlight(0);
+    mockSaid.waiting = [];
+    while (!flightMotion.home.get()) wait(1);
+    expect(phase()).toBe('back');
+    turnFlight(1);
+    const said = mockSaid.waiting;
+    mockSaid.waiting = null;
+    for (const run of said) run();
+    pageGone('kashmir');
+    wait(20);
+    expect(go).toHaveBeenCalledTimes(2);
+    pageHere('kashmir');
+    wait(1400);
+    expect(phase()).toBe('open');
+  });
+
   it('goes in again from where it is when its window is tapped as it comes home, with a new page once the old one has closed', () => {
     const go = open();
     wait(1300);
@@ -353,6 +380,74 @@ describe('going through a window', () => {
     while (!flightMotion.away.get()) wait(1);
     expect(shown.get()).toBe(0);
     landed();
+  });
+
+  describe('and another tab is pressed as it comes home', () => {
+    const HEIGHT = 874;
+    /** Kashmir comes home; `ms` after Journeys has the touches. */
+    const home = (ms: number) => {
+      open();
+      wait(1300);
+      turnFlight(0);
+      while (phase() !== 'landing') wait(17);
+      pageGone('kashmir', 'android');
+      while (!flightMotion.away.get()) wait(1);
+      wait(ms);
+    };
+
+    it.each([0, 40, 120, 200, 300])('is gone when the finger comes down on the tabs, before that shows anything (%i ms)', (ms) => {
+      home(ms);
+      const at = progress.get();
+      expect(shown.get()).toBe(1);
+      fingerDown(HEIGHT - 40, HEIGHT);
+      expect([shown.get(), wall.get()]).toEqual([0, 0]);
+      // Journeys itself does not jump, and stays when the finger thinks better of it.
+      expect(progress.get()).toBe(at);
+      landed();
+    });
+
+    it('counts all of both bars at an iPhone’s foot, and Android’s one with its buttons under it', () => {
+      // As `invite-under-words.test.tsx` has them; Material's bar is 80 and the three buttons 48.
+      for (const [bars, gone] of [[21 + 62 + 8 + 48, 0], [80 + 48, 0], [150, 1]] as const) {
+        home(40);
+        fingerDown(HEIGHT - bars, HEIGHT);
+        expect({ bars, shown: shown.get() }).toEqual({ bars, shown: gone });
+        clearFlight();
+      }
+    });
+
+    it('stays for a finger anywhere else, and for one that comes before Journeys has the touches', () => {
+      home(40);
+      fingerDown(HEIGHT / 2, HEIGHT);
+      expect(shown.get()).toBe(1);
+      clearFlight();
+      open();
+      fingerDown(HEIGHT - 40, HEIGHT);
+      expect(shown.get()).toBe(1);
+      wait(1300);
+      turnFlight(0);
+      while (phase() !== 'landing') wait(17);
+      fingerDown(HEIGHT - 40, HEIGHT);
+      expect([shown.get(), wall.get()]).toEqual([1, 1]);
+    });
+
+    it('goes with the press of another tab, and not with one on Journeys’ own', () => {
+      home(40);
+      tabPressed('index');
+      expect(shown.get()).toBe(1);
+      tabPressed('me');
+      expect(shown.get()).toBe(0);
+      landed();
+    });
+
+    it('still opens from its own window after a finger on the tabs', () => {
+      home(40);
+      fingerDown(HEIGHT - 40, HEIGHT);
+      const go = jest.fn();
+      openThrough(flight(), go);
+      expect(go).toHaveBeenCalledTimes(1);
+      expect([phase(), shown.get()]).toEqual(['out', 1]);
+    });
   });
 
   it('goes home in about half the time once another window waits for it', () => {

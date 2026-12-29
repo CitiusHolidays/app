@@ -88,11 +88,11 @@ const drawnWords = (words: Placed) =>
     .filter(({ children, drawn, parent, style }) => parent?.style.overflow !== 'hidden' && (drawn.type === 'Text' || children.length === 0 || drawn.props.testID === 'day-windows' || style.overflow === 'hidden'))
     .map(lines);
 
-/** The small name of the next trip at the screen's edge, with the words under it, if it is drawn. */
-function smallName(root: Placed, { destination, tripId }: TripSummary): { box: Box; tripId: string; words: string[] } | null {
+/** The small name of the next trip at the screen's edge, with the words under it, if it is drawn: its own box, and its texts', the first of which begins above it. */
+function smallName(root: Placed, { destination, tripId }: TripSummary): { boxes: Box[]; tripId: string; words: string[] } | null {
   const large = new Set(all(nodeAt(root, `words-${tripId}`)));
   const name = all(root).find((view) => view.drawn.type === 'Text' && !large.has(view) && wordsOf(view.drawn) === destination && !within(view, 'words-'));
-  return name?.parent ? { box: name.parent.box, tripId, words: name.parent.children.map((text) => wordsOf(text.drawn)) } : null;
+  return name?.parent ? { boxes: [name.parent.box, ...name.parent.children.map(({ box }) => box)], tripId, words: name.parent.children.map((text) => wordsOf(text.drawn)) } : null;
 }
 
 /** Whether a view is somewhere in one whose test ID starts with `start`. */
@@ -105,7 +105,7 @@ interface Scene {
   distances?: number[];
   name: string;
   /** The next trip's small name, which lies over the front trip's place: its points are the next trip's. */
-  over?: { box: Box; tripId: string } | null;
+  over?: { boxes: Box[]; tripId: string } | null;
   root: Placed;
   width: number;
 }
@@ -156,7 +156,7 @@ function run({ areas, distances = DISTANCES, name, over, root, width }: Scene) {
   };
   for (const { boxes, step = STEP, tripId: under } of areas) {
     for (const from of boxes.flatMap((box) => grid(box, width, step))) {
-      const tripId = over && holds(over.box, from) ? over.tripId : under;
+      const tripId = over?.boxes.some((box) => holds(box, from)) ? over.tripId : under;
       points += 1;
       const [x, y] = from;
       const button = taker(root, from);
@@ -281,7 +281,7 @@ describe.each(['ios', 'android'] as const)('the small name of the next trip open
     let small!: ReturnType<typeof run>;
     let around!: ReturnType<typeof run>;
     await act(async () => {
-      small = run({ areas: [{ boxes: [over.box], step: 4, tripId: JAPAN.tripId }], distances: [0, ...DISTANCES], name: 'small name', root, width });
+      small = run({ areas: [{ boxes: over.boxes, step: 4, tripId: JAPAN.tripId }], distances: [0, ...DISTANCES], name: 'small name', root, width });
       // All else is as it was: the front trip's words, right up to the small name, and the next window.
       around = run({ areas: [{ ...frontArea(root, front), step: 12 }, windowArea(root, JAPAN)], distances: [0, 10], name: kind, over, root, width });
       jest.clearAllTimers();

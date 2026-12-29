@@ -1,6 +1,6 @@
 import type { KeyValueStore } from '@citius/data';
 import type { AppTheme } from '@citius/ui';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
 import { useEffect } from 'react';
 import { AccessibilityInfo, Alert, AppState, Dimensions, Linking, StyleSheet } from 'react-native';
@@ -19,7 +19,7 @@ import { darkTheme, faintWords, lightColoursDrawn, renderWithTheme, withTheme } 
 
 import { tapped } from './fixtures';
 import { headcountKey, headcountMarkKey, localDay, startHeadcount } from './headcount';
-import { FOLD_MS, FOLD_WAIT_MS } from './marked-fold';
+import { AIM_MS, DONE_WAIT_MS, FOLD_WAIT_MS } from './marked-fold';
 
 // Every traveller row draws one seat, so its calls count the rows that rendered.
 jest.mock('@/components/shapes', () => {
@@ -131,7 +131,27 @@ async function byHand(run: (wait: (ms: number) => Promise<void>) => Promise<void
     jest.useRealTimers();
   }
 }
-const FOLDED = FOLD_WAIT_MS + FOLD_MS;
+/** The rows have gone, and a tap is no longer aimed at where they were. */
+const SETTLED = AIM_MS + 100;
+const FOLDED = FOLD_WAIT_MS + SETTLED;
+
+/** A touch event on the row that holds `on`, or on the screen beside the rows, as the phone reports it. */
+async function touch(kind: 'touchEnd' | 'touchStart', on: ReturnType<typeof person> | null, finger: number, down: number[]) {
+  // The test library stops a touch at the gesture view round a row, and at the first that hears it; a
+  // phone lets it bubble to the screen.
+  const event = { nativeEvent: { changedTouches: [{ identifier: finger }], touches: down.map((identifier) => ({ identifier })) } };
+  const hears = kind === 'touchStart' ? 'onTouchStart' : 'onTouchEnd';
+  for (let node = on ?? screen.getByTestId('count-bar').parent; node; node = node.parent) if (node.props[hears]) await fireEvent(node, kind, event);
+}
+
+/** A finger on a name for `ms`: down, then the press as it lifts, then up. */
+async function finger(name: string, wait: (ms: number) => Promise<void>, ms = 80) {
+  const row = person(name);
+  await touch('touchStart', row, 0, [0]);
+  await wait(ms);
+  await fireEvent.press(row);
+  await touch('touchEnd', row, 0, []);
+}
 
 /** The queue as the real one fills: each change of the stop waits to sync. */
 function queueAsTheAppDoes() {
@@ -443,7 +463,7 @@ describe('headcount screen', () => {
     });
   });
 
-  it('keeps marked rows where they are until 1.8 s after the last tap, then lets them go together', async () => {
+  it('keeps marked rows where they are until the wait after the last tap is over, then lets them go together', async () => {
     await renderHeadcount();
     await screen.findByRole('checkbox', { name: 'Zed Example' });
     await byHand(async (wait) => {
@@ -451,7 +471,7 @@ describe('headcount screen', () => {
       await fireEvent.press(person('Zed Example'));
       await wait(1000);
       await fireEvent.press(person('Asha Example'));
-      await wait(FOLD_WAIT_MS - 100);
+      await wait(DONE_WAIT_MS - 100);
       expect(names()).toEqual(order);
       await wait(100);
       expect(names()).toEqual([]);
@@ -459,26 +479,346 @@ describe('headcount screen', () => {
     });
   });
 
-  it('marks nobody with a tap that lands while rows are leaving', async () => {
+  const MOVED = 'The list just moved, so nobody was marked. Tap the name again.';
+  /** People with these names, all on one coach. */
+  const groupOf = (...called: string[]) => {
     const [someone] = fullPack.roster;
-    mockTrips.pack = { ...fullPack, roster: ['Ann', 'Ben', 'Cy'].map((name) => ({ ...someone!, id: name, name })) };
+    mockTrips.pack = { ...fullPack, roster: called.map((name) => ({ ...someone!, id: name, name })) };
+  };
+
+  it('refuses a tap on a name that had just moved under the finger, in words and a buzz, and takes the next one', async () => {
+    groupOf('Ann', 'Ben', 'Cy');
+    await renderHeadcount();
+    await screen.findByRole('checkbox', { name: 'Ann' });
+    const buzz = jest.mocked(Haptics.notificationAsync);
+    await byHand(async (wait) => {
+      await finger('Ann', wait);
+      await wait(FOLD_WAIT_MS);
+      expect(names()).toEqual(['Ben', 'Cy']);
+      mockSync.enqueue.mockClear();
+      buzz.mockClear();
+      announce.mockClear();
+      await finger('Ben', wait);
+      expect(person('Ben')).not.toBeChecked();
+      expect(mockSync.enqueue).not.toHaveBeenCalled();
+      expect(buzz.mock.calls).toEqual([[Haptics.NotificationFeedbackType.Warning]]);
+      expect(here(MOVED)).toBeOnTheScreen();
+      expect(announce).toHaveBeenCalledWith(MOVED);
+      expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeOnTheScreen();
+      await wait(SETTLED);
+      await finger('Ben', wait);
+      expect(person('Ben')).toBeChecked();
+      expect(mockSync.enqueue).toHaveBeenCalledTimes(1);
+      expect(here('Ben is here')).toBeOnTheScreen();
+    });
+  });
+
+  it('tells of a refused finger as it lifts when the phone drops its press, but not of one that scrolls', async () => {
+    groupOf('Ann', 'Ben', 'Cy');
+    await renderHeadcount();
+    await screen.findByRole('checkbox', { name: 'Ann' });
+    const buzz = jest.mocked(Haptics.notificationAsync);
+    const frame = jest.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((run) => Number(setTimeout(() => run(Date.now()), 16)));
+    await byHand(async (wait) => {
+      await finger('Ann', wait);
+      await wait(FOLD_WAIT_MS);
+      buzz.mockClear();
+      const ben = person('Ben');
+      await touch('touchStart', ben, 0, [0]);
+      await fireEvent(screen.getByTestId('people-list'), 'scrollBeginDrag');
+      await touch('touchEnd', ben, 0, []);
+      expect(buzz).not.toHaveBeenCalled();
+      // Counted from when the rows were drawn, a few frames after they were asked to leave.
+      await wait(AIM_MS + 10);
+      await touch('touchStart', ben, 0, [0]);
+      await touch('touchEnd', ben, 0, []);
+      expect(buzz).toHaveBeenCalledTimes(1);
+      expect(here(MOVED)).toBeOnTheScreen();
+      expect(person('Ben')).not.toBeChecked();
+      await wait(SETTLED);
+      await finger('Ben', wait);
+      expect(person('Ben')).toBeChecked();
+    });
+    frame.mockRestore();
+  });
+
+  it('gives Undo back a few seconds after a refused tap, and is felt and spoken again for each', async () => {
+    groupOf('Ann', 'Ben', 'Cy');
+    await renderHeadcount();
+    await screen.findByRole('checkbox', { name: 'Ann' });
+    const buzz = jest.mocked(Haptics.notificationAsync);
+    await byHand(async (wait) => {
+      await finger('Ann', wait);
+      await wait(FOLD_WAIT_MS);
+      buzz.mockClear();
+      announce.mockClear();
+      await finger('Ben', wait, 40);
+      await finger('Ben', wait, 40);
+      expect(buzz).toHaveBeenCalledTimes(2);
+      expect(announce.mock.calls).toEqual([[MOVED], [MOVED]]);
+      // The words are whole, on as many lines as they need.
+      for (const words of ['The list just moved, so nobody was marked', 'Tap the name again.']) expect(screen.getByText(words).props.numberOfLines).toBeUndefined();
+      await wait(3900);
+      expect(here(MOVED)).toBeOnTheScreen();
+      await wait(100);
+      expect(here('Ann is here')).toBeOnTheScreen();
+      await undo();
+      expect(lastPush().args).toMatchObject({ presentTravellerIds: [] });
+    });
+  });
+
+  describe('a refused tap moves no name, and nor does its end', () => {
+    /** What the phone would lay out, by the styles drawn: the test has no layout of its own. */
+    const LIST_AND_BAR = 620;
+    /** The words' lines at this width, at about half the type's size for each letter. */
+    const barHeight = (width: number, fontScale: number) => {
+      const button = screen.queryByRole('button', { name: 'Undo' }) ? 100 : 0;
+      const lines = within(screen.getByTestId('count-bar')).getAllByText(/./).filter((words) => words.props.children !== 'Undo');
+      const tall = lines.reduce((sum, words) => {
+        const size = 17 * Math.min(fontScale, words.props.maxFontSizeMultiplier as number);
+        const wanted = Math.ceil((String(words.props.children).length * size * 0.5) / (width - 68 - button));
+        return sum + Math.min(wanted, (words.props.numberOfLines as number | undefined) ?? wanted) * size * 1.3;
+      }, 12);
+      return Math.max(60, tall);
+    };
+    /** The room taken from the list: a fixed height where one is set, else what is in it, unless that lies over the list. */
+    const taken = (width: number, fontScale: number) => {
+      const bar = screen.queryByTestId('count-bar');
+      if (!bar) return 0;
+      const around = [bar.parent, bar.parent?.parent].map((node) => StyleSheet.flatten(node?.props.style) ?? {});
+      const fixed = around.find((style) => typeof style.height === 'number');
+      if (fixed) return fixed.height as number;
+      return around.some((style) => style.position === 'absolute') ? 0 : barHeight(width, fontScale) + 12;
+    };
+    /** Lays the bar out, then the list in what it leaves; the list's height and each name's own. */
+    const layOut = async (width: number, fontScale: number) => {
+      const bar = taken(width, fontScale);
+      const room = screen.queryByTestId('bar-room');
+      if (room) await fireEvent.layout(room, { height: bar, width, x: 0, y: 0 });
+      let box = screen.getByTestId('people-list').parent;
+      // The list measures itself further in; the names' box is the one set out to the screen's edges.
+      while (box && StyleSheet.flatten(box.props.style)?.marginLeft === undefined) box = box.parent;
+      await fireEvent.layout(box!, { height: LIST_AND_BAR - bar, width, x: 0, y: 0 });
+      const rows = names().map((name) => {
+        const inner = person(name).children[0];
+        return typeof inner === 'object' ? (StyleSheet.flatten(inner.props.style).minHeight as number) : null;
+      });
+      return { list: LIST_AND_BAR - bar, rows };
+    };
+
+    const phones = [
+      ['beside the coach', { width: 402 }],
+      ['at 360 px wide', { width: 360 }],
+      ['at the largest text', { fontScale: 3.1, width: 402 }],
+    ] as const;
+    it.each(phones.flatMap(([where, window]) => [2, 4, 5, 6, 7, 8, 9, 12].map((left) => ({ left, where, window }))))('$where, with $left names left', async ({ left, window }) => {
+      phone(window);
+      const fontScale = 'fontScale' in window ? window.fontScale : 1;
+      const lay = () => layOut(window.width, fontScale);
+      const called = Array.from({ length: left + 1 }, (_, index) => `P${String(index).padStart(2, '0')}`);
+      groupOf(...called);
+      await renderHeadcount();
+      await screen.findByRole('checkbox', { name: 'P00' });
+      await byHand(async (wait) => {
+        await finger('P00', wait);
+        await wait(FOLD_WAIT_MS);
+        const before = await lay();
+        // The case at stake: these names share the list's height.
+        if ('width' in window && window.width === 402 && fontScale === 1 && left < 9) expect(before.rows[0]).toBeGreaterThan(60);
+        await finger('P01', wait, 40);
+        expect(here(MOVED)).toBeOnTheScreen();
+        expect(await lay()).toEqual(before);
+        await wait(4000);
+        expect(screen.queryByText('Tap the name again.')).not.toBeOnTheScreen();
+        expect(await lay()).toEqual(before);
+        // Refused again, and then the name is tapped while the words are there.
+        await undo();
+        await wait(SETTLED);
+        await finger('P00', wait, 40);
+        await wait(FOLD_WAIT_MS);
+        await lay();
+        await finger('P02', wait, 40);
+        expect(here(MOVED)).toBeOnTheScreen();
+        await wait(SETTLED);
+        await finger('P02', wait);
+        expect(person('P02')).toBeChecked();
+      });
+    });
+
+    it('takes no room for them in a name search that had no bar', async () => {
+      await renderHeadcount();
+      await screen.findByRole('checkbox', { name: 'Zed Example' });
+      await byHand(async (wait) => {
+        await fireEvent.press(screen.getByRole('button', { name: 'Find a name' }));
+        const field = screen.getAllByLabelText('Find a name').find((node) => node.props.onChangeText)!;
+        const before = taken(402, 1);
+        await fireEvent.changeText(field, 'exam');
+        await layOut(402, 1);
+        await finger('Bina Example, Bus 2, to mark', wait, 40);
+        expect(here(MOVED)).toBeOnTheScreen();
+        expect(taken(402, 1)).toBe(before);
+      });
+    });
+  });
+
+  /** Every order in which two fingers can come down and lift. The first on a row gets the press, once the last has lifted. */
+  const orders = [
+    ['down 0', 'down 1', 'up 0', 'up 1'],
+    ['down 0', 'down 1', 'up 1', 'up 0'],
+    ['down 1', 'down 0', 'up 0', 'up 1'],
+    ['down 1', 'down 0', 'up 1', 'up 0'],
+  ];
+  it.each(['Ben', 'the coach'].flatMap((other) => orders.map((order) => ({ order, other }))))('marks the name its own finger came down on, with another on $other: $order', async ({ order, other }) => {
+    groupOf('Ann', 'Ben', 'Cy');
+    await renderHeadcount();
+    await screen.findByRole('checkbox', { name: 'Ann' });
+    await byHand(async (wait) => {
+      const rows = [person('Ann'), other === 'Ben' ? person('Ben') : null];
+      const pressed = order[0] === 'down 0' || other !== 'Ben' ? 'Ann' : 'Ben';
+      let on: number[] = [];
+      for (const step of order) {
+        const which = step.endsWith('0') ? 0 : 1;
+        if (step.startsWith('down')) {
+          on.push(which);
+          await touch('touchStart', rows[which]!, which, on);
+        } else {
+          on = on.filter((left) => left !== which);
+          if (on.length === 0) await fireEvent.press(person(pressed));
+          await touch('touchEnd', rows[which]!, which, on);
+        }
+        await wait(60);
+      }
+      expect(mockSync.enqueue).toHaveBeenCalledTimes(1);
+      expect(lastPush().args).toMatchObject({ presentTravellerIds: [pressed] });
+    });
+  });
+
+  describe('when nobody is left to mark', () => {
+    const coaches = async () => {
+      await renderHeadcount();
+      await screen.findByRole('checkbox', { name: 'Zed Example' });
+    };
+
+    it('says so soon after the last name, and not while a finger is down', async () => {
+      await coaches();
+      await byHand(async (wait) => {
+        await finger('Zed Example', wait);
+        await wait(920);
+        await finger('Asha Example', wait);
+        await wait(DONE_WAIT_MS - 1);
+        expect(screen.queryByTestId('group-done')).not.toBeOnTheScreen();
+        await wait(1);
+        expect(screen.getByTestId('group-done')).toBeOnTheScreen();
+      });
+    });
+
+    it('keeps the names under a finger that is down as the wait ends, and counts its tap', async () => {
+      await coaches();
+      await byHand(async (wait) => {
+        for (const name of ['Zed Example', 'Asha Example']) await finger(name, wait);
+        await wait(DONE_WAIT_MS - 100);
+        mockSync.enqueue.mockClear();
+        await finger('Asha Example', wait, 1000);
+        expect(names()).toHaveLength(2);
+        expect(person('Asha Example')).not.toBeChecked();
+        expect(mockSync.enqueue).toHaveBeenCalledTimes(1);
+        // Someone is to mark again: the long wait.
+        await wait(FOLD_WAIT_MS - 1);
+        expect(names()).toHaveLength(2);
+      });
+    });
+
+    it('refuses a tap meant for the last name that lands on the next coach’s button', async () => {
+      await coaches();
+      await byHand(async (wait) => {
+        for (const name of ['Zed Example', 'Asha Example']) await finger(name, wait);
+        await wait(DONE_WAIT_MS + 100);
+        mockSync.enqueue.mockClear();
+        const next = screen.getByRole('button', { name: 'Mark Bus 2' });
+        await touch('touchStart', next, 0, [0]);
+        await wait(80);
+        await fireEvent.press(next);
+        await touch('touchEnd', next, 0, []);
+        expect(screen.getByRole('radio', { name: 'Bus 1, all here' })).toBeChecked();
+        expect(mockSync.enqueue).not.toHaveBeenCalled();
+        expect(here(MOVED)).toBeOnTheScreen();
+        await wait(4000);
+        await undo();
+        expect(lastPush().args).toMatchObject({ presentTravellerIds: ['t_1'] });
+      });
+    });
+
+    it.each([DONE_WAIT_MS - 100, DONE_WAIT_MS + 100])('brings the last name back with Undo %i ms after it, once, and waits the long wait', async (after) => {
+      await coaches();
+      await byHand(async (wait) => {
+        for (const name of ['Zed Example', 'Asha Example']) await finger(name, wait);
+        await wait(after);
+        mockSync.enqueue.mockClear();
+        await undo();
+        expect(mockSync.enqueue).toHaveBeenCalledTimes(1);
+        expect(lastPush().args).toMatchObject({ presentTravellerIds: ['t_1'] });
+        expect(person('Asha Example')).not.toBeChecked();
+        const shown = names();
+        await wait(FOLD_WAIT_MS - 1);
+        expect(names()).toEqual(shown);
+        expect(names()).toContain('Asha Example');
+      });
+    });
+  });
+
+  it('counts a screen reader’s press at any moment: it is for the row that was read out', async () => {
+    groupOf('Ann', 'Ben', 'Cy');
     await renderHeadcount();
     await screen.findByRole('checkbox', { name: 'Ann' });
     await byHand(async (wait) => {
       await fireEvent.press(person('Ann'));
       await wait(FOLD_WAIT_MS);
-      expect(names()).toEqual(['Ben', 'Cy']);
-      mockSync.enqueue.mockClear();
-      await fireEvent.press(person('Ben'));
-      expect(person('Ben')).not.toBeChecked();
-      expect(mockSync.enqueue).not.toHaveBeenCalled();
-      // Undo is not aimed at a row, so it works even then.
-      await undo();
-      expect(names().sort()).toEqual(['Ann', 'Ben', 'Cy']);
-      await wait(FOLD_MS);
       await fireEvent.press(person('Ben'));
       expect(person('Ben')).toBeChecked();
     });
+  });
+
+  it('keeps the rows under a finger that is down as the wait ends, and counts it', async () => {
+    groupOf('Ann', 'Ben', 'Cy');
+    await renderHeadcount();
+    await screen.findByRole('checkbox', { name: 'Ann' });
+    await byHand(async (wait) => {
+      await finger('Ann', wait);
+      await wait(FOLD_WAIT_MS - 100);
+      await touch('touchStart', person('Ben'), 0, [0]);
+      await wait(1000);
+      expect(names()).toEqual(['Ann', 'Ben', 'Cy']);
+      await fireEvent.press(person('Ben'));
+      await touch('touchEnd', person('Ben'), 0, []);
+      // Ann's row goes with the lift: it was held long enough.
+      expect(names()).toEqual(['Ben', 'Cy']);
+      expect(person('Ben')).toBeChecked();
+      await wait(FOLD_WAIT_MS);
+      expect(names()).toEqual(['Cy']);
+    });
+  });
+
+  it('sends one mark for each name tapped, at every rhythm from half a second to three', async () => {
+    const called = Array.from({ length: 12 }, (_, index) => `Person ${String(index).padStart(2, '0')}`);
+    groupOf(...called);
+    let seed = 7;
+    const view = await renderHeadcount();
+    await screen.findByRole('checkbox', { name: called[0] });
+    await byHand(async (wait) => {
+      const tappedSoFar: string[] = [];
+      for (const pace of [500, 1000, 1900, 2000, 3000]) {
+        for (const name of called.slice(tappedSoFar.length, tappedSoFar.length + 2)) {
+          mockSync.enqueue.mockClear();
+          await finger(name, wait);
+          tappedSoFar.push(name);
+          expect(mockSync.enqueue).toHaveBeenCalledTimes(1);
+          expect(lastPush().args).toMatchObject({ presentTravellerIds: [...tappedSoFar] });
+          seed = (seed * 16807) % 2147483647;
+          await wait(pace * 0.95 + (seed % (pace * 0.1)) - 80);
+        }
+      }
+    });
+    await view.unmount();
   });
 
   it('takes the last mark back with Undo, and never toggles', async () => {

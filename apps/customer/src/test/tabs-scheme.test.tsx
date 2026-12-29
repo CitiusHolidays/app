@@ -119,7 +119,18 @@ describe('the tabs under a trip', () => {
     await renderRouter({ ...routes, _layout: () => <Stack screenOptions={{ presentation: 'transparentModal' }} />, 'trip/[id]/index': () => <Text>trip</Text> }, { initialUrl: '/' });
     const heard = () => screen.getByTestId('tabs', { includeHiddenElements: true }).props.importantForAccessibility;
     expect(heard()).toBe('auto');
+    // The native bar hangs in the view that hides it from the start, not only once it hides.
+    expect(screen.getByTestId('tabs').props.collapsable).toBe(false);
     await act(async () => router.push('/trip/kashmir'));
+    expect(heard()).toBe('no-hide-descendants');
+    await act(async () => router.back());
+    expect(heard()).toBe('auto');
+  });
+
+  it('on Android, are hidden under a trip a link opened, and back when it closes', async () => {
+    Platform.OS = 'android';
+    await renderRouter({ ...routes, _layout: { default: () => <Stack screenOptions={{ presentation: 'transparentModal' }} />, unstable_settings: { initialRouteName: '(tabs)' } }, 'trip/[id]/index': () => <Text>trip</Text> }, { initialUrl: '/trip/kashmir' });
+    const heard = () => screen.getByTestId('tabs', { includeHiddenElements: true }).props.importantForAccessibility;
     expect(heard()).toBe('no-hide-descendants');
     await act(async () => router.back());
     expect(heard()).toBe('auto');
@@ -189,5 +200,16 @@ describe("a tab page's room at the top", () => {
     Platform.OS = 'android';
     await renderRouter(routes, { initialUrl: '/' });
     expect(pages()).toEqual([['index', false], ['updates', false], ['me', false]]);
+  });
+});
+
+describe('a press on a tab', () => {
+  it('is told to what is left of a trip coming home, with the tab it is on', async () => {
+    const pressed = jest.spyOn(jest.requireActual<typeof import('@/components/journeys/flight')>('@/components/journeys/flight'), 'tabPressed');
+    await renderRouter(routes, { initialUrl: '/' });
+    const listeners = latest().screenListeners as (of: { route: { name: string } }) => { tabPress: () => void };
+    listeners({ route: { name: 'me' } }).tabPress();
+    expect(pressed.mock.calls).toEqual([['me']]);
+    pressed.mockRestore();
   });
 });

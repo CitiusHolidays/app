@@ -111,7 +111,8 @@ describe('the passport heading', () => {
     await textSize(1);
     await renderViewer();
     const words = () => StyleSheet.flatten(screen.getByRole('header', { name: /^Asha Example, Passport/ }).parent!.parent!.parent!.props.style);
-    expect(words()).toMatchObject({ flex: 1 });
+    // A width worked out each time, not `flex: 1`, whose basis the phone keeps from the large text.
+    expect(words()).toEqual({ flexGrow: 1, width: 0 });
     await textSize(2);
     expect(words()).toEqual({ alignSelf: 'stretch' });
     expect(screen.getByRole('button', { name: 'Close passport' })).toBeOnTheScreen();

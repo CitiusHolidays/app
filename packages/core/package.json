@@ -10,6 +10,8 @@
     "./clock": "./src/clock.ts",
     "./convex-auth": "./src/convex-auth.tsx",
     "./perf": "./src/perf.ts",
+    "./session-guard": "./src/session-guard.ts",
+    "./test/phone": "./src/test/phone.tsx",
     "./src/*": "./src/*.ts"
   },
   "dependencies": {

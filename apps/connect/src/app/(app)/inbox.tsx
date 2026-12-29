@@ -8,9 +8,11 @@ import { View } from 'react-native';
 import { FieldRow } from '@/components/field-row';
 import { FreshnessStamp } from '@/components/freshness';
 import { SCREEN_GAP, ScreenList } from '@/components/kit';
+import { useFieldStatus } from '@/features/field-sync/status-layer';
 import { notificationHref } from '@/features/inbox/notification-href';
 import { OFFICE_SHOWN, OfficeHeading, OfficeMessageCell } from '@/features/inbox/office-messages';
 import { fullTime, relativeTime } from '@/features/inbox/relative-time';
+import { type TopRow, underTop } from '@/features/inbox/top-row';
 import { useInbox } from '@/features/inbox/use-inbox';
 import { useOfficeMessages } from '@/features/inbox/use-office-messages';
 import { useRefreshSavedTrip } from '@/features/inbox/use-refresh-saved-trip';
@@ -67,8 +69,9 @@ const NotificationCell = memo(function NotificationCell({
   );
 });
 
-/** What the inbox list draws: "all caught up", a section's title, a message from the office, or a notification. */
+/** What the inbox list draws: its top edge, "all caught up", a section's title, a message from the office, or a notification. */
 type InboxItem =
+  | TopRow
   | { first: boolean; kind: 'caughtUp' }
   | { count: number; kind: 'officeTitle' }
   | { first: boolean; kind: 'office'; last: boolean; message: OfficeAnnouncement }
@@ -122,13 +125,14 @@ export default function Inbox() {
   const office = useOfficeMessages();
   const { onRefresh, refreshing } = useRefreshSavedTrip();
   const { packProblem } = useTrips('packProblem');
+  const { orb } = useFieldStatus();
   const now = useNow();
   const today = useToday();
   const rows = state.kind === 'cached' || state.kind === 'live' ? state.rows : null;
   // Notifications are drawn only near the screen (a virtualized list), however many there are.
   // The office's messages wait for the notifications, so they never sit under a placeholder.
   const messages = rows || state.kind === 'unreachable' ? officeItems(office.messages) : [];
-  const items = rows ? [...messages, ...notificationItems(rows, messages.length === 0)] : messages;
+  const items: InboxItem[] = underTop(rows ? [...messages, ...notificationItems(rows, messages.length === 0)] : messages);
   return (
     <ScreenList
       data={items}
@@ -146,6 +150,8 @@ export default function Inbox() {
       refreshing={refreshing}
       renderItem={({ item }) => {
         switch (item.kind) {
+          case 'top':
+            return null;
           case 'caughtUp':
             return (
               <View style={{ paddingTop: item.first ? 0 : SECTION_GAP }}>
@@ -174,8 +180,9 @@ export default function Inbox() {
         }
       }}
     >
-      {/* Fresh, the synced pill by the title says so; offline or failing, this says it in words. */}
-      <FreshnessStamp gap={SCREEN_GAP} part="notice" problem={packProblem} savedAt={savedAt} />
+      {/* The pill by the title says synced or offline, but nothing while the office has yet to answer: only then
+          does this say "Offline" too. It says what is on show, how old it is, and what failed. */}
+      <FreshnessStamp gap={SCREEN_GAP} offlineSaid={orb?.kind === 'offline'} part="notice" problem={packProblem} savedAt={savedAt} />
       {/* The rows are a virtualized list and never animate (they are recycled): the placeholder
           fades out from over them, and a note that it cannot load fades in. */}
       <SkeletonReveal loading={state.kind === 'reading' || state.kind === 'fetching'} skeleton={<InboxSkeleton />}>

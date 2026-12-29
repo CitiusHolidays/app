@@ -1,5 +1,6 @@
 import { type PortalAccess, staffApi } from '@citius/backend';
 import { useClock } from '@citius/core/clock';
+import { dropAuthRequests } from '@citius/core/session-guard';
 import { type AuthSessionState, SERVER_STALL_MS, sessionRejectedByServer, signOutDevice } from '@citius/data';
 import { useConvexAuth, useQuery } from 'convex/react';
 import { type ReactNode, useCallback, useEffect, useReducer, useRef } from 'react';
@@ -218,6 +219,11 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (gate.kind === 'signedOut') dispatch({ type: 'signInShown' });
   }, [gate.kind]);
+  // A request still carrying a cookie that has since run out could renew it.
+  const cookieGone = gate.kind === 'signedOut' && cookie === 'none';
+  useEffect(() => {
+    if (cookieGone) void dropAuthRequests();
+  }, [cookieGone]);
 
   return <Session.Provider value={{ gate, online, retry, revoke, signOut }}>{children}</Session.Provider>;
 }

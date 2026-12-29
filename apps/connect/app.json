@@ -195,7 +195,9 @@
         }
       ],
       "@react-native-community/datetimepicker",
-      "../../packages/ui/plugin/with-android-64-bit-abis.js"
+      "../../packages/ui/plugin/with-android-64-bit-abis.js",
+      "../../packages/ui/plugin/with-android-dead-connections.js",
+      "../../packages/ui/plugin/with-android-text-width.js"
     ],
     "experiments": {
       "typedRoutes": true,

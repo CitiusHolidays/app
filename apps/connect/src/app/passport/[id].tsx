@@ -1,4 +1,4 @@
-import { ActionPill, Banner, Button, PageTitle, QuietState, SkeletonReveal, space, Surface, Text, useAppTheme, WrappingTitle } from '@citius/ui';
+import { ActionPill, Banner, Button, PageTitle, QuietState, REST_OF_ROW, SkeletonReveal, space, Surface, Text, useAppTheme, WrappingTitle } from '@citius/ui';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { usePreventScreenCapture } from 'expo-screen-capture';
@@ -196,7 +196,7 @@ export default function PassportViewer() {
         paddingTop: PULL_TO_CLOSE ? insets.top + space.lg : space.xl,
       }}
     >
-      <View style={large ? styles.words : styles.fill}>
+      <View style={large ? styles.words : styles.beside}>
         <PageTitle kicker="Passport" meta="Shown while this screen is open; never saved on this phone." title={name} />
       </View>
       {/* Swiping is not the only way out: a screen reader, a switch or a slip of the thumb gets a button. */}
@@ -245,6 +245,7 @@ export default function PassportViewer() {
 }
 
 const styles = StyleSheet.create({
+  beside: REST_OF_ROW,
   fill: { flex: 1 },
   words: { alignSelf: 'stretch' },
   overhang: { bottom: '-100%', height: '100%', left: 0, position: 'absolute', right: 0 },

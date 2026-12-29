@@ -5,8 +5,9 @@ import * as Reanimated from 'react-native-reanimated';
 
 import { renderWithTheme, themed } from '@/test/render';
 
-import { clearFlight, type Flight, flightMotion, flightStore, openThrough, pageHere, readyFlight, turnFlight } from './flight';
+import { clearFlight, closedFrom, type Flight, flightMotion, flightStore, journeysTakes, openThrough, pageGone, pageHere, readyFlight, turnFlight } from './flight';
 import { flightCourse } from './flight-course';
+import { openingAt } from './flight-geometry';
 import { FlightOverlay } from './flight-overlay';
 import { TRAVEL } from './flight-pull';
 
@@ -133,6 +134,28 @@ describe('the layer over the app', () => {
     }
   });
 
+  it('lies over the closing window alone while iOS changes the page, and off the screen once Journeys has its touches', async () => {
+    await opening(1300);
+    await act(async () => turnFlight(0));
+    await pass(420);
+    await act(async () => pageGone('kashmir', 'ios'));
+    await pass(110);
+    /** Where the pad is, its transform worked out about its middle. */
+    const pad = async () => {
+      await screen.rerender(themed(<FlightOverlay />));
+      const parts = Object.assign({}, ...(StyleSheet.flatten(screen.getByTestId('flight-touch', unseen).props.style).transform as object[])) as { scaleX: number; scaleY: number; translateX: number; translateY: number };
+      const [width, height] = [size.width * parts.scaleX, size.height * parts.scaleY];
+      return { height, width, x: (size.width - width) / 2 + parts.translateX, y: (size.height - height) / 2 + parts.translateY };
+    };
+    expect(flightMotion.away.get()).toBe(true);
+    const window = openingAt(flight.course, progress.get());
+    const at = await pad();
+    for (const side of ['height', 'width', 'x', 'y'] as const) expect(at[side]).toBeCloseTo(window[side], 3);
+    expect(at.width).toBeLessThan(size.width);
+    await act(async () => journeysTakes());
+    expect((await pad()).x).toBeGreaterThan(size.width);
+  });
+
   it('sets off as the last of its pictures is drawn', async () => {
     await opening(0);
     expect(flightStore.get()?.phase).toBe('out');
@@ -210,7 +233,10 @@ describe('the layer over the app', () => {
   it('is not turned round by the second press of a double one on Back, which lands in the still large window', async () => {
     await opening(1300);
     for (const after of [80, 180, 300]) {
-      await act(async () => turnFlight(0));
+      await act(async () => {
+        closedFrom({ height: 48, width: 48, x: back.x + 8, y: back.y + 8 });
+        turnFlight(0);
+      });
       await pass(after);
       down(back.x + 30, back.y + 30);
       up();

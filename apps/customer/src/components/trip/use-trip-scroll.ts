@@ -31,12 +31,17 @@ export function useTripScroll() {
   return { onScroll, onSheet, scrollY, sheetTop };
 }
 
+/** The trip page's own route. */
+const TRIP = 'trip/[id]/index';
+
 /**
  * The way back of a trip opened through its window: Back, by the button or the phone's own, runs the
  * opening backwards instead of closing the page, from wherever it is; the page closes under the
  * layer once it has come to rest in the seat. It closes itself and nothing else: a page opened on
  * top of it in the meantime (a reminder, a link) stays, and the layer makes way for it at once.
  * Anything else that takes the page away (a link in its place, signing out) goes ahead at once.
+ * A link to this very trip finds its page still there and only gives its route the same parameters
+ * anew, which `useRoute` does not tell: on its way back, it goes in again.
  */
 export function useWayBack(tripId: string) {
   const navigation = useNavigation();
@@ -61,6 +66,19 @@ export function useWayBack(tripId: string) {
   useEffect(() => {
     if (passed) makeWay(true);
   }, [passed]);
+  useEffect(() => {
+    if (!flew) return;
+    const asked = () => navigation.getState()?.routes.findLast(({ name, params }) => name === TRIP && (params as { id?: string } | undefined)?.id === tripId)?.params;
+    let last = asked();
+    const heard = () => {
+      const now = asked();
+      if (!now || now === last) return;
+      last = now;
+      turnFlight(1);
+    };
+    navigation.addListener('state', heard);
+    return () => navigation.removeListener('state', heard);
+  }, [flew, navigation, tripId]);
   useEffect(() => {
     if (!flew) return;
     pageHere(tripId);

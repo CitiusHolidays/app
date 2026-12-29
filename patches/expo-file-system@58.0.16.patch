@@ -1,0 +1,14 @@
+diff --git a/android/src/main/java/expo/modules/filesystem/FileSystemUploadTask.kt b/android/src/main/java/expo/modules/filesystem/FileSystemUploadTask.kt
+index 9225f49904389ad602d8f4aea421f66ea96bf298..cbd72daebb3799910a63d1c1c50e66ef3e59e15d 100644
+--- a/android/src/main/java/expo/modules/filesystem/FileSystemUploadTask.kt
++++ b/android/src/main/java/expo/modules/filesystem/FileSystemUploadTask.kt
+@@ -70,7 +70,8 @@ class UploadTaskResult : Record {
+  */
+ class FileSystemUploadTask : SharedObject() {
+   companion object {
+-    private val client = OkHttpClientProvider.createClientBuilder()
++    // React Native's own client, so an app's OkHttpClientFactory reaches uploads too.
++    private val client = OkHttpClientProvider.getOkHttpClient().newBuilder()
+       .connectTimeout(60, TimeUnit.SECONDS)
+       .readTimeout(60, TimeUnit.SECONDS)
+       .writeTimeout(60, TimeUnit.SECONDS)

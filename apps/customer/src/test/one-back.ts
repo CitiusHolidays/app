@@ -84,8 +84,9 @@ function findBacks(root: Placed, y: number) {
   const backs = all(root).filter((view) => isBack(view) && middle(view)[1] > 0 && middle(view)[1] < height);
   const clear = (view: Placed) => from(view).reduce((sum, { style }) => sum * ((style.opacity as number | undefined) ?? 1), 1);
   const seen = backs.filter((view) => clear(view) > 0);
-  const said = backs.filter((view) => from(view).every(({ drawn: { props } }) => !props.accessibilityElementsHidden && props.importantForAccessibility !== 'no-hide-descendants'));
-  const touched = [...new Set(backs.map((view) => up(taker(root, middle(view)), isBack)).filter((view) => view !== null))];
+  // One that is wholly clear is not there to a finger or a screen reader (iPhone).
+  const said = seen.filter((view) => from(view).every(({ drawn: { props } }) => !props.accessibilityElementsHidden && props.importantForAccessibility !== 'no-hide-descendants'));
+  const touched = [...new Set(backs.map((view) => up(taker(root, middle(view)), isBack)).filter((view) => view !== null)).values()].filter((view) => seen.includes(view));
   const places = new Set([...seen, ...said, ...touched].map(({ box }) => box.map(Math.round).join()));
   return { found: { places: places.size, said: said.length, seen: seen.map((view) => Math.round(clear(view) * 100)), touched: touched.length }, touched };
 }

@@ -5,6 +5,7 @@ import { Text } from 'react-native';
 
 import SignIn from '@/app/sign-in';
 import type { Gate } from '@/features/session/gate';
+import * as flight from '@/components/journeys/flight';
 import { darkTheme, themed } from '@/test/render';
 
 import { AppShell } from './app-shell';
@@ -125,6 +126,21 @@ describe('app shell', () => {
     await act(async () => mockSession.set({ gate: { kind: 'signedOut' } }));
     expect(loadingScreen()).toBeNull();
     expect(screen.getByRole('button', { name: 'Email me a sign-in link' })).toBeOnTheScreen();
+  });
+
+  it('hears iOS give the tabs their touches again as a trip closes over them, and nothing before', async () => {
+    const takes = jest.spyOn(flight, 'journeysTakes');
+    mockSession.set({ gate: { kind: 'signedIn', offline: false } as Gate });
+    await renderRouter(routes, { initialUrl: '/' });
+    const tabs = (name: string) => nativeProp('RNSScreen', name)[0] as (event: object) => void;
+    await act(async () => router.push('/trip/kashmir'));
+    for (const name of ['onWillDisappear', 'onDisappear']) await act(async () => tabs(name)({ nativeEvent: {} }));
+    await act(async () => router.back());
+    await act(async () => tabs('onWillAppear')({ nativeEvent: {} }));
+    expect(takes).not.toHaveBeenCalled();
+    await act(async () => tabs('onAppear')({ nativeEvent: {} }));
+    expect(takes).toHaveBeenCalledTimes(1);
+    takes.mockRestore();
   });
 
   it('keeps sign-in on screen while an email link signs in, then opens the invite that was waiting', async () => {

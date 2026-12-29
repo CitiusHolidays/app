@@ -1,6 +1,6 @@
 import type { TripDetail } from '@citius/backend/customer';
 import { useClock } from '@citius/core/clock';
-import { Avatar, space, StatusPill, Surface, Text, useAppTheme, useLargeText } from '@citius/ui';
+import { Avatar, REST_OF_ROW, space, StatusPill, Surface, Text, useAppTheme, useLargeText } from '@citius/ui';
 import { StyleSheet, View } from 'react-native';
 
 import { CallButton } from '@/components/kit';
@@ -139,8 +139,8 @@ export function AnnouncementItem({ announcement, last }: { announcement: TripDet
 
 const styles = StyleSheet.create({
   // At a large text size the Call button wraps under the name rather than squeezing it.
-  contactText: { flexBasis: 0, flexGrow: 1, gap: 2 },
-  fullLine: { flexBasis: '100%' },
+  contactText: { ...REST_OF_ROW, gap: 2 },
+  fullLine: { width: '100%' },
   docRow: { minHeight: 32 },
   grow: { flexGrow: 1, flexShrink: 1 },
   // At a large text size a name or document and its pill stack, so the words keep the full line

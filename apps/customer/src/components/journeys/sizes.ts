@@ -115,5 +115,5 @@ export const DAY_GAP = 4;
 /** How many days fit side by side in `room` points. */
 export const daysThatFit = (room: number) => Math.floor((room + DAY_GAP) / (DAY + DAY_GAP));
 
-/** The height of the invite's trip pass photo window, and of its loading placeholder. */
+/** The height of the invite's trip pass photo window, more only where its words need it, and of its loading placeholder. */
 export const TRIP_PASS_WINDOW = 240;

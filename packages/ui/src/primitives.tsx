@@ -219,18 +219,21 @@ function RoleText({ children, style, tabular, tone = "ink", variant = "body", ..
       ]}
       {...rest}
     >
-      {role === "display" ? curled(children) : children}
+      {role === "display" ? forTitleFace(children) : children}
     </RNText>
   );
 }
 
 /**
- * Halant draws the straight apostrophe as a tall upright tick that reads as a gap ("isn ' t"), so
- * display type sets the typographer's apostrophe between letters instead.
+ * What Halant cannot draw as typed, written so that it can. The words stay the same.
+ * - The straight apostrophe is a tall upright tick that reads as a gap ("isn ' t"): between letters it
+ *   becomes the typographer's apostrophe.
+ * - Its joined shapes for ग्ध, न्ध and ब्ध are empty, so "उपलब्ध" (available) read "उपल". A zero-width
+ *   joiner has it draw the half letter and the ध instead. No other pair or triple of letters is empty.
  */
-export function curled(children: ReactNode): ReactNode {
-  if (typeof children === "string") return children.replace(/(\p{L})'(?=\p{L})/gu, "$1\u2019");
-  if (Array.isArray(children)) return children.map((child: ReactNode) => (typeof child === "string" ? curled(child) : child));
+export function forTitleFace(children: ReactNode): ReactNode {
+  if (typeof children === "string") return children.replace(/(\p{L})'(?=\p{L})/gu, "$1\u2019").replace(/([\u0917\u0928\u092c]\u094d)(?=\u0927)/g, "$1\u200d");
+  if (Array.isArray(children)) return children.map((child: ReactNode) => (typeof child === "string" ? forTitleFace(child) : child));
   return children;
 }
 

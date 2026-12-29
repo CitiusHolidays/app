@@ -10,7 +10,8 @@ import { type FoldList, foldRows, type HeldRows } from './marked-fold';
 export type ListRow =
   | { entry: RosterEntry; key: string; kind: 'person'; where: string | null }
   | { key: string; kind: 'back' | 'marked'; text: string }
-  | { done: GroupDone; key: string; kind: 'done' }
+  /** `quiet`: the bar speaks these words already. */
+  | { done: GroupDone; key: string; kind: 'done'; quiet?: boolean }
   | { key: string; kind: 'noMatch'; text: string; title: string };
 
 /** What the list draws from. */
@@ -25,6 +26,8 @@ export interface ListView {
   pack: Pick<TripPack, 'batches' | 'complete' | 'roster'>;
   present: ReadonlySet<string>;
   query: string;
+  /** A screen reader is on: marked rows stay, so what comes next is said under them. */
+  reading?: boolean;
   stop: string;
 }
 
@@ -61,14 +64,14 @@ export function childrenUnder(people: readonly RosterEntry[], listed: (person: R
 
 /** The rows of the open list: people to mark, those already here, or a name search. */
 export function listRows(view: ListView): ListRow[] {
-  const { current, groups, held, list, online, opened, pack, present, stop } = view;
+  const { current, groups, held, list, online, opened, pack, present, reading = false, stop } = view;
   if (list === 'search') return searchRows(view);
   const inOrder = childrenUnder(peopleIn(pack, current.value), (entry) => opened.has(entry.id) === (list === 'marked'));
   const people = foldRows(inOrder, present, held, list);
   if (list === 'marked') return [{ key: 'back', kind: 'back', text: current.left > 0 ? `${current.left} to mark` : 'Back' }, ...people.map((entry) => person(entry))];
-  if (people.length === 0) {
+  if (people.length === 0 || (reading && current.left === 0)) {
     const done = groupDone({ complete: pack.complete, current: current.value, groups, online, stop });
-    return done ? [{ done, key: 'done', kind: 'done' }] : [];
+    return [...people.map((entry) => person(entry)), ...(done ? [{ done, key: 'done', kind: 'done', ...(reading ? { quiet: true } : null) } as const] : [])];
   }
   const link = markedLink(current.here - people.filter((entry) => present.has(entry.id)).length, pack.complete);
   return [...people.map((entry) => person(entry)), ...(link ? [{ key: 'marked', kind: 'marked', text: link } as const] : [])];

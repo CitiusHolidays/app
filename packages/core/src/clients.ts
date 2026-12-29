@@ -4,6 +4,10 @@ import { magicLinkClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 import { ConvexReactClient } from "convex/react";
 
+import { guardSession } from "./session-guard";
+import { steadyFetch } from "./steady-fetch";
+import { steadyKeychain } from "./steady-keychain";
+
 /** Storage the Better Auth Expo plugin needs; on native this is expo-secure-store. */
 export interface SecureKeyValueStore {
   getItem: (key: string) => string | null;
@@ -33,12 +37,15 @@ export function createAppAuthClient(options: AuthClientOptions) {
   }
   return createAuthClient({
     baseURL: options.baseURL,
+    fetchOptions: { customFetchImpl: steadyFetch },
     plugins: [
-      expoClient({
-        scheme: options.scheme,
-        storage: options.storage,
-        storagePrefix: options.scheme,
-      }),
+      guardSession(
+        expoClient({
+          scheme: options.scheme,
+          storage: steadyKeychain(options.storage),
+          storagePrefix: options.scheme,
+        })
+      ),
       convexClient(),
     ],
   });
@@ -58,12 +65,15 @@ export function createCustomerAuthClient(options: AuthClientOptions) {
   }
   return createAuthClient({
     baseURL: options.baseURL,
+    fetchOptions: { customFetchImpl: steadyFetch },
     plugins: [
-      expoClient({
-        scheme: options.scheme,
-        storage: options.storage,
-        storagePrefix: options.scheme,
-      }),
+      guardSession(
+        expoClient({
+          scheme: options.scheme,
+          storage: steadyKeychain(options.storage),
+          storagePrefix: options.scheme,
+        })
+      ),
       convexClient(),
       magicLinkClient(),
     ],

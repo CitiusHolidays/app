@@ -1,8 +1,9 @@
 import { act, render, renderHook } from "@testing-library/react-native";
 import { type ConvexReactClient, useConvexAuth } from "convex/react";
+import { useState } from "react";
 
 import { type BetterAuthForConvex, ConvexAuthProvider, useConvexAuthFromBetterAuth } from "./convex-auth";
-import { TOKEN_RETRY_DELAYS_MS } from "./token-retry";
+import { RETRY_DELAYS_MS } from "./token-retry";
 
 type TokenAnswer = Awaited<ReturnType<BetterAuthForConvex["convex"]["token"]>>;
 
@@ -49,7 +50,7 @@ describe("useConvexAuthFromBetterAuth", () => {
     expect(result.current.fetchAccessToken).toBe(offlineFetch);
 
     await rerender({ online: true });
-    await wait(TOKEN_RETRY_DELAYS_MS[0]);
+    await wait(RETRY_DELAYS_MS[0]);
     // A new function is what makes Convex call setAuth() and ask again.
     expect(result.current.fetchAccessToken).not.toBe(offlineFetch);
     await act(async () => {
@@ -65,7 +66,7 @@ describe("useConvexAuthFromBetterAuth", () => {
     await act(async () => {
       expect(await first()).toBeNull();
     });
-    await wait(TOKEN_RETRY_DELAYS_MS[0]);
+    await wait(RETRY_DELAYS_MS[0]);
     expect(result.current.fetchAccessToken).not.toBe(first);
     await act(async () => {
       expect(await result.current.fetchAccessToken()).toBe("jwt-1");
@@ -93,6 +94,47 @@ describe("useConvexAuthFromBetterAuth", () => {
       expect(await result.current.fetchAccessToken({ forceRefreshToken: true })).toBe("jwt-2");
     });
     expect(token).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("asking for the session again", () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it("is not a first load, so an Offline notice stays up while a retry is on its way", async () => {
+    let show: (next: Partial<ReturnType<BetterAuthForConvex["useSession"]>>) => void = () => undefined;
+    // As Better Auth does it: with no session yet, a new request reads as pending again.
+    const refetch = jest.fn(async () => show({ error: null, isPending: true }));
+    const authClient: BetterAuthForConvex = {
+      convex: { token: jest.fn(async () => ({ data: { token: "jwt-1" } })) },
+      getCookie: async () => "better-auth.session_token=synthetic",
+      useSession: () => {
+        const [state, setState] = useState<ReturnType<BetterAuthForConvex["useSession"]>>({ data: null, error: null, isPending: true, refetch });
+        show = (next) => setState((last) => ({ ...last, ...next }));
+        return state;
+      },
+    };
+    const { result } = await renderHook(() => useConvexAuthFromBetterAuth(authClient, true));
+    expect(result.current.isLoading).toBe(true);
+    await act(async () => show({ error: NO_CONNECTION, isPending: false }));
+    expect(result.current.isLoading).toBe(false);
+    await wait(RETRY_DELAYS_MS[0]);
+    expect(refetch).toHaveBeenCalledTimes(1);
+    expect(result.current.isLoading).toBe(false);
+    await act(async () => show({ data: SIGNED_IN.data, isPending: false }));
+    expect(result.current).toMatchObject({ isAuthenticated: true, isLoading: false });
+  });
+
+  it("goes on after the keychain refused to be read once", async () => {
+    const refetch = jest.fn(async () => undefined);
+    const failed = { data: null, error: NO_CONNECTION, isPending: false, refetch };
+    const getCookie = jest.fn(async () => "better-auth.session_token=synthetic").mockRejectedValueOnce(new Error("keychain locked"));
+    const authClient: BetterAuthForConvex = { convex: { token: jest.fn() }, getCookie, useSession: () => failed };
+    await renderHook(() => useConvexAuthFromBetterAuth(authClient, true));
+    await wait(RETRY_DELAYS_MS[0]);
+    expect(refetch).not.toHaveBeenCalled();
+    await wait(RETRY_DELAYS_MS[1]);
+    expect(refetch).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -127,10 +169,10 @@ describe("ConvexAuthProvider", () => {
 
     // Back online, but the first request after the switch still fails: it backs off and asks again.
     await screen.rerender(app(true));
-    await wait(TOKEN_RETRY_DELAYS_MS[0]);
+    await wait(RETRY_DELAYS_MS[0]);
     expect(setAuth).toHaveBeenCalledTimes(2);
     expect(seen.at(-1)).toBe(false);
-    await wait(TOKEN_RETRY_DELAYS_MS[1]);
+    await wait(RETRY_DELAYS_MS[1]);
     expect(setAuth).toHaveBeenCalledTimes(3);
     expect(seen.at(-1)).toBe(true);
   });

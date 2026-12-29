@@ -218,8 +218,8 @@ function TripPage() {
       scrollY={scrollY}
     >
       {/* The edge swipe is off here (drag-back is the way out), so VoiceOver's escape scrub leaves too. */}
-      <View onAccessibilityEscape={closeScreen} style={{ backgroundColor: theme.color.paper, flex: 1 }}>
-        <PinnedBack bar={summary !== undefined} onSheet={onSheet} scrollY={seen} sheetTop={sheetTop} wordsTop={wordsTop} />
+      <View onAccessibilityEscape={() => closeScreen()} style={{ backgroundColor: theme.color.paper, flex: 1 }}>
+        <PinnedBack bar={summary !== undefined} scrollY={seen} sheetTop={sheetTop} wordsTop={wordsTop} />
         {/* On iOS its scrolling waits for the drag-back to decide (B2). */}
         <DragBackScroll>
           <Animated.ScrollView

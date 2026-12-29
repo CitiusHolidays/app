@@ -8,12 +8,17 @@ import { corners } from '@/components/corners';
 import { useI18n } from '@/i18n/i18n';
 
 import type { DraftPhoto } from './draft';
+import { FocusRing } from './focus-ring';
 import { photoUri } from './photo-files';
 import { isFinal } from './problems';
 
 const GAP = 10;
 /** A tile's shape: the plane window's own, 74 by 96 with its round corners. */
 const TILE = { corner: 30 / 74, height: 96 / 74 } as const;
+
+/** A cross: how wide it is, and how far it sticks out of its photo's corner. */
+const CROSS = 32;
+export const CROSS_OUT = 5;
 
 /** Four photos to a line, or two when the words on them need the room. `inset` is what stands either side of the strip. */
 function useTile(inset: number) {
@@ -51,17 +56,21 @@ export function PhotoStrip({ locked, onAdd, onRemove, photos, preparing }: { loc
       {photos.map((photo, index) => (
         <Photo key={photo.id} label={t('feedback.photo', { number: index + 1 })} photo={photo} size={size}>
           {locked ? null : (
-            <View style={styles.remove}>
-              <PressableScale
-                accessibilityLabel={t('feedback.removePhoto', { number: index + 1 })}
-                accessibilityRole="button"
-                hitSlop={9}
-                onPress={() => onRemove(photo.id)}
-                style={[styles.removeButton, { backgroundColor: theme.scheme === 'dark' ? theme.color.light : theme.color.navy, borderColor: theme.color.paper }]}
-              >
-                <Icon color={theme.scheme === 'dark' ? theme.color.navy : theme.color.onNavy} ios="xmark" md="close" size={14} />
-              </PressableScale>
-            </View>
+            // The ring stands right against the cross's own edge of paper, which parts the two.
+            <FocusRing gap={0} radius={CROSS / 2} style={styles.remove}>
+              {(focus) => (
+                <PressableScale
+                  {...focus}
+                  accessibilityLabel={t('feedback.removePhoto', { number: index + 1 })}
+                  accessibilityRole="button"
+                  hitSlop={9}
+                  onPress={() => onRemove(photo.id)}
+                  style={[styles.removeButton, { backgroundColor: theme.scheme === 'dark' ? theme.color.light : theme.color.navy, borderColor: theme.color.paper }]}
+                >
+                  <Icon color={theme.scheme === 'dark' ? theme.color.navy : theme.color.onNavy} ios="xmark" md="close" size={14} />
+                </PressableScale>
+              )}
+            </FocusRing>
           )}
         </Photo>
       ))}
@@ -128,7 +137,7 @@ const styles = StyleSheet.create({
   add: { alignItems: 'center', borderWidth: 1.5, gap: space.xs, justifyContent: 'center' },
   centred: { textAlign: 'center' },
   over: { alignItems: 'center', gap: 3, justifyContent: 'center' },
-  remove: { position: 'absolute', right: -5, top: -5 },
-  removeButton: { alignItems: 'center', borderRadius: corners.pill, borderWidth: 2, height: 32, justifyContent: 'center', width: 32 },
+  remove: { position: 'absolute', right: -CROSS_OUT, top: -CROSS_OUT },
+  removeButton: { alignItems: 'center', borderRadius: corners.pill, borderWidth: 2, height: CROSS, justifyContent: 'center', width: CROSS },
   strip: { columnGap: GAP, flexDirection: 'row', flexWrap: 'wrap', rowGap: space.md },
 });

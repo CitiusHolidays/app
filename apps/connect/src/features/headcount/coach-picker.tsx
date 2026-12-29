@@ -63,6 +63,8 @@ export const CoachPicker = memo(function CoachPicker({ complete, current, groups
   const reduced = useReducedMotion();
   const [track, setTrack] = useState(0);
   const [widest, setWidest] = useState(0);
+  /** A choice grows with its words at large text, and the thumb with it. All are one height: one line each. */
+  const [tall, setTall] = useState(ROW);
   const index = Math.max(0, groups.findIndex((group) => group.value === current));
   const small = groups.length >= PER_ROW;
   const grid = pickerGrid(groups.length, track - EDGE * 2, widest);
@@ -74,7 +76,7 @@ export const CoachPicker = memo(function CoachPicker({ complete, current, groups
     row.set(slide(Math.floor(index / PER_ROW)));
   }, [column, index, reduced, row]);
   const part = grid?.part ?? 0;
-  const place = useAnimatedStyle(() => ({ transform: [{ translateX: column.get() * part }, { translateY: row.get() * ROW }] }));
+  const place = useAnimatedStyle(() => ({ transform: [{ translateX: column.get() * part }, { translateY: row.get() * tall }] }));
   const choices = groups.map((group) => ({ group, selected: group.value === current }));
   return (
     <View accessibilityLabel="Coach" accessibilityRole="radiogroup" onLayout={(event) => setTrack(event.nativeEvent.layout.width)}>
@@ -96,12 +98,12 @@ export const CoachPicker = memo(function CoachPicker({ complete, current, groups
           {part > 0 ? (
             <Animated.View
               pointerEvents="none"
-              style={[styles.thumb, { backgroundColor: theme.color.segmentThumb, borderRadius: ROW / 2, boxShadow: theme.elevation.touch, width: part }, place]}
+              style={[styles.thumb, { backgroundColor: theme.color.segmentThumb, borderRadius: ROW / 2, boxShadow: theme.elevation.touch, height: tall, width: part }, place]}
               testID="picker-thumb"
             />
           ) : null}
           {choices.map(({ group, selected }) => (
-            <View key={group.value} style={{ width: `${100 / grid.across}%` }}>
+            <View key={group.value} onLayout={(event) => setTall(Math.max(ROW, event.nativeEvent.layout.height))} style={{ width: `${100 / grid.across}%` }}>
               <Choice complete={complete} group={group} loading={loading} onChoose={onChoose} selected={selected} small={small} />
             </View>
           ))}
@@ -180,5 +182,5 @@ const styles = StyleSheet.create({
   // The room each side of a name in its part.
   measured: { paddingHorizontal: space.xs },
   sideways: { justifyContent: 'center', paddingHorizontal: space.xl, paddingVertical: space.sm },
-  thumb: { height: ROW, left: EDGE, position: 'absolute', top: EDGE },
+  thumb: { left: EDGE, position: 'absolute', top: EDGE },
 });
