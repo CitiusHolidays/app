@@ -556,6 +556,20 @@ describe('the day plan', () => {
     expect(screen.getAllByTestId('open-map', { includeHiddenElements: true })[0]!.props.style).toMatchObject({ height: 148 + space.sm });
   });
 
+  it('draws the whole trip from the phone’s own copy with no line, and no town under the words on it', async () => {
+    const UDAIPUR = { lat: 24.5833, lng: 73.6833, name: 'Udaipur' };
+    const from = { letters: 'l', tiles: 't' };
+    mockTripMap = { ...mockNoMap, from, online: false, piece: { bytes: null, save: jest.fn(), state: 'saved' }, places: { 'day-1-0-0': JAIPUR, 'day-3-2-0': UDAIPUR }, whole: [JAIPUR, UDAIPUR] };
+    await show();
+    await layCards();
+    expect(mapNow()).toMatchObject({ at: null, from });
+    expect(mapNow().stops.map(({ name }) => name)).toEqual(['Jaipur', 'Udaipur']);
+    // Jaipur lies to the north, here as far as the words are made to reach.
+    const spot = onScreen(JAIPUR, mapNow().view, MAP_SIZE.width, mapHeight());
+    await fireEvent(screen.getByTestId('map-piece'), 'layout', { nativeEvent: { layout: { height: spot.y, width: spot.x, x: 0, y: 0 } } });
+    expect(mapNow().stops.map(({ name }) => name)).toEqual(['Udaipur']);
+  });
+
   describe('the page', () => {
     const kept: SavedMap = { letters: 'l', tiles: 't' };
     const inTree = (id: string) => screen.queryByTestId(id, { includeHiddenElements: true });

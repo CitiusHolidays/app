@@ -28,15 +28,18 @@ const ALL_LETTERS = Array.from({ length: 256 }, (_, index) => `${index * 256}-${
 const ALL_THERE = 'all-there';
 /** How many small files are written at once. */
 const AT_A_TIME = 32;
-/** Trips kept at once; the one saved longest ago goes first. */
+/** Trips kept at once; the one saved longest ago goes first, but never one that is under way. */
 const MOST_TRIPS = 3;
 /** In each piece's folder, written when the last square is: without it the folder is half made, and counts for nothing. */
 const WHOLE = 'whole.json';
+/** In the folder of a piece whose plan was gone back to: when that was. */
+const CHOSEN = 'chosen';
 
 const root = () => new Directory(Paths.document, 'saved-map');
 const tripsFolder = () => new Directory(root(), 'trips');
 /** Each piece that comes has a folder of its own in here, named by when it came: a map that is up goes on drawing from the last. */
-const tripFolder = (tripId: string) => new Directory(tripsFolder(), tripId.replace(/[^\w-]/g, '_'));
+const folderName = (tripId: string) => tripId.replace(/[^\w-]/g, '_');
+const tripFolder = (tripId: string) => new Directory(tripsFolder(), folderName(tripId));
 const lettersFolder = () => new Directory(root(), 'letters');
 const fileOf = (folder: Directory, name: string) => new File(folder, `${name}.pbf`);
 
@@ -54,15 +57,32 @@ export interface PieceName {
 const lettersOf = () => MAP_FONTS.flatMap((font) => LETTERS.map((range) => new File(lettersFolder(), font, `${range}.pbf`)));
 
 const foldersIn = (folder: Directory) => (folder.exists ? folder.list().filter((entry): entry is Directory => entry instanceof Directory) : []);
-/** The pieces of a trip that are whole, or not, the last to come first. */
-const piecesOf = (folder: Directory) => foldersIn(folder).sort((a, b) => Number(b.name) - Number(a.name));
-const isWhole = (piece: Directory) => new File(piece, WHOLE).exists;
-
-function wholePiece(tripId: string): Directory | null {
-  // Letters first: a map without its names is not whole.
-  if (!new File(lettersFolder(), ALL_THERE).exists || !lettersOf().every((file) => file.exists)) return null;
-  return piecesOf(tripFolder(tripId)).find(isWhole) ?? null;
+/** When a piece came, or its plan was last gone back to. */
+function timeOf(piece: Directory) {
+  const chosen = new File(piece, CHOSEN);
+  return (chosen.exists && Number(chosen.textSync())) || Number(piece.name);
 }
+/** The pieces of a trip that are whole, or not, the last first. */
+const piecesOf = (folder: Directory) =>
+  foldersIn(folder)
+    .map((piece) => ({ at: timeOf(piece), piece }))
+    .sort((a, b) => b.at - a.at)
+    .map(({ piece }) => piece);
+const isWhole = (piece: Directory) => new File(piece, WHOLE).exists;
+const lastTime = (trip: Directory) => Math.max(0, ...foldersIn(trip).map(timeOf));
+
+function wholePieces(tripId: string): Directory[] {
+  // Letters first: a map without its names is not whole.
+  if (!new File(lettersFolder(), ALL_THERE).exists || !lettersOf().every((file) => file.exists)) return [];
+  return piecesOf(tripFolder(tripId)).filter(isWhole);
+}
+/** What a small file of our own says; null: nothing that can be read. */
+function wordsIn<T extends object>(file: File): Partial<T> | null {
+  const words: unknown = file.exists ? JSON.parse(file.textSync()) : null;
+  return typeof words === 'object' ? words : null;
+}
+const nameIn = (piece: Directory) => wordsIn<PieceName>(new File(piece, WHOLE));
+const isOf = (squares: string) => (piece: Directory) => nameIn(piece)?.squares === squares;
 
 function mapIn(piece: Directory): SavedMap {
   const plain = (uri: string) => uri.replace(/\/$/, '');
@@ -73,8 +93,8 @@ function mapIn(piece: Directory): SavedMap {
 export function savedMap(tripId: string, tiles: readonly Tile[]): SavedMap | null {
   try {
     if (!tiles.length) return null;
-    const piece = wholePiece(tripId);
-    return piece && tiles.every((tile) => fileOf(piece, tileName(tile)).exists) ? mapIn(piece) : null;
+    const piece = wholePieces(tripId).find((one) => tiles.every((tile) => fileOf(one, tileName(tile)).exists));
+    return piece ? mapIn(piece) : null;
   } catch (error) {
     logEvent('map.saved-read-failed', error);
     return null;
@@ -84,22 +104,61 @@ export function savedMap(tripId: string, tiles: readonly Tile[]): SavedMap | nul
 /** The trip's last piece, whether or not it has all of the plan as it is now: for when there is no line, and nothing better. */
 export function lastMap(tripId: string): SavedMap | null {
   try {
-    const piece = wholePiece(tripId);
-    return piece && mapIn(piece);
+    const [piece] = wholePieces(tripId);
+    return piece ? mapIn(piece) : null;
   } catch (error) {
     logEvent('map.saved-read-failed', error);
     return null;
   }
 }
 
-/** What the trip's last piece is of; null: there is none. */
-export function savedPiece(tripId: string): PieceName | null {
+/** The version of the trip's piece with these squares (`PieceName`), be it the last to come or not; null: there is none. */
+export function savedPiece(tripId: string, squares: string): string | null {
   try {
-    const piece = wholePiece(tripId);
-    return piece && (JSON.parse(new File(piece, WHOLE).textSync()) as PieceName);
+    const piece = wholePieces(tripId).find(isOf(squares));
+    return (piece && nameIn(piece)?.version) ?? null;
   } catch (error) {
     logEvent('map.saved-read-failed', error);
     return null;
+  }
+}
+
+/** The plan is these squares again: their piece is now the trip's last, which stays when older ones are cleared away. */
+export function choosePiece(tripId: string, squares: string) {
+  clearAway(() => {
+    const [last, ...older] = wholePieces(tripId);
+    if (!last || isOf(squares)(last)) return;
+    const piece = older.find(isOf(squares));
+    if (piece) new File(piece, CHOSEN).writeSync(String(Math.max(Date.now(), timeOf(last) + 1)));
+  });
+}
+
+/** What the server's answers have taught, kept through a restart. It lies among the maps, and goes with them. */
+export interface PieceNotes {
+  /** Until when nothing is fetched by itself. */
+  rest: number;
+  /** Files of a kind this app cannot read. */
+  unread: readonly string[];
+}
+const notesFile = () => new File(root(), 'notes.json');
+
+const NO_NOTES: PieceNotes = { rest: 0, unread: [] };
+
+export function pieceNotes(): PieceNotes {
+  try {
+    return { ...NO_NOTES, ...wordsIn<PieceNotes>(notesFile()) };
+  } catch (error) {
+    logEvent('map.notes-read-failed', error);
+    return NO_NOTES;
+  }
+}
+
+export function notePiece(more: Partial<PieceNotes>) {
+  try {
+    makeFolder(root());
+    notesFile().writeSync(JSON.stringify({ ...pieceNotes(), ...more }));
+  } catch (error) {
+    logEvent('map.notes-write-failed', error);
   }
 }
 
@@ -152,10 +211,13 @@ function tidy(older: boolean) {
   }
 }
 
-function dropOldTrips(keep: string) {
-  const age = (trip: Directory) => Number(piecesOf(trip)[0]?.name ?? 0);
-  const others = foldersIn(tripsFolder()).filter((trip) => trip.name !== keep);
-  for (const trip of others.sort((a, b) => age(b) - age(a)).slice(MOST_TRIPS - 1)) {
+/** Makes room for the trip just saved. `underWay`: a traveller in the middle of a trip never loses its map to another's. */
+function dropOldTrips(saved: string, underWay: readonly string[]) {
+  const staying = new Set([saved, ...underWay.map(folderName)]);
+  const trips = foldersIn(tripsFolder()).filter((trip) => piecesOf(trip).some(isWhole));
+  const others = trips.filter((trip) => !staying.has(trip.name)).map((trip) => ({ at: lastTime(trip), trip }));
+  const room = Math.max(0, MOST_TRIPS - (trips.length - others.length));
+  for (const { trip } of others.sort((a, b) => b.at - a.at).slice(room)) {
     piecesOf(trip).forEach(drop);
     if (trip.exists) trip.delete();
   }
@@ -179,10 +241,21 @@ function goOn(signal: AbortSignal) {
   if (signal.aborted) throw new Error('SignedOut');
 }
 
-/** What came of a save. `unknown`: a kind of file this app cannot read. */
-export type Saved = 'failed' | 'saved' | 'unknown';
+/** What came of a save. `stopped`: it was not brought, and that is no fault. `unknown`: a kind of file this app cannot read. */
+export type Saved = 'failed' | 'saved' | 'stopped' | 'unknown';
 
-async function save(tripId: string, squares: readonly string[], name: PieceName, bring: (signal: AbortSignal) => Promise<Uint8Array>, signal: AbortSignal): Promise<Saved> {
+/** What to save, and how to come by it. */
+interface Order {
+  /** Brings the file; null: not now. */
+  bring: (signal: AbortSignal) => Promise<Uint8Array | null>;
+  name: PieceName;
+  squares: readonly string[];
+  tripId: string;
+  /** The trips under way, asked when there is room to make. */
+  underWay: () => readonly string[];
+}
+
+async function save({ bring, name, squares, tripId, underWay }: Order, signal: AbortSignal): Promise<Saved> {
   // Signed out since it was asked for, waiting its turn: it is the last person's map.
   if (signal.aborted) return 'failed';
   const trip = tripFolder(tripId);
@@ -190,8 +263,10 @@ async function save(tripId: string, squares: readonly string[], name: PieceName,
   try {
     clearAway(() => tidy(!tidied));
     tidied = true;
-    const found = readPiece(await bring(signal));
+    const file = await bring(signal);
     goOn(signal);
+    if (!file) return 'stopped';
+    const found = readPiece(file);
     if (!found) return 'unknown';
     const here = new Set(found.flatMap(({ names }) => names));
     if (!squares.every((square) => here.has(square))) throw new Error('PieceNotWhole');
@@ -199,7 +274,7 @@ async function save(tripId: string, squares: readonly string[], name: PieceName,
     await putLetters(pace);
     goOn(signal);
     // After every other, also on a phone whose clock was put back.
-    const folder = new Directory(trip, String(Math.max(Date.now(), Number(piecesOf(trip)[0]?.name ?? 0) + 1)));
+    const folder = new Directory(trip, String(Math.max(Date.now(), lastTime(trip) + 1)));
     piece = folder;
     const columns = [...new Set([...here].map((square) => square.slice(0, square.lastIndexOf('/'))))];
     // One after another: the page has its turn between.
@@ -214,7 +289,7 @@ async function save(tripId: string, squares: readonly string[], name: PieceName,
     });
     goOn(signal);
     new File(folder, WHOLE).writeSync(JSON.stringify(name));
-    clearAway(() => dropOldTrips(trip.name));
+    clearAway(() => dropOldTrips(trip.name, underWay()));
     return 'saved';
   } catch (error) {
     if (signal.aborted) deleteFiles();
@@ -235,9 +310,9 @@ let running: Promise<unknown> = Promise.resolve();
  * Brings a piece to the phone with `bring`, and puts it in the last one's place once it is whole. One after another. Signing
  * out stops it and takes what it had; what the next person asks for waits until that is gone. Never throws.
  */
-export function savePiece(tripId: string, squares: readonly string[], name: PieceName, bring: (signal: AbortSignal) => Promise<Uint8Array>): Promise<Saved> {
+export function savePiece(tripId: string, squares: readonly string[], name: PieceName, bring: Order['bring'], underWay: Order['underWay'] = () => []): Promise<Saved> {
   const { signal } = going;
-  const next = running.then(() => save(tripId, squares, name, bring, signal));
+  const next = running.then(() => save({ bring, name, squares, tripId, underWay }, signal));
   running = next;
   return next;
 }

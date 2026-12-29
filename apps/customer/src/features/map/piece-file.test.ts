@@ -55,6 +55,20 @@ describe('the file a trip’s map comes in', () => {
     expect(sha(await unzipSquare(squares[1]!.zipped, pace))).toBe('e9846a6809f190e01fd7328ddeb5238a381476c0cff3be7d38d1280d808c6acc');
   });
 
+  it('takes no square with a bit of it changed for the one that was sent', async () => {
+    const sent = strToU8('Srinagar, Gulmarg, Pahalgam and Srinagar');
+    const zipped = gzipSync(sent);
+    const taken: number[] = [];
+    for (let at = 0; at < zipped.length; at += 1) {
+      const wrong = zipped.slice();
+      wrong[at]! ^= 1;
+      const square = await unzipSquare(wrong, pace).catch(() => null);
+      // What gzip's own head says of the time and the system changes nothing.
+      if (square && String(square) !== String(sent)) taken.push(at);
+    }
+    expect(taken).toEqual([]);
+  });
+
   it('is read from anywhere in a larger buffer', () => {
     const file = pieceOf([['1/0/0', 0, sea.length]], [sea]);
     const buffer = new Uint8Array(file.length + 3);

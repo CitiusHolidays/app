@@ -1,13 +1,15 @@
-import { customerApi, TRIP_MAP_PATH } from '@citius/backend/customer';
+import { customerApi, TRIP_MAP_PATH, type TripSummary } from '@citius/backend/customer';
 import { addNetworkStateListener, getNetworkStateAsync, type NetworkState, NetworkStateType } from 'expo-network';
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 
+import { tripStage } from '@/features/trips/model';
 import { clients } from '@/lib/clients';
 import { freshToken } from '@/lib/convex-token';
 import { publicConfig } from '@/lib/env';
 import { logEvent } from '@/lib/safe-log';
 
-import { onWipe, savedPiece, savePiece } from './saved-map';
+import { KNOWN } from './piece-file';
+import { choosePiece, notePiece, onWipe, pieceNotes, savedPiece, savePiece } from './saved-map';
 import { shortOf } from './trip-map';
 
 /**
@@ -18,7 +20,7 @@ import { shortOf } from './trip-map';
 
 /**
  * `none`: the server has no piece, or there is no word yet. `ready`: it can be fetched. `failed`: it was asked for by hand,
- * and did not come. `saved`: the whole of the plan, as it is now, is on the phone.
+ * and did not come, or the server gives no more today. `saved`: the whole of the plan, as it is now, is on the phone.
  */
 export type PieceState = 'failed' | 'none' | 'ready' | 'saved' | 'saving';
 
@@ -35,19 +37,33 @@ interface Shown {
   state: PieceState;
 }
 
+type Found = { bytes: number; key: string; version: string };
+
 /** A plan's squares, and what is known of their piece. */
 interface Entry {
+  /** The fetch under way, or waiting its turn, was asked for by hand: it goes on over any line. */
+  asked: boolean;
   /** It is on its way to the phone. */
   busy: boolean;
+  /** Its bytes are here: it needs the line no more. */
+  came: boolean;
   /** Set while the server is asked and listened to. */
   ends: (() => void) | null;
-  found: { bytes: number; key: string; version: string } | null;
-  /** The piece that is on the phone. */
+  /** The last fetch that counts did not come. */
+  failed: boolean;
+  found: Found | null;
+  /** The server had the piece, and has it no more. */
+  gone: boolean;
+  /** The version of it that is on the phone. */
   has: string | null;
+  /** Stops the request under way. */
+  leave: (() => void) | null;
+  /** Asked for once more since a page last opened. */
+  renewed: boolean;
   shown: Shown;
   short: string;
   squares: readonly string[];
-  /** How often it was fetched unasked since a page last opened: one that fails is not tried for ever. */
+  /** How often it failed unasked since a page last opened: one that fails is not tried for ever. */
   tries: number;
   tripId: string;
 }
@@ -55,8 +71,12 @@ interface Entry {
 /** The page stands, and has asked for what it shows, before anything is asked for the time without a line. */
 const AFTER_PAGE = 2000;
 const MOST_TRIES = 2;
-/** Enough for the largest piece on a slow line (8 MB at 30 kB a second). */
-const LONGEST = 5 * 60_000;
+/** A slow line may take as long as it needs; one that brings nothing for this long is dead. */
+const SILENCE = 5 * 60_000;
+/** The files of a later kind that are remembered. */
+const MOST_UNREAD = 20;
+/** The longest day there is: a rest that seems longer is a clock put back. */
+const DAY = 25 * 60 * 60_000;
 const NOTHING: Shown = { bytes: null, state: 'none' };
 
 /** By trip and plan. */
@@ -64,116 +84,229 @@ const entries = new Map<string, Entry>();
 const listeners = new Set<() => void>();
 let wifi = false;
 
-function show(entry: Entry, state: PieceState) {
-  const bytes = entry.found?.bytes ?? null;
+type TripDates = Pick<TripSummary, 'phase' | 'travelEndDate' | 'travelStartDate' | 'tripId'>;
+let trips: readonly TripDates[] = [];
+/** The traveller's trips, so that the map of one under way is never cleared away for another's. */
+export function tellTrips(all: readonly TripDates[]) {
+  trips = all;
+}
+const underWay = () => trips.filter((trip) => tripStage(trip, Date.now()).phase === 'ongoing').map(({ tripId }) => tripId);
+
+function stateOf({ asked, busy, came, failed, found, has }: Entry): PieceState {
+  if (has !== null) return 'saved';
+  if (busy && (asked || came || wifi)) return 'saving';
+  if (!found) return 'none';
+  return failed ? 'failed' : 'ready';
+}
+
+/** Says how it stands. */
+function tell(entry: Entry) {
+  const [bytes, state] = [entry.found?.bytes ?? null, stateOf(entry)];
   if (entry.shown.state === state && entry.shown.bytes === bytes) return;
   entry.shown = { bytes, state };
   for (const listener of listeners) listener();
 }
 
+const nameOf = ({ short, tripId }: Pick<Entry, 'short' | 'tripId'>) => `${tripId} ${short}`;
+
 function entryOf({ short, squares, tripId }: Pick<Entry, 'short' | 'squares' | 'tripId'>): Entry {
-  const name = `${tripId} ${short}`;
-  const known = entries.get(name);
+  const known = entries.get(nameOf({ short, tripId }));
   if (known) return known;
-  const piece = savedPiece(tripId);
-  const has = piece?.squares === short ? piece.version : null;
-  const entry: Entry = { busy: false, ends: null, found: null, has, short, shown: has === null ? NOTHING : { bytes: null, state: 'saved' }, squares, tries: 0, tripId };
-  entries.set(name, entry);
+  const has = savedPiece(tripId, short);
+  const shown = has === null ? NOTHING : ({ bytes: null, state: 'saved' } as const);
+  const entry: Entry = { asked: false, busy: false, came: false, ends: null, failed: false, found: null, gone: false, has, leave: null, renewed: false, short, shown, squares, tries: 0, tripId };
+  entries.set(nameOf(entry), entry);
   return entry;
 }
-
-/** The same trip as it was planned before. */
-const othersOf = (entry: Entry) => [...entries.values()].filter((other) => other !== entry && other.tripId === entry.tripId);
 
 // At a sign-out: nothing more is asked, and nothing more is known.
 onWipe(() => {
   for (const { ends } of entries.values()) ends?.();
   entries.clear();
+  trips = [];
   for (const listener of listeners) listener();
 });
 
+/** After a save, which may have cleared others away: each says it is on the phone only while it is. */
+function lookAgain() {
+  for (const entry of entries.values()) {
+    const had = entry.has;
+    entry.has = savedPiece(entry.tripId, entry.short);
+    if (entry.has !== null && entry.ends) choosePiece(entry.tripId, entry.short);
+    // Cleared away for another trip's, it comes again only when its own page opens: else they would push each other out for ever.
+    if (had !== null && entry.has === null) entry.ends?.();
+    tell(entry);
+  }
+}
+
+/** No fetch nobody asked for before then: the server has said that it is enough for today. */
+function isResting() {
+  const left = pieceNotes().rest - Date.now();
+  return left > 0 && left <= DAY;
+}
+function restToday() {
+  const now = new Date();
+  notePiece({ rest: new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() });
+}
+/** An app that reads other files looks at it anew. */
+const unreadName = ({ key, version }: Found) => `${KNOWN} ${key} ${version}`;
+
+/** The server's answer, where it is not the file. */
+class Refused extends Error {
+  constructor(readonly status: number) {
+    super(`Piece${status}`);
+  }
+}
+/** Nobody asked for it, and there is no wifi for it, or another plan by now. */
+class NotNow extends Error {}
+
+/** To be called right before each request: one that nobody asked for goes only over wifi, as it is at this moment. */
+async function mayGo(entry: Entry, signal: AbortSignal) {
+  if (!entry.asked) {
+    onNetwork(await getNetworkStateAsync());
+    if (!entry.asked && !(wifi && entry.ends)) throw new NotNow();
+  }
+  if (signal.aborted) throw new Error('Stopped');
+}
+
+/** The body of an answer, which is `size` long and no other. `onBytes` is called whenever some of it comes. */
+async function bytesOf(answer: Response, size: number, onBytes: () => void): Promise<Uint8Array> {
+  const reader = answer.body?.getReader();
+  if (!reader) {
+    const whole = new Uint8Array(await answer.arrayBuffer());
+    if (whole.length !== size) throw new Error('PieceSize');
+    return whole;
+  }
+  const whole = new Uint8Array(size);
+  const readFrom = async (at: number): Promise<number> => {
+    const { done, value } = await reader.read();
+    if (done) return at;
+    onBytes();
+    if (at + value.length > size) throw new Error('PieceSize');
+    whole.set(value, at);
+    return readFrom(at + value.length);
+  };
+  if ((await readFrom(0)) !== size) throw new Error('PieceSize');
+  return whole;
+}
+
 /** The piece's own file. A token that has run out is replaced once. */
-async function askFor(tripId: string, key: string, signal: AbortSignal): Promise<Uint8Array> {
+async function askFor(entry: Entry, { bytes, key }: Found, signal: AbortSignal, onBytes: () => void): Promise<Uint8Array> {
   if (!publicConfig.ok) throw new Error('NoServer');
-  const url = `${publicConfig.siteUrl}${TRIP_MAP_PATH}?trip=${encodeURIComponent(tripId)}&key=${encodeURIComponent(key)}`;
+  const url = `${publicConfig.siteUrl}${TRIP_MAP_PATH}?trip=${encodeURIComponent(entry.tripId)}&key=${encodeURIComponent(key)}`;
   const once = async () => {
+    await mayGo(entry, signal);
     const token = await freshToken();
-    if (!token || signal.aborted) throw new Error('SignedOut');
+    if (!token) throw new Error('SignedOut');
+    await mayGo(entry, signal);
     return fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal });
   };
   const first = await once();
   const answer = first.status === 401 ? await once() : first;
-  if (!answer.ok) throw new Error(`Piece${answer.status}`);
-  return new Uint8Array(await answer.arrayBuffer());
+  if (!answer.ok) throw new Refused(answer.status);
+  return bytesOf(answer, bytes, onBytes);
 }
 
-/** `askFor`, given up at a sign-out, or when no end of it comes: a phone puts no limit on a request itself, and what is behind it would wait for good. */
-async function fetchPiece(tripId: string, key: string, signedOut: AbortSignal): Promise<Uint8Array> {
+/** `askFor`, given up at a sign-out, when wifi goes (`leave`), or when nothing more comes: a phone puts no limit on a request itself, and what is behind it would wait for good. */
+async function fetchPiece(entry: Entry, found: Found, signedOut: AbortSignal): Promise<Uint8Array> {
   const stop = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let giveUp: (why: Error) => void = () => undefined;
   const given = new Promise<never>((_resolve, reject) => {
-    const giveUp = () => {
-      stop.abort();
-      reject(new Error('GivenUp'));
-    };
-    timer = setTimeout(giveUp, LONGEST);
-    signedOut.addEventListener('abort', giveUp);
+    giveUp = reject;
   });
+  const wait = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => giveUp(new Error('NothingComes')), SILENCE);
+  };
+  const onSignOut = () => giveUp(new Error('SignedOut'));
+  entry.leave = () => giveUp(new NotNow());
+  signedOut.addEventListener('abort', onSignOut);
+  wait();
   try {
-    return await Promise.race([askFor(tripId, key, stop.signal), given]);
+    return await Promise.race([askFor(entry, found, stop.signal, wait), given]);
+  } catch (error) {
+    stop.abort();
+    throw error;
   } finally {
     clearTimeout(timer);
+    signedOut.removeEventListener('abort', onSignOut);
+    entry.leave = null;
   }
 }
 
-async function bringPiece(entry: Entry, byHand: boolean) {
-  const { found, has, short, squares, tripId } = entry;
-  if (!found || entry.busy || has === found.version) return;
-  if (!byHand) entry.tries += 1;
-  entry.busy = true;
+async function bringPiece(entry: Entry) {
+  const { found, short, squares, tripId } = entry;
+  if (!found || entry.busy || entry.has === found.version) return;
+  Object.assign(entry, { busy: true, came: false, failed: false });
   // A newer one comes in unseen: the one on the phone is good until then.
-  if (has === null) show(entry, 'saving');
-  const came = await savePiece(tripId, squares, { squares: short, version: found.version }, (signal) => fetchPiece(tripId, found.key, signal));
-  entry.busy = false;
+  tell(entry);
+  let refused = 0;
+  const bring = async (signal: AbortSignal) => {
+    try {
+      const file = await fetchPiece(entry, found, signal);
+      entry.came = true;
+      return file;
+    } catch (error) {
+      if (error instanceof NotNow) return null;
+      if (error instanceof Refused) refused = error.status;
+      throw error;
+    }
+  };
+  const came = await savePiece(tripId, squares, { squares: short, version: found.version }, bring, underWay);
+  const { asked } = entry;
+  Object.assign(entry, { asked: false, busy: false, came: false });
   // Signed out.
-  if (entries.get(`${tripId} ${short}`) !== entry) return;
-  if (came === 'saved') {
-    entry.has = found.version;
-    for (const other of othersOf(entry)) {
-      other.has = null;
-      if (other.shown.state === 'saved') show(other, 'none');
+  if (entries.get(nameOf(entry)) !== entry) return;
+  if (came === 'stopped') {
+    // Asked for by hand just as it stopped, it begins again.
+    if (asked) byHand(entry);
+    else bringOnWifi(entry);
+  } else if (came === 'saved') {
+    lookAgain();
+    bringOnWifi(entry);
+  } else if (came === 'unknown') {
+    notePiece({ unread: [unreadName(found), ...pieceNotes().unread].slice(0, MOST_UNREAD) });
+    if (entry.found?.version === found.version) entry.found = null;
+  } else {
+    if (!asked) entry.tries += 1;
+    entry.failed = asked || refused === 503;
+    if (refused === 503) restToday();
+    if (refused === 404) {
+      entry.gone = true;
+      askAgain(entry);
     }
   }
-  // A kind of file this app cannot read stays one.
-  if (came === 'unknown') {
-    entry.ends?.();
-    entry.found = null;
-  }
-  tell(entry, byHand && came === 'failed');
+  tell(entry);
 }
 
-/** Says how it stands with one that is not on its way. */
-function tell(entry: Entry, failed: boolean) {
-  show(entry, entry.has !== null ? 'saved' : !entry.found ? 'none' : failed ? 'failed' : 'ready');
+function byHand(entry: Entry) {
+  if (!entry.busy && !entry.found) return;
+  entry.asked = true;
+  if (entry.busy) tell(entry);
+  else void bringPiece(entry);
 }
 
 function bringOnWifi(entry: Entry) {
-  if (wifi && entry.ends && entry.tries < MOST_TRIES) void bringPiece(entry, false);
+  if (wifi && entry.ends && entry.tries < MOST_TRIES && !isResting()) void bringPiece(entry);
 }
 
 const onNetwork = ({ isConnected, type }: NetworkState) => {
   const before = wifi;
   wifi = type === NetworkStateType.WIFI && isConnected !== false;
-  if (!wifi || before) return;
+  if (wifi === before) return;
   for (const entry of entries.values()) {
-    entry.tries = 0;
-    bringOnWifi(entry);
+    if (wifi) {
+      entry.tries = 0;
+      bringOnWifi(entry);
+    } else if (!entry.asked) entry.leave?.();
+    tell(entry);
   }
 };
 let listening = false;
 
 /** Asks for the piece, and waits for as long as the app runs: it may be cut only after the page has closed. */
-async function follow(entry: Entry, isOver: () => boolean) {
+async function follow(entry: Entry, isOver: () => boolean, onWatch: (stop: () => void) => void) {
   if (!clients) return;
   if (!listening) {
     listening = true;
@@ -189,49 +322,78 @@ async function follow(entry: Entry, isOver: () => boolean) {
     return;
   }
   const { key } = asked;
+  // It was just asked for: with none there yet, it is being cut.
+  entry.found = null;
   const watch = convex.watchQuery(customerApi.getTripMap.ref, { key, tripId: entry.tripId });
   const look = () => {
     if (isOver()) return;
+    const had = entry.found !== null;
+    entry.found = null;
     try {
       const piece = watch.localQueryResult();
-      entry.found = piece ? { bytes: piece.bytes, key, version: piece.version } : null;
+      const found = piece ? { bytes: piece.bytes, key, version: piece.version } : null;
+      if (found && !pieceNotes().unread.includes(unreadName(found))) entry.found = found;
+      if (piece === null && had && entry.has === null) {
+        entry.gone = true;
+        askAgain(entry);
+      }
     } catch {
       // A server that no longer knows the question.
-      entry.found = null;
     }
-    if (entry.busy) return;
-    bringOnWifi(entry);
     // On its way already, it is not first said to be ready.
-    if (!entry.busy) tell(entry, entry.shown.state === 'failed');
+    bringOnWifi(entry);
+    tell(entry);
   };
-  const stop = watch.onUpdate(look);
-  const before = entry.ends;
-  entry.ends = () => {
-    before?.();
-    stop();
-  };
+  onWatch(watch.onUpdate(look));
   look();
+}
+
+function start(entry: Entry) {
+  let over = false;
+  let stop: (() => void) | null = null;
+  const end = () => {
+    over = true;
+    stop?.();
+    if (entry.ends === end) entry.ends = null;
+  };
+  entry.ends = end;
+  entry.gone = false;
+  follow(
+    entry,
+    () => over,
+    (watching) => {
+      stop = watching;
+    },
+  ).catch((error: unknown) => {
+    // Older than this app, the server knows no such question: that is no fault.
+    if (!/could not find public function/i.test(String((error as Error | null)?.message))) logEvent('map.piece-ask-failed', error);
+    end();
+  });
+}
+
+/** The server no longer has it, and cuts it again when asked. Once until a page opens. */
+function askAgain(entry: Entry) {
+  if (entry.renewed) return;
+  entry.renewed = true;
+  entry.ends?.();
+  start(entry);
 }
 
 /** Begins to follow it, once for a plan, until a sign-out or another plan. One that could not ask is asked again by the next page. */
 function begin(entry: Entry) {
-  for (const other of othersOf(entry)) other.ends?.();
+  // The same trip as it was planned before.
+  for (const other of entries.values()) if (other !== entry && other.tripId === entry.tripId) other.ends?.();
   entry.tries = 0;
-  if (entry.ends) {
+  entry.renewed = false;
+  entry.has = savedPiece(entry.tripId, entry.short);
+  if (entry.has !== null) choosePiece(entry.tripId, entry.short);
+  tell(entry);
+  if (entry.ends && !entry.gone) {
     bringOnWifi(entry);
     return;
   }
-  let over = false;
-  const end = () => {
-    over = true;
-    entry.ends = null;
-  };
-  entry.ends = end;
-  follow(entry, () => over).catch((error: unknown) => {
-    // Older than this app, the server knows no such question: that is no fault.
-    if (!/could not find public function/i.test(String((error as Error | null)?.message))) logEvent('map.piece-ask-failed', error);
-    if (entry.ends === end) end();
-  });
+  entry.ends?.();
+  start(entry);
 }
 
 function subscribe(listener: () => void) {
@@ -261,6 +423,6 @@ export function useTripPiece(tripId: string, squares: readonly string[], asks: b
     [plan, wanted],
   );
   const shown = useSyncExternalStore(listen, read);
-  const save = useCallback(() => void bringPiece(entryOf(plan), true), [plan]);
+  const save = useCallback(() => byHand(entryOf(plan)), [plan]);
   return useMemo(() => ({ ...shown, save }), [save, shown]);
 }

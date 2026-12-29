@@ -38,26 +38,32 @@ jest.mock('expo-network', () => ({
   NetworkStateType: { WIFI: 'WIFI' },
 }));
 /** The phone: what it has, and how a save goes. */
-let mockHas: PieceName | null = null;
+const mockHas = new Map<string, string>();
+let mockNotes = { rest: 0, unread: [] as string[] };
 let mockSaves: () => Promise<Saved> = async () => 'saved';
 const mockSave = jest.fn();
 let mockSignal = new AbortController().signal;
 jest.mock('./saved-map', () => ({
+  choosePiece: () => undefined,
+  notePiece: (more: object) => (mockNotes = { ...mockNotes, ...more }),
   onWipe: jest.fn(),
-  savedPiece: () => mockHas,
-  savePiece: async (tripId: string, squares: string[], name: PieceName, bring: (signal: AbortSignal) => Promise<Uint8Array>) => {
+  pieceNotes: () => mockNotes,
+  savedPiece: (tripId: string, squares: string) => mockHas.get(`${tripId} ${squares}`) ?? null,
+  savePiece: async (tripId: string, squares: string[], name: PieceName, bring: (signal: AbortSignal) => Promise<Uint8Array | null>) => {
     mockSave(tripId, squares, name);
     try {
-      await bring(mockSignal);
+      if (!(await bring(mockSignal))) return 'stopped';
     } catch {
       return 'failed';
     }
     const came = await mockSaves();
-    if (came === 'saved') mockHas = name;
+    if (came === 'saved') mockHas.set(`${tripId} ${name.squares}`, name.version);
     return came;
   },
 }));
-const mockFetch = jest.fn(async (_url: string, _init: { headers: Record<string, string> }) => ({ arrayBuffer: async () => new ArrayBuffer(4), ok: true, status: 200 }));
+/** As large as the server said. */
+const mockFile = async () => new ArrayBuffer((mockServer.answer as { bytes: number } | null)?.bytes ?? 0);
+const mockFetch = jest.fn(async (_url: string, _init: { headers: Record<string, string> }) => ({ arrayBuffer: mockFile, ok: true, status: 200 }));
 
 /** What the app does at a sign-out, as it told the phone's files when it started. */
 const wiped = jest.mocked(onWipe).mock.calls[0]![0];
@@ -77,7 +83,7 @@ const goTo = (type: string) =>
     for (const listener of mockNetListeners) listener(mockNet);
   });
 const answers = (...statuses: number[]) => {
-  for (const status of statuses) mockFetch.mockImplementationOnce(async () => ({ arrayBuffer: async () => new ArrayBuffer(4), ok: status === 200, status }));
+  for (const status of statuses) mockFetch.mockImplementationOnce(async () => ({ arrayBuffer: mockFile, ok: status === 200, status }));
 };
 
 const before = globalThis.fetch;
@@ -85,9 +91,10 @@ beforeEach(async () => {
   jest.useFakeTimers();
   jest.clearAllMocks();
   mockFetch.mockReset();
-  mockFetch.mockImplementation(async () => ({ arrayBuffer: async () => new ArrayBuffer(4), ok: true, status: 200 }));
+  mockFetch.mockImplementation(async () => ({ arrayBuffer: mockFile, ok: true, status: 200 }));
   globalThis.fetch = mockFetch as unknown as typeof fetch;
-  mockHas = null;
+  mockHas.clear();
+  mockNotes = { rest: 0, unread: [] };
   wiped();
   Object.assign(mockServer, { answer: PIECE, key: 'k1', refuses: null });
   mockSaves = async () => 'saved';
@@ -272,10 +279,8 @@ describe('a trip’s map from our own server', () => {
   it('knows from the first frame what an earlier start of the app has saved', async () => {
     await open();
     await wait();
-    const kept = mockHas;
     // As when the app starts: nothing in memory, the files there.
     await act(async () => wiped());
-    mockHas = kept;
     const states: string[] = [];
     await renderHook(() => states.push(useTripPiece('trip 1', PLAN, true).state));
     expect(new Set(states)).toEqual(new Set(['saved']));
@@ -290,10 +295,13 @@ describe('a trip’s map from our own server', () => {
     await wait();
     await say(PIECE);
     expect(result.current.state).toBe('saved');
-    // The first plan again: its piece is no longer the one on the phone.
+    // The first plan again: its piece is still on the phone.
     mockServer.answer = null;
     await rerender({ asks: true, squares: PLAN });
-    expect(result.current.state).toBe('none');
+    expect(result.current.state).toBe('saved');
+    await wait();
+    expect(result.current.state).toBe('saved');
+    expect(mockSave).toHaveBeenCalledTimes(2);
   });
 
   it('brings a newer cut of the same squares unseen', async () => {
@@ -320,5 +328,138 @@ describe('a trip’s map from our own server', () => {
     expect(mockServer.changed.size).toBe(0);
     await act(async () => finish('failed'));
     expect(result.current.state).toBe('none');
+  });
+
+  /** An answer whose body comes a part at a time, when `more` is called; `null`: that was all. */
+  const inParts = () => {
+    let more = (_part: Uint8Array | null) => {};
+    const read = () => new Promise((resolve) => (more = (part) => resolve(part ? { done: false, value: part } : { done: true, value: undefined })));
+    mockFetch.mockImplementationOnce((async () => ({ body: { getReader: () => ({ read }) }, ok: true, status: 200 })) as never);
+    return (part: Uint8Array | null) => act(async () => more(part));
+  };
+
+  it('gives a slow line as long as it needs while bytes come, and gives up after five minutes without one', async () => {
+    mockServer.answer = { bytes: 40, version: 'v1' };
+    const more = inParts();
+    const { result } = await open();
+    await wait();
+    // An hour and more, for 40 bytes.
+    for (let part = 0; part < 20; part += 1) {
+      await wait(4 * 60_000);
+      expect(result.current.state).toBe('saving');
+      await more(new Uint8Array(2));
+    }
+    await more(null);
+    expect(result.current.state).toBe('saved');
+
+    wiped();
+    mockHas.clear();
+    const less = inParts();
+    const again = await open(PLAN, true, 'trip 2');
+    await wait();
+    await less(new Uint8Array(2));
+    await wait(5 * 60_000 - 1);
+    expect(again.result.current.state).toBe('saving');
+    await wait(1);
+    expect(again.result.current.state).toBe('ready');
+  });
+
+  it.each([
+    ['shorter', 30],
+    ['longer', 50],
+  ])('is not taken when it is %s than the size that was shown', async (_, size) => {
+    mockServer.answer = { bytes: 40, version: 'v1' };
+    await goTo('CELLULAR');
+    const { result } = await open();
+    await wait();
+    // Whole, and in parts.
+    mockFetch.mockImplementationOnce(async () => ({ arrayBuffer: async () => new ArrayBuffer(size), ok: true, status: 200 }));
+    await act(async () => result.current.save());
+    expect(result.current.state).toBe('failed');
+    const more = inParts();
+    await act(async () => result.current.save());
+    await more(new Uint8Array(size));
+    await more(null);
+    expect(result.current.state).toBe('failed');
+    await act(async () => result.current.save());
+    expect(result.current.state).toBe('saved');
+  });
+
+  it('is fetched once, not at every opening or start, when this app cannot read it, and again in a newer version', async () => {
+    mockSaves = async () => 'unknown';
+    for (let opening = 0; opening < 5; opening += 1) {
+      const page = await open();
+      await wait();
+      expect(page.result.current.state).toBe('none');
+      await page.unmount();
+      // As when the app starts anew.
+      if (opening > 2) wiped();
+    }
+    expect(mockSave).toHaveBeenCalledTimes(1);
+    mockSaves = async () => 'saved';
+    const { result } = await open();
+    await wait();
+    await say({ ...PIECE, version: 'v2' });
+    expect(result.current.state).toBe('saved');
+  });
+
+  it('is not fetched by itself until the next day once the server says it is enough, and the button says so', async () => {
+    jest.setSystemTime(new Date(2026, 11, 7, 22));
+    answers(503);
+    const { result } = await open();
+    await wait();
+    expect(result.current.state).toBe('failed');
+    await goTo('CELLULAR');
+    await goTo('WIFI');
+    // Another trip, and another start of the app.
+    await open(PLAN, true, 'trip 2');
+    await wait();
+    wiped();
+    await open();
+    await wait();
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    jest.setSystemTime(new Date(2026, 11, 8, 0, 1));
+    const tomorrow = await open();
+    await wait();
+    expect(tomorrow.result.current.state).toBe('saved');
+  });
+
+  it('can still be asked for by hand on that day', async () => {
+    answers(503);
+    const { result } = await open();
+    await wait();
+    await act(async () => result.current.save());
+    expect(result.current.state).toBe('saved');
+  });
+
+  it('is asked for again when the server has it no more', async () => {
+    await goTo('CELLULAR');
+    const { result } = await open();
+    await wait();
+    expect(mockServer.asked).toHaveBeenCalledTimes(1);
+    await say(null);
+    expect(mockServer.asked).toHaveBeenCalledTimes(2);
+    expect(result.current.state).toBe('none');
+    await say(PIECE);
+    expect(result.current.state).toBe('ready');
+    // One that does so over and over is not asked for ever, but by each page that opens.
+    await say(null);
+    await say(PIECE);
+    await say(null);
+    expect(mockServer.asked).toHaveBeenCalledTimes(2);
+    await open();
+    await wait();
+    expect(mockServer.asked).toHaveBeenCalledTimes(3);
+    expect(mockServer.changed.size).toBe(1);
+  });
+
+  it('is asked for again when the server says it is there, and then that it is not', async () => {
+    answers(404);
+    const { result } = await open();
+    await wait();
+    expect(mockServer.asked).toHaveBeenCalledTimes(2);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(result.current.state).toBe('saved');
+    expect(mockServer.changed.size).toBe(1);
   });
 });

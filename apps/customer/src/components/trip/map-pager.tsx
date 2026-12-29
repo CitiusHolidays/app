@@ -115,9 +115,8 @@ export function MapPager<T>({ bodyKey, everyPage, initialIndex, low = false, map
   const room = useRoom(map, box);
   const streets = useStreets(map);
   const [large, setLarge] = useState(false);
-  const [corner, setCorner] = useState<PieceBox | null>(null);
-  const words = map && room && pieceShows(map.piece, map.online) ? map.piece : null;
-  const { above, foot, height, seen, view, width } = usePanel(ring === null ? undefined : current, pins, map?.whole ?? NOWHERE, { cards, corner: words ? corner : null, low, mapped: room });
+  const { corner, onBox, words } = useWords(map, room);
+  const { above, foot, height, seen, view, width } = usePanel(ring === null ? undefined : current, pins, map?.whole ?? NOWHERE, { cards, corner, low, mapped: room });
   useImperativeHandle(ref, () => ({ show: (to, key) => pager.current?.show(to, key) ?? false }));
   const showStop = (key: string) => {
     if (key !== at) pager.current?.show(body.pageStops.indexOf(stops.findIndex((stop) => stop.key === key)), id);
@@ -150,7 +149,7 @@ export function MapPager<T>({ bodyKey, everyPage, initialIndex, low = false, map
           )}
         </Turning>
       </View>
-      {words && map ? <MapPiece low={low} onBox={setCorner} online={map.online} piece={words} width={width} /> : null}
+      {words ? <MapPiece {...words} low={low} onBox={onBox} width={width} /> : null}
       {everyPage ? <Tallest cardWidth={cardOf(width).card} onHeight={taller} pageKey={body.pageKey} pages={everyPage} renderCard={body.renderCard} /> : null}
       <LargeWhen initial={large ? current?.key : undefined} map={map} onClose={(left) => {
         setLarge(false);
@@ -158,6 +157,13 @@ export function MapPager<T>({ bodyKey, everyPage, initialIndex, low = false, map
       }} stops={pins} />
     </View>
   );
+}
+
+/** The words on the map's copy, where there are any, and the corner they take. */
+function useWords(map: TripMap | null, room: boolean) {
+  const [box, onBox] = useState<PieceBox | null>(null);
+  const words = map && room && pieceShows(map.piece, map.online) ? { online: map.online, piece: map.piece } : null;
+  return { corner: words && box, onBox, words };
 }
 
 /** A number of its own for each time `id` changes: a day come back to is a new list too, on its own opening card. */

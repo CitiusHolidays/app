@@ -4,11 +4,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 
 import type { PlanStep } from '@/features/plan/day-plan';
+import { useCachedAnswer } from '@/features/data/use-cached-query';
 import { useCustomerSession } from '@/features/session/session';
 import { useStoredValue } from '@/lib/app-store';
 import { useOnline, wasOnline } from '@/lib/network';
 import { logEvent } from '@/lib/safe-log';
-import { MAP_PLACES_KEY } from '@/lib/store-keys';
+import { MAP_PLACES_KEY, TRIPS_KEY } from '@/lib/store-keys';
 
 import { keysOf, type Placed } from './place';
 import { findNames, PLACES_VERSION } from './places-list';
@@ -16,7 +17,7 @@ import { lastMap, type SavedMap, savedMap } from './saved-map';
 import { type Tile, tileName } from './camera';
 import { RULES } from './rules';
 import { askedOf, NO_PLACES, placesOf, squaresOfTrip, tilesOfTrip, townsOf, type TripPlaces, tripToPlace } from './trip-map';
-import { type TripPiece, useTripPiece } from './trip-piece';
+import { tellTrips, type TripPiece, useTripPiece } from './trip-piece';
 
 /** The places found for a plan, kept with the trip (and deleted with it on sign-out). */
 interface Kept {
@@ -115,6 +116,10 @@ export function useTripMap(trip: TripMapTrip, steps: readonly PlanStep[]): TripM
   }, [height, places, squares, steps, width]);
   const over = steps.every((step) => step.state === 'done');
   const { live } = useCustomerSession();
+  const trips = useCachedAnswer<TripSummary[]>(TRIPS_KEY, undefined, false).data;
+  useEffect(() => {
+    if (trips) tellTrips(trips);
+  }, [trips]);
   const piece = useTripPiece(tripId, squares, live && online && !over);
   // Chosen as the page opens: a map that is up goes on drawing from where it does when a copy comes, and the clock, which
   // makes the steps anew each minute, makes neither the files nor the map anew. Only when the line goes is a map from the

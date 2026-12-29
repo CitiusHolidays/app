@@ -1,5 +1,7 @@
 import { act, renderHook } from '@testing-library/react-native';
 
+import { CACHE_SHAPE } from '@citius/data/src/cached/cached-result';
+
 import type { PlanStep } from '@/features/plan/day-plan';
 
 import type { Names } from './place';
@@ -37,7 +39,8 @@ jest.mock('@/features/session/session', () => ({ useCustomerSession: () => ({ li
 /** The piece from our own server, by the trip, its squares, and whether the server may be asked. */
 const mockPiece = jest.fn();
 const mockPieceNow = { bytes: null, save: () => {}, state: 'none' };
-jest.mock('./trip-piece', () => ({ useTripPiece: (...asked: unknown[]) => (mockPiece(...asked), mockPieceNow) }));
+const mockTrips = jest.fn();
+jest.mock('./trip-piece', () => ({ tellTrips: (trips: unknown) => mockTrips(trips), useTripPiece: (...asked: unknown[]) => (mockPiece(...asked), mockPieceNow) }));
 
 const place = (name: string, lat: number, lng: number, kind: 'area' | 'sight' | 'town', plain: string) => ({ area: '24', country: 'IN', id: lat, kind, lat, lng, name, plain, rank: 60, short: null, sorts: 2048, sure: true }) as const;
 const NAMES: Names = new Map([
@@ -181,6 +184,15 @@ describe('the map of a trip', () => {
     expect(drawnFrom.length).toBeGreaterThan(0);
     for (const { x, y, z } of drawnFrom) expect(squares).toContain(`${z}/${x}/${y}`);
     expect(result.current.piece).toBe(mockPieceNow);
+  });
+
+  it('tells of the traveller’s trips, so that the map of the one under way stays', async () => {
+    await open();
+    expect(mockTrips).not.toHaveBeenCalled();
+    const trips = [{ phase: 'ongoing', tripId: 't9' }];
+    mockStore.set('trips:list', { savedAt: 1, shape: CACHE_SHAPE, value: trips });
+    await open();
+    expect(mockTrips).toHaveBeenCalledWith(trips);
   });
 
   it('asks nobody with no line, no sign-in, or for a trip that is over', async () => {

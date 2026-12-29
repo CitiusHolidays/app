@@ -6,8 +6,8 @@ import { Gunzip, Unzip, UnzipInflate } from 'fflate';
  * square takes longer to unzip than one picture of the page may, so nothing here works for longer than `STEP_MS` at a time.
  */
 
-/** The version of the file this app can read. */
-const KNOWN = 1;
+/** The kind of file this app can read, `v` in its index. */
+export const KNOWN = 1;
 /** The page has the phone back after this long, for at least as long again. */
 export const STEP_MS = 4;
 /** What is unzipped between two looks at the clock. */
@@ -76,20 +76,37 @@ async function inBites(zipped: Uint8Array, pace: Pace, push: (bite: Uint8Array, 
   if (to < zipped.length) return inBites(zipped, pace, push, to);
 }
 
+/** CRC-32 as gzip has it, for each value of a byte. */
+const CRC = Uint32Array.from({ length: 256 }, (_, value) => {
+  let rest = value;
+  for (let bit = 0; bit < 8; bit += 1) rest = rest & 1 ? (rest >>> 1) ^ 0xedb88320 : rest >>> 1;
+  return rest;
+});
+/** Goes on counting from `sum` over `part`. */
+function crcOf(part: Uint8Array, sum: number) {
+  let rest = sum;
+  for (let index = 0; index < part.length; index += 1) rest = CRC[(rest ^ part[index]!) & 0xff]! ^ (rest >>> 8);
+  return rest;
+}
+
 /** One square, unzipped. */
 export async function unzipSquare(zipped: Uint8Array, pace: Pace): Promise<Uint8Array> {
   if (zipped.length === 0) return zipped;
   const parts: Uint8Array[] = [];
   let size = 0;
+  let sum = 0xffffffff;
   const gunzip = new Gunzip((part) => {
     size += part.length;
     if (size > MOST_BYTES) throw new Error('SquareTooLarge');
+    sum = crcOf(part, sum);
     parts.push(part);
   });
   await inBites(zipped, pace, (bite, last) => gunzip.push(bite, last));
-  // A gzip file ends in its own length: one that was cut short does not match it.
+  // A gzip file ends in the sum of its bytes and their number: one that was cut short, or changed on the way, does not match them.
   const { buffer, byteOffset, length } = zipped;
-  if (length < 18 || new DataView(buffer, byteOffset + length - 4, 4).getUint32(0, true) !== size) throw new Error('SquareTooShort');
+  if (length < 18) throw new Error('SquareBroken');
+  const end = new DataView(buffer, byteOffset + length - 8, 8);
+  if (end.getUint32(0, true) !== (sum ^ 0xffffffff) >>> 0 || end.getUint32(4, true) !== size) throw new Error('SquareBroken');
   return joined(parts, size);
 }
 
