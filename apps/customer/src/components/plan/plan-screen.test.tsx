@@ -65,7 +65,7 @@ jest.mock('@/features/trips/use-trips', () => ({ useTrip: () => mockTrip, useTri
 // The map itself is native: what it is told stands in for it.
 const mockMap = jest.fn();
 const mockKept = jest.fn((): SavedMap | null => null);
-const mockNoMap: TripMap = { check: false, from: null, keptAt: mockKept, known: false, online: true, places: {}, ready: true, towns: {} };
+const mockNoMap: TripMap = { check: false, from: null, keptAt: mockKept, known: false, online: true, places: {}, ready: true, whole: [] };
 let mockTripMap = mockNoMap;
 jest.mock('@/features/map/map-built', () => ({ MAP_BUILT: true }));
 jest.mock('@/features/map/use-trip-map', () => ({ useTripMap: () => mockTripMap }));
@@ -212,7 +212,7 @@ describe('the day plan', () => {
       savedAt: null,
       status: 'live',
     };
-    mockTripMap = { ...mockNoMap, towns: { 'day-2-1-s': JAIPUR } };
+    mockTripMap = { ...mockNoMap, places: { 'day-2-1-s': JAIPUR } };
     await show();
     const list = within(screen.getByTestId('list'));
     for (const words of ['Arrival', 'Amer', 'Fort visit', 'Meet at: Hotel lobby']) expect(list.getByText(words)).toBeOnTheScreen();
@@ -237,7 +237,7 @@ describe('the day plan', () => {
       savedAt: null,
       status: 'live',
     };
-    mockTripMap = { ...mockNoMap, towns: { 'day-3-2-0': { lat: -8.7, lng: 115.4, loose: true, name: 'Sampalan', region: 'Bali' } } };
+    mockTripMap = { ...mockNoMap, places: { 'day-3-2-0': { lat: -8.7, lng: 115.4, loose: true, name: 'Sampalan', region: 'Bali' } } };
     await show();
     const list = within(screen.getByTestId('list'));
     expect(list.getByText('Dealers conference at the hotel ballroom')).toBeOnTheScreen();
@@ -254,7 +254,7 @@ describe('the day plan', () => {
 
   it('offers the maps app only for a stop that names a place, in a town that is certain', async () => {
     const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
-    mockTripMap = { ...mockNoMap, towns: { 'day-2-1-1': JAIPUR, 'day-2-1-2': JAIPUR } };
+    mockTripMap = { ...mockNoMap, places: { 'day-2-1-1': JAIPUR, 'day-2-1-2': JAIPUR } };
     await show();
     expect(screen.queryByRole('button', { name: 'Find Amber Fort in Maps' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Find Lunch at the hotel in Maps' })).toBeNull();
@@ -541,14 +541,19 @@ describe('the day plan', () => {
     expect(mockLives.mock.calls).toEqual([['made'], ['gone']]);
   });
 
-  it('has plain ground with a mark on a day none of whose stops has a place, in a trip that has some', async () => {
-    mockTripMap = { ...mockNoMap, places: { 'day-1-0-0': PALACE } };
+  it('shows the whole trip above a stop with no place, every town and none chosen, and nothing moves', async () => {
+    const UDAIPUR = { lat: 24.5833, lng: 73.6833, name: 'Udaipur' };
+    mockTripMap = { ...mockNoMap, places: { 'day-1-0-0': JAIPUR, 'day-3-2-0': UDAIPUR }, whole: [JAIPUR, UDAIPUR] };
     await show();
     await layCards();
-    expect(theMap()).toBeNull();
-    const ground = screen.getByTestId('map-ground', { includeHiddenElements: true });
-    expect(ground.children).toHaveLength(1);
+    // No ring, no number, no place claimed; the map is as wide as the trip.
+    expect(mapNow()).toMatchObject({ at: null, stops: [{ name: 'Jaipur', number: 0 }, { name: 'Udaipur', number: 0 }] });
+    expect(mapNow().view.zoom).toBeLessThan(9);
+    expect(screen.queryByTestId('pin-ring', { includeHiddenElements: true })).toBeNull();
+    // Read as the trip's map, and no button: there is no stop to open it on.
+    expect(screen.getByLabelText('Map. Jaipur. Udaipur')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: /^Map\. / })).toBeNull();
+    expect(screen.getAllByTestId('open-map', { includeHiddenElements: true })[0]!.props.style).toMatchObject({ height: 148 + space.sm });
   });
 
   describe('the page', () => {

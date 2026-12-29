@@ -72,6 +72,16 @@ export function zoomFor(point: Point, others: readonly Point[], reach: { x: numb
   return zoom < WIDEST ? ALONE : Math.min(CLOSEST, zoom);
 }
 
+/** The view that has all of `points` in the middle of the map's top `open` points, `edge` clear of its sides. */
+export function lookOver(points: readonly Point[], room: { height: number; open: number; width: number }, edge: { x: number; y: number }): View {
+  const all = points.map(worldPoint);
+  const [xs, ys] = [all.map(({ x }) => x), all.map(({ y }) => y)];
+  const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const across = Math.max((right - left) / Math.max(1, room.width - edge.x * 2), (bottom - top) / Math.max(1, room.open - edge.y * 2));
+  const zoom = across > 0 ? Math.max(2, Math.min(ALONE, Math.floor(Math.log2(1 / (across * WORLD)) * 2) / 2)) : ALONE;
+  return lookAt({ lat: latitude((top + bottom) / 2), lng: ((left + right) / 2) * 360 - 180 }, zoom, room.height, room.open);
+}
+
 export interface Tile {
   x: number;
   y: number;

@@ -41,7 +41,7 @@ const NAMES: Names = new Map([
   ['hvml', [place('Hawa Mahal', 26.924, 75.8267, 'sight', 'hawamahal')]],
 ]);
 const steps = (text: string, state: PlanStep['state'] = 'upcoming'): PlanStep[] => [{ date: 0, dayLabel: 'Day 1', key: 'day-1-0', state, text }];
-const TRIP = { destination: 'Rajasthan', tripId: 't1' };
+const TRIP = { destination: 'Rajasthan', hotels: '', tripId: 't1' };
 const PLAN = steps('Hawa Mahal visit, Jaipur');
 const open = (plan = PLAN) => renderHook(() => useTripMap(TRIP, plan));
 const wait = (ms: number) => act(async () => jest.advanceTimersByTimeAsync(ms));
@@ -62,8 +62,8 @@ describe('the map of a trip', () => {
     expect(mockFind).not.toHaveBeenCalled();
     await wait(400);
     // The sight has no pin, and its button looks for it in the town it is in.
-    expect(first.result.current.places['day-1-0-0']).toMatchObject({ loose: true, name: 'Jaipur' });
-    expect(first.result.current.towns['day-1-0-0']).toMatchObject({ lat: 26.915, name: 'Jaipur', region: 'Rajasthan' });
+    expect(first.result.current.places['day-1-0-0']).toMatchObject({ lat: 26.915, loose: true, name: 'Jaipur', region: 'Rajasthan' });
+    expect(first.result.current.whole).toMatchObject([{ name: 'Jaipur' }]);
     await first.unmount();
     const again = await open();
     // There from the first frame, offline too.
@@ -72,14 +72,14 @@ describe('the map of a trip', () => {
     expect(mockFind).toHaveBeenCalledTimes(1);
   });
 
-  it('shows nothing that an earlier version of the app kept: a sight’s pin by other rules, or a plan with no towns', async () => {
+  it('shows nothing that an earlier version of the app kept: a sight’s pin by other rules, or another town', async () => {
     const first = await open();
     await wait(400);
     const [kept] = Object.values(mockStore.get('trips:places') as Record<string, { asked: string }>);
     await first.unmount();
     mockStore.set('trips:places', { t1: { asked: `${kept!.asked}0`, places: { 'day-1-0-0': { lat: 26.924, lng: 75.8267, name: 'Hawa Mahal' } } } });
     const later = await open();
-    expect(later.result.current).toMatchObject({ places: {}, towns: {} });
+    expect(later.result.current).toMatchObject({ places: {}, whole: [] });
     await wait(400);
     expect(later.result.current.places['day-1-0-0']).toMatchObject({ name: 'Jaipur' });
   });

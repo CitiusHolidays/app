@@ -1,4 +1,4 @@
-import { CSS_EASE_OUT, haptic, Icon, motion, NOTICE_OUT, space, Text, useAppTheme, useReducedMotion } from '@citius/ui';
+import { CSS_EASE_OUT, haptic, motion, NOTICE_OUT, space, Text, useAppTheme, useReducedMotion } from '@citius/ui';
 import type { FlashListRef } from '@shopify/flash-list';
 import { type ComponentRef, type ReactElement, type Ref, type RefObject, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { type GestureResponderEvent, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -8,12 +8,12 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { AnimatedFlashList } from '@/components/journeys/animated-list';
 import { LargeMap, type LargeMapStop } from '@/components/map/large-map';
 import { LazyMap } from '@/components/map/lazy-map';
-import type { StopLook, StopMapProps } from '@/components/map/stop-map';
+import type { MapStop, StopLook, StopMapProps } from '@/components/map/stop-map';
 import { onScreen, type View as MapView } from '@/features/map/camera';
 import type { PlaceToOpen } from '@/features/map/links';
 import type { Placed } from '@/features/map/place';
 import { MAP_CREDIT } from '@/features/map/style';
-import { MAP_OPEN, viewOf, wordsOf } from '@/features/map/trip-map';
+import { MAP_OPEN, onePerSpot, viewOf, wholeView, wordsOf } from '@/features/map/trip-map';
 import type { TripMap } from '@/features/map/use-trip-map';
 import { useI18n } from '@/i18n/i18n';
 
@@ -61,6 +61,7 @@ export interface MapPagerProps<T> {
   ref?: Ref<MapPagerHandle>;
 }
 
+const NOWHERE: readonly Placed[] = [];
 /** Read once: a worklet takes plain values, not `Platform` itself. */
 const OS = Platform.OS;
 /** A tap this near a pin's middle is on the pin. */
@@ -90,8 +91,8 @@ const CREDIT = 20;
  * cards are a new list, which is empty until it has measured itself, so the height is held for it (`holds`), and the
  * last day's cards stay on the screen until it has its own (`Turning`).
  *
- * A card whose stop has no place has only the ground and a mark above it, for the streets of another stop would be taken
- * for its own.
+ * A card whose stop has no place has the whole trip above it, every town of it and none chosen, for the streets of another
+ * stop would be taken for its own.
  *
  * The trip's day pager pages through its days; the day plan's pages through one day's stops.
  */
@@ -112,7 +113,7 @@ export function MapPager<T>({ bodyKey, everyPage, initialIndex, low = false, map
   const room = useRoom(map, box);
   const streets = useStreets(map);
   const [large, setLarge] = useState(false);
-  const { above, foot, height, open, seen, view, width } = usePanel(current, pins, { cards, low, mapped: room });
+  const { above, foot, height, seen, view, width } = usePanel(ring === null ? undefined : current, pins, map?.whole ?? NOWHERE, { cards, low, mapped: room });
   useImperativeHandle(ref, () => ({ show: (to, key) => pager.current?.show(to, key) ?? false }));
   const showStop = (key: string) => {
     if (key !== at) pager.current?.show(body.pageStops.indexOf(stops.findIndex((stop) => stop.key === key)), id);
@@ -125,7 +126,7 @@ export function MapPager<T>({ bodyKey, everyPage, initialIndex, low = false, map
   };
   return (
     <View ref={box} style={[styles.outer, room && [styles.clip, { backgroundColor: theme.color.mapGround, borderRadius: theme.radius.card, paddingBottom: foot }]]} testID="map-panel">
-      {room && cards > 0 ? <MapBehind {...streets} at={ring} height={height} low={low} map={map} open={open} stops={seen} view={view} width={width} /> : null}
+      {room && cards > 0 ? <MapBehind {...streets} at={ring} height={height} low={low} map={map} stops={seen} view={view} width={width} /> : null}
       <View style={{ minHeight: above + cards }} testID="pager-holds">
         <Turning cards={{ initialIndex, page, pageKey, pages, renderCard }} turn={`${turn} ${room}`}>
           {({ cards: shown, onReady, waits }) => (
@@ -135,7 +136,8 @@ export function MapPager<T>({ bodyKey, everyPage, initialIndex, low = false, map
               handle={shown.leaves ? null : pager}
               id={id}
               inset={room ? theme.frame : space.xs}
-              mapLabel={room && ring !== null && !shown.leaves && !waits ? [t('plan.map'), ...pins.map((pin) => pin.label)].join('. ') : null}
+              mapLabel={room && !shown.leaves && !waits ? [t('plan.map'), ...(ring === null ? (map?.whole ?? NOWHERE).map((town) => town.name) : pins.map((pin) => pin.label))].filter(Boolean).join('. ') : null}
+              opens={ring !== null}
               onCard={taller}
               onMap={press}
               onReady={onReady}
@@ -230,20 +232,29 @@ function roomOf(low: boolean, mapped: boolean) {
 }
 
 /** The panel's size, where its map looks, and the pins drawn on it. */
-function usePanel(current: LargeMapStop | undefined, pins: readonly LargeMapStop[], { cards, low, mapped }: { cards: number; low: boolean; mapped: boolean }) {
+function usePanel(current: LargeMapStop | undefined, pins: readonly LargeMapStop[], whole: readonly Placed[], { cards, low, mapped }: { cards: number; low: boolean; mapped: boolean }) {
   const theme = useAppTheme();
   const { width: phone } = useWindowDimensions();
   const { above, foot, open } = roomOf(low, mapped);
   // The panel is the column, out by `space.xs` each side.
   const width = phone - theme.frame * 2 + space.xs * 2;
   const height = above + cards + foot;
-  const view = useMemo(() => (current && mapped ? viewOf(current, pins, { height, open, width }) : null), [current, height, mapped, open, pins, width]);
-  const seen = useMemo(() => (current && view ? pinsInSight(current, pins, view, { height, low, open, width }) : pins), [current, height, low, open, pins, view, width]);
+  const towns = useSame(whole);
+  const view = useMemo(() => {
+    if (!mapped || (!current && !towns.length)) return null;
+    return current ? viewOf(current, pins, { height, open, width }) : wholeView(towns, { height, open, width });
+  }, [current, height, mapped, open, pins, towns, width]);
+  const seen = useMemo((): readonly MapStop[] => {
+    if (!view) return pins;
+    if (current) return pinsInSight(current, onePerSpot([current, ...pins]), view, { height, low, open, width });
+    const all = towns.map(({ lat, lng, name }, index) => ({ key: `whole-${index}`, lat, lng, look: 'ahead' as const, name, number: 0 }));
+    return pinsInSight(all[0]!, all, view, { height, low, open, width });
+  }, [current, height, low, open, pins, towns, view, width]);
   return { above, foot, height, open, seen, view, width };
 }
 
 /** The pin under a finger, or null. */
-function pinAt(finger: { x: number; y: number }, pins: readonly LargeMapStop[], view: MapView, { height, width }: { height: number; width: number }) {
+function pinAt(finger: { x: number; y: number }, pins: readonly MapStop[], view: MapView, { height, width }: { height: number; width: number }) {
   const near = pins.map((pin) => {
     const spot = onScreen(pin, view, width, height);
     return { apart: Math.hypot(spot.x - finger.x, spot.y - finger.y), pin };
@@ -256,7 +267,7 @@ function pinAt(finger: { x: number; y: number }, pins: readonly LargeMapStop[], 
  * The pins to draw, the page's own first. No pin and no name lies under a card, or half under it: a pin is drawn where it
  * is whole, and its name where that is.
  */
-function pinsInSight(current: LargeMapStop, pins: readonly LargeMapStop[], view: MapView, { height, low, open, width }: { height: number; low: boolean; open: number; width: number }) {
+function pinsInSight(current: MapStop, pins: readonly MapStop[], view: MapView, { height, low, open, width }: { height: number; low: boolean; open: number; width: number }) {
   const others = pins.flatMap((pin) => {
     if (pin === current) return [];
     const { y } = onScreen(pin, view, width, height);
@@ -307,12 +318,12 @@ function useStreets(map: TripMap | null) {
   };
 }
 
-type Behind = Pick<StopMapProps, 'at' | 'onBlank' | 'onDrawn' | 'onLost'> & { height: number; low: boolean; map: TripMap | null; open: number; stops: readonly LargeMapStop[]; streets: boolean; view: MapView | null; width: number };
+type Behind = Pick<StopMapProps, 'at' | 'onBlank' | 'onDrawn' | 'onLost'> & { height: number; low: boolean; map: TripMap | null; stops: readonly MapStop[]; streets: boolean; view: MapView | null; width: number };
 
 /** The map itself under the cards, the ground it comes in on, what is written on its pins, and its credit. */
-function MapBehind({ at, height, low, map, onBlank, onDrawn, onLost, open, stops, streets, view, width }: Behind) {
+function MapBehind({ at, height, low, map, onBlank, onDrawn, onLost, stops, streets, view, width }: Behind) {
   const theme = useAppTheme();
-  const here = at !== null && view !== null;
+  const here = view !== null;
   // Once there, the map stays for as long as the page does: on a day with no pins it lies under the ground where it was. To
   // take it away and make another is slow, and on Android each time is a chance to crash (`map-library-patch.test.ts`).
   const [last, setLast] = useState(view);
@@ -333,7 +344,7 @@ function MapBehind({ at, height, low, map, onBlank, onDrawn, onLost, open, stops
         ) : null}
         {streets && here ? null : (
           <Animated.View exiting={NOTICE_OUT} style={[StyleSheet.absoluteFill, { backgroundColor: theme.color.mapGround }]} testID="map-ground">
-            {here ? <PinDots height={height} at={at} stops={stops} view={view} width={width} /> : <View style={[styles.nowhere, { height: open }]}><Icon color={theme.color.quiet} ios="mappin.slash" md="location_off" size={24} /></View>}
+            {here ? <PinDots height={height} at={at} stops={stops} view={view} width={width} /> : null}
           </Animated.View>
         )}
       </View>
@@ -404,6 +415,7 @@ function PagerBody<T>({
   onMap,
   onReady,
   onSettled,
+  opens,
   page: shownPage,
   pageKey,
   pages,
@@ -421,6 +433,8 @@ function PagerBody<T>({
   /** The list has its cards on it, at the card it opens on. */
   onReady: () => void;
   onSettled: (page: number) => void;
+  /** A tap on the map opens it large, or a pin's card; not on the whole trip's. */
+  opens: boolean;
   page: number;
 }) {
   const theme = useAppTheme();
@@ -514,9 +528,9 @@ function PagerBody<T>({
               <Pressable
                 accessibilityElementsHidden={!read}
                 accessibilityLabel={read ? mapLabel : undefined}
-                accessibilityRole="button"
+                accessibilityRole={opens ? 'button' : 'image'}
                 accessible={read}
-                disabled={mapLabel === null}
+                disabled={mapLabel === null || !opens}
                 importantForAccessibility={read ? 'yes' : 'no-hide-descendants'}
                 onPress={onMap}
                 style={{ height: above, width: interval }}
@@ -543,7 +557,6 @@ const styles = StyleSheet.create({
   clip: { overflow: 'hidden' },
   leaves: { left: 0, position: 'absolute', right: 0, top: 0 },
   credit: { alignItems: 'flex-end', bottom: 0, height: CREDIT, justifyContent: 'center', left: 0, paddingHorizontal: space.lg, position: 'absolute', right: 0 },
-  nowhere: { alignItems: 'center', justifyContent: 'center' },
   map: { left: 0, position: 'absolute', right: 0, top: 0 },
   tallest: { alignItems: 'flex-start', flexDirection: 'row', left: 0, opacity: 0, position: 'absolute', top: 0 },
   outer: { marginHorizontal: -space.xs },

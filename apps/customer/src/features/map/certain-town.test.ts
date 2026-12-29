@@ -26,11 +26,11 @@ const find = (keys: readonly string[]): Names => namesFrom(keys.length ? (db.pre
 
 const step = (index: number, text: string, title?: string): PlanStep => ({ date: 0, dayLabel: `Day ${index + 1}`, key: `day-${index + 1}-${index}`, state: 'upcoming', text, title });
 /** The plan as the app reads it from its text: what each stop's button opens, by its line, and where each day is. */
-function plan(destination: string, days: readonly (readonly string[])[], { os = 'ios', titles = [] as readonly string[] } = {}) {
+function plan(destination: string, days: readonly (readonly string[])[], { hotels = '', os = 'ios', titles = [] as readonly string[] } = {}) {
   const steps = days.map((lines, index) => step(index, lines.join('\n'), titles[index]));
-  const asked = tripToPlace(steps, destination);
-  const { places, towns } = placesOf(asked, steps, find(keysOf(asked)));
-  const opens = steps.map(({ key, text }) => dayStops(text, key).map((stop) => ({ line: stop.place, open: openingOf(stop, places[stop.key] ?? towns[stop.key], os), pin: places[stop.key] ?? null })));
+  const asked = tripToPlace(steps, destination, hotels);
+  const places = placesOf(asked, steps, find(keysOf(asked)));
+  const opens = steps.map(({ key, text }) => dayStops(text, key).map((stop) => ({ line: stop.place, open: openingOf(stop, places[stop.key], os), pin: places[stop.key] ?? null })));
   return { days: steps.map((one) => placeOfDay(one, places)?.name ?? null), opens };
 }
 const AGRA = { lat: 27.18, lng: 78.02 };
@@ -63,16 +63,51 @@ describe('the town a stop is in', () => {
     ['before the journey there', 'Delhi', ['Mehtab Bagh', 'Drive to Agra'], undefined],
     ['after a journey away', 'Rajasthan', ['Jaipur', 'Evening flight home', 'Mehtab Bagh'], undefined],
     ['a day trip, with no word of when it ends', 'Rajasthan', ['Day trip to Ajmer', 'Mehtab Bagh'], undefined],
-    ['a title that travels, and no line that says when', 'Delhi', ['Mehtab Bagh'], 'Drive to Agra'],
+    ['a title that travels, and no line that says when', 'Delhi and Agra', ['Mehtab Bagh'], 'Drive to Agra'],
     ['a sight the list has by another town', 'India', ['Jaipur', 'Charminar', 'Mehtab Bagh'], undefined],
-    ['no town but the trip’s own', 'Delhi', ['Mehtab Bagh'], undefined],
-    ['a part of the trip’s town', 'Dubai', ['Jumeirah', 'Mehtab Bagh'], undefined],
+    ['no town, in a trip to two', 'Delhi and Agra', ['Mehtab Bagh'], undefined],
+    ['a part of one of the trip’s towns', 'Dubai and Abu Dhabi', ['Jumeirah', 'Mehtab Bagh'], undefined],
     ['a town that is only in a beach’s name', 'Bali', ['Dinner at Jimbaran beach', 'Mehtab Bagh'], undefined],
     ['a name that several towns share', 'North India', ['Bilaspur', 'Mehtab Bagh'], undefined],
   ])('is not certain: %s. An iPhone has no button, Android the words as they are written', (_, destination, lines, title) => {
     const last = (os: string) => plan(destination, [lines], { os, titles: title ? [title] : [] }).opens[0]!.find(({ line }) => line === 'Mehtab Bagh')!.open;
     expect(last('ios')).toBeNull();
     expect(last('android')).toEqual({ query: 'Mehtab Bagh' });
+  });
+
+  it('is the trip’s own, when it goes to one and no line of it names another place', () => {
+    const { days, opens } = plan('Jaipur', [['Arrive Jaipur', 'Check-in at Hotel Clarks Amer'], ['Amber Fort', 'Hawa Mahal'], ['City Palace', 'Quexley Bagh', 'Dinner at Zorblax', 'Evening flight home']], { hotels: 'Arrive in Jaipur\nHotel Clarks Amer, JLN Marg, Jaipur, Rajasthan 302017' });
+    expect(days).toEqual(['Jaipur', 'Jaipur', 'Jaipur']);
+    expect(opens[1]!.map(({ open }) => open)).toEqual(['Amber Fort, Jaipur', 'Hawa Mahal, Jaipur'].map((query) => ({ near: { lat: 26.915, lng: 75.82, reach: 20 }, query })));
+    expect(opens[2]!.slice(0, 3).map(({ open }) => open?.query)).toEqual(['City Palace, Jaipur', 'Quexley Bagh, Jaipur', 'Zorblax, Jaipur']);
+    // A street and a part of the town are no other place.
+    expect(plan('Mumbai', [['Marine Drive', 'Colaba'], ['Haji Ali Dargah']]).opens[1]![0]!.open?.query).toBe('Haji Ali Dargah, Mumbai');
+    expect(plan('Baku, Azerbaijan', [['Flame Towers']]).days).toEqual(['Baku']);
+  });
+
+  it.each([
+    ['a journey', 'Jaipur', ['Drive to Ajmer'], ''],
+    ['a journey to where nobody knows', 'Jaipur', ['Drive to Quexley'], ''],
+    ['a trip to a place nobody knows', 'Jaipur', ['Day trip to Quexley Lake'], ''],
+    ['a town by its bare name', 'Mumbai', ['Shirdi'], ''],
+    ['a name nobody knows, alone', 'Jaipur', ['Quexley'], ''],
+    ['a town that is a common word', 'Istanbul', ['Van'], ''],
+    ['another emirate', 'Dubai', ['Al Ain'], ''],
+    ['a sight that stands elsewhere', 'Jaipur', ['Taj Mahal'], ''],
+    ['a state', 'Jaipur', ['Flight to Kerala'], ''],
+    ['a note', 'Jaipur', ['Hotel lobby. Lunch first. Then drive to Pushkar.'], ''],
+    ['a hotel in another town', 'Jaipur', ['Breakfast'], 'Arrive in Udaipur'],
+    ['a hotel in a town nobody knows', 'Jaipur', ['Breakfast'], 'Arrive in Quexley'],
+    ['a name that is a town elsewhere too', 'Delhi', ['Radisson Blu, Dwarka'], ''],
+  ])('is not the trip’s own as soon as the plan leaves it, on any day: %s', (_, destination, lines, hotels) => {
+    const { days, opens } = plan(destination, [['Quexley Bagh'], lines], { hotels });
+    expect(opens[0]![0]!.open).toBeNull();
+    expect(days[0]).toBeNull();
+    for (const { open } of opens[1]!) if (open?.near) expect(kilometres(open.near, { lat: 22.24, lng: 68.97 })).toBeGreaterThan(300);
+  });
+
+  it.each(['India', 'Rajasthan', 'Goa', 'Jaipur and Udaipur', 'Jaipur and Quexley', 'Rajasthan: Jaipur', 'Bilaspur', 'Aurangabad', 'Gujrat', 'USA', 'Annual offsite'])('is not the trip’s own when that is no single certain town: %s', (destination) => {
+    expect(plan(destination, [['Quexley Bagh']]).opens[0]![0]!.open).toBeNull();
   });
 
   it('is never another day’s', () => {
@@ -119,7 +154,7 @@ describe('any trip', () => {
 
   it('opens every stop in the town its day is in, with every word of its name, or on an iPhone not at all', () => {
     const wrong: string[] = [];
-    const count = { certain: 0, lost: 0, none: 0 };
+    const count = { certain: 0, lost: 0, none: 0, stays: 0 };
     for (let turn = 0; turn < 700; turn += 1) {
       const [country] = of(COUNTRIES);
       const [town, other] = [of(TOWNS.get(country)!), of(TOWNS.get(country)!)];
@@ -137,15 +172,17 @@ describe('any trip', () => {
         [[town.name, 'Evening train', stop], false],
         [[stop], false],
       ] as const);
-      const destination = of([town.name, `${town.name} and ${other.name}`, country, `${country}: ${town.name}, ${other.name}`]);
-      const days = [[other.name], day, [town.name]];
+      const stays = of([true, false]);
+      const destination = stays ? town.name : of([town.name, `${town.name} and ${other.name}`, country, `${country}: ${town.name}, ${other.name}`]);
+      const days = stays ? [[`Arrive in ${town.name}`], [stop, 'Breakfast'], ['Old Town walk']] : [[other.name], day, [town.name]];
       const { open } = plan(destination, days).opens[1]!.find(({ line }) => line === stop)!;
-      const said = `${destination} | ${day.join('; ')} → ${JSON.stringify(open)}`;
+      const said = `${destination} | ${days.map((lines) => lines.join('; ')).join(' / ')} → ${JSON.stringify(open)}`;
       if (!open) {
-        count[isThere ? 'lost' : 'none'] += 1;
+        count[isThere || stays ? 'lost' : 'none'] += 1;
       } else {
         count.certain += 1;
-        if (!isThere || kilometres((open.at ?? open.near)!, town) > 13) wrong.push(said);
+        if (stays) count.stays += 1;
+        if ((!isThere && !stays) || kilometres((open.at ?? open.near)!, town) > 13) wrong.push(said);
         if (!open.query.includes(name)) wrong.push(`${said} has not the whole name`);
       }
       const words = plan(destination, days, { os: 'android' }).opens[1]!.find(({ line }) => line === stop)!.open;
@@ -153,7 +190,8 @@ describe('any trip', () => {
     }
     expect(wrong).toEqual([]);
     expect(count.certain).toBeGreaterThan(100);
-    expect(count.none).toBeGreaterThan(250);
+    expect(count.none).toBeGreaterThan(120);
+    expect(count.stays).toBeGreaterThan(80);
   });
 
   it('pins no name that several towns of its country share', () => {

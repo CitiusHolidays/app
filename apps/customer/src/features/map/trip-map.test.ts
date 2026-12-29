@@ -1,7 +1,7 @@
 import type { PlanStep } from '@/features/plan/day-plan';
 
 import { onScreen, type Tile, tileName, tilesOf } from './camera';
-import { askedOf, keptView, MAP_OPEN, openingOf, placeOfDay, tilesOfTrip, tripToPlace, viewOf, wordsOf } from './trip-map';
+import { askedOf, keptView, MAP_OPEN, openingOf, placeOfDay, tilesOfTrip, townsOf, tripToPlace, viewOf, wholeView, wordsOf } from './trip-map';
 
 const DAL = { lat: 34.114, lng: 74.87, name: 'Dal Lake' };
 const NISHAT = { lat: 34.125, lng: 74.88, name: 'Nishat Bagh' };
@@ -91,6 +91,23 @@ describe('a trip on the map', () => {
     expect(openingOf({ mapQuery: 'Zoo, Trivandrum' }, { ...town, name: 'Thiruvananthapuram', region: 'Kerala', written: 'Trivandrum' })?.query).toBe('Zoo, Trivandrum, Kerala');
     // "Breakfast" names nothing to look for.
     expect(openingOf({ mapQuery: null }, town)).toBeNull();
+  });
+
+  it('sees every town of the trip in one view, each once, in the open part of the panel, and keeps its files', () => {
+    const room = { height: 420, open: MAP_OPEN.usual, width: 370 };
+    const places = { ...PLACES, 'day-1-0-1': DAL, 'day-2-1-1': { ...GULMARG, lat: 31.1, lng: 77.17, name: 'Shimla' } };
+    const towns = townsOf(STEPS, places);
+    expect(towns.map(({ name }) => name)).toEqual(['Dal Lake', 'Gulmarg', 'Shimla']);
+    const view = wholeView(towns, room);
+    for (const town of towns) {
+      const { x, y } = onScreen(town, view, room.width, room.height);
+      expect(x).toBeGreaterThan(20);
+      expect(x).toBeLessThan(room.width - 20);
+      expect(y).toBeGreaterThan(15);
+      expect(y).toBeLessThan(room.open - 15);
+    }
+    const kept = new Set(tilesOfTrip(STEPS, places, { height: 844, width: 390 }, room.width).map(tileName));
+    for (const tile of tilesOf(view, room.width, room.height)) expect(kept).toContain(tileName(tile));
   });
 
   it('offers no search on an iPhone for a place whose town is not certain', () => {

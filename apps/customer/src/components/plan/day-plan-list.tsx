@@ -38,29 +38,31 @@ const VIEWABILITY = { itemVisiblePercentThreshold: 1 };
  */
 export function DayPlanList(props: DayPlanListProps) {
   const { id } = useLocalSearchParams<{ id: string }>();
-  if (!id) return <PlanList {...props} known map={null} places={NO_PLACES} towns={NO_PLACES} />;
+  if (!id) return <PlanList {...props} known map={null} places={NO_PLACES} />;
   return MAP_BUILT ? <MappedList {...props} tripId={id} /> : <UnmappedList {...props} tripId={id} />;
 }
 
 interface DayPlanListProps {
   footer?: ReactNode;
   header: ReactElement;
+  /** What the hotels say of where the trip is (`hotelLines`). */
+  hotels?: string;
   plan: DayPlan;
 }
 
-function MappedList({ tripId, ...props }: DayPlanListProps & { tripId: string }) {
+function MappedList({ hotels = '', tripId, ...props }: DayPlanListProps & { tripId: string }) {
   const { days, destination } = props.plan;
-  const map = useTripMap({ destination, tripId }, days);
-  return <PlanList {...props} known={map.known} map={map} places={map.places} towns={map.towns} />;
+  const map = useTripMap({ destination, hotels, tripId }, days);
+  return <PlanList {...props} known={map.known} map={map} places={map.places} />;
 }
 
 /** The map buttons go by the stops' towns in a build without the map too. */
-function UnmappedList({ tripId, ...props }: DayPlanListProps & { tripId: string }) {
+function UnmappedList({ hotels = '', tripId, ...props }: DayPlanListProps & { tripId: string }) {
   const { days, destination } = props.plan;
-  return <PlanList {...props} map={null} {...useTripPlaces({ destination, tripId }, days)} />;
+  return <PlanList {...props} map={null} {...useTripPlaces({ destination, hotels, tripId }, days)} />;
 }
 
-function PlanList({ footer, header, known, map, places, plan, towns }: DayPlanListProps & { known: boolean; map: TripMap | null; places: TripPlaces; towns: TripPlaces }) {
+function PlanList({ footer, header, known, map, places, plan }: DayPlanListProps & { known: boolean; map: TripMap | null; places: TripPlaces }) {
   const theme = useAppTheme();
   // The first time a plan is ever opened its towns are found when it is up: for that visit every card keeps the place of its map button, and nothing moves.
   const [holds] = useState(() => !known);
@@ -120,7 +122,7 @@ function PlanList({ footer, header, known, map, places, plan, towns }: DayPlanLi
   const lastDay = plan.days.length - 1;
   const renderRow = useCallback(
     ({ index, item }: { index: number; item: PlanRow }) => {
-      const row = <Row holds={holds} index={index} onShow={showOnPager} places={places} row={item} towns={towns} />;
+      const row = <Row holds={holds} index={index} onShow={showOnPager} places={places} row={item} />;
       if (index !== lastRow && (item.kind === 'text' || item.day !== lastDay)) return row;
       return (
         <>
@@ -132,7 +134,7 @@ function PlanList({ footer, header, known, map, places, plan, towns }: DayPlanLi
         </>
       );
     },
-    [holds, lastDay, lastRow, onRowLayout, places, showOnPager, tail, towns],
+    [holds, lastDay, lastRow, onRowLayout, places, showOnPager, tail],
   );
   return (
     <View style={[styles.fill, { backgroundColor: theme.color.paper }]}>
@@ -199,7 +201,7 @@ function itemType(row: PlanRow) {
   return row.kind === 'stop' && (row.state === 'now' || row.state === 'next') ? 'lead' : row.kind;
 }
 
-function Row({ holds, index, onShow, places, row, towns }: { holds: boolean; index: number; onShow: (row: number) => void; places: TripPlaces; row: PlanRow; towns: TripPlaces }) {
+function Row({ holds, index, onShow, places, row }: { holds: boolean; index: number; onShow: (row: number) => void; places: TripPlaces; row: PlanRow }) {
   if (row.kind === 'day') return <DayHeading first={index === 0} row={row} />;
   if (row.kind === 'text') {
     return (
@@ -210,7 +212,7 @@ function Row({ holds, index, onShow, places, row, towns }: { holds: boolean; ind
   }
   return (
     <View style={styles.stop}>
-      <StopCard at={places[row.stop.key] ?? towns[row.stop.key]} holds={holds} onShow={onShow} row={index} state={row.state} stop={row.stop} />
+      <StopCard at={places[row.stop.key]} holds={holds} onShow={onShow} row={index} state={row.state} stop={row.stop} />
     </View>
   );
 }

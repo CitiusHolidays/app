@@ -2,7 +2,7 @@ import type { ScheduleStep } from '@citius/core/src/schedule';
 
 import { dayStops, type PlanStep, type PlanStop } from '@/features/plan/day-plan';
 
-import { lookAt, onScreen, type Point, roamOf, type Tile, tileName, tilesOf, type View, zoomFor } from './camera';
+import { lookAt, lookOver, onScreen, type Point, roamOf, type Tile, tileName, tilesOf, type View, zoomFor } from './camera';
 import { type LineToPlace, type Names, type Placed, placeTrip, type TripToPlace } from './place';
 import { offered, type PlaceToOpen, TOWN_REACH } from './links';
 import { join } from './words';
@@ -21,17 +21,22 @@ function linesOf(step: PlanStep): LineToPlace[] {
   return step.title ? [{ key: titleKey(step), map: null, title: true, words: step.title }, ...lines] : lines;
 }
 
-/** The trip's lines, a list for each dated day, as both pagers show them. */
-export function tripToPlace(steps: readonly PlanStep[], destination: string): TripToPlace {
-  return { days: steps.filter((step) => step.dayLabel).map(linesOf), destination };
+/** What the hotels say of where the trip is, a line for each: where they stand, as one goes there. */
+export const hotelLines = (stays: readonly { address: string | null; city: string | null; name: string }[] = []) => stays.map(({ address, city, name }) => (city?.trim() ? `Arrive in ${city.trim()}` : [name, address].filter(Boolean).join(', ').replace(/\n/g, ', '))).join('\n');
+
+/** The trip's lines, a list for each dated day, as both pagers show them. `hotels`: `hotelLines`. */
+export function tripToPlace(steps: readonly PlanStep[], destination: string, hotels = ''): TripToPlace {
+  const beside = steps.flatMap((step) => (step.dayLabel ? (step.stops ?? dayStops(step.text, step.key)).flatMap(({ meetingPoint, note }) => [meetingPoint, note]) : [step.text]));
+  const aside = [...beside.flatMap((text) => text?.split(/[.!?;\n]+/) ?? []), ...hotels.split('\n')].map((text) => text.trim()).filter(Boolean);
+  return { aside, days: steps.filter((step) => step.dayLabel).map(linesOf), destination };
 }
 
-/** What is known of the trip's stops: their pins, with each day's own town under its title, and the town each stop is in. */
-export function placesOf(trip: TripToPlace, steps: readonly PlanStep[], names: Names): { places: TripPlaces; towns: TripPlaces } {
+/** Where the trip's stops are: each at its pin, else in the town it is in for certain, and each day's own town under its title. */
+export function placesOf(trip: TripToPlace, steps: readonly PlanStep[], names: Names): TripPlaces {
   const { days, pins, towns } = placeTrip(trip, names);
   const dated = steps.filter((step) => step.dayLabel);
   const own = days.flatMap((town, index) => (town ? [[titleKey(dated[index]!), town] as const] : []));
-  return { places: Object.fromEntries([...own, ...pins]), towns: Object.fromEntries(towns) };
+  return Object.fromEntries([...own, ...towns, ...pins]);
 }
 
 /** Where a day is on the trip's own map: where its title says or its town is, else its first stop that has a place. */
@@ -60,13 +65,28 @@ export function viewOf(point: Point, all: readonly Point[], room: { height: numb
 /** The least and the most of the large map that its words cover, at the usual text size and the largest. */
 const LARGE_FOOT = [170, 340];
 
-/** The files the trip's views are drawn from, small and large: each day among the days, and each stop among its day's. */
+/** Every town the trip has a pin in, once, in the order of its days. */
+export function townsOf(steps: readonly PlanStep[], places: TripPlaces): Placed[] {
+  return onePerSpot(steps.flatMap((step) => (step.dayLabel ? [placeOfDay(step, places), ...Object.keys(places).flatMap((key) => (key.startsWith(`${step.key}-`) ? [places[key]!] : []))] : [])).flatMap((place) => place ?? []));
+}
+
+/** Of several on one spot only the first: numbers written over each other are none. */
+export function onePerSpot<T extends Point>(points: readonly T[]): T[] {
+  return points.filter((point, index) => points.findIndex(({ lat, lng }) => lat === point.lat && lng === point.lng) === index);
+}
+
+/** The view of the whole trip: all its towns, none in the middle. */
+export const wholeView = (towns: readonly Point[], room: { height: number; open: number; width: number }) => lookOver(towns, room, { x: 60, y: Math.min(54, room.open * 0.36) });
+
+/** The files the trip's views are drawn from, small and large: each day among the days, each stop among its day's, and the whole trip. */
 export function tilesOfTrip(steps: readonly PlanStep[], places: TripPlaces, phone: { height: number; width: number }, width: number): Tile[] {
   const room = { height: MAP_HEIGHT, open: MAP_OPEN.usual, width };
   const dated = steps.filter((step) => step.dayLabel);
   const days = dated.flatMap((step) => placeOfDay(step, places) ?? []);
   const groups = [days, ...dated.map((step) => Object.keys(places).flatMap((key) => (key.startsWith(`${step.key}-`) && key !== titleKey(step) ? [places[key]!] : [])))];
   const tiles = new Map<string, Tile>();
+  const towns = townsOf(steps, places);
+  if (towns.length) for (const tile of tilesOf(wholeView(towns, room), width, MAP_HEIGHT)) tiles.set(tileName(tile), tile);
   for (const group of groups) {
     for (const point of group) {
       const large = LARGE_FOOT.map((foot) => viewOf(point, group, { ...phone, open: phone.height - foot }));
@@ -110,6 +130,7 @@ interface NamedPin extends Point {
   key: string;
   /** Empty: no room for it. */
   name: string;
+  /** 0: it has none. */
   number: number;
 }
 
@@ -150,6 +171,6 @@ export function wordsOf(pins: readonly NamedPin[], view: View, room: { height: n
     // The page's own pin always has its name.
     const written = pin.name !== '' && (index === 0 || (free && box[0] >= 0 && box[2] <= room.width));
     if (written) taken.push(box);
-    return { key: pin.key, name: written ? { left, text: pin.name, top, width } : null, number: String(pin.number), x, y };
+    return { key: pin.key, name: written ? { left, text: pin.name, top, width } : null, number: pin.number ? String(pin.number) : '', x, y };
   });
 }

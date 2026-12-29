@@ -7,6 +7,7 @@ import { FamilyCard } from '@/components/family-card';
 import { Freshness } from '@/components/freshness';
 import { AnnouncementItem, ContactRow } from '@/components/trip-sections';
 import type { PlanStep } from '@/features/plan/day-plan';
+import { hotelLines } from '@/features/map/trip-map';
 import { planSchedule } from '@/features/plan/plan-schedule';
 import { FlightTodayCard } from '@/features/travel/flight-today-card';
 import { LocalContactRow } from '@/features/travel/local-contact-row';
@@ -44,7 +45,7 @@ function Plan({ detail, now, schedule, tripId }: { detail: TripDetail; now: numb
   return (
     <View style={{ gap: space.sm }}>
       <SectionTitle action={{ label: t('trip.planFull'), onPress: () => openPlan(tripId) }}>{t('trip.plan')}</SectionTitle>
-      <DayPager initialIndex={planStart(steps, tripStage(detail.trip, now).phase)} steps={steps} trip={detail.trip} />
+      <DayPager initialIndex={planStart(steps, tripStage(detail.trip, now).phase)} steps={steps} trip={{ destination: detail.trip.destination, hotels: hotelLines(detail.stays), tripId }} />
       {changed ? <Text variant="secondary">{changed}</Text> : null}
     </View>
   );

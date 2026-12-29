@@ -12,6 +12,7 @@ import { DAY_BAR_GAP } from '@/components/plan/day-bar';
 import { DayPlanList } from '@/components/plan/day-plan-list';
 import { PlanSkeleton } from '@/components/skeletons';
 import { NotSaved, TripUnavailable } from '@/components/trip-states';
+import { hotelLines } from '@/features/map/trip-map';
 import { dayPlan, minuteOfDay } from '@/features/plan/day-plan';
 import { planSchedule } from '@/features/plan/plan-schedule';
 import { groupUnder, tripDates } from '@/features/trips/labels';
@@ -73,6 +74,7 @@ function Plan({ detail, offline, savedAt }: { detail: TripDetail; offline: boole
   );
   return (
     <DayPlanList
+      hotels={hotelLines(detail.stays)}
       footer={<Freshness gap={DAY_BAR_GAP} offline={offline} savedAt={savedAt} />}
       header={
         <View style={{ gap: space.md, paddingBottom: space.xl }}>
