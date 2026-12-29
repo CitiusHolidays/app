@@ -51,6 +51,12 @@ describe('the town a stop is in', () => {
     expect(kilometres(fort!.open!.near!, AGRA)).toBeLessThan(6);
   });
 
+  it('is still its day’s when the notes say nothing of another place', () => {
+    const [[town, , bagh]] = plan('Rajasthan and Agra', [['Agra. Carry warm clothes. Back at the hotel by 5 pm.', 'Taj Mahal. Shoes off, near Agra Fort.', 'Mehtab Bagh. Sunset over the river.']]).opens as [ReturnType<typeof plan>['opens'][0]];
+    expect(town!.pin).toMatchObject({ name: 'Agra' });
+    expect(bagh!.open?.query).toBe('Mehtab Bagh, Agra');
+  });
+
   it('is the one its own line says, whatever its day does', () => {
     const [[palace, dinner]] = plan('Rajasthan', [['City Palace, Jaipur', 'Dinner at Zorblax, Ajmer', 'Pushkar']]).opens as [ReturnType<typeof plan>['opens'][0]];
     expect(palace!.open?.query).toBe('City Palace, Jaipur, Rajasthan');
@@ -58,21 +64,28 @@ describe('the town a stop is in', () => {
   });
 
   it.each([
-    ['a day that names two towns', 'Rajasthan', ['Jaipur', 'Ajmer', 'Mehtab Bagh'], undefined],
-    ['a town nobody knows in the day', 'Rajasthan', ['Jaipur', 'Quexley', 'Mehtab Bagh'], undefined],
-    ['before the journey there', 'Delhi', ['Mehtab Bagh', 'Drive to Agra'], undefined],
-    ['after a journey away', 'Rajasthan', ['Jaipur', 'Evening flight home', 'Mehtab Bagh'], undefined],
-    ['a day trip, with no word of when it ends', 'Rajasthan', ['Day trip to Ajmer', 'Mehtab Bagh'], undefined],
-    ['a title that travels, and no line that says when', 'Delhi and Agra', ['Mehtab Bagh'], 'Drive to Agra'],
-    ['a sight the list has by another town', 'India', ['Jaipur', 'Charminar', 'Mehtab Bagh'], undefined],
-    ['no town, in a trip to two', 'Delhi and Agra', ['Mehtab Bagh'], undefined],
-    ['a part of one of the trip’s towns', 'Dubai and Abu Dhabi', ['Jumeirah', 'Mehtab Bagh'], undefined],
-    ['a town that is only in a beach’s name', 'Bali', ['Dinner at Jimbaran beach', 'Mehtab Bagh'], undefined],
-    ['a name that several towns share', 'North India', ['Bilaspur', 'Mehtab Bagh'], undefined],
+    ['a day that names two towns', 'Rajasthan', ['Jaipur', 'Ajmer', 'Quexley Bagh'], undefined],
+    ['a town in a note', 'Rajasthan and Agra', ['Agra. Then drive to Mathura.', 'Quexley Bagh'], undefined],
+    ['a town nobody knows in a note', 'Rajasthan and Agra', ['Agra. Then drive to Quexley.', 'Quexley Bagh'], undefined],
+    ['a sight elsewhere in the note of a later stop', 'Rajasthan', ['Jaipur', 'Quexley Bagh', 'Dinner. On the way see Mehrangarh Fort.'], undefined],
+    ['a town nobody knows in the day', 'Rajasthan', ['Jaipur', 'Quexley', 'Quexley Bagh'], undefined],
+    ['before the journey there', 'Delhi', ['Quexley Bagh', 'Drive to Agra'], undefined],
+    ['after a journey away', 'Rajasthan', ['Jaipur', 'Evening flight home', 'Quexley Bagh'], undefined],
+    ['a day trip, with no word of when it ends', 'Rajasthan', ['Day trip to Ajmer', 'Quexley Bagh'], undefined],
+    ['a title that travels, and no line that says when', 'Delhi and Agra', ['Quexley Bagh'], 'Drive to Agra'],
+    ['a sight the list has by another town', 'India', ['Jaipur', 'Charminar', 'Quexley Bagh'], undefined],
+    ['no town, in a trip to two', 'Delhi and Agra', ['Quexley Bagh'], undefined],
+    ['a part of one of the trip’s towns', 'Dubai and Abu Dhabi', ['Jumeirah', 'Quexley Bagh'], undefined],
+    ['a town that is only in a beach’s name', 'Bali', ['Dinner at Jimbaran beach', 'Quexley Bagh'], undefined],
+    ['a name that several towns share', 'North India', ['Bilaspur', 'Quexley Bagh'], undefined],
   ])('is not certain: %s. An iPhone has no button, Android the words as they are written', (_, destination, lines, title) => {
-    const last = (os: string) => plan(destination, [lines], { os, titles: title ? [title] : [] }).opens[0]!.find(({ line }) => line === 'Mehtab Bagh')!.open;
+    const last = (os: string) => plan(destination, [lines], { os, titles: title ? [title] : [] }).opens[0]!.find(({ line }) => line === 'Quexley Bagh')!.open;
     expect(last('ios')).toBeNull();
-    expect(last('android')).toEqual({ query: 'Mehtab Bagh' });
+    expect(last('android')).toEqual({ query: 'Quexley Bagh' });
+  });
+
+  it('is certain for that same stop on a day that names one town and no more', () => {
+    for (const destination of ['Rajasthan', 'India']) expect(plan(destination, [['Jaipur', 'Quexley Bagh']]).opens[0]![1]!.open?.query).toContain('Quexley Bagh, Jaipur');
   });
 
   it('is the trip’s own, when it goes to one and no line of it names another place', () => {
@@ -168,6 +181,9 @@ describe('any trip', () => {
         [[town.name, other.name, stop], false],
         [[`Drive from ${other.name} to ${town.name}`, stop], false],
         [[town.name, 'Quexley', stop], false],
+        [[`${town.name}. Then drive to ${other.name}.`, stop], false],
+        [[town.name, stop, 'Breakfast. Then drive to Quexley.'], false],
+        [[`${town.name}. Carry warm clothes.`, stop], true],
         [[stop, `Drive to ${town.name}`], false],
         [[town.name, 'Evening train', stop], false],
         [[stop], false],

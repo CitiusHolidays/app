@@ -14,10 +14,15 @@ export const NO_PLACES: TripPlaces = {};
 
 const titleKey = (step: ScheduleStep) => `${step.key}-title`;
 
+const sentencesOf = (text: string | null | undefined) => (text ?? '').split(/[.!?;\n]+/).map((part) => part.trim()).filter(Boolean);
+
 function linesOf(step: PlanStep): LineToPlace[] {
   const stops = step.stops ?? dayStops(step.text, step.key);
   // Only the server's own days say what to search for; read out of the text, the line itself says more.
-  const lines = stops.map((stop) => ({ key: stop.key, map: step.stops ? stop.mapQuery : null, words: stop.place }));
+  const lines = stops.map((stop) => {
+    const notes = [stop.meetingPoint, stop.note].flatMap(sentencesOf);
+    return { key: stop.key, map: step.stops ? stop.mapQuery : null, ...(notes.length ? { notes } : {}), words: stop.place };
+  });
   return step.title ? [{ key: titleKey(step), map: null, title: true, words: step.title }, ...lines] : lines;
 }
 
@@ -26,8 +31,7 @@ export const hotelLines = (stays: readonly { address: string | null; city: strin
 
 /** The trip's lines, a list for each dated day, as both pagers show them. `hotels`: `hotelLines`. */
 export function tripToPlace(steps: readonly PlanStep[], destination: string, hotels = ''): TripToPlace {
-  const beside = steps.flatMap((step) => (step.dayLabel ? (step.stops ?? dayStops(step.text, step.key)).flatMap(({ meetingPoint, note }) => [meetingPoint, note]) : [step.text]));
-  const aside = [...beside.flatMap((text) => text?.split(/[.!?;\n]+/) ?? []), ...hotels.split('\n')].map((text) => text.trim()).filter(Boolean);
+  const aside = [...steps.flatMap((step) => (step.dayLabel ? [] : sentencesOf(step.text))), ...hotels.split('\n').filter(Boolean)];
   return { aside, days: steps.filter((step) => step.dayLabel).map(linesOf), destination };
 }
 

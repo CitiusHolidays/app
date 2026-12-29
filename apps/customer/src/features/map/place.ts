@@ -64,6 +64,8 @@ export interface LineToPlace {
   key: string;
   /** The office's own words for the map, which lead; null: none. */
   map: string | null;
+  /** What is written under it, a sentence each. Only asked whether it names a place outside the town of the day or the trip. */
+  notes?: readonly string[];
   /** The day's title, which says nothing of when. */
   title?: true;
   /** The line as shown. */
@@ -71,7 +73,7 @@ export interface LineToPlace {
 }
 
 export interface TripToPlace {
-  /** What else is written of the trip: the notes, the hotels. Only asked whether it names a place outside the trip's town. */
+  /** What else is written of the trip: its introduction, the hotels. Only asked whether it names a place outside the trip's town. */
   aside?: readonly string[];
   /** The lines of each day, in order. */
   days: readonly (readonly LineToPlace[])[];
@@ -206,7 +208,7 @@ const whereTo = (destination: string) => TOURS[plainName(destination)] ?? destin
 
 /** The keys to look up for a trip, each once. */
 export function keysOf({ aside = [], days, destination }: TripToPlace): string[] {
-  const texts = [whereTo(destination), ...aside, ...days.flatMap((day) => day.flatMap((line) => [line.words, line.map ?? '']))];
+  const texts = [whereTo(destination), ...aside, ...days.flatMap((day) => day.flatMap((line) => [line.words, line.map ?? '', ...(line.notes ?? [])]))];
   const keys = new Set<string>();
   for (const text of texts) for (const run of runs(wordsOf(text))) if (run.name.length > 2) keys.add(placeKey(run.name));
   return [...keys];
@@ -645,7 +647,7 @@ export interface TripTowns {
 
 /** Where the stops of a trip are. */
 export function placeTrip({ aside = [], days, destination }: TripToPlace, names: Names, sights = SIGHTS_HAVE_PINS): TripTowns {
-  const trip = { days: days.map((day) => day.map((line) => ({ ...line, map: line.map && noStreet(line.map), words: noStreet(line.words) }))), destination };
+  const trip = { days: days.map((day) => day.map((line) => ({ ...line, map: line.map && noStreet(line.map), notes: line.notes?.map(noStreet) ?? [], words: noStreet(line.words) }))), destination };
   const scope = scopeOf(trip.destination, names);
   const parts = scope.filter((part) => isTownFound(part) || isSmall(part)).map(baseOf);
   const wide = scope.some(isCountry);
@@ -660,11 +662,12 @@ export function placeTrip({ aside = [], days, destination }: TripToPlace, names:
     return { ...placed(at, true), ...(region ? { region } : {}), ...(span && span.text !== at.name ? { written: span.text } : {}) };
   };
   const readDays = trip.days.map((day) => day.map((line) => readBoth(line, names, scope)));
+  const notesLeave = (notes: readonly string[], town: Found) => notes.some((text) => namesOther(text, readLine(text, names, scope), town, names));
   const only = onlyTown(trip.destination, names, scope);
   const isOnly =
     only !== null &&
     trip.days.every((day, at) => day.every((line, index) => !readDays[at]![index]!.unknown && !namesOther([line.words, line.map ?? ''].join('; '), readDays[at]![index]!, only, names))) &&
-    aside.map(noStreet).every((text) => !namesOther(text, readLine(text, names, scope), only, names));
+    !notesLeave([...aside.map(noStreet), ...trip.days.flat().flatMap(({ notes }) => notes)], only);
   const home = isOnly ? only : null;
   for (const [at, day] of trip.days.entries()) {
     const reads = readDays[at]!;
@@ -682,7 +685,9 @@ export function placeTrip({ aside = [], days, destination }: TripToPlace, names:
       if (JOURNEY.test(line.words) || settled.size > 1) continue;
       for (const [span, town] of settled) if (town && known.some((other) => other.rank > town.rank && kilometres(other, town) > ONE_DAY) && known.every((other) => other.id === town.id || kilometres(other, town) > ONE_DAY)) settled.set(span, null);
     }
-    const certain = dayTown(lines.map(({ line, read, settled }) => ({ line, read, towns: [...settled.values()] })), isPart);
+    const named = dayTown(lines.map(({ line, read, settled }) => ({ line, read, towns: [...settled.values()] })), isPart);
+    // "Then drive to Mathura", under a stop in Agra: nobody knows which of the two the other stops are in.
+    const certain = named && !notesLeave(day.flatMap(({ notes }) => notes), named.town) ? named : null;
     const spans = reads.flatMap((read) => read.towns);
     const whole = home ?? certain?.town;
     found.days.push(whole?.sure ? placed(whole, false) : null);
