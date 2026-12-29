@@ -1,3 +1,4 @@
+import { changedAt } from '@/features/field-sync/pushes';
 import type { RosterEntry } from '@/features/trip-pack/trip-pack';
 import { localId } from '@/lib/ids';
 
@@ -97,7 +98,7 @@ export function withMarks(state: HeadcountState, marks: Iterable<HeadcountMark>)
 /** The mark a tap on this traveller writes: the opposite of what the current stop says now. */
 export function toggleMark(state: HeadcountState, travellerId: string, now: number): HeadcountMark {
   const stop = currentStop(state);
-  return { at: now, here: !stop.present.includes(travellerId), stopId: stop.id, travellerId };
+  return { at: changedAt(stop.updatedAt ?? stop.startedAt, now), here: !stop.present.includes(travellerId), stopId: stop.id, travellerId };
 }
 
 /** A day with its first stop. `id` is given only for a day that is shown before it is saved. */

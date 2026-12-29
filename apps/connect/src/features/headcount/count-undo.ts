@@ -1,3 +1,5 @@
+import { changedAt } from '@/features/field-sync/pushes';
+
 import { type HeadcountMark, type HeadcountState, localDay } from './headcount';
 
 /**
@@ -37,13 +39,9 @@ export function canUndo(undo: CountUndo | null, state: HeadcountState, now: numb
  * The mark that takes a tap back, or null when it can no longer be. It writes the opposite of what
  * was tapped, never the opposite of what the record says now, so it cannot mark anyone by accident.
  * Read `state` from the store at the press, not from the last render.
- *
- * Its time is always later than the stop's last change, even when the phone's clock was set back:
- * the queue and the office both keep the latest.
  */
 export function undoMark(undo: CountUndo | null, state: HeadcountState, now: number): HeadcountMark | null {
   if (!canUndo(undo, state, now)) return null;
   const stop = state.stops.at(-1);
-  const changed = stop?.updatedAt ?? stop?.startedAt ?? 0;
-  return { at: Math.max(now, changed + 1), here: !undo.here, stopId: undo.stopId, travellerId: undo.travellerId };
+  return { at: changedAt(stop?.updatedAt ?? stop?.startedAt ?? 0, now), here: !undo.here, stopId: undo.stopId, travellerId: undo.travellerId };
 }

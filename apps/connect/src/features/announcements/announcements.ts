@@ -1,3 +1,4 @@
+import { changedAt } from '@/features/field-sync/pushes';
 import type { RosterEntry, TripPack } from '@/features/trip-pack/trip-pack';
 import { namedGroups } from '@/features/trips/plan-groups-names';
 
@@ -75,7 +76,8 @@ export function toggleAck(announcement: Announcement, travellerId: string, now?:
   const acknowledgedIds = announcement.acknowledgedIds.includes(travellerId)
     ? announcement.acknowledgedIds.filter((id) => id !== travellerId)
     : [...announcement.acknowledgedIds, travellerId];
-  return now === undefined ? { ...announcement, acknowledgedIds } : { ...announcement, acknowledgedIds, updatedAt: now };
+  if (now === undefined) return { ...announcement, acknowledgedIds };
+  return { ...announcement, acknowledgedIds, updatedAt: changedAt(announcement.updatedAt ?? announcement.sharedAt, now) };
 }
 
 export function ackSummary(announcement: Announcement) {

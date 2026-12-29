@@ -114,6 +114,19 @@ describe('headcount', () => {
     expect(folded.stops).toEqual([{ ...start.stops[0], present: ['c', 'b', 'a'], updatedAt: MORNING + taps.length }]);
   });
 
+  it('moves the stop’s version forward with every tap, also after the phone’s clock was set back', () => {
+    const start = startHeadcount('jc1', MORNING);
+    const marks = new Map<string, ReturnType<typeof toggleMark>>();
+    const versions = [start.stops[0]!.updatedAt!];
+    // The clock goes back an hour after the first tap; then that same mark is taken off, and others follow.
+    for (const [id, now] of [['a', MORNING + 1000], ['a', MORNING - 3_600_000], ['b', MORNING - 3_599_000], ['c', MORNING - 3_598_000]] as const) {
+      marks.set(id, toggleMark(withMarks(start, marks.values()), id, now));
+      versions.push(withMarks(start, marks.values()).stops[0]!.updatedAt!);
+    }
+    expect(versions).toEqual([...new Set(versions)].sort((left, right) => left - right));
+    expect(withMarks(start, marks.values()).stops[0]?.present).toEqual(['b', 'c']);
+  });
+
   it('keeps a mark on top of an earlier record, and leaves other stops and an unmarked record as they were', () => {
     const lunch = newStop(tapped(startHeadcount('jc1', MORNING), 'a', MORNING + 1), 'Lunch', MORNING + 2);
     const [morning, current] = lunch.stops;
