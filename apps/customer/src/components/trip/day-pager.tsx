@@ -12,7 +12,7 @@ import { stepTitle } from '@/features/trips/up-next';
 import { useI18n } from '@/i18n/i18n';
 
 import { fitWords } from './fit-words';
-import { CARD_MAX_SCALE, cardTitle } from './map-card';
+import { CARD_MAX_SCALE, cardTitle, thirdLine } from './map-card';
 import { MapPager, type PagerMapStop } from './map-pager';
 import { stopForPage } from './pager-dots';
 
@@ -95,6 +95,16 @@ function useTitleWords(words: string, room: number) {
   return { props: { ...props, numberOfLines: undefined }, words: fitWords(words, LARGE_LINES, ems) };
 }
 
+/** The closer setting that a title's third line needs, where only the day and its date stand under it. */
+function useThirdLine({ large, rest, room, title, today }: { large: boolean; rest: string; room: number; title: string; today: boolean }) {
+  const { label, meta, section } = useAppTheme().type;
+  const { fontScale } = useWindowDimensions();
+  if (large || rest) return null;
+  const scale = textScale(fontScale, CARD_MAX_SCALE);
+  const below = Math.max(meta.lineHeight * scale, today ? label.lineHeight * scale + TODAY_PAD * 2 : 0);
+  return thirdLine(title, cardTitle(title, { large, room, type: section }), { below, fontScale, height: CARD_HEIGHT, room, type: section });
+}
+
 function DayCard({ step, width }: { step: ScheduleStep; width: number }) {
   const theme = useAppTheme();
   const i18n = useI18n();
@@ -106,15 +116,16 @@ function DayCard({ step, width }: { step: ScheduleStep; width: number }) {
   const kicker = dayAndDate(i18n, step);
   // At a large text size the date takes more lines rather than losing its month.
   const large = useLargeText();
+  const close = useThirdLine({ large, rest: rest.words, room, title: wholeTitle, today: step.state === 'current' });
   return (
     <DarkGlass
       // A screen reader hears the whole day, also what the card has no room for.
       accessibilityLabel={[wholeTitle, kicker, step.state === 'current' ? i18n.t('trip.today') : null, ...lines].filter(Boolean).join(', ')}
       accessible
       // Solid: the map's own words would show through the glass, among the card's.
-      style={[styles.card, { backgroundColor: theme.color.navy, width }]}
+      style={[styles.card, close, { backgroundColor: theme.color.navy, width }]}
     >
-      <Text {...title.props} tone="onNavy" variant="section">
+      <Text {...title.props} {...(close ? { numberOfLines: 3 } : null)} tone="onNavy" variant="section">
         {title.words}
       </Text>
       {/* The day and its date, with Today beside them on the same line (it wraps under at a large size). */}
@@ -140,10 +151,14 @@ function DayCard({ step, width }: { step: ScheduleStep; width: number }) {
   );
 }
 
+/** Over and under the word Today in its pill. */
+const TODAY_PAD = 4;
+const CARD_HEIGHT = 150;
+
 const styles = StyleSheet.create({
-  card: { gap: space.sm, minHeight: 150 },
+  card: { gap: space.sm, minHeight: CARD_HEIGHT },
   dayLine: { alignItems: 'center', columnGap: space.sm, flexDirection: 'row', flexWrap: 'wrap', rowGap: space.xs },
   dot: { borderRadius: corners.pill, height: 8, width: 8 },
   shrink: { flexShrink: 1 },
-  today: { alignItems: 'center', flexDirection: 'row', gap: 6, paddingHorizontal: 10, paddingVertical: 4 },
+  today: { alignItems: 'center', flexDirection: 'row', gap: 6, paddingHorizontal: 10, paddingVertical: TODAY_PAD },
 });

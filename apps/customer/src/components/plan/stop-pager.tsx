@@ -1,10 +1,10 @@
 import type { ScheduleStep } from '@citius/core/src/schedule';
-import { PressableScale, space, Text, useAppTheme, useDarkGlass, useLargeText } from '@citius/ui';
+import { PressableScale, space, Text, textScale, useAppTheme, useDarkGlass, useLargeText } from '@citius/ui';
 import { type Ref, useCallback } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { corners } from '@/components/corners';
-import { CARD_MAX_SCALE, cardTitle } from '@/components/trip/map-card';
+import { CARD_MAX_SCALE, cardTitle, thirdLine } from '@/components/trip/map-card';
 import type { StopLook } from '@/components/map/stop-map';
 import { MapPager, type MapPagerHandle } from '@/components/trip/map-pager';
 import type { TripMap } from '@/features/map/use-trip-map';
@@ -125,7 +125,12 @@ function StopPagerCard({ dayName, onShowRow, stop, width }: { dayName: string; o
   const theme = useAppTheme();
   const lead = state === 'now' ? t('plan.now') : state === 'next' ? t('trip.upNext') : null;
   const spoken = [stop.stop.place, dayName, stop.stop.time, ...(large ? [] : [lead, meetingLine(i18n, stop.stop), stop.stop.note])].filter(Boolean).join(', ');
-  const title = cardTitle(stop.stop.place, { large, most: large ? 1 : CARD_MAX_SCALE, room: width - 2 * (large ? space.md : space.lg), type: theme.type.section });
+  const room = width - 2 * (large ? space.md : space.lg);
+  const title = cardTitle(stop.stop.place, { large, most: large ? 1 : CARD_MAX_SCALE, room, type: theme.type.section });
+  const { fontScale } = useWindowDimensions();
+  const bare = !large && !lead && !stop.stop.note && !meetingLine(i18n, stop.stop);
+  const below = stop.stop.time ? theme.type.meta.lineHeight * textScale(fontScale, CARD_MAX_SCALE) : 0;
+  const close = bare ? thirdLine(stop.stop.place, title, { below, fontScale, height: CARD_HEIGHT, room, type: theme.type.section }) : null;
   return (
     <PressableScale
       accessibilityHint={t('plan.showNext')}
@@ -133,9 +138,9 @@ function StopPagerCard({ dayName, onShowRow, stop, width }: { dayName: string; o
       accessibilityRole="button"
       onPress={() => onShowRow(stop.row)}
       // Solid: the map's own words would show through the glass, among the card's.
-      style={[glass, large ? styles.low : styles.card, { backgroundColor: theme.color.navy, width }]}
+      style={[glass, large ? styles.low : styles.card, close, { backgroundColor: theme.color.navy, width }]}
     >
-      <Text {...title} tone={done ? 'onNavyQuiet' : 'onNavy'} variant="section">
+      <Text {...title} {...(close ? { numberOfLines: 3 } : null)} tone={done ? 'onNavyQuiet' : 'onNavy'} variant="section">
         {stop.stop.place}
       </Text>
       {stop.stop.time ? (
@@ -148,8 +153,10 @@ function StopPagerCard({ dayName, onShowRow, stop, width }: { dayName: string; o
   );
 }
 
+const CARD_HEIGHT = 148;
+
 const styles = StyleSheet.create({
-  card: { gap: space.sm, minHeight: 148 },
+  card: { gap: space.sm, minHeight: CARD_HEIGHT },
   dot: { borderRadius: corners.pill, height: 8, width: 8 },
   low: { gap: space.xs, paddingHorizontal: space.md, paddingVertical: space.sm },
   pill: { alignItems: 'center', alignSelf: 'flex-start', flexDirection: 'row', gap: 6, paddingHorizontal: 10, paddingVertical: 4 },

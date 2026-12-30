@@ -7,6 +7,8 @@ import { renderWithTheme } from '@/test/render';
 
 import type { TripMap } from '@/features/map/use-trip-map';
 
+import { all, type Drawn, layOut } from '@/test/touch';
+
 import { DayPager } from './day-pager';
 import type { MapPagerProps } from './map-pager';
 
@@ -55,6 +57,39 @@ describe('a day’s card', () => {
     await size({ ...before, fontScale: 1, width: 402 });
     await renderWithTheme(<DayPager initialIndex={0} steps={[step]} />);
     expect(screen.getByText(/Omoide Yokocho$/).props.numberOfLines).toBe(2);
+  });
+
+  it('gives a title a third line where the card has the room, and keeps its height, at every usual text size', async () => {
+    const long = 'Shalimar Bagh and Nishat Bagh in the morning';
+    const days = [
+      { ...step, text: 'Free day' },
+      { ...step, text: long },
+      { ...step, state: 'current' as const, text: long },
+      { ...step, text: `${long}\nEvening free` },
+    ];
+    const lines: (number | undefined)[][] = [];
+    const pictures: { drawn: Drawn; fontScale: number; width: number }[] = [];
+    for (const fontScale of [1, 1.1, 1.3]) {
+      await size({ ...before, fontScale, width: 402 });
+      for (const day of days) {
+        const { unmount } = await renderWithTheme(<DayPager initialIndex={0} steps={[day]} />);
+        pictures.push({ drawn: screen.toJSON() as unknown as Drawn, fontScale, width: 402 });
+        lines.push([screen.getByText(day.text.split('\n')[0]!).props.numberOfLines]);
+        await unmount();
+      }
+    }
+    // With words under the date, or larger ones, there is no room.
+    expect(lines.flat()).toEqual([2, 3, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2]);
+    const roots = layOut(pictures);
+    const free = (one: Drawn): Drawn => ({ ...one, children: one.children?.map((child) => (typeof child === 'string' ? child : free(child))) ?? null, props: { ...one.props, numberOfLines: undefined } });
+    const whole = layOut(pictures.map((picture) => ({ ...picture, drawn: free(picture.drawn) })));
+    const title = (root: (typeof roots)[number]) => all(root).find(({ drawn: { type } }) => type === 'Text')!.box[3];
+    for (const index of [1, 2]) {
+      expect(roots[index]!.box[3]).toBe(roots[0]!.box[3]);
+      expect(title(roots[index]!)).toBe(title(whole[index]!));
+      // Two lines more than "Free day".
+      expect(title(roots[index]!) - title(roots[0]!)).toBe(2 * customerTheme.type.section.lineHeight);
+    }
   });
 
   // The word as a browser draws it in the title face and its tracking, in ems; the card's room at 360 wide.

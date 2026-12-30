@@ -298,6 +298,17 @@ describe('the day plan', () => {
     expect(pager.queryByText('Arrival in Jaipur')).toBeNull();
   });
 
+  it('gives a stop card’s name a third line where nothing but its time stands under it, at the same height', async () => {
+    const long = 'Shalimar Bagh and Nishat Bagh with the whole group';
+    mockTrip = { data: { ...DETAIL, plan: { ...DETAIL.plan!, content: `Day 1 (2026-12-06): Arrival.\nDay 2 (2026-12-07): 08:30 Amber Fort, 13:00 Lunch, 15:30 ${long}; 17:30 ${long} (bring a shawl)` } }, savedAt: null, status: 'live' };
+    await show();
+    const names = within(screen.getByTestId('pager')).getAllByText(long);
+    expect(names.map(({ props }) => props.numberOfLines)).toEqual([3, 2]);
+    const [root] = layOut([{ drawn: screen.toJSON() as unknown as Drawn, fontScale: 1, width: 402 }]);
+    const cards = all(root!).filter(({ drawn }) => drawn.props.testID === 'pager-card').map(({ children }) => children[0]!.box[3]);
+    expect(cards[2]).toBe(148);
+  });
+
   it("draws each stop card in the kit's navy map card", async () => {
     await show();
     let card: Instance | null = within(screen.getByTestId('pager')).getByText('08:30');
