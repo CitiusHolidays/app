@@ -7,17 +7,22 @@ import { useCallback } from 'react';
  */
 export type Under = 'paper' | 'photo';
 
-let under: Under = 'paper';
+/** What the page in front last said. */
+let front: { under: Under } | null = null;
 
-export const underClock = () => under;
+export const underClock = (): Under => front?.under ?? 'paper';
 
-/** Said by a page with a photo under the clock, while it is in front; every other page has paper there. */
+/**
+ * Said by a page with a photo under the clock, while it is in front; every other page has paper there. A page that opens
+ * over it can say its own before this one is told that it has gone back, so each takes away only what it said itself.
+ */
 export function useUnderClock(now: Under) {
   useFocusEffect(
     useCallback(() => {
-      under = now;
+      const mine = { under: now };
+      front = mine;
       return () => {
-        under = 'paper';
+        if (front === mine) front = null;
       };
     }, [now]),
   );
