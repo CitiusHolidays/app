@@ -3,7 +3,8 @@ import { Gunzip } from 'fflate';
 /**
  * The file a trip's map comes in from our own server, and how it is taken apart: 4 bytes with the length of the index, the
  * index (`{"v":1,"tiles":[["z/x/y", offset, length], …],"heights":[…]}`, counted from its own end), then the squares, each
- * gzipped, and the heights its hills are drawn from, each a PNG as it is. A file with no heights is whole too. Many a square takes longer to unzip than one picture of the page may, so nothing here works for longer than `STEP_MS` at a time.
+ * gzipped, and the heights its hills are drawn from, each a PNG as it is. A file with no heights is whole too. Many a square
+ * takes longer to unzip than one picture of the page may, so nothing here works for longer than `STEP_MS` at a time.
  */
 
 /** The kind of file this app can read, `v` in its index. */
@@ -45,43 +46,79 @@ export function makePace(now: () => number = () => performance.now()) {
 }
 export type Pace = ReturnType<typeof makePace>;
 
-const NAME = /^\d{1,2}\/\d{1,8}\/\d{1,8}$/;
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;
 
-/** What each entry of a list in the index names, those that lie in the same place once. */
-function partsOf(list: unknown, file: Uint8Array, start: number) {
-  if (!Array.isArray(list)) throw new Error('PieceIndex');
+/** What the file itself is to blame for: it is the same however often it is fetched. */
+export class BrokenPiece extends Error {}
+/** Whatever goes wrong in `work` lies in the file, but for a phone that has no room left to think. */
+async function ofFile<T>(work: () => Promise<T> | T): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    throw error instanceof RangeError ? error : new BrokenPiece(String((error as Error | null)?.message));
+  }
+}
+
+/**
+ * Where in the file each of the names in `wanted` lies, those in the same place once. What was not asked for is not looked at:
+ * any number of names can point at the same bytes, and a small file would fill the phone. A `bad` entry throws, or is left out.
+ */
+function partsOf(list: readonly unknown[], wanted: readonly string[], file: Uint8Array, start: number, bad: (why: string) => void) {
+  const left = new Set(wanted);
   const parts = new Map<string, { bytes: Uint8Array; names: string[] }>();
-  for (const entry of list as unknown[]) {
+  for (const entry of list) {
     const [name, offset, length] = Array.isArray(entry) ? (entry as unknown[]) : [];
-    // A name becomes a path on the phone: only numbers may be in it.
-    if (typeof name !== 'string' || !NAME.test(name) || !isCount(offset) || !isCount(length)) throw new Error('PieceIndex');
-    if (start + offset + length > file.length) throw new Error('PieceTooShort');
+    if (typeof name !== 'string' || !isCount(offset) || !isCount(length)) {
+      bad('PieceIndex');
+      continue;
+    }
+    if (start + offset + length > file.length) {
+      bad('PieceTooShort');
+      continue;
+    }
+    // A name becomes a path on the phone, so it is one of our own, and each is written once.
+    if (!left.delete(name)) continue;
     const at = length === 0 ? 'nothing' : `${offset} ${length}`;
     const same = parts.get(at);
     if (same) same.names.push(name);
     else parts.set(at, { bytes: file.subarray(start + offset, start + offset + length), names: [name] });
   }
-  return [...parts.values()];
+  return { left, parts: [...parts.values()] };
 }
 
+/** The server takes none larger from their source. */
+const MOST_HEIGHT_BYTES = 256 * 1024;
 /** How a PNG of 256 by 256 points begins, up to the depth of its colours, and how every PNG ends. */
 const PNG_START = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 1, 0, 0, 0, 1, 0];
 const PNG_END = [0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82];
-const isHeight = (png: Uint8Array) => png.length > PNG_START.length + PNG_END.length && PNG_START.every((byte, at) => png[at] === byte) && PNG_END.every((byte, at) => png[png.length - PNG_END.length + at] === byte);
+const isHeight = (png: Uint8Array) => png.length <= MOST_HEIGHT_BYTES && png.length > PNG_START.length + PNG_END.length && PNG_START.every((byte, at) => png[at] === byte) && PNG_END.every((byte, at) => png[png.length - PNG_END.length + at] === byte);
 
-/** What is in a file; null: a file of a later kind. One that is cut short or makes no sense throws. */
-export function readPiece(file: Uint8Array): Piece | null {
+/** What was asked for: the names of squares and of heights. */
+export interface Wanted {
+  heights: readonly string[];
+  squares: readonly string[];
+}
+
+function read(file: Uint8Array, wanted: Wanted): Piece | null {
   if (file.length < 4) throw new Error('PieceTooShort');
   const start = 4 + new DataView(file.buffer, file.byteOffset, 4).getUint32(0, true);
   if (start > file.length) throw new Error('PieceTooShort');
   const index = JSON.parse(new TextDecoder().decode(file.subarray(4, start))) as { heights?: unknown; tiles?: unknown; v?: unknown } | null;
   if (index?.v !== KNOWN) return null;
+  if (!Array.isArray(index.tiles)) throw new Error('PieceIndex');
+  const squares = partsOf(index.tiles, wanted.squares, file, start, (why) => {
+    throw new Error(why);
+  });
+  if (squares.left.size) throw new Error('PieceNotWhole');
+  // The map is whole without them: nothing that is wrong with a height is wrong with the rest.
+  const heights = partsOf(Array.isArray(index.heights) ? index.heights : [], wanted.heights, file, start, () => undefined);
   return {
-    heights: partsOf(index.heights ?? [], file, start).flatMap(({ bytes, names }) => (isHeight(bytes) ? { names, png: bytes } : [])),
-    squares: partsOf(index.tiles, file, start).map(({ bytes, names }) => ({ names, zipped: bytes })),
+    heights: heights.parts.flatMap(({ bytes, names }) => (isHeight(bytes) ? { names, png: bytes } : [])),
+    squares: squares.parts.map(({ bytes, names }) => ({ names, zipped: bytes })),
   };
 }
+/** What there is in a file of what was asked for: every square, and the heights that are good; null: a file of a later kind. One that is cut short, lacks a square or makes no sense throws `BrokenPiece`. */
+export const readPiece = (file: Uint8Array, wanted: Wanted) => ofFile(() => read(file, wanted));
 
 function joined(parts: readonly Uint8Array[], size: number) {
   const whole = new Uint8Array(size);
@@ -114,8 +151,7 @@ function crcOf(part: Uint8Array, sum: number) {
   return rest;
 }
 
-/** One square, unzipped. */
-export async function unzipSquare(zipped: Uint8Array, pace: Pace): Promise<Uint8Array> {
+async function unzip(zipped: Uint8Array, pace: Pace): Promise<Uint8Array> {
   if (zipped.length === 0) return zipped;
   const parts: Uint8Array[] = [];
   let size = 0;
@@ -134,3 +170,5 @@ export async function unzipSquare(zipped: Uint8Array, pace: Pace): Promise<Uint8
   if (end.getUint32(0, true) !== (sum ^ 0xffffffff) >>> 0 || end.getUint32(4, true) !== size) throw new Error('SquareBroken');
   return joined(parts, size);
 }
+/** One square, unzipped. One that is broken throws `BrokenPiece`. */
+export const unzipSquare = (zipped: Uint8Array, pace: Pace) => ofFile(() => unzip(zipped, pace));

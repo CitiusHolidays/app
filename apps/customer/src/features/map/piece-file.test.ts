@@ -2,7 +2,7 @@ import { gzipSync, strToU8 } from 'fflate';
 
 import { heightOf } from '@/test/phone-files';
 
-import { makePace, readPiece, STEP_MS, unzipSquare } from './piece-file';
+import { BrokenPiece, makePace, readPiece, STEP_MS, unzipSquare } from './piece-file';
 
 /** The file as the server makes it. */
 function pieceOf(tiles: unknown, squares: readonly Uint8Array[] = [], v: unknown = 1, heights?: unknown) {
@@ -33,9 +33,12 @@ const pace = async () => undefined;
 
 const SERVERS = 'VAAAAHsidiI6MSwidGlsZXMiOltbIjE0LzE2MzgzLzE2MzgzIiwwLDBdLFsiMTQvMjAwMC84MTkyIiwwLDg1XSxbIjE0LzIwMDEvODE5MiIsMCw4NV1dfR+LCAAAAAAAAP+TsuNiLU8sSS0SUuDY9Wjq3N+zD//0EGJiYJBgVuLjrK+XanBiYGhw+u/IwC/FmpyTWFysxM7Fmp+cmpin0aBQwQQA+WkfS0AAAAA=';
 
+/** What there is of `squares` and `heights` in a file. */
+const read = (file: Uint8Array, squares: readonly string[], heights: readonly string[] = []) => readPiece(file, { heights, squares });
+
 describe('the file a trip’s map comes in', () => {
   it('is taken apart into its squares, those alike once, and those with nothing in them empty', async () => {
-    const { heights, squares } = readPiece(pieceOf([['12/1/2', 0, town.length], ['12/1/3', town.length, sea.length], ['12/1/4', town.length, sea.length], ['12/1/5', 0, 0], ['12/1/6', 9, 0]], [town, sea]))!;
+    const { heights, squares } = (await read(pieceOf([['12/1/2', 0, town.length], ['12/1/3', town.length, sea.length], ['12/1/4', town.length, sea.length], ['12/1/5', 0, 0], ['12/1/6', 9, 0]], [town, sea]), ['12/1/2', '12/1/3', '12/1/4', '12/1/5', '12/1/6']))!;
     expect(heights).toEqual([]);
     expect(squares.map(({ names }) => names)).toEqual([['12/1/2'], ['12/1/3', '12/1/4'], ['12/1/5', '12/1/6']]);
     const [first, second, third] = await Promise.all(squares.map(({ zipped }) => unzipSquare(zipped, pace)));
@@ -50,7 +53,7 @@ describe('the file a trip’s map comes in', () => {
     const sha = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
     const file = Uint8Array.from(atob(SERVERS), (letter) => letter.charCodeAt(0));
     expect(sha(file)).toBe('6620204e0eefaac1e888d8df1ab66e1505bc4303ca809e167721b37c2aae0f11');
-    const { heights, squares } = readPiece(file)!;
+    const { heights, squares } = (await read(file, ['14/16383/16383', '14/2000/8192', '14/2001/8192']))!;
     expect(heights).toEqual([]);
     expect(squares.map(({ names }) => names)).toEqual([['14/16383/16383'], ['14/2000/8192', '14/2001/8192']]);
     expect(await unzipSquare(squares[0]!.zipped, pace)).toHaveLength(0);
@@ -71,42 +74,42 @@ describe('the file a trip’s map comes in', () => {
     expect(taken).toEqual([]);
   });
 
-  it('is read from anywhere in a larger buffer', () => {
+  it('is read from anywhere in a larger buffer', async () => {
     const file = pieceOf([['1/0/0', 0, sea.length]], [sea]);
     const buffer = new Uint8Array(file.length + 3);
     buffer.set(file, 3);
-    expect(readPiece(buffer.subarray(3))!.squares[0]!.zipped).toEqual(sea);
+    expect((await read(buffer.subarray(3), ['1/0/0']))!.squares[0]!.zipped).toEqual(sea);
   });
 
-  it('has the heights beside the squares, as they are, those alike once', () => {
+  it('has the heights beside the squares, as they are, those alike once', async () => {
     const [hill, flat] = [heightOf('hill'), heightOf('flat')];
     const from = town.length + hill.length;
     const file = pieceOf([['12/1/2', 0, town.length]], [town, hill, flat], 1, [['12/1/2', town.length, hill.length], ['5/1/1', from, flat.length], ['5/1/2', from, flat.length]]);
-    const { heights, squares } = readPiece(file)!;
+    const { heights, squares } = (await read(file, ['12/1/2'], ['12/1/2', '5/1/1', '5/1/2']))!;
     expect(squares.map(({ names }) => names)).toEqual([['12/1/2']]);
     expect(heights).toEqual([{ names: ['12/1/2'], png: hill }, { names: ['5/1/1', '5/1/2'], png: flat }]);
   });
 
-  it('leaves out a height that is no picture of 256 by 256, and keeps all else', () => {
+  it('leaves out a height that is no picture of 256 by 256, or far too large for one, and keeps all else', async () => {
     const hill = heightOf('hill');
     const small = hill.slice();
     small[18] = 0;
     small[19] = 128;
-    const bad = [strToU8('<Error><Code>AccessDenied</Code><Message>A page of words in its place</Message></Error>'), hill.slice(0, -1), small, hill.subarray(0, 20), new Uint8Array(0)];
+    const bad = [strToU8('<Error><Code>AccessDenied</Code><Message>A page of words in its place</Message></Error>'), hill.slice(0, -1), small, hill.subarray(0, 20), new Uint8Array(0), heightOf('x'.repeat(256 * 1024))];
     let at = sea.length;
     const entries = [...bad, hill].map((png, index) => {
       const entry = [`12/1/${index}`, at, png.length];
       at += png.length;
       return entry;
     });
-    const { heights, squares } = readPiece(pieceOf([['12/1/2', 0, sea.length]], [sea, ...bad, hill], 1, entries))!;
+    const { heights, squares } = (await read(pieceOf([['12/1/2', 0, sea.length]], [sea, ...bad, hill], 1, entries), ['12/1/2'], entries.map(([name]) => String(name))))!;
     expect(squares).toHaveLength(1);
-    expect(heights).toEqual([{ names: ['12/1/5'], png: hill }]);
+    expect(heights).toEqual([{ names: ['12/1/6'], png: hill }]);
   });
 
-  it('of a later kind is no piece', () => {
-    expect(readPiece(pieceOf([], [], 2))).toBeNull();
-    expect(readPiece(pieceOf('anything', [], '1'))).toBeNull();
+  it('of a later kind is no piece', async () => {
+    expect(await read(pieceOf([], [], 2), [])).toBeNull();
+    expect(await read(pieceOf('anything', [], '1'), [])).toBeNull();
   });
 
   it.each([
@@ -118,11 +121,33 @@ describe('the file a trip’s map comes in', () => {
     ['with a name of another kind', pieceOf([[7, 0, 0]])],
     ['with a place before its start', pieceOf([['1/0/0', -4, 4]])],
     ['with no list', pieceOf(null)],
-    ['cut in its heights', pieceOf([], [heightOf('hill')], 1, [['12/1/2', 0, heightOf('hill').length]]).subarray(0, -1)],
-    ['with a height whose name is a way out of its folder', pieceOf([], [heightOf('hill')], 1, [['../../1', 0, heightOf('hill').length]])],
-    ['with heights that are no list', pieceOf([], [], 1, 'none')],
-  ])('%s is refused', (_, file) => {
-    expect(() => readPiece(file)).toThrow();
+  ])('%s is refused, and the file is to blame', async (_, file) => {
+    await expect(read(file, ['1/0/0'])).rejects.toThrow(BrokenPiece);
+  });
+
+  it.each([
+    ['is no list', 'none'],
+    ['is a number', 7],
+    ['is null', null],
+    ['has an entry that is none', [5]],
+    ['has a name that is a way out of its folder', [['../../1', 0, heightOf('hill').length]]],
+    ['has a place beyond the end', [['12/1/1', 0, 9_999_999]]],
+    ['has a length below nothing', [['12/1/1', 0, -4]]],
+  ])('loses nothing but the height when their list %s', async (_, list) => {
+    const hill = heightOf('hill');
+    const entries = Array.isArray(list) ? [...list, ['12/1/2', 0, hill.length]] : list;
+    const { heights, squares } = (await read(pieceOf([['12/1/2', 0, 0]], [hill], 1, entries), ['12/1/2'], ['12/1/1', '12/1/2']))!;
+    expect(squares).toHaveLength(1);
+    expect(heights).toEqual(Array.isArray(list) ? [{ names: ['12/1/2'], png: hill }] : []);
+  });
+
+  it('gives only what was asked for, and each once, however many names the file has', async () => {
+    const hill = heightOf('hill');
+    const many = Array.from({ length: 3000 }, (_, x) => [`12/9/${x}`, 0, sea.length]);
+    const hills = Array.from({ length: 3000 }, (_, x) => [`12/${x % 2 ? 9 : 1}/2`, sea.length, hill.length]);
+    const { heights, squares } = (await read(pieceOf([...many, ...Array.from({ length: 3000 }, () => ['12/1/2', 0, sea.length])], [sea, hill], 1, hills), ['12/1/2'], ['12/1/2']))!;
+    expect(squares.map(({ names }) => names)).toEqual([['12/1/2']]);
+    expect(heights.map(({ names }) => names)).toEqual([['12/1/2']]);
   });
 
   it('holds no square that was cut short, or is no square', async () => {

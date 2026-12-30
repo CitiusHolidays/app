@@ -3,8 +3,9 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { logEvent } from '@/lib/safe-log';
 
 import { type Tile, tileName } from './camera';
-import { makePace, readPiece, unzipSquare } from './piece-file';
+import { BrokenPiece, makePace, readPiece, unzipSquare } from './piece-file';
 import { filesGone, forgetSeenMaps, mapsDown, wipeDue, wipeLeft } from './seen-maps';
+import { heightsOf } from './trip-map';
 
 export { wipeDue } from './seen-maps';
 
@@ -16,6 +17,8 @@ export { wipeDue } from './seen-maps';
 
 /** Trips kept at once; the one saved longest ago goes first, but never one that is under way. */
 const MOST_TRIPS = 3;
+/** The most one piece writes. The largest file there is holds 20 MB, and real squares unpack to twice their size. */
+const MOST_WRITTEN = 60_000_000;
 /** In each piece's folder, written when the last square is: without it the folder is half made, and counts for nothing. */
 const WHOLE = 'whole.json';
 /** In the folder of a piece that came with heights, once all of them are written. */
@@ -177,6 +180,12 @@ function tidy(older: boolean) {
   }
 }
 
+/** The letters an earlier version of the app kept here; now they lie elsewhere (`letters.ts`). */
+function dropOldLetters() {
+  const old = new Directory(root(), 'letters');
+  if (old.exists) old.delete();
+}
+
 /** Makes room for the trip just saved. `underWay`: a traveller in the middle of a trip never loses its map to another's. */
 function dropOldTrips(saved: string, underWay: readonly string[]) {
   const staying = new Set([saved, ...underWay.map(folderName)]);
@@ -207,7 +216,7 @@ function goOn(signal: AbortSignal) {
   if (signal.aborted) throw new Error('SignedOut');
 }
 
-/** What came of a save. `stopped`: it was not brought, and that is no fault. `unknown`: a kind of file this app cannot read. */
+/** What came of a save. `stopped`: it was not brought, and that is no fault. `unknown`: a file this app cannot read, of a later kind or broken. */
 export type Saved = 'failed' | 'saved' | 'stopped' | 'unknown';
 
 /** What to save, and how to come by it. */
@@ -228,20 +237,25 @@ async function save({ bring, name, squares, tripId, underWay }: Order, signal: A
   let piece: Directory | null = null;
   try {
     clearAway(() => tidy(!tidied));
+    if (!tidied) clearAway(dropOldLetters);
     tidied = true;
     const file = await bring(signal);
     goOn(signal);
     if (!file) return 'stopped';
-    const found = readPiece(file);
+    const found = await readPiece(file, { heights: heightsOf(squares), squares });
     if (!found) return 'unknown';
     const { heights } = found;
-    const here = new Set(found.squares.flatMap(({ names }) => names));
-    if (!squares.every((square) => here.has(square))) throw new Error('PieceNotWhole');
+    let written = 0;
+    const hasRoom = ({ length }: Uint8Array, names: readonly string[]) => {
+      if (written + length * names.length > MOST_WRITTEN) return false;
+      written += length * names.length;
+      return true;
+    };
     const pace = makePace();
     // After every other, also on a phone whose clock was put back.
     const folder = new Directory(trip, String(Math.max(Date.now(), lastTime(trip) + 1)));
     piece = folder;
-    const columns = [...new Set([...here, ...heights.flatMap(({ names }) => names)].map((square) => square.slice(0, square.lastIndexOf('/'))))];
+    const columns = [...new Set([...found.squares, ...heights].flatMap(({ names }) => names).map((square) => square.slice(0, square.lastIndexOf('/'))))];
     // One after another: the page has its turn between.
     await inTurn(columns, (column) => {
       makeFolder(new Directory(folder, column));
@@ -250,10 +264,12 @@ async function save({ bring, name, squares, tripId, underWay }: Order, signal: A
     await inTurn(found.squares, async ({ names, zipped }) => {
       const square = await unzipSquare(zipped, pace);
       goOn(signal);
+      if (!hasRoom(square, names)) throw new BrokenPiece('PieceTooLarge');
       await Promise.all(names.map((at) => fileOf(folder, at).write(square)));
     });
     await inTurn(heights, async ({ names, png }) => {
       goOn(signal);
+      if (!hasRoom(png, names)) return;
       // Its own bytes, and not a look into the whole file's.
       const height = png.slice();
       await Promise.all(names.map((at) => heightOf(folder, at).write(height)));
@@ -273,7 +289,7 @@ async function save({ bring, name, squares, tripId, underWay }: Order, signal: A
         if (piece?.exists) piece.delete();
       });
     }
-    return 'failed';
+    return error instanceof BrokenPiece && !signal.aborted ? 'unknown' : 'failed';
   }
 }
 

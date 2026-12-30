@@ -1,5 +1,5 @@
 import { customerTheme } from '@citius/ui';
-import { strToU8 } from 'fflate';
+import { gzipSync, strToU8 } from 'fflate';
 
 import type * as PhoneFiles from '@/test/phone-files';
 import { heightOf, phoneFiles, pieceOf } from '@/test/phone-files';
@@ -29,7 +29,7 @@ const drawn = (from: { tiles: string } | null, tile: string) => {
   const square = from && disk.get(from.tiles.replace('{z}', z!).replace('{x}', x!).replace('{y}', y!));
   return square ? String.fromCharCode(...square) : null;
 };
-const HEIGHTS = { '12/2890/1635': heightOf('hill'), '7/90/51': heightOf('far hill') };
+const HEIGHTS = { '12/2890/1635': heightOf('hill'), '12/2892/1635': heightOf('far hill') };
 const keepHilly = (tripId = 'trip-1', version = 'v1') => savePiece(tripId, NAMES, name(version), async () => pieceOf(NAMES, 'town', 1, HEIGHTS));
 /** What the map finds where it is told to look for a height. */
 const height = (from: { hills?: string } | null, tile: string) => {
@@ -123,9 +123,9 @@ describe('the map kept on the phone', () => {
   });
 
   it('refuses a piece with a square missing, one of another kind, and one that is no piece', async () => {
-    expect(await savePiece('trip-1', NAMES, name(), async () => pieceOf(NAMES.slice(1)))).toBe('failed');
+    expect(await savePiece('trip-1', NAMES, name(), async () => pieceOf(NAMES.slice(1)))).toBe('unknown');
     expect(await savePiece('trip-1', NAMES, name(), async () => pieceOf(NAMES, 'town', 2))).toBe('unknown');
-    expect(await savePiece('trip-1', NAMES, name(), async () => strToU8('<html>Sign in</html>'))).toBe('failed');
+    expect(await savePiece('trip-1', NAMES, name(), async () => strToU8('<html>Sign in</html>'))).toBe('unknown');
     expect(await savePiece('trip-1', NAMES, name(), async () => Promise.reject(new TypeError('Network request failed')))).toBe('failed');
     expect(squaresOnDisk()).toEqual([]);
   });
@@ -278,7 +278,7 @@ describe('the map kept on the phone', () => {
     expect(savedMap('trip-1', TILES)).not.toBeNull();
     expect(savedMap('trip-1', TILES)).not.toHaveProperty('hills');
     // Each of them no picture: flat, and saved.
-    expect(await savePiece('trip-2', NAMES, name(), async () => pieceOf(NAMES, 'town', 1, { '7/90/51': strToU8('AccessDenied') }))).toBe('saved');
+    expect(await savePiece('trip-2', NAMES, name(), async () => pieceOf(NAMES, 'town', 1, { '12/2892/1635': strToU8('AccessDenied') }))).toBe('saved');
     expect(savedMap('trip-2', TILES)).not.toHaveProperty('hills');
     expect(heightsOnDisk()).toEqual([]);
   });
@@ -303,7 +303,7 @@ describe('the map kept on the phone', () => {
     await keep();
     const up = savedMap('trip-1', TILES);
     phoneFiles.onWrite = (path) => {
-      if (path.endsWith('7/90/51.png')) throw new Error('DiskFull');
+      if (path.endsWith('12/2892/1635.png')) throw new Error('DiskFull');
     };
     expect(await keepHilly('trip-1', 'v2')).toBe('failed');
     expect(heightsOnDisk()).toEqual([]);
@@ -322,5 +322,40 @@ describe('the map kept on the phone', () => {
     expect(await keepHilly('e')).toBe('failed');
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect([...disk.keys()]).toEqual([]);
+  });
+
+  it('has a small file write no more than was asked for, and no piece more than its limit', async () => {
+    let written = 0;
+    const count = () => [...disk].reduce((sum, [path, { length }]) => sum + (path.includes('/trips/') ? length : 0), 0);
+    // Thousands of names for one height, and for one square.
+    const names = Array.from({ length: 2000 }, (_, y) => `12/9/${y}`);
+    const large = heightOf('x'.repeat(200_000));
+    expect(await savePiece('trip-1', NAMES, name(), async () => pieceOf([...NAMES, ...names], 'town', 1, Object.fromEntries(names.slice(0, 50).map((one) => [one, large]))))).toBe('saved');
+    expect(count()).toBeLessThan(10_000);
+    // All of them asked for, each a square that is nearly nothing in the file, and 7 MB on the phone.
+    const swell = gzipSync(new Uint8Array(7_000_000));
+    const index = strToU8(JSON.stringify({ tiles: NAMES.map((one) => [one, 0, swell.length]), v: 1 }));
+    const file = new Uint8Array(4 + index.length + swell.length);
+    new DataView(file.buffer).setUint32(0, index.length, true);
+    file.set(index, 4);
+    file.set(swell, 4 + index.length);
+    disk.clear();
+    phoneFiles.onWrite = (path) => {
+      if (path.endsWith('.pbf')) written += 1;
+    };
+    expect(await savePiece('trip-1', NAMES, name(), async () => file)).toBe('unknown');
+    expect(written).toBe(0);
+    expect(squaresOnDisk()).toEqual([]);
+  });
+
+  it('clears away the letters an earlier version of the app left, at its first save', async () => {
+    await jest.isolateModulesAsync(async () => {
+      const next = jest.requireActual<typeof SavedMaps>('./saved-map');
+      const phone = jest.requireMock<typeof PhoneFiles>('expo-file-system').phoneFiles;
+      phone.disk.set(`${ROOT}/letters/Noto Sans Bold/0-255.pbf`, strToU8('letters'));
+      expect(await next.savePiece('trip-1', NAMES, name(), async () => pieceOf(NAMES))).toBe('saved');
+      expect([...phone.disk.keys()].filter((path) => path.includes('/letters/'))).toEqual([]);
+      expect(next.savedMap('trip-1', TILES)).not.toBeNull();
+    });
   });
 });
