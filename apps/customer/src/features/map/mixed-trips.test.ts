@@ -1,5 +1,5 @@
 import { kilometres, keysOf, type Names, placeTrip } from './place';
-import { MIXED_TRIPS, type ReviewedLine, SECOND_REVIEW, THIRD_REVIEW } from './place-lines-mixed';
+import { MIXED_TRIPS, type CheckedLine, COUNTRY_TRIPS, MISLEADING_TRIPS } from './place-lines-mixed';
 import { namesFrom, placesQuery } from './places-list';
 import { aimed, searchKeys, type Sought } from './search';
 
@@ -37,15 +37,15 @@ const place = (destination: string, days: readonly (readonly string[])[], withou
 };
 const aim = (sought: Sought) => aimed(sought, find(searchKeys(sought)));
 
-/** Lines that the tables have no place for, looked at one by one: each is where the pin is. */
+/** Lines that the tables have no place for, and whose pin is right. */
 const LOOKED_AT = new Set(['Rajasthan: Ajmer', 'Rajasthan: Ajmer Sharif Dargah']);
 
-describe('the reviewer’s lines', () => {
-  const lineOf = (line: ReviewedLine) => (typeof line === 'string' ? { at: null, within: 0, words: line } : { at: { lat: line[1], lng: line[2] }, within: line[3], words: line[0] });
+describe('plan lines whose places are known', () => {
+  const lineOf = (line: CheckedLine) => (typeof line === 'string' ? { at: null, within: 0, words: line } : { at: { lat: line[1], lng: line[2] }, within: line[3], words: line[0] });
   it.each([
-    ['878 plan lines, 704 of them new', SECOND_REVIEW, 878, 470],
+    ['878 lines of trips to a country or a region', COUNTRY_TRIPS, 878, 470],
     ['104 of trips to a region and a place outside it', MIXED_TRIPS, 104, 68],
-    ['507 of the third review, 184 of them made to go wrong', THIRD_REVIEW, 507, 230],
+    ['507 lines, 184 of them made to mislead', MISLEADING_TRIPS, 507, 230],
   ] as const)('%s: no pin beyond 1 km of a sight or 3 km of a town, but for those the table names', (_, trips, count, least) => {
     const wrong: string[] = [];
     let lines = 0;

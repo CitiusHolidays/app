@@ -1,12 +1,12 @@
 /**
- * A second reviewer's plan lines (for `mixed-trips.test.ts`): words alone, or with where they are and how far from it a pin
+ * Plan lines (for `mixed-trips.test.ts`): words alone, or with where they are and how far from it a pin
  * may be, in km. 1 km for a sight and 3 km for a town, but for these, by name: towns whose middle OpenStreetMap has
- * elsewhere in the same town (Dubai, whose pin is the Burj Khalifa, 7.7 km from it; Haridwar, Kochi, Bhubaneswar, Hurghada, Ajman, Tbilisi, Petra) and things too large for one
- * spot (Dal Lake, Mount Pilatus, Komodo Island, Bet Dwarka).
+ * elsewhere in the same town (Dubai, whose pin is the Burj Khalifa, 7.7 km from it; Haridwar, Kochi, Bhubaneswar, Hurghada,
+ * Ajman, Tbilisi, Petra) and things too large for one spot (Dal Lake, Mount Pilatus, Komodo Island, Bet Dwarka).
  */
-export type ReviewedLine = string | readonly [words: string, lat: number, lng: number, within: number];
+export type CheckedLine = string | readonly [words: string, lat: number, lng: number, within: number];
 
-export const SECOND_REVIEW: readonly (readonly [destination: string, days: readonly (readonly ReviewedLine[])[]])[] = [
+export const COUNTRY_TRIPS: readonly (readonly [destination: string, days: readonly (readonly CheckedLine[])[]])[] = [
   ['Rajasthan', [[['Arrive in Jodhpur', 26.294, 73.028, 3], ['Jaswant Thada', 26.3039, 73.0253, 1], 'Clock Tower market'], [['Drive to Jaisalmer', 26.917, 70.917, 3], 'Patwon ki Haveli', 'Sam Sand Dunes', 'Gadisar Lake boating'], [['Bikaner', 28.018, 73.317, 3], ['Junagarh Fort', 28.022, 73.318, 1], ['Karni Mata Temple, Deshnoke', 27.791, 73.341, 1]], [['Pushkar', 26.49, 74.554, 3], ['Brahma Temple', 26.487, 74.549, 1], ['Pushkar Lake aarti', 26.487, 74.554, 1]], [['Udaipur', 24.583, 73.683, 3], ['Jagdish Temple', 24.58, 73.684, 1], 'Saheliyon ki Bari', ['Lake Pichola cruise', 24.572, 73.679, 1], ['Fateh Sagar Lake', 24.602, 73.676, 1]], [['Chittorgarh Fort', 24.8847, 74.647, 1]], [['Kumbhalgarh Fort', 25.149, 73.581, 1], 'Ranakpur Jain Temple'], ['Mount Abu', ['Dilwara Temple', 24.6092, 72.723, 1], 'Nakki Lake']]],
   ['Gujarat', [[['Ahmedabad', 23.022, 72.58, 3], ['Sabarmati Ashram', 23.06, 72.5808, 1], ['Adalaj Stepwell', 23.167, 72.58, 1]], [['Dwarka', 22.2403, 68.9686, 1], ['Dwarkadhish Temple', 22.238, 68.968, 1], ['Bet Dwarka', 22.449, 69.101, 2]], [['Somnath', 20.888, 70.401, 3.5], ['Somnath Temple', 20.888, 70.401, 1], 'Triveni Sangam'], ['Sasan Gir', 'Gir jungle safari'], [['Statue of Unity', 21.838, 73.7192, 1]], [['Bhuj', 23.254, 69.669, 3], 'White Rann, Dhordo']]],
   ['Char Dham Yatra, Uttarakhand', [[['Haridwar', 29.938, 78.145, 4], ['Mansa Devi Temple', 29.958, 78.165, 1]], [['Drive to Barkot', 30.82, 78.2, 3]], ['Yamunotri Temple'], [['Uttarkashi', 30.729, 78.443, 3], 'Kashi Vishwanath Temple'], ['Gangotri Temple'], ['Guptkashi'], [['Kedarnath Temple', 30.733, 79.067, 1]], ['Badrinath', 'Mana village', 'Tapt Kund'], [['Rishikesh', 30.1, 78.3, 1], 'Ram Jhula', 'Triveni Ghat aarti']]],
@@ -105,7 +105,7 @@ export const SECOND_REVIEW: readonly (readonly [destination: string, days: reado
   ['Nepal and Bhutan', [[['Nagarkot', 27.718, 85.518, 3]], [['Bhaktapur', 27.6722, 85.4278, 1]], [['Patan', 27.683, 85.333, 3]], [['Janakpur', 26.712, 85.922, 3]], [['Phuentsholing', 26.85, 89.383, 3]], ['Haa']]],
 ];
 
-export const MIXED_TRIPS: readonly (readonly [destination: string, days: readonly (readonly ReviewedLine[])[]])[] = [
+export const MIXED_TRIPS: readonly (readonly [destination: string, days: readonly (readonly CheckedLine[])[]])[] = [
   ['Malaysia and Singapore', [[['Kuala Lumpur', 3.152, 101.694, 3], ['Batu Caves', 3.237, 101.683, 1]], [['Fly to Singapore', 1.29, 103.852, 3], ['Merlion Park', 1.287, 103.854, 3], ['Chinatown', 1.284, 103.844, 3], ['Little India', 1.308, 103.8517, 1], 'National Museum'], [['Botanic Gardens', 1.315, 103.816, 1], 'Orchard Road', ['Sentosa', 1.25, 103.83, 1], 'Zoo']]],
   ['Thailand and Singapore', [[['Bangkok', 13.752, 100.494, 3]], [['Fly to Singapore', 1.29, 103.852, 3], ['Chinatown', 1.284, 103.844, 3], 'National Museum', ['Little India', 1.308, 103.852, 3]]]],
   ['Thailand and Malaysia', [[['Bangkok', 13.752, 100.494, 3]], [['Fly to Kuala Lumpur', 3.152, 101.694, 3], 'Chinatown', 'Batu Caves']]],
@@ -132,10 +132,10 @@ export const MIXED_TRIPS: readonly (readonly [destination: string, days: readonl
 ];
 
 /**
- * The third review: 36 trips it wrote anew, and 39 that each try one suspicion (a town nobody knows, a trip to one town that leaves
- * it, two towns in a day). Where a pin was checked, that pin; a pin on any other line counts as wrong.
+ * 36 trips of every kind, and 39 made to mislead (a town nobody knows, a trip to one town that leaves it, two towns in a
+ * day). A line with a place is right with a pin there; a pin on any other line counts as wrong.
  */
-export const THIRD_REVIEW: typeof SECOND_REVIEW = [
+export const MISLEADING_TRIPS: typeof COUNTRY_TRIPS = [
   ['Spain and Portugal', [[['Fly to Madrid via Doha', 40.4169, -3.7033, 0.1], ['Prado Museum', 40.4139, -3.6922, 0.1], 'Royal Palace'], [['Train to Seville', 37.3886, -5.995, 0.1], ['Plaza de Espana', 37.3771, -5.9869, 0.1], 'Cathedral'], [['Drive to Lagos', 37.1028, -8.6728, 0.1], 'Beach walk'], [['Lisbon', 38.708, -9.139, 0.1], ['Belem Tower', 38.6914, -9.2158, 0.1], 'Castle of St George'], [['Porto', 41.15, -8.6108, 0.1], 'Ribeira', 'Clerigos Tower']]],
   ['Thailand and Cambodia', [[['Arrive Bangkok', 13.75, 100.5167, 0.1], ['Grand Palace', 13.7501, 100.492, 0.1], ['Wat Pho', 13.7464, 100.4936, 0.1]], [['Fly to Siem Reap', 13.3622, 103.8597, 0.1], ['Angkor Wat', 13.4125, 103.8667, 0.1], 'Night Market'], [['Drive to Phnom Penh', 11.5696, 104.921, 0.1], ['Royal Palace', 11.5637, 104.9311, 0.1], 'National Museum'], [['Fly to Phuket', 7.8881, 98.3975, 0.1], 'Big Buddha', 'Old Town']]],
   ['Egypt and Jordan', [[['Cairo', 30.0444, 31.2358, 0.1], ['Egyptian Museum', 30.0478, 31.2333, 0.1], 'Citadel'], [['Luxor', 25.6967, 32.6444, 0.1], ['Luxor Temple', 25.7, 32.6392, 0.1]], [['Fly to Amman', 31.95, 35.9333, 0.1], 'Citadel', 'Roman Theatre'], [['Petra', 30.3286, 35.4419, 0.1], 'The Treasury'], ['Dead Sea']]],

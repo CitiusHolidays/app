@@ -12,9 +12,9 @@ import { ISLAND, KIND_WORDS, misspelt, placeKey, plainName, plainWords, sortOf }
  */
 
 /**
- * Whether a temple, a fort, a beach or an airport has a pin of its own. Off: four reviews each found some in the wrong
- * place, as the list's sources put a few of them wrong and nothing on the phone can tell which. On, a sight is pinned by its
- * whole name where the town of its line or its day has the only one.
+ * Whether a temple, a fort, a beach or an airport has a pin of its own. Off: the list's sources put a few of them in the
+ * wrong place, and nothing on the phone can tell which. On, a sight is pinned by its whole name where the town of its line or
+ * its day has the only one.
  */
 export const SIGHTS_HAVE_PINS: boolean = false;
 
@@ -235,7 +235,7 @@ function isSureOf(place: Found, exact: readonly Found[], [before, after]: readon
   return same.every((other) => kilometres(other, place) <= BY_TOWN) || (place.rank >= RENOWNED && outstanding(same, BY_TOWN, 3) === place);
 }
 
-/** Trips by these names go to the one in India, as the office asked, though Japan has a Kochi too and Chennai a Manali. */
+/** Trips by these names go to the one in India, though Japan has a Kochi too and Chennai a Manali. */
 const INDIAN = new Set(['kochi', 'manali']);
 
 /** Whether `place` is one of those, and no line names a state, a country or a town that another of its name is in or near. */

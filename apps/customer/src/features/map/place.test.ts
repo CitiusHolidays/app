@@ -1,5 +1,5 @@
 import { type Found, keysOf, kilometres, type Names, placeTrip, scopeOf } from './place';
-import { LATER_TRIPS, PLACE_TRIPS, type PlaceLine, type PlaceTrip, REVIEW_LINES } from './place-lines';
+import { UNSEEN_TRIPS, PLACE_TRIPS, type PlaceLine, type PlaceTrip, REGION_LINES } from './place-lines';
 import { namesFrom, placesQuery } from './places-list';
 
 jest.mock('expo-sqlite', () => ({}));
@@ -63,16 +63,16 @@ function results(trips: readonly PlaceTrip[], put = place) {
 const CALLED: Record<string, string> = { Mamallapuram: 'Mahabalipuram', Thiruvananthapuram: 'Trivandrum' };
 const saysTown = (words: string, town: string) => new RegExp(`(?:^|, |: )${CALLED[town] ?? town}(?:$|:|,)`).test(words);
 
-/** The reviewer gave lines, not days: once with a day for each, once with all in one day. */
-const REVIEW_APART: readonly PlaceTrip[] = REVIEW_LINES.map(({ destination, lines }) => ({ days: lines.map((line) => [line]), destination }));
-const REVIEW_TOGETHER: readonly PlaceTrip[] = REVIEW_LINES.map(({ destination, lines }) => ({ days: [lines], destination }));
+/** Lines without days: once with a day for each, once with all in one day. */
+const LINES_APART: readonly PlaceTrip[] = REGION_LINES.map(({ destination, lines }) => ({ days: lines.map((line) => [line]), destination }));
+const LINES_TOGETHER: readonly PlaceTrip[] = REGION_LINES.map(({ destination, lines }) => ({ days: [lines], destination }));
 
 describe('the lines offices write', () => {
   const SETS = [
-    { least: 0.3, lines: 209, name: 'the first set', trips: PLACE_TRIPS },
-    { least: 0.13, lines: 246, name: 'the reviewer’s set, a day for each line', trips: REVIEW_APART },
-    { least: 0.12, lines: 246, name: 'the reviewer’s set, all in one day', trips: REVIEW_TOGETHER },
-    { least: 0.28, lines: 107, name: 'the later set', trips: LATER_TRIPS },
+    { least: 0.3, lines: 209, name: 'whole trips', trips: PLACE_TRIPS },
+    { least: 0.13, lines: 246, name: 'lines for a region, a day for each', trips: LINES_APART },
+    { least: 0.12, lines: 246, name: 'lines for a region, all in one day', trips: LINES_TOGETHER },
+    { least: 0.28, lines: 107, name: 'trips no rule was made for', trips: UNSEEN_TRIPS },
   ];
 
   it.each(SETS)('puts no pin in a wrong place, or on a line that names none: $name', ({ lines, trips }) => {
@@ -99,7 +99,7 @@ describe('the lines offices write', () => {
   it('never takes the next best when the right place is not in the list', () => {
     const wrong: string[] = [];
     let tried = 0;
-    for (const { days, destination } of [...PLACE_TRIPS, ...REVIEW_APART, ...REVIEW_TOGETHER, ...LATER_TRIPS]) {
+    for (const { days, destination } of [...PLACE_TRIPS, ...LINES_APART, ...LINES_TOGETHER, ...UNSEEN_TRIPS]) {
       const asked = trip(destination, days);
       const names = find(keysOf(asked));
       const lines = new Map(days.flatMap((day, at) => day.map((line, index) => [`${at}-${index}` as string, line] as const)));

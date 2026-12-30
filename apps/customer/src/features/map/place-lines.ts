@@ -25,7 +25,6 @@ const town = (words: string, lat: number, lng: number): PlaceLine => ({ at: [lat
 /** Larger than its kind: `why` says how. */
 const large = (words: string, lat: number, lng: number, within: number, _why: string): PlaceLine => ({ at: [lat, lng], within, words });
 
-/** The first set: some of the rules were made from what it got wrong. */
 export const PLACE_TRIPS: readonly PlaceTrip[] = [
   {
     days: [
@@ -189,8 +188,8 @@ export const PLACE_TRIPS: readonly PlaceTrip[] = [
   },
 ];
 
-/** A reviewer's set, one line after another as they were given: the rules were made stricter from what it got wrong. */
-export const REVIEW_LINES: readonly { destination: string; lines: readonly PlaceLine[] }[] = [
+/** Lines for a region, with no days: one after another. */
+export const REGION_LINES: readonly { destination: string; lines: readonly PlaceLine[] }[] = [
   { destination: 'Sikkim and Darjeeling', lines: [town('Arrive Bagdogra, drive to Gangtok', 27.329, 88.612), sight('MG Marg evening walk', 27.329, 88.612), sight('Rumtek monastery', 27.289, 88.561), sight('Tsomgo Lake', 27.375, 88.762), sight('Nathula Pass', 27.387, 88.831), town('Drive to Darjeeling', 27.038, 88.263), sight('Tiger Hill sunrise', 26.995, 88.285), sight('Batasia Loop', 27.017, 88.247), sight('Ghoom Monastery', 27.012, 88.25), sight('Happy Valley tea estate', 27.051, 88.259), sight('Himalayan Mountaineering Institute', 27.059, 88.253), sight('Peace Pagoda', 27.028, 88.259), none('Mall Road')] },
   { destination: 'Himachal: Shimla and Manali', lines: [town('Arrive Shimla', 31.104, 77.171), sight('The Ridge', 31.105, 77.175), sight('Mall Road, Shimla', 31.105, 77.162), sight('Jakhu Temple', 31.101, 77.184), town('Kufri', 31.101, 77.263), town('Drive to Manali', 32.245, 77.187), sight('Hadimba temple', 32.248, 77.181), town('Solang Valley', 32.317, 77.156), sight('Rohtang Pass', 32.371, 77.246), town('Old Manali', 32.255, 77.177), town('Vashisht', 32.267, 77.188), sight('Atal Tunnel', 32.402, 77.148), sight('Naggar Castle', 32.112, 77.165), none('Mall Road')] },
   { destination: 'Uttarakhand', lines: [town('Mussoorie', 30.457, 78.078), sight('Kempty Falls', 30.488, 78.037), sight('Gun Hill', 30.459, 78.075), town('Nainital', 29.391, 79.461), sight('Naini Lake', 29.386, 79.46), somewhere('Neem Karoli Baba ashram'), sight('Jim Corbett', 29.557, 78.842), town('Auli', 30.538, 79.566), town('Kedarnath', 30.734, 79.067), sight('Badrinath temple', 30.745, 79.491)] },
@@ -217,8 +216,8 @@ export const REVIEW_LINES: readonly { destination: string; lines: readonly Place
   { destination: 'Mauritius', lines: [town('Port Louis', -20.162, 57.503), town('Chamarel', -20.425, 57.391), sight('Le Morne', -20.454, 57.321), sight('Ile aux Cerfs', -20.272, 57.804), sight('Grand Bassin', -20.418, 57.492), sight('Trou aux Cerfs', -20.318, 57.511), sight('Pamplemousses garden', -20.107, 57.58)] },
 ];
 
-/** Written when the rules were done, tried once, and no rule was changed for it. */
-export const LATER_TRIPS: readonly PlaceTrip[] = [
+/** Lines that no rule in `place.ts` was made for: they show how the rules do on a plan they have not seen. */
+export const UNSEEN_TRIPS: readonly PlaceTrip[] = [
   {
     days: [
       [large('Arrive in Bhubaneswar', 20.26, 85.839, 5, 'the city is some 15 km long: the pin is in its newer half, 4.1 km from the older one'), sight('Lingaraj Temple', 20.238, 85.834), sight('Udayagiri and Khandagiri caves', 20.262, 85.786), none('Dinner at Dalma')],
