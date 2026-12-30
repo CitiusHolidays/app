@@ -220,6 +220,16 @@ describe('the buttons of a page', () => {
       expect(await hotel(destination, query, city, address)).toEqual({ query: words });
     });
 
+    it.each([
+      ['Rajasthan', 'Hotel Lake View', 'Udaipur', null, 'Hotel Lake View, Udaipur'],
+      ['North India', 'Hotel Sagar', 'Bilaspur', 'Bilaspur, Himachal Pradesh', 'Hotel Sagar, Bilaspur, Himachal Pradesh'],
+      ['Delhi', 'Radisson Blu, Dwarka', 'Dwarka', null, 'Radisson Blu, Dwarka'],
+      ['Punjab', 'होटल सिटी पार्क', 'अमृतसर', null, 'होटल सिटी पार्क, अमृतसर'],
+      ['North India', 'Hotel Sagar', null, 'Bilaspur\nHimachal Pradesh', 'Hotel Sagar, Bilaspur, Himachal Pradesh'],
+    ])('search for a hotel in no certain town by its name and town, where no more is written: %s, %s, %s, %s', async (destination, query, city, address, words) => {
+      expect(await hotel(destination, query, city, address)).toEqual({ query: words });
+    });
+
     it('are not there for a hotel with neither a city nor an address, nor without words for a map', async () => {
       expect(await hotel('Rajasthan', 'Hotel Lake View', null, null)).toBeNull();
       expect(await hotel('Rajasthan', 'Hotel Lake View', ' ', '')).toBeNull();

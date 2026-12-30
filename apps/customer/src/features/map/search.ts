@@ -73,6 +73,7 @@ function inOwnWords({ query, said = [] }: Sought): PlaceToOpen | null {
   const words: string[] = [];
   for (const part of [query, address, city].flatMap(piecesOf)) if (!words.some((piece) => endsIn(piece, part))) words.push(part);
   if (isStreet(address, city)) return { query: words.join(', ') };
+  if (city || address) return { query: words.join(', ') };
   return null;
 }
 
