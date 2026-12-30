@@ -115,20 +115,26 @@ function Drawn({ at, bounds, deepest, free = false, from, letters, low = false, 
   useEffect(() => {
     if (!asked) return;
     const every = free ? BLANK_AGAIN.free : BLANK_AGAIN.still;
+    let asking = false;
     let gone = false;
     let waited = 0;
     const timer = setInterval(() => {
       waited += every;
-      if (waited < BLANK_AFTER) return;
+      // An old phone can take seconds to answer for a large city.
+      if (waited < BLANK_AFTER || asking || !map.current) return;
+      asking = true;
       map.current
-        ?.queryRenderedFeatures({ layers: ANY_MAP })
+        .queryRenderedFeatures({ layers: ANY_MAP })
         .then((found) => {
           if (gone) return;
           if (found.length > 0) clearInterval(timer);
           sayBlank.current?.(found.length === 0);
         })
         // One that cannot be asked yet has said nothing.
-        .catch(() => undefined);
+        .catch(() => undefined)
+        .finally(() => {
+          asking = false;
+        });
     }, every);
     return () => {
       gone = true;

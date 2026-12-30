@@ -14,7 +14,7 @@ let mockNative: { onDidFinishRenderingFrameFully?: () => void; onDidFinishRender
 /** What the map has drawn, when it is asked. */
 let mockDrawn: unknown[] = [];
 /** What each list of layers finds, where that matters. */
-let mockFind: ((options: unknown) => unknown[]) | null = null;
+let mockFind: ((options: unknown) => unknown[] | Promise<unknown[]>) | null = null;
 jest.mock('@maplibre/maplibre-react-native', () => {
   const { useImperativeHandle } = jest.requireActual('react');
   return {
@@ -309,4 +309,21 @@ it('stands anew at each stop the map cannot draw, and only once it has been look
     await wait(200);
     expect(line()).not.toBeNull();
   }
+});
+
+it('asks the map one thing at a time, on a phone that takes seconds to answer', async () => {
+  await open();
+  const answers: ((found: unknown[]) => void)[] = [];
+  mockFind = () => new Promise((resolve) => answers.push(resolve));
+  for (let second = 0; second < 9; second += 1) await wait(1000);
+  expect(answers).toHaveLength(1);
+  await act(async () => answers[0]!([]));
+  expect(line()).not.toBeNull();
+  // Answered, it is asked again, and no more once there is a map.
+  await wait(1000);
+  expect(answers).toHaveLength(2);
+  await act(async () => answers[1]!([{}]));
+  expect(line()).toBeNull();
+  for (let second = 0; second < 9; second += 1) await wait(1000);
+  expect(answers).toHaveLength(2);
 });
