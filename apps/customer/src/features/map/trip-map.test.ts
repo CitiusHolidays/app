@@ -113,6 +113,27 @@ describe('a trip on the map', () => {
     for (const tile of tilesOf(view, room.width, room.height)) expect(kept).toContain(tileName(tile));
   });
 
+  it('shows the region round a trip of one town, never its streets, on any phone, and keeps its files', () => {
+    const jaipur = { lat: 26.915, lng: 75.82, loose: true, name: 'Jaipur' } as const;
+    const places = { 'day-1-0-0': { lat: 26.9859, lng: 75.8507, name: 'Amber Fort' }, 'day-1-0-1': { lat: 26.924, lng: 75.8267, name: 'Hawa Mahal' }, 'day-1-0-2': jaipur };
+    for (const some of [places, { 'day-1-0-0': jaipur }]) {
+      // Its sights are no towns of their own.
+      const towns = townsOf(STEPS, some);
+      expect(towns).toEqual([jaipur]);
+      const asked = new Set(squaresOfTrip(STEPS, some));
+      for (const width of [288, 370, 408]) {
+        for (const open of Object.values(MAP_OPEN)) {
+          const view = wholeView(towns, { height: 336, open, width });
+          expect(view.zoom).toBe(6);
+          expect(onScreen(jaipur, view, width, 336)).toEqual({ x: expect.closeTo(width / 2, 3), y: expect.closeTo(open / 2, 3) });
+          for (const tile of tilesOf(view, width, 336)) expect(asked).toContain(tileName(tile));
+        }
+      }
+    }
+    // Forty kilometres on is another town.
+    expect(townsOf(STEPS, PLACES).length).toBeGreaterThan(1);
+  });
+
   it('offers no search for a place whose town is not certain', () => {
     expect(openingOf({ mapQuery: 'Mehtab Bagh' }, null)).toBeNull();
   });

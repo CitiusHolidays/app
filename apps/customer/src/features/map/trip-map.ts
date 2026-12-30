@@ -80,8 +80,20 @@ export function viewOf(point: Point, all: readonly Point[], room: { height: numb
 /** The least and the most of the large map that its words cover, at the usual text size and the largest. */
 const LARGE_FOOT = [170, 340];
 
-/** Every town the trip has a pin in, once, in the order of its days. */
+/** Whether two places are in one town, or as good as. */
+function near(one: Point, other: Point) {
+  const DEGREE = 111;
+  return Math.hypot(one.lat - other.lat, (one.lng - other.lng) * Math.cos((one.lat * Math.PI) / 180)) * DEGREE <= TOWN_REACH;
+}
+
+/** Every town the trip has a pin in, once, in the order of its days; the town alone, where all of them are in one. */
 export function townsOf(steps: readonly PlanStep[], places: TripPlaces): Placed[] {
+  const all = everyPlace(steps, places);
+  const town = all.find(({ loose }) => loose) ?? all[0];
+  return town && all.every((place) => near(town, place)) ? [town] : all;
+}
+
+function everyPlace(steps: readonly PlanStep[], places: TripPlaces): Placed[] {
   return onePerSpot(steps.flatMap((step) => (step.dayLabel ? [placeOfDay(step, places), ...Object.keys(places).flatMap((key) => (key.startsWith(`${step.key}-`) ? [places[key]!] : []))] : [])).flatMap((place) => place ?? []));
 }
 
@@ -90,7 +102,10 @@ export function onePerSpot<T extends Point>(points: readonly T[]): T[] {
   return points.filter((point, index) => points.findIndex(({ lat, lng }) => lat === point.lat && lng === point.lng) === index);
 }
 
-/** The view of the whole trip: all its towns, none in the middle. */
+/**
+ * The view of the whole trip: all its towns, none in the middle. Of one town, the region round it (`REGION`): above a day
+ * that may be anywhere, its streets would say that the day is there.
+ */
 export const wholeView = (towns: readonly Point[], room: { height: number; open: number; width: number }) => lookOver(towns, room, { x: 60, y: Math.min(54, room.open * 0.36) });
 
 /** The narrowest panel there is, on a phone 320 wide. */
