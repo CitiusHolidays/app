@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 import { mapsAppUrl, webMapUrl } from './links';
 import { kilometres, type Names } from './place';
 import { findNames, namesFrom, placesQuery } from './places-list';
-import { aimed, searchKeys, type Sought, useHotelSearch, useSearches } from './search';
+import { aimed, PROOFS, searchKeys, type Sought, useHotelSearch, useSearches } from './search';
 import { openingOf } from './trip-map';
 
 jest.mock('expo-sqlite', () => ({}));
@@ -159,6 +159,25 @@ describe('a search for a place no maps app knows', () => {
   });
 });
 
+describe('what shows that an address leads to a hotel', () => {
+  it.each([
+    ['Sector 21, Dwarka, New Delhi, Delhi 110075', true, true, true],
+    ['Jalna Road, Aurangabad 431 003', true, true, true],
+    ['525 SW Morrison, Portland, OR 97204', true, true, true],
+    ['1 Horse Guards, London SW1A 1AA', true, true, true],
+    ['माल रोड, अमृतसर १४३००१', true, true, true],
+    ['Plot 4, Agra', true, true, false],
+    ['Flat A1 4th Floor, Agra', true, true, false],
+    ['Khasra 1234567, Agra', true, true, false],
+    ['Taj Road, Agra', true, false, false],
+    ['Agra, Uttar Pradesh', false, false, false],
+    ['-', false, false, false],
+    ['', false, false, false],
+  ])('%s: a street %s, a number %s, a postal code %s', (address, street, number, postCode) => {
+    expect([PROOFS.street(address, 'Agra'), PROOFS.number(address), PROOFS.postCode(address)]).toEqual([street, number, postCode]);
+  });
+});
+
 describe('the buttons of a page', () => {
   const os = Platform.OS;
   afterEach(() => {
@@ -210,12 +229,13 @@ describe('the buttons of a page', () => {
       // The number a post office gives says more than the town, a line break ends a part, and so does a comma after one.
       ['North India', 'Hotel Sagar', 'Bilaspur', 'Bilaspur,\nHimachal Pradesh 174001', 'Hotel Sagar, Bilaspur, Himachal Pradesh 174001'],
       ['Rajasthan', 'Hotel Lake View', 'Udaipur', '12 Lake Road\nUdaipur 313001', 'Hotel Lake View, 12 Lake Road, Udaipur 313001'],
-      // The address stays whole, whatever the name says of it, and the city may be said anywhere in it.
+      // The address stays whole, whatever the name says of it.
       ['Delhi', 'Vivanta New Delhi, Dwarka', 'New Delhi', 'Metro Station Complex, Sector 21, Dwarka, New Delhi, Delhi 110075', 'Vivanta New Delhi, Dwarka, Metro Station Complex, Sector 21, Dwarka, New Delhi, Delhi 110075'],
       ['USA', 'The Nines, Portland', 'Portland', '525 SW Morrison, Portland, OR 97204', 'The Nines, Portland, 525 SW Morrison, Portland, OR 97204'],
-      ['North India', 'Hotel Sagar', 'Bilaspur', 'Jagmal Chowk, Bilaspur Chhattisgarh 495001', 'Hotel Sagar, Jagmal Chowk, Bilaspur Chhattisgarh 495001'],
+      ['North India', 'Hotel Sagar', 'Bilaspur', 'Jagmal Chowk, Bilaspur Chhattisgarh 495001', 'Hotel Sagar, Jagmal Chowk, Bilaspur Chhattisgarh 495001, Bilaspur'],
+      ['Delhi and Jaipur', 'Hotel Sagar', 'Bilaspur', 'Plot #4, Bilaspur-Delhi Road', 'Hotel Sagar, Plot #4, Bilaspur-Delhi Road, Bilaspur'],
       ['North India', 'Hotel Sagar', 'Bilaspur', 'Boulevard, Dal Lake Bilaspur-190001', 'Hotel Sagar, Boulevard, Dal Lake Bilaspur-190001'],
-      // The city is added where only the name says it, not the address, and never for a part of a word.
+      // The city is added unless a part of the address is it, or ends in it.
       ['Rajasthan', 'Udaipur Inn', 'Udaipur', '12 Lake Road', 'Udaipur Inn, 12 Lake Road, Udaipur'],
       ['Himachal Pradesh', 'Hotel Sagar', 'Bilaspur', '9 Bilaspuri Road', 'Hotel Sagar, 9 Bilaspuri Road, Bilaspur'],
       ['Punjab', 'होटल सिटी पार्क', 'अमृतसर', 'माल रोड, अमृतसर १४३००१', 'होटल सिटी पार्क, माल रोड, अमृतसर १४३००१'],
@@ -225,13 +245,15 @@ describe('the buttons of a page', () => {
     });
 
     it.each([
-      ['Rajasthan', 'Hotel Lake View', 'Udaipur', null, 'Hotel Lake View, Udaipur'],
-      ['North India', 'Hotel Sagar', 'Bilaspur', 'Bilaspur, Himachal Pradesh', 'Hotel Sagar, Bilaspur, Himachal Pradesh'],
-      ['Delhi', 'Radisson Blu, Dwarka', 'Dwarka', null, 'Radisson Blu, Dwarka'],
-      ['Punjab', 'होटल सिटी पार्क', 'अमृतसर', null, 'होटल सिटी पार्क, अमृतसर'],
-      ['North India', 'Hotel Sagar', null, 'Bilaspur\nHimachal Pradesh', 'Hotel Sagar, Bilaspur, Himachal Pradesh'],
-    ])('search for a hotel in no certain town by its name and town, where no more is written: %s, %s, %s, %s', async (destination, query, city, address, words) => {
-      expect(await hotel(destination, query, city, address)).toEqual({ query: words });
+      ['Rajasthan', 'Hotel Lake View', 'Udaipur', null],
+      ['North India', 'Hotel Sagar', 'Bilaspur', 'Bilaspur, Himachal Pradesh'],
+      ['North India', 'Hotel Sagar', null, 'Bilaspur\nHimachal Pradesh'],
+      ['Punjab', 'होटल सिटी पार्क', 'अमृतसर', null],
+      ['Rajasthan', 'Hotel Lake View', 'Udaipur', '-'],
+      ['Rajasthan', 'Hotel Lake View', null, '-'],
+      ['Rajasthan', 'Hotel Lake View', null, 'Call reception'],
+    ])('are not there for a hotel in no certain town with no more than a city, or an address that is none: %s, %s, %s, %s', async (destination, query, city, address) => {
+      expect(await hotel(destination, query, city, address)).toBeNull();
     });
 
     it('are not there for a hotel with neither a city nor an address, nor without words for a map', async () => {

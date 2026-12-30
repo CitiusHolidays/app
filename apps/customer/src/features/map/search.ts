@@ -55,24 +55,34 @@ export function aimed(sought: Sought, names: Names): PlaceToOpen {
 
 const wordsIn = (text: string) => ` ${text.normalize('NFKC').toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean).join(' ')} `;
 
-/** Whether an address holds more than its town: a number, or something before the city ("Sardar Patel Marg, New Delhi"). */
-function isStreet(address: string, city: string) {
-  const [first] = written(address.split(/[,\n]/));
-  return /\p{N}/u.test(address) || (first !== undefined && city !== '' && wordsIn(first) !== wordsIn(city));
-}
+const piecesOf = (address: string) => written(address.split(/[,\n]/));
+
+/** What may show that an address leads to one door, the least strict first. */
+export const PROOFS = {
+  /** A number, or words before the city ("Sardar Patel Marg, New Delhi"). */
+  street: (address: string, city: string) => {
+    const [first = ''] = piecesOf(address).map((piece) => wordsIn(piece).trim());
+    return PROOFS.number(address) || (city !== '' && first !== '' && first !== wordsIn(city).trim());
+  },
+  number: (address: string) => /\p{Nd}/u.test(address),
+  /** 5 or 6 digits, "431 003" too, or the British form ("SW1A 1AA"). */
+  postCode: (address: string) => /(?<!\p{Nd})(?:\p{Nd}{5,6}|\p{Nd}{3} \p{Nd}{3})(?!\p{Nd})|\b[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}\b/u.test(address),
+} as const;
+/** Whether an address is good enough to find a hotel by, in a town that is not certain. */
+const isEnough: (address: string, city: string) => boolean = PROOFS.street;
+
+/** "Dal Lake Srinagar-190001" says Srinagar; "Agra-Delhi Road" does not say Agra. */
+const saysCity = (address: string, city: string) => piecesOf(address).some((piece) => wordsIn(piece.replace(/[\s\p{Nd}-]+$/u, '')).endsWith(wordsIn(city)));
 
 /**
- * What a hotel's button searches for when its town is not certain: its name, its address and its city, as the office wrote
- * them, the city only when they do not say it. It is the way back to the bed, and nothing in it is guessed: no centre, nothing
- * of the trip or day.
+ * What a hotel's button searches for when its town is not certain: its name and its address as the office wrote them, and its
+ * city where the address does not say it. It is the way back to the bed, and nothing in it is guessed: no centre, nothing of
+ * the trip or day. A name and a city alone are not enough: they lead to a hotel in another state or country.
  */
 function inOwnWords({ query, said = [] }: Sought): PlaceToOpen | null {
   const [city = '', address = ''] = said.map((text) => text?.trim() ?? '');
-  const isSaid = wordsIn(address || query).includes(wordsIn(city));
-  const words = written([query, address.replace(/[\s,]*\n\s*/g, ', '), isSaid ? '' : city]).join(', ');
-  if (isStreet(address, city)) return { query: words };
-  if (city || address) return { query: words };
-  return null;
+  if (!isEnough(address, city)) return null;
+  return { query: written([query, address.replace(/[\s,]*\n\s*/g, ', '), saysCity(address, city) ? '' : city]).join(', ') };
 }
 
 /** What the list knows of these places, asked once, as the page comes up; null: it has not answered. When it fails, nothing. */
