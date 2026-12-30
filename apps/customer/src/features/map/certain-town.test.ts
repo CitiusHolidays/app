@@ -239,4 +239,17 @@ describe('any trip', () => {
     }
     expect(tripDay('Goa', ['Arrive in Panjim'])).toBe('Panaji');
   });
+
+  it('is the Indian one for a trip to Manali or Kochi, while nothing in the plan points to the other', () => {
+    const day = (destination: string, ...lines: string[]) => plan(destination, [[`Arrive in ${destination}`], ...lines.map((line) => [line])]).days[0];
+    expect([day('Manali'), day('Kochi')]).toEqual(['Manali', 'Kochi']);
+    expect([day('Manali', 'Solang Valley', 'Drive to Shimla'), day('Kochi', 'Fort Kochi', 'Drive to Munnar')]).toEqual(['Manali', 'Kochi']);
+    expect(['Manali', 'Kochi'].map((city) => sought(city, city).near === null)).toEqual([false, false]);
+    for (const line of ['Fly to Chennai', 'Tamil Nadu temples']) expect([line, day('Manali', line)]).toEqual([line, null]);
+    for (const line of ['Welcome to Japan', 'Train to Osaka']) expect([line, day('Kochi', line)]).toEqual([line, null]);
+    for (const [city, elsewhere] of [['Manali', 'Manali, Chennai'], ['Manali', 'Manali, Tamil Nadu'], ['Kochi', 'Kochi, Japan']] as const) expect([elsewhere, sought(city, elsewhere).near]).toEqual([elsewhere, null]);
+    const pin = (destination: string, line: string) => plan(destination, [[line]]).opens[0]![0]!.pin;
+    expect([pin('Manali and Chennai', 'Manali'), pin('Manali, Tamil Nadu', 'Manali')?.lat ?? 13]).toEqual([null, 13]);
+    expect(pin('Kochi, Japan', 'Kochi')?.lng ?? 133).toBeGreaterThan(130);
+  });
 });

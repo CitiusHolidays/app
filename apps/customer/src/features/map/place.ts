@@ -235,6 +235,18 @@ function isSureOf(place: Found, exact: readonly Found[], [before, after]: readon
   return same.every((other) => kilometres(other, place) <= BY_TOWN) || (place.rank >= RENOWNED && outstanding(same, BY_TOWN, 3) === place);
 }
 
+/** Trips by these names go to the one in India, as the office asked, though Japan has a Kochi too and Chennai a Manali. */
+const INDIAN = new Set(['kochi', 'manali']);
+
+/** Whether `place` is one of those, and no line names a state, a country or a town that another of its name is in or near. */
+function isIndian(place: Found, exact: readonly Found[], lines: readonly string[], names: Names) {
+  if (place.country !== 'IN' || !INDIAN.has(place.plain)) return false;
+  const others = exact.filter((other) => other.kind !== 'station' && kilometres(other, place) > BY_TOWN);
+  const isBy = (found: Found, one: Found) => (found.kind === 'area' ? isIn(one, found) : isTownFound(found) && found.rank >= FAMOUS && isOwnName(found) && (one.country !== 'IN' ? found.country === one.country : kilometres(found, one) <= ONE_DAY));
+  const said = lines.flatMap((line) => [...runs(wordsOf(line))].flatMap(({ name }) => (name === place.plain || isPlain(name) ? [] : calledSo(names, name).exact)));
+  return !said.some((found) => !isBy(found, place) && others.some((other) => isBy(found, other)));
+}
+
 /** Whether `text` names `place` as `name`, and the state or country it is in. */
 function saysWhere(text: string, name: string, place: Found, names: Names) {
   const said = [...runs(wordsOf(text))].map((run) => run.name);
@@ -265,7 +277,7 @@ export function scopeOf(destination: string, names: Names, sureBy?: readonly str
     const could = [country, best(exact.filter(isExactName), FAMOUS), best(exact, 5), best(short, 30), best(slip, 30)].find((list) => list.length);
     if (!could) continue;
     const next = [words[run.from]!.cut ? undefined : words[run.from - 1], words[run.to]?.cut ? undefined : words[run.to]];
-    const isSure = (place: Found) => !sureBy || isSureOf(place, exact, next) || sureBy.some((line) => saysWhere(line, run.name, place, names));
+    const isSure = (place: Found) => !sureBy || isSureOf(place, exact, next) || isIndian(place, exact, sureBy, names) || sureBy.some((line) => saysWhere(line, run.name, place, names));
     named.push({ colon: words.slice(1, run.from + 1).some((word) => word.colon), could, isSure });
     upTo = run.to;
   }
