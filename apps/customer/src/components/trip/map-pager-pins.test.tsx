@@ -13,7 +13,10 @@ import { all, type Drawn, layOut } from '@/test/touch';
 
 import { MapPager, type PagerMapStop } from './map-pager';
 
-/** No pin of the small map is left out for the words that stand by it, or lies under them, on any trip, phone and text size. */
+/**
+ * No pin of the small map is left out for the words that stand by it, or lies under them, on any trip, phone and text
+ * size; and above a card with no place there is none.
+ */
 
 let mockLanguage: 'en' | 'hi' = 'en';
 jest.mock('@/i18n/i18n', () => {
@@ -51,8 +54,8 @@ function anyCase(): Case {
   const from = { lat: draw() * 110 - 50, lng: draw() * 340 - 170 };
   const spread = 10 ** (-draw() * 3) * 6;
   const places = Array.from({ length: 2 + Math.floor(draw() * 7) }, (_, index): Placed => ({ lat: from.lat + (draw() - 0.5) * spread, lng: from.lng + (draw() - 0.5) * spread, name: `Town ${index}` }));
-  // The page's own stop has a place, or none, and then the whole trip is in view.
-  const whole = draw() < 0.5;
+  // The page's own stop has a place, or none, and then the whole trip is in view, with no pin.
+  const whole = draw() < 0.25;
   const stops = places.map((at, index): PagerMapStop => ({ at: whole && index === 0 ? null : at, key: `s${index}`, label: '', look: 'ahead', open: null, title: '' }));
   const pieceState = pick(STATES);
   return {
@@ -94,7 +97,7 @@ it('draws every pin of the view, whole, and clear of whatever words there are', 
   }
   const roots = layOut(pictures.map((drawn, index) => ({ drawn, fontScale: cases[index]!.fontScale, width: cases[index]!.width })));
   const wrong: string[] = [];
-  const met = { needs: 0, others: 0, tooWide: 0, whole: 0, words: 0 };
+  const met = { needs: 0, others: 0, whole: 0, words: 0 };
   for (const [index, one] of cases.entries()) {
     const of = (id: string) => all(roots[index]!).find(({ drawn }) => drawn.props.testID === id)?.box;
     const [panel, words] = [of('map-panel')!, of('map-piece')];
@@ -104,19 +107,15 @@ it('draws every pin of the view, whole, and clear of whatever words there are', 
     const { stops, view } = mockMap;
     const height = Number((screen.getByTestId('stop-map', { includeHiddenElements: true }).props.style as { height: number }[]).at(-1)!.height);
     const drawn = new Set(stops.map(({ lat, lng }) => `${lat} ${lng}`));
-    const wanted = onePerSpot(one.whole ? one.map.whole : one.stops.flatMap(({ at }) => at ?? []));
+    if (one.whole && stops.length) wrong.push(`${index}: ${stops.length} pins above a card with no place`);
+    const wanted = one.whole ? [] : onePerSpot(one.stops.flatMap(({ at }) => at ?? []));
     const low = isLargeText(one.fontScale, one.width);
     const open = low ? MAP_OPEN.low : MAP_OPEN.usual;
     for (const [at, pin] of wanted.entries()) {
       const spot = onScreen(pin, view, panel[2], height);
       const seen = spot.x >= 15 && spot.x <= panel[2] - 15 && spot.y >= 15 && spot.y <= open - 15;
-      // The whole trip is all in view, but for one so wide that the low map cannot hold it as far out as a map goes.
-      if (!seen && (!one.whole || (low && view.zoom === 2))) {
-        met.tooWide += one.whole ? 1 : 0;
-        continue;
-      }
+      if (!seen) continue;
       const say = `${index}: pin ${at} at ${spot.x.toFixed()},${spot.y.toFixed()} on ${one.width} at ${one.fontScale}, ${one.needs ? 'needs' : one.map.piece.state}`;
-      if (!seen) wrong.push(`${say}, cut`);
       if (!drawn.has(`${pin.lat} ${pin.lng}`)) wrong.push(`${say}, left out`);
       const [x, y] = [panel[0] + spot.x, panel[1] + spot.y];
       if (words && x + 15 > words[0] && x - 15 < words[0] + words[2] && y + 15 > words[1] && y - 15 < words[1] + words[3]) wrong.push(`${say}, under the words`);
@@ -128,9 +127,8 @@ it('draws every pin of the view, whole, and clear of whatever words there are', 
     await unmount();
   }
   expect(wrong).toEqual([]);
-  expect(met.tooWide).toBeLessThan(60);
   expect(met.words).toBeGreaterThan(200);
-  expect(met.whole).toBeGreaterThan(100);
+  expect(met.whole).toBeGreaterThan(50);
   expect(met.needs).toBeGreaterThan(50);
-  expect(met.others).toBeGreaterThan(400);
+  expect(met.others).toBeGreaterThan(100);
 }, 60_000);

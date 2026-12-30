@@ -8,6 +8,7 @@ import PlanScreen from '@/app/trip/[id]/plan';
 import type { StopMapProps } from '@/components/map/stop-map';
 import { onScreen } from '@/features/map/camera';
 import { MAP_CREDIT } from '@/features/map/style';
+import { wholeView } from '@/features/map/trip-map';
 import type { SavedMap } from '@/features/map/saved-map';
 import type { PlanRow } from '@/features/plan/day-plan';
 import type { TripMap } from '@/features/map/use-trip-map';
@@ -573,19 +574,62 @@ describe('the day plan', () => {
     expect(mockLives.mock.calls).toEqual([['made'], ['gone']]);
   });
 
-  it('shows the whole trip above a stop with no place, every town and none chosen, and nothing moves', async () => {
-    const UDAIPUR = { lat: 24.5833, lng: 73.6833, name: 'Udaipur' };
-    mockTripMap = { ...mockNoMap, places: { 'day-1-0-0': JAIPUR, 'day-3-2-0': UDAIPUR }, whole: [JAIPUR, UDAIPUR] };
+  const UDAIPUR = { lat: 24.5833, lng: 73.6833, name: 'Udaipur' };
+
+  it.each([
+    ['one sure town', { 'day-1-0-0': JAIPUR }, [JAIPUR]],
+    ['several towns', { 'day-1-0-0': JAIPUR, 'day-3-2-0': UDAIPUR }, [JAIPUR, UDAIPUR]],
+  ])('shows the area of the trip above a stop with no place, with no pin and no name, in a trip with %s', async (_, places, whole) => {
+    mockTripMap = { ...mockNoMap, places, whole };
     await show();
     await layCards();
-    // No ring, no number, no place claimed; the map is as wide as the trip.
-    expect(mapNow()).toMatchObject({ at: null, stops: [{ name: 'Jaipur', number: 0 }, { name: 'Udaipur', number: 0 }] });
-    expect(mapNow().view.zoom).toBeLessThan(9);
-    expect(screen.queryByTestId('pin-ring', { includeHiddenElements: true })).toBeNull();
-    // Read as the trip's map, and no button: there is no stop to open it on.
-    expect(screen.getByLabelText('Map. Jaipur. Udaipur')).toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: /^Map\. / })).toBeNull();
+    const bare = () => {
+      expect(mapNow()).toMatchObject({ at: null, stops: [], view: wholeView(whole, { height: MAP_SIZE.height, open: 148, width: MAP_SIZE.width }) });
+      for (const id of ['pin-ring', 'pin-dot']) expect(screen.queryByTestId(id, { includeHiddenElements: true })).toBeNull();
+      const words = screen.getByTestId('pin-words', { includeHiddenElements: true });
+      expect(within(words).queryAllByText(/./, { includeHiddenElements: true })).toEqual([]);
+    };
+    // On its plain ground, and with its streets.
+    bare();
+    await act(async () => mapNow().onDrawn!());
+    bare();
+    // No town is read out for the card, and there is no button: there is no stop to open it on.
+    expect(screen.getByLabelText('Map')).toBeOnTheScreen();
+    expect(screen.queryByLabelText(/^Map\./)).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Map/ })).toBeNull();
     expect(screen.getAllByTestId('open-map', { includeHiddenElements: true })[0]!.props.style).toMatchObject({ height: 148 + space.sm });
+  });
+
+  it('has no map at all in a trip with no place', async () => {
+    await show();
+    await layCards();
+    expect(theMap()).toBeNull();
+    expect(screen.queryByTestId('pin-words', { includeHiddenElements: true })).toBeNull();
+    cardsAlone();
+  });
+
+  it('takes the pins away with their card and brings them back with it, on the one map', async () => {
+    mockTripMap = { ...mockNoMap, places: PLACES, whole: [FORT, PALACE] };
+    await show();
+    await layCards();
+    await act(async () => mapNow().onDrawn!());
+    const known = mapNow();
+    expect(known).toMatchObject({ at: 'day-2-1-0', stops: [{ key: 'day-2-1-0', name: 'Amber Fort' }, { key: 'day-2-1-2' }] });
+    const row = (name: RegExp) => within(screen.getByTestId('list')).getAllByRole('button', { name })[0]!;
+    for (let turn = 0; turn < 3; turn += 1) {
+      mockMap.mockClear();
+      await fireEvent.press(row(/Lunch at the hotel/));
+      // Not in one picture on the way either: the pins go in the same one as the ring.
+      expect(mockMap.mock.calls.filter(([{ at, stops }]) => at === null && stops.length > 0)).toEqual([]);
+      expect(mapNow()).toMatchObject({ at: null, stops: [] });
+      mockMap.mockClear();
+      await fireEvent.press(row(/Amber Fort/));
+      expect(mockMap.mock.calls.filter(([{ at, stops }]) => (at === null) !== (stops.length === 0))).toEqual([]);
+      expect(mapNow()).toMatchObject({ at: known.at, stops: known.stops, view: known.view });
+      // The streets stay all the while.
+      expect(screen.queryByTestId('map-ground', { includeHiddenElements: true })).toBeNull();
+    }
+    expect(mockLives.mock.calls).toEqual([['made']]);
   });
 
   describe('a small map that is blank for want of internet', () => {
@@ -664,14 +708,13 @@ describe('the day plan', () => {
     });
   });
 
-  it('draws the whole trip from the phone’s own copy with no line, with all of its towns', async () => {
-    const UDAIPUR = { lat: 24.5833, lng: 73.6833, name: 'Udaipur' };
+  it('draws the area of the trip from the phone’s own copy with no line, with no pin', async () => {
     const from = { tiles: 't' };
     mockTripMap = { ...mockNoMap, from, online: false, piece: { bytes: null, save: jest.fn(), state: 'saved' }, places: { 'day-1-0-0': JAIPUR, 'day-3-2-0': UDAIPUR }, whole: [JAIPUR, UDAIPUR] };
     await show();
     await layCards();
-    expect(mapNow()).toMatchObject({ at: null, from });
-    expect(mapNow().stops.map(({ name }) => name)).toEqual(['Jaipur', 'Udaipur']);
+    expect(mapNow()).toMatchObject({ at: null, from, stops: [] });
+    expect(mapNow().view.zoom).toBeLessThan(9);
   });
 
   describe('the page', () => {

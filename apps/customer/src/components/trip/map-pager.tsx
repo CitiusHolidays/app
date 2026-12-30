@@ -93,8 +93,8 @@ const CREDIT = MAP_CREDIT.split(/ (?=©)/);
  * cards are a new list, which is empty until it has measured itself, so the height is held for it (`holds`), and the
  * last day's cards stay on the screen until it has its own (`Turning`).
  *
- * A card whose stop has no place has the whole trip above it, every town of it and none chosen, for the streets of another
- * stop would be taken for its own.
+ * A card whose stop has no place has the area of the whole trip above it, with no pin and no name, for any other town
+ * would be taken for its own.
  *
  * The trip's day pager pages through its days; the day plan's pages through one day's stops.
  */
@@ -142,7 +142,7 @@ export function MapPager<T>({ bodyKey, everyPage, initialIndex, low = false, map
               handle={shown.leaves ? null : pager}
               id={id}
               inset={room ? theme.frame : space.xs}
-              mapLabel={room && !shown.leaves && !waits ? [t('plan.map'), ...(ring === null ? (map?.whole ?? NOWHERE).map((town) => town.name) : pins.map((pin) => pin.label))].filter(Boolean).join('. ') : null}
+              mapLabel={room && !shown.leaves && !waits ? [t('plan.map'), ...(ring === null ? [] : pins.map((pin) => pin.label))].filter(Boolean).join('. ') : null}
               opens={ring !== null}
               onCard={taller}
               onMap={press}
@@ -277,17 +277,16 @@ function usePanel(current: LargeMapStop | undefined, pins: readonly LargeMapStop
     if (!mapped || (!current && !towns.length)) return null;
     return current ? viewOf(current, pins, { height, open, width }) : wholeView(towns, { height, open, width });
   }, [current, height, mapped, open, pins, towns, width]);
-  return { above, foot, height, open, towns, view, width };
+  return { above, foot, height, open, view, width };
 }
 
-/** The pins drawn on the panel. */
-function useSeen(current: LargeMapStop | undefined, pins: readonly LargeMapStop[], { height, open, towns, view, width }: ReturnType<typeof usePanel>, low: boolean) {
+/** The pins drawn on the panel: none above a card whose stop has no place. */
+function useSeen(current: LargeMapStop | undefined, pins: readonly LargeMapStop[], { height, open, view, width }: ReturnType<typeof usePanel>, low: boolean) {
   return useMemo((): readonly MapStop[] => {
     if (!view) return pins;
-    if (current) return pinsInSight(current, onePerSpot([current, ...pins]), view, { height, low, open, width });
-    const all = towns.map(({ lat, lng, name }, index) => ({ key: `whole-${index}`, lat, lng, look: 'ahead' as const, name, number: 0 }));
-    return pinsInSight(all[0]!, all, view, { height, low, open, width });
-  }, [current, height, low, open, pins, towns, view, width]);
+    if (!current) return [];
+    return pinsInSight(current, onePerSpot([current, ...pins]), view, { height, low, open, width });
+  }, [current, height, low, open, pins, view, width]);
 }
 
 /** The pin under a finger, or null. */
