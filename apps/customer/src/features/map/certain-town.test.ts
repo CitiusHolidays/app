@@ -34,6 +34,11 @@ function plan(destination: string, days: readonly (readonly string[])[], { hotel
   return { days: steps.map((one) => placeOfDay(one, places)?.name ?? null), opens };
 }
 const tripDay = (destination: string, lines: readonly string[]) => plan(destination, [lines]).days[0];
+/** The hotel of a trip, in the city that is written of it. */
+const sought = (destination: string, city: string) => {
+  const hotel = { destination, query: 'Hotel Quexley', said: [city] };
+  return aimed(hotel, find(searchKeys(hotel)));
+};
 
 describe('the town a stop is in', () => {
   it('is never the day’s, the title’s or the trip’s: an iPhone has no button, and Android the words as they are written', () => {
@@ -199,5 +204,39 @@ describe('any trip', () => {
       for (const { line, open } of day.opens[0]!) if (open && kilometres((open.at ?? open.near)!, at) > 260) outside.push(`${destination}: ${line} → ${open.query}`);
     }
     expect(outside).toEqual([]);
+  });
+
+  it('is none in a trip named after one place that another shares its name with, near or far, on the list or not', () => {
+    const trips = ['Bharatpur', 'Bandipur', 'Chail', 'Sangla', 'Amarnath', 'Mount Abu', 'Aurangabad', 'Bilaspur', 'Chamba', 'Newport', 'Salem', 'Patan', 'Sur River'];
+    for (const destination of trips) {
+      const { days, opens } = plan(destination, [[`Arrive in ${destination}`, destination, 'Dinner at Zorblax'], [`Drive to ${destination}`, 'Mehtab Bagh']]);
+      expect([destination, days, opens.flat().map(({ open, pin }) => open ?? pin)]).toEqual([destination, [null, null], [null, null, null, null, null]]);
+      expect([destination, sought(destination, destination).near]).toEqual([destination, null]);
+    }
+  });
+
+  it('is that one when the trip or a line says its state or country', () => {
+    const named = [['Bharatpur, Rajasthan', 'Bharatpur'], ['Chail, Himachal Pradesh', 'Chail'], ['Chamba, Himachal Pradesh', 'Chamba'], ['Himachal: Chamba', 'Chamba'], ['Bilaspur, Chhattisgarh', 'Bilaspur'], ['Aurangabad, Maharashtra', 'Aurangabad'], ['Salem, Tamil Nadu', 'Salem'], ['Somnath, Gujarat', 'Veraval']] as const;
+    for (const [destination, town] of named) expect([destination, tripDay(destination, [`Arrive in ${destination.split(',')[0]!.replace('Himachal: ', '')}`])]).toEqual([destination, town]);
+    for (const [line, town] of [['Drive to Chamba, Himachal Pradesh', 'Chamba'], ['Arrive in Aurangabad, Maharashtra', 'Aurangabad']] as const) expect([line, tripDay(town, [line])]).toEqual([line, town]);
+    expect(tripDay('Bharatpur', ['Arrive in Bharatpur, Rajasthan'])).toBeNull();
+  });
+
+  it('is not in Japan for Mount Abu beside another name, and the rest of such a trip keeps its own', () => {
+    for (const destination of ['Mount Abu', 'Gujarat with Mount Abu', 'Gujarat & Mount Abu', 'Mount Abu & Udaipur'])
+      for (const line of ['Mount Abu', 'Drive to Mount Abu', 'Abu', 'Hotel Hillock, Mount Abu']) {
+        const { days, opens } = plan(destination, [[line]]);
+        expect([destination, line, days, opens[0]![0]!.pin, opens[0]![0]!.open]).toEqual([destination, line, [null], null, null]);
+      }
+    expect(tripDay('Gujarat & Mount Abu', ['Ahmedabad'])).toBe('Ahmedabad');
+  });
+
+  it('stays with a place far better known than all others of its name', () => {
+    const trips = [['Jaipur', 'Jaipur'], ['Dubai', 'Dubai'], ['Kyoto', 'Kyoto'], ['Srinagar', 'Srinagar'], ['Udaipur', 'Udaipur'], ['Hyderabad', 'Hyderabad'], ['Delhi', 'Delhi'], ['Singapore', 'Singapore'], ['Paris', 'Paris'], ['Shimla', 'Shimla'], ['Munnar', 'Munnar'], ['Daman', 'Daman'], ['Bangalore', 'Bengaluru'], ['Allahabad', 'Prayagraj']] as const;
+    for (const [destination, town] of trips) {
+      expect([destination, tripDay(destination, [`Arrive in ${destination}`])]).toEqual([destination, town]);
+      expect([destination, sought(destination, destination).near === null]).toEqual([destination, false]);
+    }
+    expect(tripDay('Goa', ['Arrive in Panjim'])).toBe('Panaji');
   });
 });

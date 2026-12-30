@@ -1,3 +1,4 @@
+import { NAMESAKES } from './namesakes';
 import { ISLAND, KIND_WORDS, misspelt, placeKey, plainName, plainWords, sortOf } from './words';
 
 /**
@@ -219,10 +220,35 @@ function calledSo(names: Names, name: string) {
 
 /* ---- the destination ---- */
 
-/** The parts of the world a trip's destination names: "Japan: Tokyo and Kyoto" is Japan, Tokyo and Kyoto. */
-export function scopeOf(destination: string, names: Names): Found[] {
+/**
+ * Whether the place a trip is named after can be no other: it goes by that very name, and none shares it, but for a place
+ * far better known than all of them. "Sangla" is no Sangli, "Mount Abu" no Abu, and "Sur River" no Sur.
+ */
+function isSureOf(place: Found, exact: readonly Found[], [before, after]: readonly (Word | undefined)[]) {
+  // A state or country is what it says, but for a slip of the pen for one far away.
+  if (place.kind === 'area') return exact.includes(place) || isCountry(place) || place.country === 'IN' || !!place.short;
+  const isFamous = place.rank >= RENOWNED && isOwnName(place);
+  if ((before && sortOf(before.plain)) || !exact.includes(place)) return false;
+  if (!isFamous && ((after && sortOf(after.plain)) || (place.rank < RENOWNED && !isOwnName(place)) || NAMESAKES.has(place.plain))) return false;
+  // Dammam goes by Daman too: against a well known place only those count that have the name as their own.
+  const same = exact.filter((other) => other.kind !== 'area' && other.kind !== 'station' && (!isFamous || isOwnName(other)));
+  return same.every((other) => kilometres(other, place) <= BY_TOWN) || (place.rank >= RENOWNED && outstanding(same, BY_TOWN, 3) === place);
+}
+
+/** Whether `text` names `place` as `name`, and the state or country it is in. */
+function saysWhere(text: string, name: string, place: Found, names: Names) {
+  const said = [...runs(wordsOf(text))].map((run) => run.name);
+  return said.includes(name) && said.some((part) => calledSo(names, part).exact.some((area) => area.kind === 'area' && isIn(place, area)));
+}
+
+/**
+ * The parts of the world a trip's destination names: "Japan: Tokyo and Kyoto" is Japan, Tokyo and Kyoto. `sureBy`: only
+ * those that can be no other (`isSureOf`), or whose state or country the destination or one of these lines says, or that
+ * are near another one that it names.
+ */
+export function scopeOf(destination: string, names: Names, sureBy?: readonly string[]): Found[] {
   const words = wordsOf(whereTo(destination));
-  const named: { colon: boolean; could: readonly Found[] }[] = [];
+  const named: { colon: boolean; could: readonly Found[]; isSure: (place: Found) => boolean }[] = [];
   let upTo = 0;
   for (const run of runs(words)) {
     if (run.from < upTo || run.name.length < 3) continue;
@@ -238,16 +264,20 @@ export function scopeOf(destination: string, names: Names): Found[] {
     const country = exact.filter((found) => isCountry(found) && found.rank > most(exact.filter(isTownFound)));
     const could = [country, best(exact.filter(isExactName), FAMOUS), best(exact, 5), best(short, 30), best(slip, 30)].find((list) => list.length);
     if (!could) continue;
-    named.push({ colon: words.slice(1, run.from + 1).some((word) => word.colon), could });
+    const next = [words[run.from]!.cut ? undefined : words[run.from - 1], words[run.to]?.cut ? undefined : words[run.to]];
+    const isSure = (place: Found) => !sureBy || isSureOf(place, exact, next) || sureBy.some((line) => saysWhere(line, run.name, place, names));
+    named.push({ colon: words.slice(1, run.from + 1).some((word) => word.colon), could, isSure });
     upTo = run.to;
   }
   const areas = named.flatMap(({ could: [first] }) => (first?.kind === 'area' ? [first] : []));
-  return named.flatMap(({ colon, could }) => {
-    if (could[0]!.kind === 'area' || !areas.length) return cityOf(could) ?? could[0]!;
+  const sure = named.flatMap(({ could: [first], isSure }) => (first && first.kind !== 'area' && isSure(first) ? [first] : []));
+  const keep = (place: Found, isSure: (place: Found) => boolean) => (isSure(place) || sure.some((other) => kilometres(other, place) <= ONE_DAY) ? place : []);
+  return named.flatMap(({ colon, could, isSure }) => {
+    if (could[0]!.kind === 'area' || !areas.length) return cityOf(could) ?? keep(could[0]!, isSure);
     const inside = could.find((found) => areas.some((area) => within(found, area)));
     // "Himachal: Shimla and Manali": what a colon adds is a part of it. "Kashmir and Delhi": beside it, and a place of its own.
     const other = colon ? null : outstanding(could.filter((found) => found.kind !== 'area' && !areas.some((area) => within(found, area))), SAME_TOWN, 3);
-    if (other && other.rank >= FAMOUS && (!inside || other.rank >= 3 * inside.rank || (!isExactName(inside) && isExactName(other)))) return other;
+    if (other && other.rank >= FAMOUS && (!inside || other.rank >= 3 * inside.rank || (!isExactName(inside) && isExactName(other)))) return keep(other, isSure);
     return inside ?? [];
   });
 }
@@ -657,10 +687,25 @@ export interface TripTowns {
   towns: Map<string, Placed>;
 }
 
-/** Where the stops of a trip are. */
-export function placeTrip({ aside = [], days, destination }: TripToPlace, names: Names, sights = SIGHTS_HAVE_PINS): TripTowns {
+const isAlike = (one: unknown, other: unknown) => JSON.stringify(one) === JSON.stringify(other);
+/** What both have, and have alike. */
+const inBoth = (one: ReadonlyMap<string, Placed>, other: ReadonlyMap<string, Placed>) => new Map([...one].filter(([key, at]) => isAlike(at, other.get(key))));
+
+/**
+ * Where the stops of a trip are. When its name may mean another place than the best known one, only what is so without that
+ * name too: "Bandipur" is in Nepal, and in Karnataka.
+ */
+export function placeTrip(trip: TripToPlace, names: Names, sights = SIGHTS_HAVE_PINS): TripTowns {
+  const lines = [...(trip.aside ?? []), ...trip.days.flat().flatMap(({ map, notes = [], words }) => [words, map ?? '', ...notes])];
+  const [scope, sure] = [scopeOf(trip.destination, names), scopeOf(trip.destination, names, [trip.destination, ...lines])];
+  const found = placeIn(scope, trip, names, sights);
+  if (isAlike(scope, sure)) return found;
+  const other = placeIn(sure, trip, names, sights);
+  return { days: found.days.map((day, index) => (isAlike(day, other.days[index]) ? day : null)), named: inBoth(found.named, other.named), pins: inBoth(found.pins, other.pins), towns: inBoth(found.towns, other.towns) };
+}
+
+function placeIn(scope: readonly Found[], { aside = [], days, destination }: TripToPlace, names: Names, sights: boolean): TripTowns {
   const trip = { days: days.map((day) => day.map((line) => ({ ...line, map: line.map && noStreet(line.map), notes: line.notes?.map(noStreet) ?? [], words: noStreet(line.words) }))), destination };
-  const scope = scopeOf(trip.destination, names);
   const bases = scope.filter((part) => isTownFound(part) || isSmall(part)).map(baseOf);
   // "Jumeirah" is a part of Dubai, and says nothing of where in Dubai the rest of the day is.
   const isPart = (town: Found) => !scope.includes(town) && scope.some((city) => isTownFound(city) && kilometres(city, town) <= DISTRICT);
@@ -734,7 +779,11 @@ function dayTown(lines: readonly ReadLine[], isPart: (town: Found) => boolean): 
  * makes both uncertain. `region` is the part of the trip it is in; empty: it is in none.
  */
 export function townOf(parts: readonly string[], destination: string, names: Names): (Point & { part: string; region: string }) | null {
-  const scope = scopeOf(destination, names);
+  const [town, sure] = [scopeOf(destination, names), scopeOf(destination, names, [destination, parts.join(', ')])].map((scope) => townIn(scope, parts, destination, names));
+  return town && isAlike(town, sure) ? town : null;
+}
+
+function townIn(scope: readonly Found[], parts: readonly string[], destination: string, names: Names): (Point & { part: string; region: string }) | null {
   const pieces = parts.map((part) => ({ part, plain: plainName(part), ...calledSo(names, plainName(part)) }));
   for (const { exact, part, plain, slip } of pieces) {
     // The region of the trip is no town of it.
@@ -760,5 +809,6 @@ export function townOf(parts: readonly string[], destination: string, names: Nam
 
 /** The town that the place's own name holds (`townInName`). */
 export function townNamed(name: string, destination: string, names: Names): Point | null {
-  return townInName(name, names, scopeOf(destination, names))?.town ?? null;
+  const [town, sure] = [scopeOf(destination, names), scopeOf(destination, names, [destination, name])].map((scope) => townInName(name, names, scope)?.town);
+  return town && town === sure ? town : null;
 }
