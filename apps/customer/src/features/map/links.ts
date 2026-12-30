@@ -50,8 +50,9 @@ export function mapsAppUrl(os: string, { at, near, query }: PlaceToOpen, version
 export const TOWN_REACH = 20;
 
 /**
- * What a map button may open, for every one but a hotel's (`useHotelSearch`): only a place with a spot or a certain town. Without one, Apple's app
- * takes a bare name to any place in the world that has it, and Google's searches round whatever it showed last.
+ * What a map button may open, for every one but a hotel's (`useHotelSearch`): only a place with a spot or a certain town.
+ * Without one, Apple's app takes a bare name to any place in the world that has it, and Google's searches round whatever it
+ * showed last.
  */
 export const offered = (place: PlaceToOpen | null) => (place && (place.at || place.near) ? place : null);
 

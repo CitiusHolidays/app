@@ -210,10 +210,14 @@ describe('the buttons of a page', () => {
       // The number a post office gives says more than the town, a line break ends a part, and so does a comma after one.
       ['North India', 'Hotel Sagar', 'Bilaspur', 'Bilaspur,\nHimachal Pradesh 174001', 'Hotel Sagar, Bilaspur, Himachal Pradesh 174001'],
       ['Rajasthan', 'Hotel Lake View', 'Udaipur', '12 Lake Road\nUdaipur 313001', 'Hotel Lake View, 12 Lake Road, Udaipur 313001'],
-      // "Udaipur Road" is a road, and does not say the city.
-      ['Rajasthan', 'Hotel Lake View', 'Udaipur', 'Udaipur Road', 'Hotel Lake View, Udaipur Road, Udaipur'],
-      // The office's words for the map may have some of the address.
-      ['Delhi', 'Radisson Blu, Dwarka', 'Dwarka', 'Sector 13, Dwarka, New Delhi', 'Radisson Blu, Dwarka, Sector 13, New Delhi'],
+      // The address stays whole, whatever the name says of it, and the city may be said anywhere in it.
+      ['Delhi', 'Vivanta New Delhi, Dwarka', 'New Delhi', 'Metro Station Complex, Sector 21, Dwarka, New Delhi, Delhi 110075', 'Vivanta New Delhi, Dwarka, Metro Station Complex, Sector 21, Dwarka, New Delhi, Delhi 110075'],
+      ['USA', 'The Nines, Portland', 'Portland', '525 SW Morrison, Portland, OR 97204', 'The Nines, Portland, 525 SW Morrison, Portland, OR 97204'],
+      ['North India', 'Hotel Sagar', 'Bilaspur', 'Jagmal Chowk, Bilaspur Chhattisgarh 495001', 'Hotel Sagar, Jagmal Chowk, Bilaspur Chhattisgarh 495001'],
+      ['North India', 'Hotel Sagar', 'Bilaspur', 'Boulevard, Dal Lake Bilaspur-190001', 'Hotel Sagar, Boulevard, Dal Lake Bilaspur-190001'],
+      // The city is added where only the name says it, not the address, and never for a part of a word.
+      ['Rajasthan', 'Udaipur Inn', 'Udaipur', '12 Lake Road', 'Udaipur Inn, 12 Lake Road, Udaipur'],
+      ['Himachal Pradesh', 'Hotel Sagar', 'Bilaspur', '9 Bilaspuri Road', 'Hotel Sagar, 9 Bilaspuri Road, Bilaspur'],
       ['Punjab', 'होटल सिटी पार्क', 'अमृतसर', 'माल रोड, अमृतसर १४३००१', 'होटल सिटी पार्क, माल रोड, अमृतसर १४३००१'],
       ['पंजाब', 'होटल सिटी पार्क', 'अमृतसर', 'माल रोड', 'होटल सिटी पार्क, माल रोड, अमृतसर'],
     ])('search for a hotel in no certain town by its own words, where it has a street or a number: %s, %s, %s, %s', async (destination, query, city, address, words) => {

@@ -53,27 +53,25 @@ export function aimed(sought: Sought, names: Names): PlaceToOpen {
   return { near, query: says(asked, town.part) ? asked : join(join(asked, town.part), town.region) };
 }
 
-const piecesOf = (text: string) => written(text.split(/[,\n]/));
-const wordsIn = (text: string) => ` ${text.normalize('NFKC').toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean).join(' ')}`;
-/** "Boulevard Road Srinagar 190001" says Srinagar; "Agra Road" does not say Agra. */
-const endsIn = (piece: string, part: string) => [piece, piece.replace(/[\s\p{N}-]+$/u, '')].some((text) => wordsIn(text).endsWith(wordsIn(part)));
+const wordsIn = (text: string) => ` ${text.normalize('NFKC').toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean).join(' ')} `;
 
 /** Whether an address holds more than its town: a number, or something before the city ("Sardar Patel Marg, New Delhi"). */
 function isStreet(address: string, city: string) {
-  const [first] = piecesOf(address);
+  const [first] = written(address.split(/[,\n]/));
   return /\p{N}/u.test(address) || (first !== undefined && city !== '' && wordsIn(first) !== wordsIn(city));
 }
 
 /**
- * What a hotel's button searches for when its town is not certain: its own words as the office wrote them, name, address and
- * city, each part once. It is the way back to the bed, and nothing in it is guessed: no centre, nothing of the trip or day.
+ * What a hotel's button searches for when its town is not certain: its name, its address and its city, as the office wrote
+ * them, the city only when they do not say it. It is the way back to the bed, and nothing in it is guessed: no centre, nothing
+ * of the trip or day.
  */
 function inOwnWords({ query, said = [] }: Sought): PlaceToOpen | null {
   const [city = '', address = ''] = said.map((text) => text?.trim() ?? '');
-  const words: string[] = [];
-  for (const part of [query, address, city].flatMap(piecesOf)) if (!words.some((piece) => endsIn(piece, part))) words.push(part);
-  if (isStreet(address, city)) return { query: words.join(', ') };
-  if (city || address) return { query: words.join(', ') };
+  const isSaid = wordsIn(address || query).includes(wordsIn(city));
+  const words = written([query, address.replace(/[\s,]*\n\s*/g, ', '), isSaid ? '' : city]).join(', ');
+  if (isStreet(address, city)) return { query: words };
+  if (city || address) return { query: words };
   return null;
 }
 
