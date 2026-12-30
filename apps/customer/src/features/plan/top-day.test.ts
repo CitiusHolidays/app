@@ -24,6 +24,17 @@ describe('the day the plan is on', () => {
     expect(named(4, seen(3), END, UP, END)).toBe(5);
   });
 
+  it('is the day it opened on in a plan that fits the screen whole, whichever is told first', () => {
+    const fits: TopChange = { fits: true, kind: 'fits' };
+    for (const day of [0, 1]) {
+      expect(named(day, fits, seen(0), HELD)).toBe(day);
+      expect(named(day, seen(0), fits, HELD)).toBe(day);
+      expect(named(day, seen(0), END, fits)).toBe(day);
+    }
+    // It grows past the screen: then it has an end again.
+    expect(named(0, seen(0), fits, { fits: false, kind: 'fits' }, END)).toBe(LAST);
+  });
+
   it('is the day it was sent to, all the way there, unless a finger stops it', () => {
     expect(named(0, seen(0), sent(3), seen(1))).toBe(3);
     expect(named(0, seen(0), sent(3), seen(3), seen(2))).toBe(2);

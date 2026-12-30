@@ -231,3 +231,16 @@ describe.each([
     expect(met.tapped).toBeGreaterThan(100);
   }, 120_000);
 });
+
+it.each([0, 1])('is the day it opened on, day %s of two, when the whole plan is on the screen, whatever is told first', async (today) => {
+  const window = { fontScale: 1, height: 956, scale: 3, width: 402 };
+  await act(async () => Dimensions.set({ screen: window, window }));
+  const plan = tripOf([1, 1], today);
+  for (const rowsFirst of [false, true]) {
+    const phone = await phoneWith(plan, { heights: plan.rows.map(() => 50), high: 900, title: 100 });
+    if (rowsFirst) await act(async () => mockPhone.list.onViewableItemsChanged({ viewableItems: plan.rows.map((item, index) => ({ index, isViewable: true, item })) }));
+    await phone.open();
+    expect(phone.named()).toBe(`Day ${today + 1}`);
+    await phone.unmount();
+  }
+});

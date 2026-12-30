@@ -9,8 +9,9 @@ const NEAR = 1;
 /**
  * A list's scroll, on the UI thread, and whether it is at its end. `onEnd` hears when that changes: `back` when the list
  * was moved up from there. A list whose own height changes, or what is in it, has not been moved, and stays at its end.
+ * `onFits` hears when all of it comes to be in sight, and when it no longer is: such a list has no scroll, and no end.
  */
-export function useListEnd(onEnd: (end: boolean, back: boolean) => void) {
+export function useListEnd(onEnd: (end: boolean, back: boolean) => void, onFits: (fits: boolean) => void) {
   const scrollY = useSharedValue(0);
   const end = useSharedValue(false);
   /** Where it was last seen at the end. */
@@ -30,15 +31,15 @@ export function useListEnd(onEnd: (end: boolean, back: boolean) => void) {
     },
     [onEnd],
   );
-  // One too short to scroll says nothing of a scroll.
-  const sizes = useRef({ content: 0, list: 0 });
+  const sizes = useRef({ content: 0, fits: false, list: 0 });
   const look = useCallback(() => {
-    const { content, list } = sizes.current;
-    if (!content || !list || end.get() || content > list + NEAR) return;
-    end.set(true);
-    restedAt.set(0);
-    onEnd(true, false);
-  }, [end, onEnd, restedAt]);
+    const { content, fits: did, list } = sizes.current;
+    if (!content || !list) return;
+    const fits = content <= list + NEAR;
+    if (fits === did) return;
+    sizes.current.fits = fits;
+    onFits(fits);
+  }, [onFits]);
   const onContentSizeChange = useCallback(
     (_width: number, height: number) => {
       sizes.current.content = height;

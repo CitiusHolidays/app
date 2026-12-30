@@ -78,7 +78,8 @@ function PlanList({ footer, header, known, map, places, plan }: DayPlanListProps
   const top = topDay(view, lastDay);
   const onEnd = useCallback((end: boolean, back: boolean) => tell(end ? { kind: 'end' } : { back, kind: 'left' }), []);
   const onHeld = useCallback(() => tell({ kind: 'held' }), []);
-  const { onContentSizeChange, onLayout: onEndLayout, onScroll, scrollY } = useListEnd(onEnd);
+  const onFits = useCallback((fits: boolean) => tell({ fits, kind: 'fits' }), []);
+  const { onContentSizeChange, onLayout: onEndLayout, onScroll, scrollY } = useListEnd(onEnd, onFits);
   const onViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: ViewToken<PlanRow>[] }) => {
     let first: ViewToken<PlanRow> | null = null;
     for (const token of viewableItems) {
