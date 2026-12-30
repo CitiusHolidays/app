@@ -8,7 +8,7 @@ import { useI18n } from '@/i18n/i18n';
 import { useAnnounce } from '@/lib/use-announce';
 
 /**
- * Whether the large map is bare for want of internet: its ground and its pins, and no map. It goes by what the map finds
+ * Whether a map, large or small, is bare for want of internet: its ground and its pins, and no map. It goes by what the map finds
  * on itself a while after each move (`BLANK_AFTER` in `stop-map.tsx`, long enough for a weak line), and then every second
  * for as long as it finds nothing. A map with nothing on it can call itself whole, so its word for that is not taken. What
  * it found is of the stop it stood `at` alone: the next one may have its map there.

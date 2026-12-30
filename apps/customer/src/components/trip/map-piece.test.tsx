@@ -22,9 +22,9 @@ const atPhone = (width: number, fontScale: number) => act(async () => Dimensions
 afterAll(() => act(async () => Dimensions.set({ screen: before, window: before })));
 
 const piece = (state: PieceState, bytes: number | null = 12_400_000, save = jest.fn()) => ({ bytes, save, state });
-const drawn = (state: PieceState, { dark = false, low = false, width = 370 } = {}) => (
+const drawn = (state: PieceState, { dark = false, low = false, needs = false, width = 370 } = {}) => (
   <ThemeProvider theme={themeForScript(dark ? customerDarkTheme : customerTheme, mockLanguage === 'hi' ? 'indic' : 'latin')}>
-    <MapPiece low={low} onBox={() => undefined} online piece={piece(state)} width={width} />
+    <MapPiece low={low} needs={needs} onBox={() => undefined} online piece={piece(state)} width={width} />
   </ThemeProvider>
 );
 
@@ -42,6 +42,9 @@ describe('the words on the map’s copy', () => {
           pictures.push({ drawn: screen.toJSON() as unknown as Drawn, fontScale, low, panel, width });
           await unmount();
         }
+        const { unmount } = await render(drawn('ready', { low, needs: true, width: panel }));
+        pictures.push({ drawn: screen.toJSON() as unknown as Drawn, fontScale, low, panel, width });
+        await unmount();
       }
     }
     // As drawn, and with no limit on its lines: the same height is a text that is all there.

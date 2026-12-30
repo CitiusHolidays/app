@@ -21,21 +21,29 @@ export interface PieceBox {
 }
 
 /**
- * On the map's top corner: that it works without internet, or the button that makes it so, or neither. It lies over the map,
+ * On the map's top corner: that it works without internet, or the button that makes it so, or neither. A map that is blank
+ * for want of internet says that there instead (`needs`): with no internet the button could only fail. It lies over the map,
  * so nothing on the page moves as it comes and goes, and no pin is drawn under it (`onBox`). The pin of the page is below it,
  * or at a large text size beside it.
  */
-export function MapPiece({ low, onBox, online, piece, width }: { low: boolean; onBox: (box: PieceBox) => void; online: boolean; piece: TripPiece; /** The panel's. */ width: number }) {
+export function MapPiece({ low, needs, onBox, online, piece, width }: { low: boolean; needs: boolean; onBox: (box: PieceBox) => void; online: boolean; piece: TripPiece; /** The panel's. */ width: number }) {
   const { t } = useI18n();
   // Only who asked is told how it goes: a copy that comes by itself is not worth a word in the middle of another.
   const [asked, setAsked] = useState(false);
   const { save, state } = piece;
   const spoken = { failed: t('map.notSaved'), none: null, ready: null, refused: t('map.notSaved'), saved: t('map.savedSpoken'), saving: t('map.saving') }[state];
   useAnnounce(asked ? spoken : null);
-  if (!pieceShows(piece, online)) return null;
-  const live = asked ? 'polite' : 'none';
+  const saved = state === 'saved';
+  const blank = needs && !saved;
+  // Said for the first card it is so on, and not for every other.
+  const [told, setTold] = useState({ blank: false, times: 0 });
+  if (told.blank !== blank) setTold({ blank, times: told.times + (blank ? 1 : 0) });
+  const first = blank && told.times <= 1;
+  useAnnounce(first ? t('map.needsInternet') : null);
+  if (!blank && !pieceShows(piece, online)) return null;
+  const live = first || (asked && !blank) ? 'polite' : 'none';
   // There is nothing to tap once it is saved, nor when the server gives no more today: another try would only meet the same.
-  const line = state === 'saved' ? { spoken: t('map.savedSpoken'), words: t('map.saved') } : state === 'refused' ? { spoken: t('map.notSaved'), words: t('map.notSaved') } : null;
+  const line = blank ? { spoken: t('map.needsInternet'), words: t('map.needsInternet') } : saved ? { spoken: t('map.savedSpoken'), words: t('map.saved') } : state === 'refused' ? { spoken: t('map.notSaved'), words: t('map.notSaved') } : null;
   const onSave = () => {
     setAsked(true);
     save();

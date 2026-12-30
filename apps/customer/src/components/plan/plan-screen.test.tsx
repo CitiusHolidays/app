@@ -2,7 +2,7 @@ import type { TripDetail } from '@citius/backend/customer';
 import { customerDarkTheme, customerTheme, space, themeForScript, ThemeProvider } from '@citius/ui';
 import { haptic } from '@citius/ui/src/haptics';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import { Dimensions, Linking, StyleSheet } from 'react-native';
+import { AccessibilityInfo, Dimensions, Linking, StyleSheet } from 'react-native';
 
 import PlanScreen from '@/app/trip/[id]/plan';
 import type { StopMapProps } from '@/components/map/stop-map';
@@ -571,6 +571,77 @@ describe('the day plan', () => {
     expect(screen.getByLabelText('Map. Jaipur. Udaipur')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: /^Map\. / })).toBeNull();
     expect(screen.getAllByTestId('open-map', { includeHiddenElements: true })[0]!.props.style).toMatchObject({ height: 148 + space.sm });
+  });
+
+  describe('a small map that is blank for want of internet', () => {
+    const NEEDS = 'The map needs internet';
+    const says = () => screen.queryAllByText(NEEDS).length;
+    const say = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+    const told = () => say.mock.calls.filter(([words]) => words === NEEDS).length;
+    const offline: Partial<TripMap> = { check: true, online: false, places: PLACES, ready: true };
+    const open = async (map: Partial<TripMap>) => {
+      mockTripMap = { ...mockNoMap, ...map };
+      const { rerender } = await show();
+      await layCards();
+      return async (next: Partial<TripMap>) => {
+        mockTripMap = { ...mockTripMap, ...next };
+        await rerender(page());
+      };
+    };
+    const blank = (is: boolean) => act(async () => mapNow().onBlank!(is));
+
+    it('says so where the button to save it was, until something is drawn, and aloud once, not on every card', async () => {
+      const now = await open({ piece: { bytes: 12_400_000, save: jest.fn(), state: 'ready' }, places: PLACES });
+      await act(async () => mapNow().onDrawn!());
+      expect(screen.getByRole('button', { name: /^Save map/ })).toBeOnTheScreen();
+      await now(offline);
+      expect(says()).toBe(0);
+      await blank(true);
+      expect(says()).toBe(1);
+      expect(screen.queryByRole('button', { name: /^Save map/ })).toBeNull();
+      expect(told()).toBe(1);
+      // The next card has a map of its own to look at.
+      await tapAt(onScreen(PALACE, mapNow().view, MAP_SIZE.width, MAP_SIZE.height));
+      expect(mapNow().at).toBe('day-2-1-2');
+      expect(says()).toBe(0);
+      await blank(true);
+      expect(says()).toBe(1);
+      await blank(false);
+      expect(says()).toBe(0);
+      expect(told()).toBe(1);
+    });
+
+    it('says so on a line that does not answer, and nothing beside a map that works without', async () => {
+      const now = await open({ piece: { bytes: 1, save: jest.fn(), state: 'ready' }, places: PLACES });
+      await blank(true);
+      expect(says()).toBe(1);
+      expect(mapNow().bare).toBe(true);
+      await now({ piece: { bytes: null, save: jest.fn(), state: 'saved' } });
+      expect(says()).toBe(0);
+      expect(screen.getByText('Works without internet')).toBeOnTheScreen();
+      await now({ from: { tiles: 't' }, piece: { bytes: null, save: jest.fn(), state: 'none' } });
+      expect(mapNow().onBlank).toBeUndefined();
+      expect(says()).toBe(0);
+    });
+
+    it('asks again as the line comes back, once each time, and shows what then comes', async () => {
+      const now = await open(offline);
+      await act(async () => mapNow().onDrawn!());
+      await blank(true);
+      expect(mapNow().turn).toBe(0);
+      for (const turn of [1, 2]) {
+        await now({ check: false, online: true });
+        expect(mapNow().turn).toBe(turn);
+        await blank(true);
+        expect(mapNow().turn).toBe(turn);
+        await now({ check: true, online: false });
+        await blank(true);
+      }
+      await now({ check: false, online: true });
+      await blank(false);
+      expect(says()).toBe(0);
+      expect(screen.queryByTestId('map-ground', { includeHiddenElements: true })).toBeNull();
+    });
   });
 
   it('draws the whole trip from the phone’s own copy with no line, and no town under the words on it', async () => {

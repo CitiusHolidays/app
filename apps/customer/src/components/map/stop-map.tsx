@@ -55,8 +55,8 @@ export interface StopMapProps {
 
 /** Long enough for a weak line. */
 const BLANK_AFTER = 5000;
-/** One found blank is looked at again this soon, for as long as it is: the large map says so in words, which must go as it draws. */
-const BLANK_AGAIN = { free: 1000, still: 5000 };
+/** One found blank is looked at again this soon, for as long as it is: it is said in words, which must go as it draws. */
+const BLANK_AGAIN = 1000;
 /** Any of these is a map: some places have a name in sight, and no road, water or wood. */
 const ANY_MAP = [...MAP_LAYERS, ...NAME_LAYERS];
 /** From the middle of a pin to its edge, and of the ring. */
@@ -119,13 +119,12 @@ function Drawn({ at, bare = false, bounds, deepest, free = false, from, letters,
   const place = `${view.lat} ${view.lng} ${view.zoom}`;
   useEffect(() => {
     if (!asked) return;
-    const every = free ? BLANK_AGAIN.free : BLANK_AGAIN.still;
     let asking = false;
     let gone = false;
     let waited = soon.current ? BLANK_AFTER : 0;
     soon.current = false;
     const timer = setInterval(() => {
-      waited += every;
+      waited += BLANK_AGAIN;
       // An old phone can take seconds to answer for a large city.
       if (waited < BLANK_AFTER || asking || !map.current) return;
       asking = true;
@@ -141,12 +140,12 @@ function Drawn({ at, bare = false, bounds, deepest, free = false, from, letters,
         .finally(() => {
           asking = false;
         });
-    }, every);
+    }, BLANK_AGAIN);
     return () => {
       gone = true;
       clearInterval(timer);
     };
-  }, [asked, free, place]);
+  }, [asked, place]);
   const lost = useRef(onLost);
   useEffect(() => {
     lost.current = onLost;

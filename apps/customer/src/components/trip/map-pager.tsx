@@ -8,9 +8,11 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { AnimatedFlashList } from '@/components/journeys/animated-list';
 import { LargeMap, type LargeMapStop } from '@/components/map/large-map';
 import { LazyMap } from '@/components/map/lazy-map';
+import { useSheet } from '@/components/map/needs-internet';
 import type { MapStop, StopLook, StopMapProps } from '@/components/map/stop-map';
 import { onScreen, type View as MapView } from '@/features/map/camera';
 import type { PlaceToOpen } from '@/features/map/links';
+import { whenMapsAnswer } from '@/features/map/maps-answer';
 import type { Placed } from '@/features/map/place';
 import { pieceShows } from '@/features/map/piece-words';
 import { MAP_CREDIT } from '@/features/map/style';
@@ -113,10 +115,11 @@ export function MapPager<T>({ bodyKey, everyPage, initialIndex, low = false, map
   const taller = (tall: number) => setCards((was) => Math.max(was, Math.round(tall)));
   const box = useRef<ComponentRef<typeof View>>(null);
   const room = useRoom(map, box);
-  const streets = useStreets(map);
   const [large, setLarge] = useState(false);
-  const { corner, onBox, words } = useWords(map, room);
+  const { corner, needs, onBox, tellNeeds } = useWords(map, room);
   const { above, foot, height, seen, view, width } = usePanel(ring === null ? undefined : current, pins, map?.whole ?? NOWHERE, { cards, corner, low, mapped: room });
+  const { bare, ...streets } = useStreets(map, view);
+  if (bare !== needs) tellNeeds(bare);
   useImperativeHandle(ref, () => ({ show: (to, key) => pager.current?.show(to, key) ?? false }));
   const showStop = (key: string) => {
     if (key !== at) pager.current?.show(body.pageStops.indexOf(stops.findIndex((stop) => stop.key === key)), id);
@@ -129,7 +132,7 @@ export function MapPager<T>({ bodyKey, everyPage, initialIndex, low = false, map
   };
   return (
     <View ref={box} style={[styles.outer, room && [styles.clip, { backgroundColor: theme.color.mapGround, borderRadius: theme.radius.card, paddingBottom: foot }]]} testID="map-panel">
-      {room && cards > 0 ? <MapBehind {...streets} at={ring} height={height} low={low} map={map} stops={seen} view={view} width={width} /> : null}
+      {room && cards > 0 ? <MapBehind {...streets} at={ring} bare={bare} height={height} low={low} map={map} stops={seen} view={view} width={width} /> : null}
       <View style={{ minHeight: above + cards }} testID="pager-holds">
         <Turning cards={{ initialIndex, page, pageKey, pages, renderCard }} turn={`${turn} ${room}`}>
           {({ cards: shown, onReady, waits }) => (
@@ -149,7 +152,7 @@ export function MapPager<T>({ bodyKey, everyPage, initialIndex, low = false, map
           )}
         </Turning>
       </View>
-      {words ? <MapPiece {...words} low={low} onBox={onBox} width={width} /> : null}
+      {map && room ? <MapPiece low={low} needs={needs} onBox={onBox} online={map.online} piece={map.piece} width={width} /> : null}
       {everyPage ? <Tallest cardWidth={cardOf(width).card} onHeight={taller} pageKey={body.pageKey} pages={everyPage} renderCard={body.renderCard} /> : null}
       <LargeWhen initial={large ? current?.key : undefined} map={map} onClose={(left) => {
         setLarge(false);
@@ -159,11 +162,12 @@ export function MapPager<T>({ bodyKey, everyPage, initialIndex, low = false, map
   );
 }
 
-/** The words on the map's copy, where there are any, and the corner they take. */
+/** The words on the map, of its copy or that it `needs` internet, and the corner they take. */
 function useWords(map: TripMap | null, room: boolean) {
   const [box, onBox] = useState<PieceBox | null>(null);
-  const words = map && room && pieceShows(map.piece, map.online) ? { online: map.online, piece: map.piece } : null;
-  return { corner: words && box, onBox, words };
+  const [needs, tellNeeds] = useState(false);
+  const shown = map && room && (needs || pieceShows(map.piece, map.online));
+  return { corner: shown ? box : null, needs, onBox, tellNeeds };
 }
 
 /** A number of its own for each time `id` changes: a day come back to is a new list too, on its own opening card. */
@@ -320,22 +324,41 @@ function useRoom(map: TripMap | null, box: RefObject<ComponentRef<typeof View> |
 }
 
 /** Whether the streets are on the screen. They come and go in the room there is. */
-function useStreets(map: TripMap | null) {
+function useStreets(map: TripMap | null, view: MapView | null) {
   const [state, set] = useState<'blank' | 'drawn' | 'none'>('none');
+  const [answers, setAnswers] = useState(0);
+  const { check = false, from = null, online = true } = map ?? {};
+  const kept = from !== null && !check;
+  const { bare, onBlank, turn } = useSheet({ answers, at: view ? `${view.lat} ${view.lng} ${view.zoom}` : '', kept, online });
+  // A line that did not answer is asked until it does, once for as long as the map is bare.
+  const waits = bare && online;
+  useEffect(() => {
+    if (!waits) return;
+    const stop = whenMapsAnswer(() => {
+      stop();
+      setAnswers((times) => times + 1);
+    });
+    return stop;
+  }, [waits]);
   return {
-    // A stop with nothing kept of it, and no line.
-    onBlank: map?.check ? (blank: boolean) => set((now) => (now === 'none' ? now : blank ? 'blank' : 'drawn')) : undefined,
+    bare: bare && view !== null,
+    onBlank: kept || !view ? undefined : (blank: boolean) => {
+      onBlank(blank);
+      // Only with no line does a stop with nothing kept of it hide what was drawn before it.
+      set((now) => (now === 'none' ? now : !blank ? 'drawn' : check ? 'blank' : now));
+    },
     onDrawn: () => set('drawn'),
     // Another map in its place (a new theme) has drawn nothing yet.
     onLost: () => set('none'),
     streets: state === 'drawn',
+    turn,
   };
 }
 
-type Behind = Pick<StopMapProps, 'at' | 'onBlank' | 'onDrawn' | 'onLost'> & { height: number; low: boolean; map: TripMap | null; stops: readonly MapStop[]; streets: boolean; view: MapView | null; width: number };
+type Behind = Pick<StopMapProps, 'at' | 'bare' | 'onBlank' | 'onDrawn' | 'onLost' | 'turn'> & { height: number; low: boolean; map: TripMap | null; stops: readonly MapStop[]; streets: boolean; view: MapView | null; width: number };
 
 /** The map itself under the cards, the ground it comes in on, what is written on its pins, and its credit. */
-function MapBehind({ at, height, low, map, onBlank, onDrawn, onLost, stops, streets, view, width }: Behind) {
+function MapBehind({ at, bare, height, low, map, onBlank, onDrawn, onLost, stops, streets, turn, view, width }: Behind) {
   const theme = useAppTheme();
   const here = view !== null;
   // Once there, the map stays for as long as the page does: on a day with no pins it lies under the ground where it was. To
@@ -353,7 +376,7 @@ function MapBehind({ at, height, low, map, onBlank, onDrawn, onLost, stops, stre
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={styles.box} testID="map-box">
         {stands ? (
           <View style={[styles.map, { height }]} testID="stop-map">
-            <LazyMap at={at} from={map?.from ?? null} low={low} onBlank={onBlank} onDrawn={onDrawn} onLost={onLost} stops={stops} view={stands} wordless />
+            <LazyMap at={at} bare={bare} from={map?.from ?? null} low={low} onBlank={onBlank} onDrawn={onDrawn} onLost={onLost} stops={stops} turn={turn} view={stands} wordless />
           </View>
         ) : null}
         {streets && here ? null : (
