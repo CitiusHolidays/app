@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 import { mapsAppUrl, webMapUrl } from './links';
 import { kilometres, type Names } from './place';
 import { findNames, namesFrom, placesQuery } from './places-list';
-import { aimed, PROOFS, searchKeys, type Sought, useHotelSearch, useSearches } from './search';
+import { aimed, hasPostCode, searchKeys, type Sought, useHotelSearch, useSearches } from './search';
 import { openingOf } from './trip-map';
 
 jest.mock('expo-sqlite', () => ({}));
@@ -159,22 +159,19 @@ describe('a search for a place no maps app knows', () => {
   });
 });
 
-describe('what shows that an address leads to a hotel', () => {
+describe('a postal code in an address', () => {
   it.each([
-    ['Sector 21, Dwarka, New Delhi, Delhi 110075', true, true, true],
-    ['Jalna Road, Aurangabad 431 003', true, true, true],
-    ['525 SW Morrison, Portland, OR 97204', true, true, true],
-    ['1 Horse Guards, London SW1A 1AA', true, true, true],
-    ['माल रोड, अमृतसर १४३००१', true, true, true],
-    ['Plot 4, Agra', true, true, false],
-    ['Flat A1 4th Floor, Agra', true, true, false],
-    ['Khasra 1234567, Agra', true, true, false],
-    ['Taj Road, Agra', true, false, false],
-    ['Agra, Uttar Pradesh', false, false, false],
-    ['-', false, false, false],
-    ['', false, false, false],
-  ])('%s: a street %s, a number %s, a postal code %s', (address, street, number, postCode) => {
-    expect([PROOFS.street(address, 'Agra'), PROOFS.number(address), PROOFS.postCode(address)]).toEqual([street, number, postCode]);
+    'Sector 21, Dwarka, New Delhi, Delhi 110075', 'Sector 13 110075', 'Jalna Road, Aurangabad 431 003', 'Dal Lake Srinagar-190001', '525 SW Morrison, Portland, OR 97204', 'Portland, OR 97204-1234',
+    '1 Horse Guards, London SW1A 1AA', 'Coldra Woods, Newport NP201DW', 'माल रोड, अमृतसर १४३००१', 'Fort Road, Agra 282001. Tel 98200 00000',
+  ])('is there: %s', (address) => {
+    expect(hasPostCode(address)).toBe(true);
+  });
+
+  it.each([
+    'Taj Road, Agra', 'Plot 4, Agra', 'Flat A1 4th Floor, Agra', 'Khasra 1234567, Agra', '-', '',
+    'Taj Road, Agra. Tel 98200 00000', 'Taj Road, Agra 98200 00000', 'Taj Road +91 98200-00000', 'Taj Road, +91 562 223 1234', 'Taj Road (0562) 223456', 'Taj Road, Phone: 223456', 'Taj Road, Tel. no. 223 456', 'Taj Road, ९८२०० ०००००', 'Taj Road, 9820000000',
+  ])('is not, nor is a telephone number one: %s', (address) => {
+    expect(hasPostCode(address)).toBe(false);
   });
 });
 
@@ -225,23 +222,23 @@ describe('the buttons of a page', () => {
 
     it.each([
       ['Delhi', 'Radisson Blu', 'Dwarka', 'Sector 13, Dwarka, New Delhi 110075', 'Radisson Blu, Sector 13, Dwarka, New Delhi 110075'],
-      ['Kashmir', 'ITC Maurya', 'New Delhi', 'Sardar Patel Marg, New Delhi', 'ITC Maurya, Sardar Patel Marg, New Delhi'],
-      // The number a post office gives says more than the town, a line break ends a part, and so does a comma after one.
+      // A line break is a comma.
       ['North India', 'Hotel Sagar', 'Bilaspur', 'Bilaspur,\nHimachal Pradesh 174001', 'Hotel Sagar, Bilaspur, Himachal Pradesh 174001'],
       ['Rajasthan', 'Hotel Lake View', 'Udaipur', '12 Lake Road\nUdaipur 313001', 'Hotel Lake View, 12 Lake Road, Udaipur 313001'],
       // The address stays whole, whatever the name says of it.
       ['Delhi', 'Vivanta New Delhi, Dwarka', 'New Delhi', 'Metro Station Complex, Sector 21, Dwarka, New Delhi, Delhi 110075', 'Vivanta New Delhi, Dwarka, Metro Station Complex, Sector 21, Dwarka, New Delhi, Delhi 110075'],
       ['USA', 'The Nines, Portland', 'Portland', '525 SW Morrison, Portland, OR 97204', 'The Nines, Portland, 525 SW Morrison, Portland, OR 97204'],
       ['North India', 'Hotel Sagar', 'Bilaspur', 'Jagmal Chowk, Bilaspur Chhattisgarh 495001', 'Hotel Sagar, Jagmal Chowk, Bilaspur Chhattisgarh 495001, Bilaspur'],
-      ['Delhi and Jaipur', 'Hotel Sagar', 'Bilaspur', 'Plot #4, Bilaspur-Delhi Road', 'Hotel Sagar, Plot #4, Bilaspur-Delhi Road, Bilaspur'],
+      ['Delhi and Jaipur', 'Hotel Sagar', 'Bilaspur', 'Plot #4, Bilaspur-Delhi Road 495001', 'Hotel Sagar, Plot #4, Bilaspur-Delhi Road 495001, Bilaspur'],
       ['North India', 'Hotel Sagar', 'Bilaspur', 'Boulevard, Dal Lake Bilaspur-190001', 'Hotel Sagar, Boulevard, Dal Lake Bilaspur-190001'],
       // The city is added unless a part of the address is it, or ends in it.
-      ['Rajasthan', 'Udaipur Inn', 'Udaipur', '12 Lake Road', 'Udaipur Inn, 12 Lake Road, Udaipur'],
-      ['Himachal Pradesh', 'Hotel Sagar', 'Bilaspur', '9 Bilaspuri Road', 'Hotel Sagar, 9 Bilaspuri Road, Bilaspur'],
+      ['Rajasthan', 'Udaipur Inn', 'Udaipur', '12 Lake Road 313001', 'Udaipur Inn, 12 Lake Road 313001, Udaipur'],
+      ['Himachal Pradesh', 'Hotel Sagar', 'Bilaspur', '9 Bilaspuri 174001', 'Hotel Sagar, 9 Bilaspuri 174001, Bilaspur'],
       ['Punjab', 'होटल सिटी पार्क', 'अमृतसर', 'माल रोड, अमृतसर १४३००१', 'होटल सिटी पार्क, माल रोड, अमृतसर १४३००१'],
-      ['पंजाब', 'होटल सिटी पार्क', 'अमृतसर', 'माल रोड', 'होटल सिटी पार्क, माल रोड, अमृतसर'],
-    ])('search for a hotel in no certain town by its own words, where it has a street or a number: %s, %s, %s, %s', async (destination, query, city, address, words) => {
-      expect(await hotel(destination, query, city, address)).toEqual({ query: words });
+      // Nothing in this plan is in letters the list has.
+      ['पंजाब', 'होटल सिटी पार्क', 'अमृतसर', 'माल रोड १४३००१', 'होटल सिटी पार्क, माल रोड १४३००१, अमृतसर'],
+    ])('search on Android alone for a hotel in no certain town, by its own words with a postal code: %s, %s, %s, %s', async (destination, query, city, address, words) => {
+      expect(await hotel(destination, query, city, address)).toEqual(phone === 'android' ? { query: words } : null);
     });
 
     it.each([
@@ -250,23 +247,25 @@ describe('the buttons of a page', () => {
       ['North India', 'Hotel Sagar', null, 'Bilaspur\nHimachal Pradesh'],
       ['Punjab', 'होटल सिटी पार्क', 'अमृतसर', null],
       ['Rajasthan', 'Hotel Lake View', 'Udaipur', '-'],
+      ['Kashmir', 'ITC Maurya', 'New Delhi', 'Sardar Patel Marg, New Delhi'],
+      ['Rajasthan', 'Hotel Lake View', 'Udaipur', '12 Lake Road, Udaipur. Tel 98200 00000'],
       ['Rajasthan', 'Hotel Lake View', null, '-'],
       ['Rajasthan', 'Hotel Lake View', null, 'Call reception'],
-    ])('are not there for a hotel in no certain town with no more than a city, or an address that is none: %s, %s, %s, %s', async (destination, query, city, address) => {
+    ])('are not there for a hotel in no certain town without a postal code: %s, %s, %s, %s', async (destination, query, city, address) => {
       expect(await hotel(destination, query, city, address)).toBeNull();
     });
 
     it('are not there for a hotel with neither a city nor an address, nor without words for a map', async () => {
       expect(await hotel('Rajasthan', 'Hotel Lake View', null, null)).toBeNull();
       expect(await hotel('Rajasthan', 'Hotel Lake View', ' ', '')).toBeNull();
-      expect(await hotel('Rajasthan', ' ', 'Udaipur', '12 Lake Road')).toBeNull();
+      expect(await hotel('Rajasthan', ' ', 'Udaipur', '12 Lake Road 313001')).toBeNull();
     });
 
     it('wait for the list for a hotel too, and have its own words when that fails', async () => {
       jest.mocked(findNames).mockReturnValue(new Promise(() => undefined));
-      expect(await hotel('Kashmir', 'Lake View Houseboats', 'Srinagar', 'Boulevard Road 9')).toBeNull();
+      expect(await hotel('Kashmir', 'Lake View Houseboats', 'Srinagar', 'Boulevard Road 190001')).toBeNull();
       jest.mocked(findNames).mockRejectedValue(new Error('No list of places'));
-      expect(await hotel('Kashmir', 'Lake View Houseboats', 'Srinagar', 'Boulevard Road 9')).toEqual({ query: 'Lake View Houseboats, Boulevard Road 9, Srinagar' });
+      expect(await hotel('Kashmir', 'Lake View Houseboats', 'Srinagar', 'Boulevard Road 190001')).toEqual(phone === 'android' ? { query: 'Lake View Houseboats, Boulevard Road 190001, Srinagar' } : null);
     });
 
     it('let no stop, sight or hospital by with a hotel’s own words, whatever is handed over with it', async () => {

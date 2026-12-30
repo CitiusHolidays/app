@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 
 import { logEvent } from '@/lib/safe-log';
 
@@ -57,31 +58,25 @@ const wordsIn = (text: string) => ` ${text.normalize('NFKC').toLowerCase().split
 
 const piecesOf = (address: string) => written(address.split(/[,\n]/));
 
-/** What may show that an address leads to one door, the least strict first. */
-export const PROOFS = {
-  /** A number, or words before the city ("Sardar Patel Marg, New Delhi"). */
-  street: (address: string, city: string) => {
-    const [first = ''] = piecesOf(address).map((piece) => wordsIn(piece).trim());
-    return PROOFS.number(address) || (city !== '' && first !== '' && first !== wordsIn(city).trim());
-  },
-  number: (address: string) => /\p{Nd}/u.test(address),
-  /** 5 or 6 digits, "431 003" too, or the British form ("SW1A 1AA"). */
-  postCode: (address: string) => /(?<!\p{Nd})(?:\p{Nd}{5,6}|\p{Nd}{3} \p{Nd}{3})(?!\p{Nd})|\b[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}\b/u.test(address),
-} as const;
-/** Whether an address is good enough to find a hotel by, in a town that is not certain. */
-const isEnough: (address: string, city: string) => boolean = PROOFS.street;
+/**
+ * 5 or 6 digits, "431 003" or "97204-1234", with no more digits beside them as a telephone number has ("98200 00000"); or the
+ * British form.
+ */
+const POST_CODE = /(?<!\p{Nd}|\p{Nd}{3}[\s()/.-]{1,3}|\+\p{Nd}{1,3}[\s()/.-]{1,3})(?:\p{Nd}{5,6}|\p{Nd}{3} \p{Nd}{3}|\p{Nd}{5}-\p{Nd}{4})(?!\p{Nd}|[\s()/.-]{1,3}\p{Nd}{3})|\b[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}\b/u;
+const TELEPHONE = /\b(?:call|fax|mob(?:ile)?|ph(?:one)?|tel(?:ephone)?)\b[\s.:]*(?:no\b[\s.:]*)?[+\p{Nd}][\p{Nd}\s()/.-]*/giu;
+export const hasPostCode = (address: string) => POST_CODE.test(address.replace(TELEPHONE, ' '));
 
 /** "Dal Lake Srinagar-190001" says Srinagar; "Agra-Delhi Road" does not say Agra. */
 const saysCity = (address: string, city: string) => piecesOf(address).some((piece) => wordsIn(piece.replace(/[\s\p{Nd}-]+$/u, '')).endsWith(wordsIn(city)));
 
 /**
  * What a hotel's button searches for when its town is not certain: its name and its address as the office wrote them, and its
- * city where the address does not say it. It is the way back to the bed, and nothing in it is guessed: no centre, nothing of
- * the trip or day. A name and a city alone are not enough: they lead to a hotel in another state or country.
+ * city where the address does not say it. No centre, and nothing of the trip or day. Only on Android and with a postal code,
+ * by which Google finds it; Apple's search goes to other countries even with a whole address.
  */
 function inOwnWords({ query, said = [] }: Sought): PlaceToOpen | null {
   const [city = '', address = ''] = said.map((text) => text?.trim() ?? '');
-  if (!isEnough(address, city)) return null;
+  if (Platform.OS !== 'android' || !hasPostCode(address)) return null;
   return { query: written([query, address.replace(/[\s,]*\n\s*/g, ', '), saysCity(address, city) ? '' : city]).join(', ') };
 }
 
@@ -112,7 +107,7 @@ export function useSearches(places: readonly (Omit<Sought, 'said'> | null)[]): r
   return places.map((sought) => (sought?.query.trim() ? offered(aimed(sought, names)) : null));
 }
 
-/** What a hotel's button opens: it alone has one without a certain town, once the list has answered that it knows none. */
+/** What a hotel's button opens: it alone may have one without a certain town (`inOwnWords`), once the list has answered. */
 export function useHotelSearch(hotel: Sought): PlaceToOpen | null {
   const names = useNames([hotel]);
   return names && hotel.query.trim() ? (offered(aimed(hotel, names)) ?? inOwnWords(hotel)) : null;
