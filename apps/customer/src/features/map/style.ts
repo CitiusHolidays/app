@@ -114,9 +114,10 @@ export const GREEK_ALONE = [...'ΓΔΘΛΞΠΣΦΨΩαβγδεζηθικλμνξ
  * `letters` is where the phone has the letter files. Null: it could not be given any, and a map that asks for one it cannot
  * have never draws, so this one has no words at all.
  * With `saved` it is drawn from the phone's own files, the closest of which are at `deepest`.
+ * `pinned` are the names that its pins carry: the map does not write them a second time beside.
  * The hills are not in it (`hillsOf`): a map waits for all that its style names.
  */
-export function mapStyle(color: MapPalette, letters: string | null, saved: SavedMap | null = null, deepest = TILES_MAX_ZOOM): StyleSpecification {
+export function mapStyle(color: MapPalette, letters: string | null, saved: SavedMap | null = null, deepest = TILES_MAX_ZOOM, pinned: readonly string[] = []): StyleSpecification {
   const source = { source: 'openmaptiles' } as const;
   const broad = breadth(color);
   const name: ExpressionSpecification = ['coalesce', ['get', 'name:en'], ['get', 'name:latin']];
@@ -124,7 +125,7 @@ export function mapStyle(color: MapPalette, letters: string | null, saved: Saved
   const line = (id: string, layer: string, paint: LinePaint, more: { filter?: FilterSpecification; minzoom?: number } = {}): LayerSpecification => ({ ...source, ...more, id, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint, 'source-layer': layer, type: 'line' });
   const road = (id: string, filter: FilterSpecification, minzoom: number, paint: string, width: Width) => line(id, 'transportation', { 'line-color': paint, 'line-width': width }, { filter, minzoom });
   const claims: ExpressionSpecification = ['any', ['match', name, CLAIMING_NAMES, true, false], ...CLAIMING_WORDS.map((word): ExpressionSpecification => ['in', word, name])];
-  const left: ExpressionSpecification = ['any', claims, ...GREEK_ALONE.map((letter): ExpressionSpecification => ['in', letter, name])];
+  const left: ExpressionSpecification = ['any', claims, ...(pinned.length ? [['match', name, [...new Set(pinned)], true, false] satisfies Test] : []), ...GREEK_ALONE.map((letter): ExpressionSpecification => ['in', letter, name])];
   const label = (id: string, layer: string, size: number, more: { bold?: boolean; close?: boolean; filter?: ExpressionSpecification; maxzoom?: number; minzoom?: number; water?: boolean }): LayerSpecification => ({
     ...source,
     filter: more.filter ? ['all', more.filter, ['!', left]] : ['!', left],

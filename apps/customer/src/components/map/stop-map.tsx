@@ -91,7 +91,9 @@ function Drawn({ at, bare = false, bounds, deepest, free = false, from, letters,
   const reduced = useReducedMotion();
   const camera = useRef<CameraRef>(null);
   const map = useRef<MapRef>(null);
-  const style = useMemo(() => mapStyle(color, letters, from, deepest), [color, deepest, from, letters]);
+  // Only the large map has all its pins from the first and keeps them. Taken once: other names would be another style, and the whole map drawn anew.
+  const [pinned] = useState(() => (free ? stops.map((stop) => stop.name) : []));
+  const style = useMemo(() => mapStyle(color, letters, from, deepest, pinned), [color, deepest, from, letters, pinned]);
   const hills = useMemo(() => hillsOf(color, from), [color, from]);
   // Where it opens; every later view is a move of the camera.
   const [first] = useState(() => ({ center: [view.lng, view.lat] as [number, number], zoom: view.zoom }));

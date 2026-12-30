@@ -207,6 +207,32 @@ describe('the letters', () => {
   });
 });
 
+describe('a name that a pin carries', () => {
+  const NISHAT = { ...STOPS[0]!, key: 'b', name: 'Nishat Bagh', number: 2 };
+  const map = (props: Partial<StopMapProps>) => (
+    <ThemeProvider theme={customerTheme}>
+      <StopMap at="a" from={null} stops={STOPS} view={VIEW} {...props} />
+    </ThemeProvider>
+  );
+  const left = () => JSON.stringify(mockNative.mapStyle!.layers.filter(({ type }) => type === 'symbol'));
+
+  it('is left out by the large map, which has all its pins, and a town with no pin there keeps its own', async () => {
+    const { rerender } = await render(map({ free: true, stops: [...STOPS, NISHAT] }));
+    expect(left()).toContain('Dal Lake');
+    expect(left()).toContain('Nishat Bagh');
+    expect(left()).not.toContain('Gulmarg');
+    // Another pin picked is no other style: the map is not drawn anew.
+    const before = mockNative.mapStyle;
+    await rerender(map({ at: 'b', free: true, stops: [NISHAT, ...STOPS] }));
+    expect(mockNative.mapStyle).toBe(before);
+  });
+
+  it('stays on the small map, whose pins come and go: a name left out there could be missing where its pin is not', async () => {
+    await render(map({ wordless: true }));
+    expect(left()).not.toContain('Dal Lake');
+  });
+});
+
 describe('how close a hand may bring the map', () => {
   const showFree = () =>
     render(

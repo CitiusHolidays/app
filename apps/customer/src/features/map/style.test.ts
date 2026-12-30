@@ -17,6 +17,7 @@ interface Layer {
 }
 const LETTERS = 'file:///letters/{fontstack}/{range}.pbf';
 const layers = mapStyle(customerTheme.color, LETTERS).layers as Layer[];
+let written = layers;
 /** The layers that would write this name, at any zoom, whatever kind of place it is. */
 function writing(name: string) {
   const kinds = [
@@ -27,7 +28,7 @@ function writing(name: string) {
   ];
   return kinds.flatMap(({ class: kind, layer }) =>
     ['name:en', 'name:latin'].flatMap((key) =>
-      layers.filter((one) => one.type === 'symbol' && one['source-layer'] === layer && featureFilter(one.filter, `${one.id}.filter`).filter({ zoom: one.minzoom ?? 0 }, { properties: { class: kind, [key]: name, rank: 1 }, type: 1 })).map(({ id }) => id),
+      written.filter((one) => one.type === 'symbol' && one['source-layer'] === layer && featureFilter(one.filter, `${one.id}.filter`).filter({ zoom: one.minzoom ?? 0 }, { properties: { class: kind, [key]: name, rank: 1 }, type: 1 })).map(({ id }) => id),
     ),
   );
 }
@@ -73,6 +74,17 @@ describe('the map takes no side on where a country ends', () => {
   it('leaves a Greek name out whole, and writes one that has only letters like the Latin ones', () => {
     expect(['Γυμνάσιο Καλογερόπουλου', "ΙΣΤ' Limassol Zakaki Kindergarten", 'Αθήνα', ...GREEK_ALONE].filter((name) => writing(name).length > 0)).toEqual([]);
     for (const name of ['Theatre Dimitris Ηorn', 'ΑΒ Shop and Go', 'Τhe Caravan', 'Элба төв']) expect(writing(name)).toContain('name-spot');
+  });
+
+  it('does not write a second time what a pin says, and writes every other name of the trip', () => {
+    written = mapStyle(customerTheme.color, LETTERS, null, 14, ['Abu Dhabi', 'Abu Dhabi', 'Hawa Mahal']).layers as Layer[];
+    try {
+      expect(writing('Abu Dhabi')).toEqual([]);
+      expect(writing('Hawa Mahal')).toEqual([]);
+      for (const name of ['Dubai', 'Abu Dhabi Island', 'Jaipur']) expect(writing(name)).toContain('name-city');
+    } finally {
+      written = layers;
+    }
   });
 
   it('asks the map only for layers it has', () => {
