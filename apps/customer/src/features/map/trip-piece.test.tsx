@@ -42,7 +42,7 @@ jest.mock('expo-network', () => ({
 const mockHas = new Map<string, string>();
 /** So many saves go well, and what they wrote is not found: enough to see a fetch without end, and to end it. */
 let mockLoses = 0;
-let mockNotes = { rest: 0, unread: [] as string[] };
+let mockNotes = { broken: [] as { at: number; name: string }[], rest: 0, unread: [] as string[] };
 let mockSaves: () => Promise<Saved> = async () => 'saved';
 const mockSave = jest.fn();
 let mockSignal = new AbortController().signal;
@@ -99,7 +99,7 @@ beforeEach(async () => {
   globalThis.fetch = mockFetch as unknown as typeof fetch;
   mockHas.clear();
   mockLoses = 0;
-  mockNotes = { rest: 0, unread: [] };
+  mockNotes = { broken: [], rest: 0, unread: [] };
   wiped();
   Object.assign(mockServer, { answer: PIECE, key: 'k1', refuses: null, refusesHeights: null });
   mockSaves = async () => 'saved';
@@ -443,6 +443,78 @@ describe('a trip’s map from our own server', () => {
     const { result } = await open();
     await wait();
     await say({ ...PIECE, version: 'v2' });
+    expect(result.current.state).toBe('saved');
+  });
+
+  it.each([['while the app runs', false], ['after a new start', true]])('is fetched once more a day after it proved broken, under the same name, %s', async (_, starts) => {
+    mockSaves = async () => 'broken';
+    const visit = async () => {
+      const page = await open();
+      await wait();
+      const { state } = page.result.current;
+      await page.unmount();
+      if (starts) wiped();
+      return state;
+    };
+    expect(await visit()).toBe('none');
+    // Still broken a day later, it is let be for another.
+    await wait(23 * 60 * 60_000);
+    expect([await visit(), mockFetch.mock.calls.length]).toEqual(['none', 1]);
+    await wait(60 * 60_000);
+    expect([await visit(), mockFetch.mock.calls.length]).toEqual(['none', 2]);
+    expect([await visit(), mockFetch.mock.calls.length]).toEqual(['none', 2]);
+    await wait(24 * 60 * 60_000);
+    // Put right on the server, which says nothing of it.
+    mockSaves = async () => 'saved';
+    expect([await visit(), mockFetch.mock.calls.length]).toEqual(['saved', 3]);
+  });
+
+  it('of a later kind is still let be after a day', async () => {
+    mockSaves = async () => 'unknown';
+    const page = await open();
+    await wait();
+    await page.unmount();
+    await wait(48 * 60 * 60_000);
+    await open();
+    await wait();
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['broken', 'unknown'] as const)('is said not to be saved when it was asked for by hand and proves %s, until its pages are left', async (came) => {
+    mockSaves = async () => came;
+    await goTo('CELLULAR');
+    const under = await open();
+    const page = await open();
+    await wait();
+    await act(async () => page.result.current.save());
+    expect(page.result.current).toMatchObject({ bytes: PIECE.bytes, state: 'failed' });
+    // Whatever the server says again, and with wifi, it stands, and nothing is fetched by itself.
+    await say({ ...PIECE });
+    await goTo('WIFI');
+    await wait(60_000);
+    expect(page.result.current.state).toBe('failed');
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    // The button does what it says.
+    await act(async () => page.result.current.save());
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    await page.unmount();
+    expect(under.result.current.state).toBe('failed');
+    await under.unmount();
+    const { result } = await open();
+    expect(result.current.state).toBe('none');
+    await wait();
+    expect(result.current.state).toBe('none');
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('is saved by another tap once a broken file has been put right', async () => {
+    mockSaves = async () => 'broken';
+    await goTo('CELLULAR');
+    const { result } = await open();
+    await wait();
+    await act(async () => result.current.save());
+    mockSaves = async () => 'saved';
+    await act(async () => result.current.save());
     expect(result.current.state).toBe('saved');
   });
 

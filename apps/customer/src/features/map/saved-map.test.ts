@@ -123,9 +123,9 @@ describe('the map kept on the phone', () => {
   });
 
   it('refuses a piece with a square missing, one of another kind, and one that is no piece', async () => {
-    expect(await savePiece('trip-1', NAMES, name(), async () => pieceOf(NAMES.slice(1)))).toBe('unknown');
+    expect(await savePiece('trip-1', NAMES, name(), async () => pieceOf(NAMES.slice(1)))).toBe('broken');
     expect(await savePiece('trip-1', NAMES, name(), async () => pieceOf(NAMES, 'town', 2))).toBe('unknown');
-    expect(await savePiece('trip-1', NAMES, name(), async () => strToU8('<html>Sign in</html>'))).toBe('unknown');
+    expect(await savePiece('trip-1', NAMES, name(), async () => strToU8('<html>Sign in</html>'))).toBe('broken');
     expect(await savePiece('trip-1', NAMES, name(), async () => Promise.reject(new TypeError('Network request failed')))).toBe('failed');
     expect(squaresOnDisk()).toEqual([]);
   });
@@ -255,13 +255,13 @@ describe('the map kept on the phone', () => {
   });
 
   it('keeps what the server’s answers have taught until a sign-out', async () => {
-    expect(pieceNotes()).toEqual({ rest: 0, unread: [] });
+    expect(pieceNotes()).toEqual({ broken: [], rest: 0, unread: [] });
     notePiece({ rest: 5 });
     notePiece({ unread: ['1 k v'] });
     await keep();
-    expect(pieceNotes()).toEqual({ rest: 5, unread: ['1 k v'] });
+    expect(pieceNotes()).toEqual({ broken: [], rest: 5, unread: ['1 k v'] });
     deleteSavedMaps();
-    expect(pieceNotes()).toEqual({ rest: 0, unread: [] });
+    expect(pieceNotes()).toEqual({ broken: [], rest: 0, unread: [] });
   });
 
   it('has the heights for its hills beside its squares, as they came', async () => {
@@ -343,7 +343,7 @@ describe('the map kept on the phone', () => {
     phoneFiles.onWrite = (path) => {
       if (path.endsWith('.pbf')) written += 1;
     };
-    expect(await savePiece('trip-1', NAMES, name(), async () => file)).toBe('unknown');
+    expect(await savePiece('trip-1', NAMES, name(), async () => file)).toBe('broken');
     expect(written).toBe(0);
     expect(squaresOnDisk()).toEqual([]);
   });

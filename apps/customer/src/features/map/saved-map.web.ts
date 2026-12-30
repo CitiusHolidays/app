@@ -9,7 +9,7 @@ export const savedPiece = (): string | null => null;
 
 export function choosePiece() {}
 
-export const pieceNotes = (): PieceNotes => ({ rest: 0, unread: [] });
+export const pieceNotes = (): PieceNotes => ({ broken: [], rest: 0, unread: [] });
 
 export function notePiece() {}
 

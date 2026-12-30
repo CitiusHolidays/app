@@ -1,6 +1,6 @@
 import { customerApi, TRIP_MAP_PATH, type TripSummary } from '@citius/backend/customer';
 import { addNetworkStateListener, getNetworkStateAsync, type NetworkState, NetworkStateType } from 'expo-network';
-import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 
 import { tripStage } from '@/features/trips/model';
 import { clients } from '@/lib/clients';
@@ -58,11 +58,17 @@ interface Entry {
   has: string | null;
   /** Stops the request under way. */
   leave: (() => void) | null;
+  /** Looks at the server's last answer anew. */
+  look: (() => void) | null;
+  /** How many pages show it. */
+  pages: number;
   /** Asked for once more since a page last opened. */
   renewed: boolean;
   shown: Shown;
   short: string;
   squares: readonly string[];
+  /** The file (`unreadName`) that was asked for by hand and cannot be read: it is said to have failed until its pages are left. */
+  tapped: string | null;
   /** How often it failed unasked since a page last opened: one that fails is not tried for ever. */
   tries: number;
   tripId: string;
@@ -75,7 +81,9 @@ const MOST_TRIES = 2;
 const SILENCE = 5 * 60_000;
 /** The server makes none larger: a size beyond it is no size of a map, and is not fetched. */
 const MOST_BYTES = 20_000_000;
-/** The files of a later kind, or broken, that are remembered. */
+/** A broken file may be put right on the server under the same name: after this long it is fetched once more. */
+const BROKEN_FOR = 24 * 60 * 60_000;
+/** The files of a later kind that are remembered, and the broken ones. */
 const MOST_UNREAD = 20;
 /** The longest day there is: a rest that seems longer is a clock put back. */
 const DAY = 25 * 60 * 60_000;
@@ -116,7 +124,7 @@ function entryOf({ short, squares, tripId }: Pick<Entry, 'short' | 'squares' | '
   if (known) return known;
   const has = savedPiece(tripId, short);
   const shown = has === null ? NOTHING : ({ bytes: null, state: 'saved' } as const);
-  const entry: Entry = { asked: false, busy: false, came: false, ends: null, failed: false, found: null, gone: false, has, leave: null, renewed: false, short, shown, squares, tries: 0, tripId };
+  const entry: Entry = { asked: false, busy: false, came: false, ends: null, failed: false, found: null, gone: false, has, leave: null, look: null, pages: 0, renewed: false, short, shown, squares, tapped: null, tries: 0, tripId };
   entries.set(nameOf(entry), entry);
   return entry;
 }
@@ -152,6 +160,19 @@ function restToday() {
 }
 /** An app that reads other files looks at it anew. */
 const unreadName = ({ key, version }: Found) => `${KNOWN} ${key} ${version}`;
+const isLately = (at: number) => at <= Date.now() && Date.now() - at < BROKEN_FOR;
+/** It was fetched before, and could not be read: it is not fetched again by itself. */
+function isUnread(found: Found) {
+  const name = unreadName(found);
+  const { broken, unread } = pieceNotes();
+  return unread.includes(name) || broken.some((one) => one.name === name && isLately(one.at));
+}
+function noteUnread(found: Found, came: 'broken' | 'unknown') {
+  const name = unreadName(found);
+  const { broken, unread } = pieceNotes();
+  if (came === 'unknown') notePiece({ unread: [name, ...unread].slice(0, MOST_UNREAD) });
+  else notePiece({ broken: [{ at: Date.now(), name }, ...broken.filter((one) => one.name !== name)].slice(0, MOST_UNREAD) });
+}
 
 /** The server's answer when this person has had all of the day's downloads. 503 is only trouble that passes: one more try that failed. */
 const ENOUGH = 429;
@@ -277,9 +298,10 @@ async function bringPiece(entry: Entry) {
     else bringOnWifi(entry);
   } else if (came === 'saved') {
     bringOnWifi(entry);
-  } else if (came === 'unknown') {
-    notePiece({ unread: [unreadName(found), ...pieceNotes().unread].slice(0, MOST_UNREAD) });
-    if (entry.found?.version === found.version) entry.found = null;
+  } else if (came === 'broken' || came === 'unknown') {
+    noteUnread(found, came);
+    if (asked && entry.pages > 0) Object.assign(entry, { failed: true, tapped: unreadName(found) });
+    else if (entry.found?.version === found.version) entry.found = null;
   } else if (refused === ENOUGH) restToday();
   else if (refused === 404) {
     entry.gone = true;
@@ -296,7 +318,7 @@ function byHand(entry: Entry) {
 }
 
 function bringOnWifi(entry: Entry) {
-  if (wifi && entry.ends && entry.tries < MOST_TRIES && !isResting()) void bringPiece(entry);
+  if (wifi && entry.ends && entry.tries < MOST_TRIES && !isResting() && !(entry.found && isUnread(entry.found))) void bringPiece(entry);
 }
 
 const onNetwork = ({ isConnected, type }: NetworkState) => {
@@ -359,7 +381,7 @@ async function follow(entry: Entry, isOver: () => boolean, onWatch: (stop: () =>
     try {
       const piece = watch.localQueryResult();
       const found = piece && piece.bytes <= MOST_BYTES ? { bytes: piece.bytes, key, version: piece.version } : null;
-      if (found && !pieceNotes().unread.includes(unreadName(found))) entry.found = found;
+      if (found && (entry.tapped === unreadName(found) || !isUnread(found))) entry.found = found;
       if (piece === null && had && entry.has === null) {
         entry.gone = true;
         askAgain(entry);
@@ -371,6 +393,7 @@ async function follow(entry: Entry, isOver: () => boolean, onWatch: (stop: () =>
     bringOnWifi(entry);
     tell(entry);
   };
+  entry.look = look;
   onWatch(watch.onUpdate(look));
   look();
 }
@@ -415,11 +438,26 @@ function begin(entry: Entry) {
   if (entry.has !== null) choosePiece(entry.tripId, entry.short);
   tell(entry);
   if (entry.ends && !entry.gone) {
+    // What could not be read may be put right by now, with no word from the server.
+    if (!entry.found) entry.look?.();
     bringOnWifi(entry);
     return;
   }
   entry.ends?.();
   start(entry);
+}
+
+/** A page shows it, until what this returns is called. With the last of them goes the word that a file which cannot be read has failed. */
+function showOn(entry: Entry) {
+  entry.pages += 1;
+  return () => {
+    entry.pages -= 1;
+    if (entry.pages > 0 || entry.tapped === null) return;
+    entry.tapped = null;
+    if (entry.busy || !entry.found || !isUnread(entry.found)) return;
+    Object.assign(entry, { failed: false, found: null });
+    tell(entry);
+  };
 }
 
 function subscribe(listener: () => void) {
@@ -448,6 +486,7 @@ export function useTripPiece(tripId: string, squares: readonly string[], asks: b
     },
     [plan, wanted],
   );
+  useEffect(() => (known ? showOn(entryOf(plan)) : undefined), [known, plan]);
   const shown = useSyncExternalStore(listen, read);
   const save = useCallback(() => byHand(entryOf(plan)), [plan]);
   return useMemo(() => ({ ...shown, save }), [save, shown]);

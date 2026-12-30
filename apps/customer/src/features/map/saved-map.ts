@@ -126,14 +126,16 @@ export function choosePiece(tripId: string, squares: string) {
 
 /** What the server's answers have taught, kept through a restart. It lies among the maps, and goes with them. */
 export interface PieceNotes {
+  /** Files that proved broken, and when. */
+  broken: readonly { at: number; name: string }[];
   /** Until when nothing is fetched by itself. */
   rest: number;
-  /** Files of a kind this app cannot read. */
+  /** Files of a later kind, which this app cannot read. */
   unread: readonly string[];
 }
 const notesFile = () => new File(root(), 'notes.json');
 
-const NO_NOTES: PieceNotes = { rest: 0, unread: [] };
+const NO_NOTES: PieceNotes = { broken: [], rest: 0, unread: [] };
 
 export function pieceNotes(): PieceNotes {
   try {
@@ -216,8 +218,8 @@ function goOn(signal: AbortSignal) {
   if (signal.aborted) throw new Error('SignedOut');
 }
 
-/** What came of a save. `stopped`: it was not brought, and that is no fault. `unknown`: a file this app cannot read, of a later kind or broken. */
-export type Saved = 'failed' | 'saved' | 'stopped' | 'unknown';
+/** What came of a save. `stopped`: it was not brought, and that is no fault. `broken`: the file itself is to blame. `unknown`: it is of a later kind than this app can read. */
+export type Saved = 'broken' | 'failed' | 'saved' | 'stopped' | 'unknown';
 
 /** What to save, and how to come by it. */
 interface Order {
@@ -289,7 +291,7 @@ async function save({ bring, name, squares, tripId, underWay }: Order, signal: A
         if (piece?.exists) piece.delete();
       });
     }
-    return error instanceof BrokenPiece && !signal.aborted ? 'unknown' : 'failed';
+    return error instanceof BrokenPiece && !signal.aborted ? 'broken' : 'failed';
   }
 }
 
