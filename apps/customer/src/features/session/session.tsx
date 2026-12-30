@@ -5,6 +5,7 @@ import { useConvexAuth, useMutation } from 'convex/react';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 import { deleteAllPhotos } from '@/features/feedback/photo-files';
+import { deleteSavedMaps, finishWipe, wipeDue } from '@/features/map/saved-map';
 import { dropConsentChoices } from '@/features/trips/consent-send';
 import { useAppStore, useStoredValue } from '@/lib/app-store';
 import { clearLocalAuthSession } from '@/lib/auth-storage';
@@ -23,9 +24,20 @@ const KEPT_THROUGH_WIPE = [LANGUAGE_KEY, PENDING_INVITE_KEY];
 
 /**
  * Deletes what this phone saved for the traveller. The photos go last: until the store is wiped, one
- * just chosen could still be kept.
+ * just chosen could still be kept. So do the saved maps, as they say where the traveller goes. Neither ever throws.
  */
-const wipeSaved = (live: LiveStore) => runThen(() => live.wipe(KEPT_THROUGH_WIPE), deleteAllPhotos);
+function wipeSaved(live: LiveStore) {
+  // Written on the phone before the trips go: without them, a wipe cut short would leave no sign that maps are still here.
+  wipeDue();
+  return runThen(() => live.wipe(KEPT_THROUGH_WIPE), deleteAllFiles);
+}
+function deleteAllFiles() {
+  deleteAllPhotos();
+  deleteSavedMaps();
+}
+
+// Maps a sign-out could not finish deleting go before any screen can draw or save one.
+finishWipe();
 
 interface CustomerSession {
   gate: Gate;

@@ -1,6 +1,6 @@
 import { FEEDBACK_PHOTO_PATH } from '@citius/backend/customer';
 
-import { clients } from '@/lib/clients';
+import { freshToken } from '@/lib/convex-token';
 import { publicConfig } from '@/lib/env';
 import { logEvent } from '@/lib/safe-log';
 
@@ -10,14 +10,6 @@ import { photoProblem, type Problem } from './problems';
 
 /** The longest one photo may take, its sign-in token included: about 700 KB at the pace of a 2G link. */
 const PHOTO_WAIT_MS = 120_000;
-
-/** A Convex token for the signed-in traveller: null when there is no sign-in, a throw when no answer came. */
-async function freshToken() {
-  const answer = await clients?.auth.convex.token({ fetchOptions: { throw: false } });
-  const status = answer?.error?.status;
-  if (answer?.error && status !== 401 && status !== 403) throw new TypeError('No token');
-  return answer?.data?.token ?? null;
-}
 
 /** Sends one photo to Citius; null once it is there. A token that has run out is replaced once. */
 export async function sendPhoto(tripId: string, photo: DraftPhoto, number: number): Promise<Problem | null> {

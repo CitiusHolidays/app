@@ -8,10 +8,12 @@
     "@citius/data": "workspace:*",
     "@citius/ui": "workspace:*",
     "@convex-dev/better-auth": "^0.13.0",
+    "@maplibre/maplibre-react-native": "11.5.2",
     "@shopify/flash-list": "~2.3.2",
     "better-auth": "1.7.18",
     "convex": "^1.49.0",
     "expo": "~58.1.1",
+    "expo-asset": "~58.0.21",
     "expo-constants": "~58.0.16",
     "expo-crypto": "~58.0.9",
     "expo-file-system": "~58.0.16",
@@ -33,9 +35,11 @@
     "expo-status-bar": "~58.0.5",
     "expo-symbols": "~58.0.5",
     "expo-system-ui": "~58.0.7",
+    "fflate": "~0.8.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.1",
+    "react-native-blob-util": "^0.25.1",
     "react-native-gesture-handler": "~3.3.0",
     "react-native-reanimated": "4.7.1",
     "react-native-safe-area-context": "~5.11.1",
@@ -66,7 +70,8 @@
   "expo": {
     "autolinking": {
       "android": {
-        "buildFromSource": ["expo-splash-screen", "expo-file-system"]
+        "buildFromSource": ["expo-splash-screen", "expo-file-system"],
+        "exclude": ["react-native-blob-util"]
       }
     }
   }

@@ -77,7 +77,7 @@ const INVITE = {
   trip: { cover: null, destination: 'Bali', travelEndDate: '2026-12-05', travelStartDate: '2026-12-01' },
 };
 const nameOf = ({ module, name }: { module: string; name: string }) => `${module}:${name}`;
-const OFFLINE_NOTE = 'You’re offline. Connect to the internet to see this invite.';
+const OFFLINE_NOTE = 'You’re offline. Connect to the internet to accept.';
 
 /** Opens the app on trips saved earlier, and records every gate it shows. */
 async function openCitius({ trips = true, ...start }: Omit<Start, 'children' | 'createClient'> & { trips?: boolean }, content: ReactNode = null) {

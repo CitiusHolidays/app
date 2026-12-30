@@ -3,6 +3,7 @@ import { act, renderRouter, screen } from 'expo-router/testing-library';
 import { useSyncExternalStore } from 'react';
 import { Text } from 'react-native';
 
+import NotFound from '@/app/+not-found';
 import SignIn from '@/app/sign-in';
 import type { Gate } from '@/features/session/gate';
 import * as flight from '@/components/journeys/flight';
@@ -102,6 +103,7 @@ const routes = {
     const { token } = useLocalSearchParams<{ token: string }>();
     return <Text>{`invite ${token}`}</Text>;
   },
+  '+not-found': NotFound,
   'invite-entry': () => null,
   language: () => null,
   'sign-in': SignIn,
@@ -125,7 +127,7 @@ describe('app shell', () => {
     expect(loadingScreen()).toBeOnTheScreen();
     await act(async () => mockSession.set({ gate: { kind: 'signedOut' } }));
     expect(loadingScreen()).toBeNull();
-    expect(screen.getByRole('button', { name: 'Email me a sign-in link' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Email me a link' })).toBeOnTheScreen();
   });
 
   it('hears iOS give the tabs their touches again as a trip closes over them, and nothing before', async () => {
@@ -184,6 +186,22 @@ describe('app shell', () => {
     const styles = nativeProp('RNSScreenStackHeaderConfig', 'experimental_userInterfaceStyle');
     expect(styles.length).toBeGreaterThan(0);
     expect(new Set(styles)).toEqual(new Set([scheme]));
+  });
+
+  it('opens Journeys for a page there is none of, signed in, and sign-in when not, with no word for developers', async () => {
+    mockSession.set({ gate: { kind: 'signedIn', offline: false } });
+    const signedIn = await renderRouter(routes, { initialUrl: '/no/such/page' });
+    expect(screen.getByText('Journeys')).toBeOnTheScreen();
+    expect(screen.queryByText(/Unmatched|Sitemap|could not be found/i)).toBeNull();
+    await signedIn.unmount();
+    mockSession.set({ gate: { kind: 'signedOut' } });
+    await renderRouter(routes, { initialUrl: '/no/such/page' });
+    expect(screen.getByRole('button', { name: 'Email me a link' })).toBeOnTheScreen();
+  });
+
+  it('builds no list of its pages into the app', () => {
+    const { plugins } = jest.requireActual('../../app.json').expo as { plugins: unknown[] };
+    expect(plugins).toContainEqual(['expo-router', { sitemap: false }]);
   });
 
   it('covers signing out with the loading screen', async () => {

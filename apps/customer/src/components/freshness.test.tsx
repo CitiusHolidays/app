@@ -4,6 +4,7 @@ import { AccessibilityInfo, StyleSheet, Text } from 'react-native';
 
 import { renderWithTheme, themed } from '@/test/render';
 
+import { copyFrom } from './copy-from';
 import { Freshness, SAVED_LINE_AFTER_MS, TitleFreshness } from './freshness';
 
 jest.mock('@/lib/env', () => ({ WEBSITE_URL: 'https://example.com' }));
@@ -61,14 +62,14 @@ describe('freshness line', () => {
     expect(room()).toMatchObject({ height: 0, marginBottom: -28 });
     // Offline: the line arrives in the same room, which opens to it (on the UI thread, eased).
     await rerender(themed(<Freshness edge="bottom" gap={28} offline savedAt={null} />));
-    expect(screen.getByText(/offline/)).toBeOnTheScreen();
+    expect(screen.getByText(/^Offline/)).toBeOnTheScreen();
     expect(screen.getByTestId('notice-room')).toBeOnTheScreen();
   });
 
   it('opens the room to the line once it is measured, and takes the line out of the flow (X-3, F6)', async () => {
     const { rerender } = await renderWithTheme(<Freshness edge="bottom" gap={28} offline={false} savedAt={null} />);
     await rerender(themed(<Freshness edge="bottom" gap={28} offline savedAt={null} />));
-    const line = screen.getByText(/offline/);
+    const line = screen.getByText(/^Offline/);
     // Out of the flow: inside the room's clipping 0 pt it would be measured 0 and never open it.
     expect(position(holding(line, 'onLayout'))).toBe('absolute');
     await measure(line, 20);
@@ -80,7 +81,7 @@ describe('freshness line', () => {
 
   it('shows the line in the flow on a screen opened offline, then holds the room at its measured height', async () => {
     const { rerender } = await renderWithTheme(<Freshness edge="bottom" gap={28} offline savedAt={null} />);
-    const line = () => screen.getByText(/offline/);
+    const line = () => screen.getByText(/^Offline/);
     expect(position(holding(line(), 'onLayout'))).toBe('relative');
     expect(room().height).toBeUndefined();
     await measure(line(), 20);
@@ -111,6 +112,13 @@ describe('freshness line for a saved copy, online', () => {
     expect(room()).toMatchObject({ height: 0, marginBottom: -28 });
   });
 
+  it('without a connection gives the time of what is on screen, also when it was live as the phone lost it', () => {
+    expect(copyFrom({ savedAt, status: 'live' }, true)).toBe(savedAt);
+    expect(copyFrom({ savedAt, status: 'saved' }, true)).toBe(savedAt);
+    expect(copyFrom({ savedAt, status: 'saved' }, false)).toBe(savedAt);
+    expect(copyFrom({ savedAt, status: 'live' }, false)).toBeNull();
+  });
+
   it('says when the copy was saved once the live answer is late', async () => {
     await renderWithTheme(<Freshness edge="bottom" gap={28} offline={false} savedAt={savedAt} />);
     await act(async () => jest.advanceTimersByTime(SAVED_LINE_AFTER_MS - 1));
@@ -121,7 +129,7 @@ describe('freshness line for a saved copy, online', () => {
 
   it('keeps the saved time up when signal comes back before the live answer, then closes the line once it lands (F-4)', async () => {
     const { rerender } = await renderWithTheme(<Freshness edge="bottom" gap={28} offline savedAt={savedAt} />);
-    expect(screen.getByText(/^You’re offline\..* Updated 07:51$/)).toBeOnTheScreen();
+    expect(screen.getByText('Offline. Updated 07:51')).toBeOnTheScreen();
     // Signal is back, the copy on screen is still the saved one: only "Offline" goes.
     await rerender(themed(<Freshness edge="bottom" gap={28} offline={false} savedAt={savedAt} />));
     expect(screen.getByText('Updated 07:51')).toBeOnTheScreen();
@@ -166,7 +174,7 @@ describe('freshness line under reduced motion', () => {
 
   it('swaps the line with a 4 pt rise by default', async () => {
     await renderWithTheme(<Freshness offline savedAt={null} />);
-    const line = holding(screen.getByText(/offline/), 'entering');
+    const line = holding(screen.getByText(/^Offline/), 'entering');
     expect(line.props.entering).toBe(TEXT_SWAP_IN);
     expect(line.props.exiting).toBe(TEXT_SWAP_OUT);
   });
@@ -174,7 +182,7 @@ describe('freshness line under reduced motion', () => {
   it('only fades the line, and still fades it: the room snaps, the notice fades (F6, I22)', async () => {
     reanimated.useReducedMotion = () => true;
     await renderWithTheme(<Freshness offline savedAt={null} />);
-    const line = holding(screen.getByText(/offline/), 'entering');
+    const line = holding(screen.getByText(/^Offline/), 'entering');
     // The notice presets are opacity only and set ReduceMotion.Never, so they play under reduced motion.
     expect(line.props.entering).toBe(NOTICE_IN);
     expect(line.props.exiting).toBe(NOTICE_OUT);
@@ -204,7 +212,7 @@ describe('freshness line under reduced motion', () => {
     it('swaps to the fade at once, agreeing with the room and the rest of the app, and back again', async () => {
       config.mockClear();
       await renderWithTheme(<Freshness offline savedAt={null} />);
-      const line = () => holding(screen.getByText(/offline/), 'exiting');
+      const line = () => holding(screen.getByText(/^Offline/), 'exiting');
       expect(line().props.exiting).toBe(TEXT_SWAP_OUT);
 
       // Turned on: the line leaves with the 150 ms fade the room holds for, not a skipped rise
@@ -238,8 +246,8 @@ describe("the line under Journeys' title", () => {
   });
 
   it.each([
-    ['saved today', new Date(2026, 11, 7, 18, 0), savedAt, 'Offline. Saved today at 07:12'],
-    ['saved on an earlier day', new Date(2026, 11, 12, 9, 0), savedAt, 'Offline. Saved 7 Dec, 07:12'],
+    ['saved today', new Date(2026, 11, 7, 18, 0), savedAt, 'Offline. Updated 07:12'],
+    ['saved on an earlier day', new Date(2026, 11, 12, 9, 0), savedAt, 'Offline. Updated 7 Dec, 07:12'],
     ['with nothing saved', new Date(2026, 11, 7, 18, 0), null, 'Offline'],
   ] as const)('says it is offline in place of the date: %s', async (_case, moment, saved, words) => {
     jest.spyOn(Date, 'now').mockReturnValue(moment.getTime());

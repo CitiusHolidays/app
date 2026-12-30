@@ -35,7 +35,7 @@ registration; the seam is `src/features/auth/methods.ts`.
 ## Languages
 
 English and Hindi are complete. Bengali, Marathi, Telugu, Tamil, Gujarati, Kannada, Malayalam,
-Punjabi, Odia, Assamese and Urdu are listed as coming soon. To add one, fill
+Punjabi, Odia, Assamese and Urdu have empty files and are not shown in the app. To add one, fill
 `src/i18n/locales/<code>.ts` with every key of `en.ts` and set `status: 'complete'` in
 `src/i18n/languages.ts`; the tests list any missing key or changed placeholder. Indic scripts get
 a quarter more line height from the theme. Urdu needs a right-to-left layout pass before it is
@@ -43,6 +43,12 @@ switched on.
 
 The app opens in the phone's language when it is complete, else English, and the traveller can
 change it under **Me → Language**. Trip plans and messages appear as Citius wrote them.
+
+## The map
+
+- The day plan's map is MapLibre over OpenFreeMap's tiles, OpenStreetMap data (`src/features/map/style.ts`). `node scripts/map-copies.mjs` checks that each phone's bundle holds the map library once.
+- Where a stop is comes from `assets/places.db`, a list of towns, sights and stations that is searched on the phone. Looking a place up tells nobody.
+- To make the list again, run the scripts in `scripts/places` with one folder for the downloads: `fetch.ts`, `build.ts`, `check.ts`, `build.ts` again, then `spots.ts`, `towns.ts` and `namesakes.ts`. Each file says what it does.
 
 ## Slow connections
 

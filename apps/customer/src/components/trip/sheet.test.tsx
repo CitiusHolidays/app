@@ -7,6 +7,7 @@ import { renderWithTheme } from '@/test/render';
 
 import { TripSheet } from './sheet';
 
+jest.mock('@/features/map/use-trip-map', () => ({}));
 jest.mock('@/lib/env', () => ({ WEBSITE_URL: 'https://www.citiusholidays.com' }));
 // Each place says its name and the trip it was given.
 jest.mock('./sheet-places', () => {
@@ -15,7 +16,7 @@ jest.mock('./sheet-places', () => {
     function Place({ detail }: { detail: TripDetail }) {
       return <Text>{`${name} ${detail.trip.tripId}`}</Text>;
     };
-  return { AboutPlace: place('about'), ChecklistPlace: place('checklist'), FeedbackPlace: place('feedback') };
+  return { AboutPlace: place('about'), ChecklistPlace: place('checklist'), DocumentsPlace: place('documents'), FeedbackPlace: place('feedback'), TravelPlace: place('travel') };
 });
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 jest.mock('@/components/family-card', () => ({ FamilyCard: () => null }));
@@ -41,7 +42,7 @@ const rising = (places: number[]) => places.every((place, index) => place >= 0 &
 describe("the trip's sheet", () => {
   it('keeps the places for the checklist and the destination in their order', async () => {
     await show('seed-planAhead');
-    expect(rising(order('Up next', 'checklist seed-planAhead', 'Day-by-day plan', 'about seed-planAhead', 'Who to call', '"Updates"', 'Documents'))).toBe(true);
+    expect(rising(order('Up next', 'checklist seed-planAhead', 'Day-by-day plan', 'travel seed-planAhead', 'about seed-planAhead', 'Who to call', '"Updates"', 'documents seed-planAhead'))).toBe(true);
     expect(screen.queryByText(/^feedback/)).toBeNull();
   });
 
@@ -51,13 +52,13 @@ describe("the trip's sheet", () => {
     expect(screen.queryByTestId('up-next')).toBeNull();
   });
 
-  it('says what changed under the version, and nothing more when the server sends no note', async () => {
+  it('says what changed in the plan, and nothing when the server sends no note', async () => {
     const view = await show('seed-planToday');
-    expect(screen.getByText('Version 3 · updated 9 Dec 2026')).toBeOnTheScreen();
     expect(screen.getByText('The gondola moved from 09:30 to 10:15.')).toBeOnTheScreen();
+    expect(screen.queryByText(/Version/)).toBeNull();
     await view.unmount();
     await show('seed-planToday', (detail) => ({ ...detail, plan: { ...detail.plan!, changeNote: null } }));
-    expect(screen.getByText('Version 3 · updated 9 Dec 2026').parent?.children).toHaveLength(1);
+    expect(screen.queryByText(/^The gondola moved/)).toBeNull();
   });
 
   it('lets what follows and the date wrap at a large text size', async () => {
@@ -66,9 +67,9 @@ describe("the trip's sheet", () => {
     try {
       await scale(1);
       await show('seed-planLate');
-      expect(screen.getByText(/^After that/).props.numberOfLines).toBe(1);
+      expect(screen.getByText(/^Then: /).props.numberOfLines).toBe(1);
       await scale(3);
-      expect(screen.getByText(/^After that/).props.numberOfLines).toBeUndefined();
+      expect(screen.getByText(/^Then: /).props.numberOfLines).toBeUndefined();
     } finally {
       await scale(window.fontScale);
     }

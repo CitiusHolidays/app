@@ -13,7 +13,7 @@ const { lineHeight } = customerTheme.type.body;
 const usual = Dimensions.get('window');
 
 const field = (value: string, room: number | null = null) => (
-  <AnswerField category="hotel" label="Hotel stay" locked={false} onBlur={jest.fn()} onChange={jest.fn()} onFocus={jest.fn()} prompt="Comfort, rooms and service." room={room} value={value} />
+  <AnswerField category="hotel" label="Hotels" locked={false} onBlur={jest.fn()} onChange={jest.fn()} onFocus={jest.fn()} room={room} value={value} />
 );
 const style = () => StyleSheet.flatten(screen.getByTestId('answer-hotel').props.style);
 
@@ -24,7 +24,7 @@ describe.each([1, 2, 3.1])('an answer field with text %s times its size', (fontS
   const line = lineHeight * fontScale;
   beforeEach(() => Dimensions.set({ window: { ...usual, fontScale } }));
 
-  it('never cuts its prompt: empty, it is as tall as that needs, and at least three lines', async () => {
+  it('is at least three lines tall when empty, with no most', async () => {
     await renderWithTheme(field(''));
     expect(style().maxHeight).toBeUndefined();
     expect(style().minHeight).toBeGreaterThanOrEqual(line * 3);

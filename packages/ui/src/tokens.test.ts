@@ -176,6 +176,26 @@ describe.each(THEMES)('$name on the day map', (theme) => {
     expect(contrast(c.quiet, c.mapBlock)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(c.ink, c.mapBlock)).toBeGreaterThanOrEqual(4.5);
   });
+  it('reads its names at 4.5:1 on all that may lie under them, and those of the waters on water', () => {
+    for (const ground of [c.mapGround, c.mapBeach, c.mapPark, c.mapWood, c.mapBuilding, c.mapRoad, c.mapRoadUsual, c.mapRoadSmall]) expect(contrast(c.mapName, ground)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(c.mapNameWater, c.mapWater)).toBeGreaterThanOrEqual(4.5);
+  });
+  it('lets a lane be followed: by its edge in the sun, and by its own light among the buildings at night', () => {
+    if (theme.scheme === 'light') for (const ground of [c.mapGround, c.mapBuilding, c.mapRoadSmall]) expect(contrast(c.mapRoadEdge, ground)).toBeGreaterThanOrEqual(1.75);
+    else for (const ground of [c.mapGround, c.mapBuilding, c.mapPark, c.mapWood]) expect(contrast(c.mapRoadSmall, ground)).toBeGreaterThanOrEqual(1.5);
+  });
+  it('takes a railway neither for water nor for a road, at night', () => {
+    if (theme.scheme !== 'dark') return;
+    expect(contrast(c.mapRail, c.mapWater)).toBeGreaterThanOrEqual(1.8);
+    expect(contrast(c.mapRail, c.mapGround)).toBeGreaterThanOrEqual(1.4);
+    for (const road of [c.mapRoad, c.mapRoadUsual, c.mapRoadSmall]) expect(contrast(c.mapRail, c.mapGround)).toBeLessThan(contrast(road, c.mapGround) - 0.3);
+  });
+  it('edges a pin at 3:1 on land, woods and water', () => {
+    for (const ground of [c.mapGround, c.mapPark, c.mapWood, c.mapWater]) expect(contrast(c.mapPinEdge, ground)).toBeGreaterThanOrEqual(3);
+  });
+  it('keeps the orange of now the strongest thing: 2.4 to 1 or more against any road at night', () => {
+    if (theme.scheme === 'dark') for (const road of [c.mapRoad, c.mapRoadUsual, c.mapRoadSmall]) expect(contrast(c.nowMark, road)).toBeGreaterThanOrEqual(2.4);
+  });
   it('keeps type on the dark glass card at 4.5:1 where it lies over a road', () => {
     const glass = over(c.mapCard, c.mapRoad);
     expect(contrast(c.onNavy, glass)).toBeGreaterThanOrEqual(4.5);

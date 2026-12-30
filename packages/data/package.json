@@ -16,7 +16,8 @@
     "expo-secure-store": "*",
     "expo-sqlite": "*",
     "react": "*",
-    "react-native": "*"
+    "react-native": "*",
+    "react-native-blob-util": "*"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p ."

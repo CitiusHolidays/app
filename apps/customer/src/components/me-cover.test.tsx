@@ -58,14 +58,13 @@ describe('Me', () => {
   it("covers the top with the trip under way or next, and the traveller's name and email on it", async () => {
     await renderWithTheme(<Me />);
     expect(screen.getByText('photo /images/destinations/kashmir.webp')).toBeOnTheScreen();
-    expect(screen.getByText('Kashmir', { includeHiddenElements: true })).toBeOnTheScreen();
-    expect(screen.getByText('Signed in as asha@example.com')).toBeOnTheScreen();
+    expect(screen.getByText('asha@example.com')).toBeOnTheScreen();
     expect(screen.getByRole('header', { name: 'Me' })).toBeOnTheScreen();
   });
 
-  it('wraps the name and the address whole rather than cutting them ("Signed in as…" at AX5)', async () => {
+  it('wraps the name and the address whole rather than cutting them at AX5', async () => {
     await renderWithTheme(<Me />);
-    expect(screen.getByText('Signed in as asha@example.com').props.numberOfLines).toBeUndefined();
+    expect(screen.getByText('asha@example.com').props.numberOfLines).toBeUndefined();
     expect(screen.getByText('Asha Rao').props.numberOfLines).toBeUndefined();
   });
 
@@ -73,7 +72,6 @@ describe('Me', () => {
     mockTrips = 'empty';
     await renderWithTheme(<Me />);
     expect(screen.getByText('citius photo')).toBeOnTheScreen();
-    expect(screen.getByText('Hallstatt, Austria', { includeHiddenElements: true })).toBeOnTheScreen();
   });
 
   it('shows no photo while the trips are on the way, so the wrong one never flashes first', async () => {
@@ -105,10 +103,10 @@ describe('Me', () => {
     expect(mockPush).toHaveBeenLastCalledWith('/licences');
     fireEvent.press(screen.getByText('Delete my account'));
     expect(mockPush).toHaveBeenLastCalledWith('/delete-account');
-    expect(screen.getByText('Privacy Policy')).toBeOnTheScreen();
+    expect(screen.getByText('Privacy policy')).toBeOnTheScreen();
     expect(screen.getByText('Terms of service')).toBeOnTheScreen();
     fireEvent.press(screen.getByText('Sign out'));
-    expect(alert).toHaveBeenCalledWith('Sign out of Citius?', expect.any(String), expect.any(Array));
+    expect(alert).toHaveBeenCalledWith('Sign out?', expect.any(String), expect.any(Array));
     alert.mockRestore();
   });
 

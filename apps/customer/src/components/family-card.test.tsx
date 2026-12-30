@@ -87,8 +87,8 @@ const OFF = { busy: false, disabled: true };
 const ON = { busy: false, disabled: false };
 const BUSY = { busy: true, disabled: true };
 const OFFLINE_LINE = 'You’re offline. Connect to the internet to give or withdraw consent.';
-const FAILED = 'Your consent could not be saved. Try again.';
-const NOT_WITHDRAWN = 'Your consent could not be withdrawn. Try again.';
+const FAILED = 'Your consent was not saved. Try again.';
+const NOT_WITHDRAWN = 'Your consent was not withdrawn. Try again.';
 
 describe('family card', () => {
   beforeEach(() => {
@@ -136,10 +136,10 @@ describe('family card', () => {
     await renderWithTheme(<FamilyCard detail={detail} live tripId="trip-1" />);
     await fireEvent.press(buttons()[0]!);
     await act(async () => answers[0]!.reject(new Error('offline')));
-    expect(screen.getByText('Your consent could not be saved. Try again.')).toBeOnTheScreen();
+    expect(screen.getByText('Your consent was not saved. Try again.')).toBeOnTheScreen();
     await fireEvent.press(buttons()[1]!);
     await act(async () => answers[1]!.resolve());
-    expect(screen.getByText('Your consent could not be saved. Try again.')).toBeOnTheScreen();
+    expect(screen.getByText('Your consent was not saved. Try again.')).toBeOnTheScreen();
     expect(mockSetConsent).toHaveBeenLastCalledWith(expect.objectContaining({ action: 'granted', minorTravellerId: 'meera', tripId: 'trip-1' }));
   });
 
@@ -150,7 +150,7 @@ describe('family card', () => {
     await act(async () => answers[0]!.reject(new Error('offline')));
     await fireEvent.press(buttons()[0]!);
     await act(async () => answers[1]!.resolve());
-    expect(screen.queryByText('Your consent could not be saved. Try again.')).toBeNull();
+    expect(screen.queryByText('Your consent was not saved. Try again.')).toBeNull();
   });
 
   it('offline, takes no consent and says so once, until the phone is online again', async () => {
@@ -201,7 +201,7 @@ describe('family card', () => {
     await renderWithTheme(<FamilyCard detail={raviIs('granted')} live tripId="trip-1" />);
     await fireEvent.press(screen.getByRole('button', { name: 'Withdraw consent' }));
     await act(async () => answers[0]!.reject(new Error('refused')));
-    expect(screen.getByText('Your consent could not be withdrawn. Try again.')).toBeOnTheScreen();
+    expect(screen.getByText('Your consent was not withdrawn. Try again.')).toBeOnTheScreen();
     expect(screen.queryByText(FAILED)).toBeNull();
   });
 
@@ -224,7 +224,7 @@ describe('family card', () => {
       await unanswered(choice);
       await act(async () => jest.advanceTimersByTime(5 * 60_000));
       expect(ravi(choice.button)).toEqual(BUSY);
-      expect(screen.queryByText(/could not/)).toBeNull();
+      expect(screen.queryByText(/was not/)).toBeNull();
       await fireEvent.press(screen.getAllByRole('button', { name: choice.button })[0]!);
       expect(mockSetConsent).toHaveBeenCalledTimes(1);
     });
@@ -233,18 +233,18 @@ describe('family card', () => {
       await unanswered(choice);
       expect(screen.queryByText(choice.failed)).toBeNull();
       await serverSays(choice.before);
-      expect(screen.getAllByText(/could not/)).toHaveLength(1);
+      expect(screen.getAllByText(/was not/)).toHaveLength(1);
       expect(screen.getByText(choice.failed)).toBeOnTheScreen();
       expect(ravi(choice.button)).toEqual(ON);
     });
 
     it.each([GIVE, WITHDRAW])('never says it failed when the trip shows that the server holds it ($action)', async (choice) => {
       await unanswered(choice);
-      expect(screen.queryByText(/could not/)).toBeNull();
+      expect(screen.queryByText(/was not/)).toBeNull();
       await serverSays(choice.action);
-      expect(screen.queryByText(/could not/)).toBeNull();
+      expect(screen.queryByText(/was not/)).toBeNull();
       await redraw(raviIs(choice.action));
-      expect(screen.queryByText(/could not/)).toBeNull();
+      expect(screen.queryByText(/was not/)).toBeNull();
       expect(ravi(choice.opposite)).toEqual(ON);
     });
 

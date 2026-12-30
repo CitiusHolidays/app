@@ -51,7 +51,7 @@ afterEach(async () => {
 it.each(PHONES)('has one way back on "How was the place?" at every point of its scroll: %j', async ({ fontScale, place, width }) => {
   await phoneAt(fontScale, width);
   mockDetail = { ...mockDetail, trip: { ...mockDetail.trip, destination: place } };
-  expect(await stepThrough(() => <TripFeedback />, 'What went well', 420)).toEqual(ALWAYS_ONE_BACK);
+  expect(await stepThrough(() => <TripFeedback />, 'What you liked', 420)).toEqual(ALWAYS_ONE_BACK);
 }, 60_000);
 
 it.each([

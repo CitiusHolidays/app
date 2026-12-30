@@ -66,7 +66,6 @@ function Refusal({ body, title }: { body: MessageKey; title: MessageKey }) {
         <Button label={t('common.close')} onPress={() => (gate.kind === 'signedIn' ? backToJourneys() : router.replace('/sign-in'))} variant="secondary" />
       }
       icon={{ ios: 'link.badge.plus', md: 'link_off' }}
-      kicker={t('invite.kicker')}
       text={t(body)}
       title={t(title)}
     />
@@ -107,7 +106,7 @@ function GuardianConsent({
   return (
     <Surface style={styles.consent}>
       <Text accessibilityRole="header" variant="section">
-        {t('invite.minorsTitle')}
+        {t('trip.family')}
       </Text>
       <Text tone="quiet" variant="secondary">
         {t('invite.minorsBody')}
@@ -203,12 +202,9 @@ function InviteDetails({
   return (
     <>
       <Animated.ScrollView contentContainerStyle={[styles.page, pagePadding]} onScroll={onScroll} scrollEventThrottle={16}>
-        <View accessible accessibilityRole="header" style={styles.header}>
-          <Text variant="display">{t('invite.greeting', { name: invite.firstName })}</Text>
-          <Text tone="quiet" variant="secondary">
-            {t('invite.kicker')}
-          </Text>
-        </View>
+        <Text accessibilityRole="header" variant="display">
+          {t('invite.greeting', { name: invite.firstName })}
+        </Text>
         {/* The pass leads the screen in (CH12: settling from 96% over 250 ms) unless it replaces its
             placeholder; the consent and the buttons are there from the first frame. */}
         {seen ? pass : <SurfaceIn>{pass}</SurfaceIn>}
@@ -361,9 +357,8 @@ function InviteLink() {
         />
       }
       icon={{ ios: 'airplane', md: 'flight' }}
-      kicker={t('invite.kicker')}
       text={t('invite.signedOutBody')}
-      title={t('invite.signedOutTitle')}
+      title={t('pass.waitingTitle')}
     />
   );
 }
@@ -382,6 +377,5 @@ const styles = StyleSheet.create({
   consent: { gap: space.sm },
   corner: { position: 'absolute', zIndex: 1 },
   fill: { flex: 1 },
-  header: { gap: 2 },
   page: { gap: space.xl },
 });

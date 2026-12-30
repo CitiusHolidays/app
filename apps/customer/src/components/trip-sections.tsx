@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { CallButton } from '@/components/kit';
 import { documentProgress, shownVisaStatus, statusKind } from '@/features/trips/model';
+import { copyable } from '@/features/travel/phone-number';
 import { useI18n } from '@/i18n/i18n';
 
 /** A tour manager the traveller can call, with their reporting note. */
@@ -25,13 +26,13 @@ export function ContactRow({ contact, last }: { contact: TripDetail['contacts'][
     >
       <View style={styles.wrapRow}>
         <Avatar name={contact.name} size={44} />
-        <View accessible style={[styles.contactText, large ? styles.fullLine : null]}>
+        <View accessibilityLabel={[contact.name, role, contact.phone].filter(Boolean).join(', ')} accessible style={[styles.contactText, large ? styles.fullLine : null]}>
           <Text variant="rowTitle">{contact.name}</Text>
           <Text tone="quiet" variant="secondary">
             {role}
           </Text>
           {contact.phone ? (
-            <Text tabular tone="quiet" variant="label">
+            <Text {...copyable(contact.phone)} tabular tone="quiet" variant="label">
               {contact.phone}
             </Text>
           ) : null}
@@ -82,12 +83,7 @@ export function DocumentsCard({ documents }: { documents: TripDetail['documents'
               paddingTop: index === 0 ? 0 : space.md,
             }}
           >
-            <View style={large ? styles.stack : styles.wrapRow}>
-              <Text style={large ? null : styles.grow} variant="bodyStrong">
-                {person.fullName}
-              </Text>
-              {person.isMinor ? <StatusPill kind="neutral" label={t('trip.minor')} /> : null}
-            </View>
+            <Text variant="bodyStrong">{person.fullName}</Text>
             {rows.map((row) => (
               <View key={row.kind} style={[large ? styles.stack : styles.wrapRow, styles.docRow]}>
                 <Text style={large ? null : styles.grow} tone="quiet" variant="secondary">
@@ -129,8 +125,8 @@ export function AnnouncementItem({ announcement, last }: { announcement: TripDet
       <View style={{ backgroundColor: theme.color.nowMark, borderRadius: theme.radius.pill, marginTop: 6, width: 3 }} />
       <View style={{ flex: 1, gap: space.xs }}>
         <Text>{announcement.body}</Text>
-        <Text tone="quiet" variant="label">
-          {t('updates.from', { name: announcement.authorName })} · {when}
+        <Text accessibilityLabel={`${t('updates.from', { name: announcement.authorName })} · ${when}`} tone="quiet" variant="label">
+          {announcement.authorName} · {when}
         </Text>
       </View>
     </View>

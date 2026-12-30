@@ -5,6 +5,7 @@ import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { StatusBarBackdrop, useScrollY } from '@/components/journeys/top-backdrop';
+import { dialled } from '@/features/travel/phone-number';
 import { statusVeilRange, tabScrollRest, veilIn } from '@/components/status-veil';
 import { openUrl } from '@/lib/open-url';
 import { useRevealEndOnKeyboard } from '@/lib/use-reveal-end-on-keyboard';
@@ -85,14 +86,16 @@ function TabScroll({ children, ...props }: ScrollViewProps & { children: ReactNo
   );
 }
 
-/** A round call button with a phone glyph; it opens the phone app. */
+/** A round call button with a phone glyph; it opens the phone app. Nothing at all for a number that cannot be dialled as written (`dialled`): show the number beside it. */
 export function CallButton({ label, phone }: { label: string; phone: string }) {
+  const number = dialled(phone);
+  if (!number) return null;
   return (
     <RoundButton
       accessibilityLabel={label}
       hitSlop={4}
       icon={{ ios: 'phone', md: 'call' }}
-      onPress={() => openUrl(`tel:${phone.replace(/[^\d+]/g, '')}`)}
+      onPress={() => openUrl(`tel:${number}`)}
       tint="link"
     />
   );

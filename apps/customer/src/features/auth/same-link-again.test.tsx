@@ -60,8 +60,8 @@ let links = 0;
 let email = '';
 /** The website's own button "Open in the app". */
 let button = '';
-const UNREACHED = 'Could not reach Citius Holidays. Check your connection and try again.';
-const REFUSED = /^This sign-in link has expired, was already used/;
+const UNREACHED = 'Can’t reach Citius. Check your internet, then try again.';
+const REFUSED = /^This link is too old, already used/;
 const lost = () => Promise.reject(new TypeError('Network request failed'));
 const opens = () => Promise.resolve({ error: null });
 

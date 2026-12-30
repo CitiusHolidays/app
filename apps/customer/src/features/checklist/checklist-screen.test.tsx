@@ -5,6 +5,8 @@ import { ConvexError } from 'convex/values';
 import { AppState, Dimensions, Linking, StyleSheet, Text } from 'react-native';
 
 import ChecklistScreen from '@/app/trip/[id]/checklist';
+import { createI18n } from '@/i18n/create-i18n';
+import { languageFor } from '@/i18n/languages';
 import { useTrip } from '@/features/trips/use-trips';
 import { seedDetail } from '@/specimens/seed';
 import { darkTheme, lightColoursDrawn, renderWithTheme, themed } from '@/test/render';
@@ -12,6 +14,7 @@ import { darkTheme, lightColoursDrawn, renderWithTheme, themed } from '@/test/re
 import { remindersKey } from './reminders';
 import { ChecklistRuntime } from './runtime';
 import { ChecklistSection } from './section';
+import { pageTitle } from './words';
 import { TICKS_PREFIX } from './ticks';
 
 const NOW = new Date(2026, 11, 11, 9, 41).getTime();
@@ -142,7 +145,8 @@ describe('the checklist screen', () => {
     expect(screen.getAllByRole('checkbox')).toHaveLength(5);
     expect(screen.queryByRole('checkbox', { name: /Passport|Visa|Ticket|insurance/ })).toBeNull();
     expect(screen.getByText('Not needed')).toBeOnTheScreen();
-    expect(screen.getByText('Pending')).toBeOnTheScreen();
+    // Mira's passport, and the insurance.
+    expect(screen.getAllByText('Not confirmed yet')).toHaveLength(2);
     expect(screen.getByRole('header', { name: 'Mira Rao' })).toBeOnTheScreen();
     // The passport Citius still waits for, and no other row, rings the tour manager.
     expect(screen.getAllByRole('button', { name: 'Call Rahul Mehta' })).toHaveLength(1);
@@ -158,7 +162,7 @@ describe('the checklist screen', () => {
     await fireEvent.press(briefing());
     await settle();
     expect(briefing().props.accessibilityState).toEqual({ checked: true });
-    expect(screen.getByText('Will send when you’re online')).toBeOnTheScreen();
+    expect(screen.getByText('Sends when you’re online')).toBeOnTheScreen();
     expect(screen.getByLabelText('7 of 13 ready')).toBeOnTheScreen();
     await offline.unmount();
 
@@ -187,7 +191,7 @@ describe('the checklist screen', () => {
     const Saved = () => <>{useTrip('t1').data?.checklist?.find((row) => row.id === 'briefing')?.state === 'done' ? <ChecklistScreen /> : null}</>;
     await show(<Saved />);
     expect(briefing().props.accessibilityState).toEqual({ checked: true });
-    expect(screen.queryByText('Will send when you’re online')).toBeNull();
+    expect(screen.queryByText('Sends when you’re online')).toBeNull();
   });
 
   it('says a tick is not through yet while Citius’s server keeps failing, then sends it the moment the connection is back', async () => {
@@ -196,8 +200,8 @@ describe('the checklist screen', () => {
     await fireEvent.press(briefing());
     await settle();
     await act(async () => void (await jest.advanceTimersByTimeAsync(3_600_000)));
-    expect(screen.getByText('Not sent to Citius yet. It will be tried again')).toBeOnTheScreen();
-    expect(briefing().props.accessibilityLabel).toMatch(/Not sent to Citius yet/);
+    expect(screen.getByText('Not sent yet. We’ll try again')).toBeOnTheScreen();
+    expect(briefing().props.accessibilityLabel).toMatch(/Not sent yet/);
     const again = async (offline: boolean) => {
       mockNet.offline = offline;
       await view.rerender(themed(<App><ChecklistScreen /></App>));
@@ -207,7 +211,15 @@ describe('the checklist screen', () => {
     mockServer.mutation.mockReset().mockResolvedValue({ state: 'done', updatedAt: NOW });
     await again(false);
     expect(mockServer.mutation).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText(/Not sent to Citius yet/)).toBeNull();
+    expect(screen.queryByText(/Not sent yet/)).toBeNull();
+  });
+
+  it('shows a late row by its mark and says "Late" to a screen reader', async () => {
+    await show();
+    const [line] = screen.getAllByText(/^Was due /);
+    expect(line!.props.accessibilityLabel).toMatch(/^Late, was due /);
+    expect(screen.queryByText(/^Late/)).toBeNull();
+    expect(screen.getAllByRole('checkbox', { name: /Late, was due / }).length).toBeGreaterThan(0);
   });
 
   it('puts a refused tick back and reads the trip again', async () => {
@@ -219,10 +231,15 @@ describe('the checklist screen', () => {
     expect(briefing().props.accessibilityState).toEqual({ checked: false });
   });
 
+  it('is "Before you go" until the trip begins, and then "Checklist"', () => {
+    expect(pageTitle(createI18n(languageFor('en')!), 'upcoming')).toBe('Before you go');
+    expect(['ongoing', 'past'].map((phase) => pageTitle(createI18n(languageFor('en')!), phase as 'ongoing'))).toEqual(['Checklist', 'Checklist']);
+  });
+
   it('says so when there is no list for this traveller, and offers no ticks once the trip is over', async () => {
     mockAnswer = trip((detail) => ({ ...detail, checklist: [] }));
     const none = await show();
-    expect(screen.getByText('There is no checklist for you on this trip yet.')).toBeOnTheScreen();
+    expect(screen.getByText('No checklist yet')).toBeOnTheScreen();
     await none.unmount();
     mockAnswer = trip((detail) => ({ ...ticked(detail, 'pack'), trip: { ...detail.trip, phase: 'past' } }));
     await show();
@@ -265,10 +282,9 @@ describe('the checklist on the trip page', () => {
     }
   });
 
-  it('says who is ready once everything is', async () => {
+  it('says that everything is ready once it is', async () => {
     await show(<ChecklistSection detail={trip((detail) => ({ ...detail, checklist: seedDetail('seed-ready-done', NOW)!.checklist }))} />);
-    expect(screen.getByText('Asha and Mira are ready')).toBeOnTheScreen();
-    expect(screen.getByText('You leave on Wed, 23 Dec.')).toBeOnTheScreen();
+    expect(screen.getByText(/^(\d+) of \1 ready$/)).toBeOnTheScreen();
   });
 });
 
@@ -289,7 +305,7 @@ describe.each([360, 402])('the largest text on a phone %i wide', (width) => {
     const title = screen.getByText('Passport for Mira');
     expect(StyleSheet.flatten(row(title).props.style as never)).toMatchObject({ flexDirection: 'column' });
     const tree = JSON.stringify(screen.toJSON());
-    expect(tree.indexOf('Call Rahul Mehta')).toBeGreaterThan(tree.indexOf('Overdue, was due Wed'));
+    expect(tree.indexOf('Call Rahul Mehta')).toBeGreaterThan(tree.indexOf('Late, was due Wed'));
   });
 
   it.each([
@@ -440,7 +456,7 @@ describe('reminders on this phone', () => {
     await show();
     await fireEvent.press(remind());
     await settle();
-    expect(screen.getByText('Notifications are off for Citius')).toBeOnTheScreen();
+    expect(screen.getByText('Notifications are off')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Open your phone’s settings' }));
     expect(settings).toHaveBeenCalled();
   });

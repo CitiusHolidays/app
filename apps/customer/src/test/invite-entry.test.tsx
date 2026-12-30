@@ -21,7 +21,7 @@ describe('pasting an invite link (N4, N5)', () => {
     const open = screen.getByRole('button', { name: 'Open invite' });
     expect(open).not.toBeDisabled();
     await act(async () => fireEvent.press(open));
-    expect(screen.getByText('Paste your invite link here first.')).toBeOnTheScreen();
+    expect(screen.getByText('Paste your invite link.')).toBeOnTheScreen();
     expect(router.replace).not.toHaveBeenCalled();
   });
 
@@ -30,7 +30,7 @@ describe('pasting an invite link (N4, N5)', () => {
     const field = screen.getByLabelText('Invite link');
     await act(async () => fireEvent.changeText(field, 'https://example.com/hello'));
     await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Open invite' })));
-    expect(screen.getByText(/Copy the whole link from the message we sent/)).toBeOnTheScreen();
+    expect(screen.getByText(/Copy the whole link from our message/)).toBeOnTheScreen();
     await act(async () => fireEvent.changeText(field, `https://www.citiusholidays.com/invite#token=${TOKEN}`));
     expect(screen.queryByText(/Copy the whole link/)).toBeNull();
     await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Open invite' })));

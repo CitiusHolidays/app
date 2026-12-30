@@ -37,7 +37,7 @@ const show = (id: string, change: Change = (detail) => detail, theme?: typeof da
   renderWithTheme(<TripSheet detail={change(seedDetail(id, TODAY)!)} live now={TODAY} offline={false} savedAt={null} tripId={id} />, theme);
 
 /** What of these is on the page, from the top down. */
-const PARTS = ['Up next', 'How was Japan?', 'Before you go', 'Day-by-day plan', 'About Japan', 'Who to call', 'Updates', 'Documents'];
+const PARTS = ['Up next', 'How was Japan?', 'Before you go', 'Still to do', 'Day-by-day plan', 'About Japan', 'Who to call', 'Updates', 'Documents'];
 function parts() {
   const page = JSON.stringify(screen.toJSON());
   return PARTS.map((words) => ({ at: page.indexOf(`["${words}"]`), words }))
@@ -56,6 +56,47 @@ describe("the trip page's later parts", () => {
     await show('seed-parts');
     expect(parts()).toEqual(['Up next', 'Before you go', 'Day-by-day plan', 'About Japan', 'Who to call', 'Updates']);
     expect(screen.getByText('6 of 13 ready')).toBeOnTheScreen();
+  });
+
+  describe('once the trip has begun', () => {
+    const begun: Change = (detail) => ({ ...detail, trip: { ...detail.trip, phase: 'ongoing' } });
+    const all = (state: 'done' | 'todo', kind?: string): Change => (detail) => ({ ...detail, checklist: detail.checklist!.map((row) => (!kind || row.kind === kind ? { ...row, state } : row)) });
+
+    it('has no list with nothing open, and the documents stand on the page', async () => {
+      await show('seed-parts', (detail) => all('done')(begun(detail)));
+      expect(parts()).toEqual(expect.arrayContaining(['Documents']));
+      expect(parts()).not.toEqual(expect.arrayContaining(['Before you go']));
+      expect(parts()).not.toEqual(expect.arrayContaining(['Still to do']));
+    });
+
+    it('keeps what is open under words that are true then', async () => {
+      await show('seed-parts', begun);
+      expect(parts()).toEqual(expect.arrayContaining(['Still to do']));
+      expect(parts()).not.toEqual(expect.arrayContaining(['Before you go']));
+      expect(parts()).not.toEqual(expect.arrayContaining(['Documents']));
+    });
+
+    it('names what only Citius can close', async () => {
+      await show('seed-parts', (detail) => {
+        const [first, ...rest] = all('done')(begun(detail)).checklist!;
+        return { ...begun(detail), checklist: [{ ...first!, dueDate: null, kind: 'citius', state: 'todo', title: 'Travel insurance' }, ...rest] };
+      });
+      expect(screen.getByText('Still to do')).toBeOnTheScreen();
+      expect(screen.getByText('Citius checks these')).toBeOnTheScreen();
+      expect(screen.getByText(/^Travel insurance/)).toBeOnTheScreen();
+      expect(screen.queryByText(/Nothing to do now/)).toBeNull();
+    });
+
+    it('stays while the page is open when its last row is ticked, so the tick can be taken back', async () => {
+      await show('seed-parts', (detail) => {
+        const done = all('done')(begun(detail));
+        const own = done.checklist!.findIndex((row) => row.kind === 'traveller');
+        return { ...done, checklist: done.checklist!.map((row, index) => (index === own ? { ...row, state: 'todo' } : row)) };
+      });
+      await fireEvent.press(screen.getByRole('checkbox'));
+      expect(await screen.findByText(/^(\d+) of \1 ready$/)).toBeOnTheScreen();
+      expect(screen.getByText('Still to do')).toBeOnTheScreen();
+    });
   });
 
   it("ask how it was in Up next's place once the trip is over", async () => {

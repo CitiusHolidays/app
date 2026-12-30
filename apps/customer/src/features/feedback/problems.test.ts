@@ -3,7 +3,7 @@ import { ConvexError } from 'convex/values';
 
 import { en } from '@/i18n/locales/en';
 
-import { PHOTO_PROBLEM, photoProblem, WORDS_PROBLEM, wordsProblem } from './problems';
+import { PHOTO_PROBLEM, photoProblem, problemShown, type ProblemCode, WORDS_PROBLEM, wordsProblem } from './problems';
 
 describe('why feedback did not go', () => {
   it('reads each refusal of the words', () => {
@@ -36,5 +36,17 @@ describe('why feedback did not go', () => {
     const photo = ['signIn', 'notYours', 'wordsFirst', 'closed', 'tooLarge', 'tooMany', 'network', 'offline', 'missing'] as const;
     expect(own(words, WORDS_PROBLEM)).toBe(words.length);
     expect(own(photo, PHOTO_PROBLEM)).toBe(photo.length);
+  });
+
+  it('says that the answers are saved after every send that failed, once, and never beside another title', () => {
+    const saved = (shown: ReturnType<typeof problemShown>) => Number(shown!.kept) + Number(typeof shown!.body === 'string' && /saved on this phone/.test(en[shown!.body]));
+    for (const code of Object.keys(WORDS_PROBLEM) as ProblemCode[]) {
+      // Feedback given elsewhere has a page of its own.
+      if (code === 'alreadySent') continue;
+      expect([code, saved(problemShown({ open: true, problem: { code }, unsure: false }))]).toEqual([code, 1]);
+    }
+    expect(saved(problemShown({ open: true, problem: { code: 'says', text: 'No.' }, unsure: false }))).toBe(1);
+    expect(problemShown({ open: true, problem: { code: 'signIn' }, unsure: true })!.kept).toBe(false);
+    expect(problemShown({ open: false, problem: null, unsure: false })!.kept).toBe(false);
   });
 });

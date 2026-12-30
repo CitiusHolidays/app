@@ -54,7 +54,7 @@ const BAR = 100;
 /** Scrolled so far, the page is at its end. */
 const END = PAGE - VIEW;
 const UNKNOWN = /^We don’t know yet if this was saved/;
-const NOT_SAVED = 'Your consent could not be saved. Try again.';
+const NOT_SAVED = 'Your consent was not saved. Try again.';
 
 // Every mocked host view shares one `measureLayout`.
 const nativeMethods = jest.requireActual('@react-native/jest-preset/jest/MockNativeMethods').default as { measureLayout: jest.Mock };

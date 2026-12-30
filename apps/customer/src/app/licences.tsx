@@ -4,7 +4,8 @@ import { APACHE_TEXT, type FontNotice, LICENCE_NAMES, OFL_TEXT } from '@citius/u
 import { Platform, View } from 'react-native';
 
 import { Screen } from '@/components/kit';
-import { CUSTOMER_FONT_NOTICES, FONT_USE } from '@/features/licences/notices';
+import { BSD_TEXT, CUSTOMER_FONT_NOTICES, FONT_USE, MAP_NOTICES, MIT_TEXT } from '@/features/licences/notices';
+import { openUrl } from '@/lib/open-url';
 import { useI18n } from '@/i18n/i18n';
 
 /** A line in capitals is one of the licence's headings. */
@@ -40,7 +41,7 @@ function shipped(notice: FontNotice) {
 
 /**
  * Me → Licences: the fonts the app carries, each with what it does, its copyright notice and
- * licence, then the licences in full, as the OFL and Apache 2.0 ask of anything that bundles them.
+ * licence, the map and its places with theirs, then the licences in full, as the OFL and Apache 2.0 ask of anything that bundles them.
  */
 export default function Licences() {
   const { t } = useI18n();
@@ -60,8 +61,18 @@ export default function Licences() {
           />
         ))}
       </ListCard>
+      <View style={{ gap: space.md }}>
+        <SectionTitle>{t('licences.map')}</SectionTitle>
+        <ListCard>
+          {MAP_NOTICES.map((notice, index) => (
+            <Row key={notice.name} last={index === MAP_NOTICES.length - 1} onPress={notice.link ? () => openUrl(notice.link!) : undefined} subtitle={notice.lines.join('\n')} subtitleLines={0} title={notice.name} />
+          ))}
+        </ListCard>
+      </View>
       <LicenceText paragraphs={OFL_TEXT} title={LICENCE_NAMES['OFL-1.1']} />
       {apache ? <LicenceText paragraphs={APACHE_TEXT} title={LICENCE_NAMES['Apache-2.0']} /> : null}
+      <LicenceText paragraphs={BSD_TEXT} title="BSD 2-Clause License" />
+      <LicenceText paragraphs={MIT_TEXT} title="MIT License" />
     </Screen>
   );
 }

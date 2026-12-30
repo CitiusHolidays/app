@@ -5,6 +5,7 @@ import * as Reanimated from 'react-native-reanimated';
 
 import { customerTheme, ThemeProvider } from '@citius/ui';
 
+import { underClock } from '@/components/clock-over';
 import TripScreen from '@/app/trip/[id]/index';
 import { clearFlight, flightMotion, flightStore, openThrough, turnFlight } from '@/components/journeys/flight';
 import { leavingColdTrip, UNSEEN_FADE_MS } from '@/components/journeys/grown-trip';
@@ -169,9 +170,17 @@ describe('the trip screen', () => {
     expect(growing).toEqual([]);
   });
 
-  it('floats Call, Plan, Updates and Email in the tray', async () => {
+  it('says whom the tray’s Call rings, under the one word seen', async () => {
     await show();
-    for (const label of ['Call', 'Plan', 'Updates', 'Email']) expect(screen.getByRole('button', { name: label })).toBeOnTheScreen();
+    // The manager's own row has a round Call button of the same name, with no word on it.
+    const named = screen.getAllByRole('button', { name: 'Call Rahul Mehta' });
+    expect(named.filter((button) => within(button).queryByText('Call'))).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Call' })).toBeNull();
+  });
+
+  it('floats Plan, Updates and Email in the tray beside it', async () => {
+    await show();
+    for (const label of ['Plan', 'Updates', 'Email']) expect(screen.getByRole('button', { name: label })).toBeOnTheScreen();
   });
 
   // Android gives touches to a view at no opacity: at the top of the page the unseen tray opened the
@@ -275,7 +284,7 @@ describe('the trip screen', () => {
     router.back.mockClear();
     await show();
     // The escape scrub goes from what VoiceOver is on up through what holds it: from a tray button up.
-    let at = screen.getByRole('button', { name: 'Call' }).parent;
+    let at = screen.getByRole('button', { name: 'Email' }).parent;
     while (at && typeof at.props.onAccessibilityEscape !== 'function') at = at.parent;
     expect(at).not.toBeNull();
     at?.props.onAccessibilityEscape();
@@ -314,6 +323,12 @@ describe('the trip screen', () => {
     await show();
     expect(mockHeld.on).toBe(false);
     expect(mockOptions).toHaveBeenLastCalledWith(expect.objectContaining({ animation: 'fade', statusBarStyle: 'light' }));
+    // The large map opened from here has to suit that white clock.
+    const { useFocusEffect } = jest.requireMock<{ useFocusEffect: jest.Mock<void, [() => () => void]> }>('expo-router');
+    const leave = useFocusEffect.mock.lastCall![0]();
+    expect(underClock()).toBe('photo');
+    leave();
+    expect(underClock()).toBe('paper');
   });
 
   describe('opened through its window', () => {
@@ -361,7 +376,7 @@ describe('the trip screen', () => {
       const taken = jest.spyOn(seeded, 'useTripData').mockImplementation((id) => ({ ...real(id), summary: undefined, trip: { data: null, savedAt: null, status: 'live' } }));
       try {
         await view.rerender(page());
-        expect(screen.queryByText('Day-by-day plan')).toBeNull();
+        expect(screen.queryByText('Plan')).toBeNull();
         await pass(900);
         expect(closed).toHaveBeenCalledTimes(1);
       } finally {

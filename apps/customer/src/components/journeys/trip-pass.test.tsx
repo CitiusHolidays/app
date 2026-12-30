@@ -18,7 +18,7 @@ jest.mock('@/components/destination-cover', () => ({ DestinationCover: () => nul
 const FONTS = Object.fromEntries(
   Object.values(faces).flatMap(({ family, file, postScriptName, weight }) => [postScriptName, `${family} ${weight}`].map((name) => [name, `${process.cwd()}/../../${file}`]))
 );
-const SENTENCE = { en: /will open your trip/, hi: /इसे ऐप में खोल देगा/ };
+const SENTENCE = { en: /^You can accept now/, hi: /^आप अभी स्वीकार/ };
 const PADDING = 16;
 
 const device = { screen: Dimensions.get('screen'), window: Dimensions.get('window') };

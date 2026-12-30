@@ -274,6 +274,14 @@ export interface FeedbackPhotoError {
   error: string;
 }
 
+/**
+ * A trip's map, cut out of our own map of the world. `askForTripMap` says which squares, `getTripMap` whether the piece is
+ * there, and a GET to this path on EXPO_PUBLIC_CONVEX_SITE_URL, with `trip` and `key` in its query and
+ * `Authorization: Bearer <the Convex token>`, answers with the file: 401 for a token that has run out, 404 when there is
+ * nothing for this caller, 429 when this person has had all of the day's downloads, 503 for trouble that passes. The app takes the file apart in `features/map/piece-file.ts`.
+ */
+export const TRIP_MAP_PATH = "/customer/trip-map";
+
 /** Error data the server throws (ConvexError) that the app turns into words. */
 export const CUSTOMER_ERRORS = {
   accountDeleted: "ACCOUNT_DELETED",
@@ -304,6 +312,12 @@ export const CUSTOMER_ERRORS = {
 export const ACCOUNT_DELETION_CONFIRMATION = "DELETE";
 
 export const customerApi = {
+  askForTripMap: define<"mutation", { heights?: string[]; tiles: string[]; tripId: string }, { key: string } | null>(
+    "mutation",
+    "customerTripMap",
+    "ask",
+    "the caller's own active entitlement; the list is checked and sorted, and the server makes the key; null when it is refused"
+  ),
   claimInvite: define<
     "mutation",
     { consent?: { minorTravellerIds: string[]; textVersion: string }; token: string },
@@ -353,6 +367,12 @@ export const customerApi = {
     "customerApp",
     "getMyTrip",
     "the caller's own active entitlement; Job Card app pilot on; own Traveller row and the minors naming it as guardian; status words only, no files or prices"
+  ),
+  getTripMap: define<"query", { key: string; tripId: string }, { bytes: number; version: string } | null>(
+    "query",
+    "customerTripMap",
+    "get",
+    "the caller's own active entitlement; null while there is no piece, and for anyone who may not see it"
   ),
   listMyTrips: define<"query", { referenceNow: number }, TripSummary[]>(
     "query",
@@ -422,6 +442,8 @@ export type CustomerApi = typeof customerApi;
  * the support email if a deployment answers "Could not find public function".
  */
 export const CUSTOMER_FUNCTIONS_PENDING_ON_WEBSITE = new Set<keyof CustomerApi>([
+  "askForTripMap",
+  "getTripMap",
   "sendFeedback",
   "setMyChecklistItem",
 ]);

@@ -5,15 +5,18 @@ import { useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
 import { View } from 'react-native';
 
+import { copyFrom } from '@/components/copy-from';
 import { Freshness } from '@/components/freshness';
 import { Screen } from '@/components/kit';
 import { DAY_BAR_GAP } from '@/components/plan/day-bar';
 import { DayPlanList } from '@/components/plan/day-plan-list';
+import { usePlacesFirst } from '@/components/plan/use-places-first';
 import { PlanSkeleton } from '@/components/skeletons';
 import { NotSaved, TripUnavailable } from '@/components/trip-states';
+import { hotelLines } from '@/features/map/trip-map';
 import { dayPlan, minuteOfDay } from '@/features/plan/day-plan';
 import { planSchedule } from '@/features/plan/plan-schedule';
-import { tripDates } from '@/features/trips/labels';
+import { groupUnder, tripDates } from '@/features/trips/labels';
 import { tripStage } from '@/features/trips/model';
 import { useI18n } from '@/i18n/i18n';
 import { useTripData } from '@/specimens/use-seeded-data';
@@ -32,11 +35,12 @@ export default function PlanScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { offline, trip } = useTripData(id);
   const detail = trip.data;
+  const ready = usePlacesFirst(id ?? '', detail);
   if (detail === null) return <TripUnavailable />;
   // The plan crossfades in over its placeholder when it lands after the screen opened (F1).
   return (
     <SkeletonReveal
-      loading={!detail && trip.status !== 'unavailable'}
+      loading={detail ? !ready : trip.status !== 'unavailable'}
       skeleton={
         <Screen contentInsetAdjustmentBehavior="automatic" tabBar={false}>
           <PlanSkeleton label={i18n.t('common.loading')} />
@@ -45,7 +49,7 @@ export default function PlanScreen() {
       style={REVEAL_FILL}
     >
       {detail ? (
-        <Plan detail={detail} offline={offline} savedAt={trip.status === 'live' ? null : trip.savedAt} />
+        <Plan detail={detail} offline={offline} savedAt={copyFrom(trip, offline)} />
       ) : (
         <Screen contentInsetAdjustmentBehavior="automatic" tabBar={false}>
           <NotSaved />
@@ -72,10 +76,11 @@ function Plan({ detail, offline, savedAt }: { detail: TripDetail; offline: boole
   );
   return (
     <DayPlanList
+      hotels={hotelLines(detail.stays)}
       footer={<Freshness gap={DAY_BAR_GAP} offline={offline} savedAt={savedAt} />}
       header={
         <View style={{ gap: space.md, paddingBottom: space.xl }}>
-          <PageTitle kicker={trip.groupName} meta={tripDates(i18n, trip)} title={programme?.title || trip.destination} />
+          <PageTitle kicker={groupUnder(trip.groupName, programme?.title || trip.destination) ?? undefined} meta={tripDates(i18n, trip) ?? undefined} title={programme?.title || trip.destination} />
           {!schedule.published ? <Text tone="quiet">{i18n.t('trip.planEmpty')}</Text> : null}
           {schedule.summary ? <Text>{schedule.summary}</Text> : null}
         </View>

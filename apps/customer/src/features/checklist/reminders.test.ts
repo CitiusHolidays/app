@@ -22,7 +22,7 @@ describe('reminders', () => {
       ['Sat Dec 12 2026 09:00', ['pack', 'charge']],
       ['Mon Dec 21 2026 09:00', ['airport']],
     ]);
-    expect(nextReminderText(i18n, planned[0], [], new Date(2026, 11, 11).getTime())).toMatch(/^Next: tomorrow at 9:00 am\. pack, charge$/i);
+    expect(nextReminderText(i18n, planned[0], [], new Date(2026, 11, 11).getTime())).toMatch(/^Tomorrow, 9:00 am: pack, charge$/i);
   });
 
   it('are only for what the traveller still has to do, never for Citius, and never in the past', () => {

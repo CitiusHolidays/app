@@ -48,13 +48,13 @@ describe('journey rails', () => {
 describe('the wall', () => {
   const ids = (list: readonly TripSummary[]) => list.map((item) => item.tripId);
   it('has the lead and the trips after it as windows, and the ones over as rows', () => {
-    const { earlier, front, past } = journeyWall(journeyRows(trips, now));
-    expect([ids(front), ids(past), earlier]).toEqual([['kashmir', 'japan', 'santorini'], ['bali'], false]);
+    const { front, past } = journeyWall(journeyRows(trips, now));
+    expect([ids(front), ids(past)]).toEqual([['kashmir', 'japan', 'santorini'], ['bali']]);
   });
 
   it('gives the front to the latest trip over when nothing is coming up', () => {
-    const { earlier, front, past } = journeyWall(journeyRows([trip('old', '2025-07-20', '2025-07-24'), trip('bali', '2026-07-20', '2026-07-24')], now));
-    expect([ids(front), ids(past), earlier]).toEqual([['bali'], ['old'], true]);
+    const { front, past } = journeyWall(journeyRows([trip('old', '2025-07-20', '2025-07-24'), trip('bali', '2026-07-20', '2026-07-24')], now));
+    expect([ids(front), ids(past)]).toEqual([['bali'], ['old']]);
   });
 
   it('is empty without trips', () => {

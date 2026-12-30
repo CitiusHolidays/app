@@ -32,21 +32,21 @@ describe('translations', () => {
   });
 
   it('falls back to English for a language that is not translated yet', () => {
-    expect(translate('ta', 'tabs.journeys')).toBe('Journeys');
+    expect(translate('ta', 'tabs.journeys')).toBe('Trips');
     expect(translate('hi', 'tabs.journeys')).toBe('यात्राएँ');
   });
 
   it('fills placeholders and picks plural forms by the language', () => {
     expect(translate('en', 'common.call', { name: 'Priya' })).toBe('Call Priya');
-    expect(translatePlural('en', 'countdown.days', 1)).toBe('Starts in 1\u00a0day');
-    expect(translatePlural('en', 'countdown.days', 12)).toBe('Starts in 12\u00a0days');
+    expect(translatePlural('en', 'journeys.daysToGo', 1)).toBe('1\u00a0day to go');
+    expect(translatePlural('en', 'journeys.daysToGo', 12)).toBe('12\u00a0days to go');
     expect(translatePlural('hi', 'journeys.withChildren', 2)).toBe('2 बच्चों के साथ');
   });
 
   it.each(['en', 'hi'] as const)('%s never lets a line break between a count of days or nights and its word', (code) => {
     const counted = Object.entries(CATALOG[code]).filter(([, message]) => /\b(?:days?|nights?)\b|दिन|रात/i.test(message.replace(/\{\w+\}/g, '')) && /\d|\{(?:count|day|total)\}/.test(message));
-    // Nights, days to go, starts in, day of, in days, leave in, due in, and what is said of 30 days.
-    expect(counted.length).toBeGreaterThanOrEqual(15);
+    // Nights, days to go, day of, in days, leave in, due in, and what is said of 30 days.
+    expect(counted.length).toBeGreaterThanOrEqual(13);
     const alone = counted.flatMap(([key, message]) => {
       const pieces = message.replace(/\{(?:count|day|total)\}/g, '12').split(' ');
       return pieces.some((piece) => /^\d+\p{P}?$/u.test(piece)) ? [key] : [];

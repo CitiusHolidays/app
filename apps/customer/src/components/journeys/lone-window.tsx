@@ -55,7 +55,7 @@ export function InviteWindow({ onPress }: { onPress: () => void }) {
       <Text tone="quiet" variant="secondary">
         {t('pass.waitingMeta')}
       </Text>
-      <Button label={t('pass.waitingAction')} onPress={onPress} outerStyle={styles.button} />
+      <Button label={t('invite.open')} onPress={onPress} outerStyle={styles.button} />
     </LoneWindow>
   );
 }

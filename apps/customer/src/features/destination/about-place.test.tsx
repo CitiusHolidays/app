@@ -1,5 +1,5 @@
 import type { DestinationInfo, DestinationSection, TripDetail } from '@citius/backend/customer';
-import { act, fireEvent, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, screen, within, waitFor } from '@testing-library/react-native';
 import { AccessibilityInfo, Dimensions, Linking, ScrollView, StyleSheet } from 'react-native';
 import * as Reanimated from 'react-native-reanimated';
 
@@ -30,6 +30,10 @@ jest.mock('@/i18n/i18n', () => {
   const { languageFor } = jest.requireActual('@/i18n/languages');
   const i18n = createI18n(languageFor('en'));
   return { useI18n: () => i18n };
+});
+jest.mock('@/features/map/places-list', () => {
+  const { KYOTO, namesOf } = jest.requireActual('@/test/places');
+  return { findNames: async () => namesOf([KYOTO]) };
 });
 jest.mock('@/specimens/use-seeded-data', () => ({ useTripData: () => ({ offline: mockOffline, summary: mockTrip.data?.trip, trip: mockTrip }) }));
 
@@ -97,6 +101,9 @@ describe('the page about the place', () => {
     await show(only({ kind: 'emergencyNumbers', rows: [{ label: 'Police', value: '110 or 112' }] }));
     expect(screen.getByText('110 or 112')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: /^Call/ })).toBeNull();
+    // It can be copied, and the line is still read as one.
+    expect(screen.getByText('110 or 112').props).toMatchObject({ importantForAccessibility: 'no', selectable: true });
+    expect(screen.getByLabelText('Police, 110 or 112').props.accessible).toBe(true);
   });
 
   it('leads a word pair with the word to say, on the baseline of its meaning', async () => {
@@ -120,19 +127,21 @@ describe('the page about the place', () => {
     expect(screen.queryByRole('button', { name: /^Call/ })).toBeNull();
   });
 
-  it('shows places under an empty body and opens each in maps', async () => {
-    await show(only({ kind: 'places', places: [{ mapQuery: 'Kyoto Station', name: 'Kyoto Station' }], title: 'Places' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Find Kyoto Station in Maps' }));
-    expect(opened).toHaveBeenCalledWith(expect.stringMatching(/Kyoto%20Station$/));
+  it('shows places under an empty body and opens each in maps, but for one whose town is not certain', async () => {
+    await show(only({ kind: 'places', places: [{ mapQuery: 'Nishiki Market, Kyoto', name: 'Nishiki Market' }, { mapQuery: 'Kyoto Station', name: 'Kyoto Station' }], title: 'Places' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Find Nishiki Market in Maps' }));
+    await waitFor(() => expect(opened).toHaveBeenCalledWith(expect.stringMatching(/=Nishiki%20Market%2C%20Kyoto&\w+=35\.01160,135\.76810/)));
+    expect(screen.getByText('Kyoto Station')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Find Kyoto Station in Maps' })).toBeNull();
   });
 
   it('draws the places of an emergency section too, with nothing else in it', async () => {
-    await show(only({ kind: 'emergencyNumbers', places: [{ mapQuery: 'AIIMS New Delhi', name: 'AIIMS hospital' }, { mapQuery: ' ', name: 'The hotel desk' }], title: 'Nearest help' }));
-    expect(screen.getByText('AIIMS hospital')).toBeOnTheScreen();
+    await show(only({ kind: 'emergencyNumbers', places: [{ mapQuery: 'University Hospital, Kyoto', name: 'University hospital' }, { mapQuery: ' ', name: 'The hotel desk' }], title: 'Nearest help' }));
+    expect(screen.getByText('University hospital')).toBeOnTheScreen();
     expect(screen.getByText('The hotel desk')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: /hotel desk/ })).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: 'Find AIIMS hospital in Maps' }));
-    expect(opened).toHaveBeenCalledWith(expect.stringMatching(/AIIMS%20New%20Delhi$/));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Find University hospital in Maps' }));
+    await waitFor(() => expect(opened).toHaveBeenCalledWith(expect.stringMatching(/University%20Hospital%2C%20Kyoto&/)));
   });
 
   it('shows two numbers in one value as text, with nothing to call', async () => {
@@ -169,18 +178,18 @@ describe('the page about the place', () => {
     await show(seed, 'saved');
     expect(screen.getByText('Konnichiwa')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Call Police' })).toBeOnTheScreen();
-    expect(screen.getByText(/You’re offline/)).toBeOnTheScreen();
+    expect(screen.getByText(/^Offline/)).toBeOnTheScreen();
   });
 
   it('says so when there is nothing to read: no information, nothing saved, or no such trip', async () => {
     await show(without);
-    expect(screen.getByText(/published anything about this place yet/)).toBeOnTheScreen();
+    expect(screen.getByText('Nothing here yet')).toBeOnTheScreen();
     await act(async () => screen.unmount());
     await show(undefined, 'unavailable');
-    expect(screen.getByText(/saved on this phone yet/)).toBeOnTheScreen();
+    expect(screen.getByText(/Connect to the internet/)).toBeOnTheScreen();
     await act(async () => screen.unmount());
     await show(null);
-    expect(screen.getByText(/^This trip isn.t available$/)).toBeOnTheScreen();
+    expect(screen.getByText(/^You can.t open this trip$/)).toBeOnTheScreen();
   });
 
   it('draws from the dark theme alone at night', async () => {

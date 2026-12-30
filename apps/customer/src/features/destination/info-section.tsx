@@ -1,14 +1,16 @@
 import type { DestinationSection } from '@citius/backend/customer';
 import { Icon, type IconNames, ListCard, PressableScale, Row, space, Text, useAppTheme, useLargeText } from '@citius/ui';
 import type { ComponentRef, ReactNode, Ref } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { corners } from '@/components/corners';
-import { mapUrl } from '@/features/plan/day-plan';
+import { copyable, dialled } from '@/features/travel/phone-number';
+import { openPlace } from '@/features/map/links';
+import { useSearches } from '@/features/map/search';
 import { useI18n } from '@/i18n/i18n';
 import { openUrl } from '@/lib/open-url';
 
-import { dialled, sectionIcon, uniqueKeys } from './info';
+import { sectionIcon, sectionTitle, uniqueKeys } from './info';
 
 type Pair = NonNullable<DestinationSection['rows']>[number];
 type Place = NonNullable<DestinationSection['places']>[number];
@@ -17,6 +19,8 @@ const rowKeys = (rows: readonly Pair[]) => uniqueKeys(rows.map((row) => `${row.l
 const placeKeys = (places: readonly Place[]) => uniqueKeys(places.map((place) => `${place.name} ${place.mapQuery}`));
 
 interface SectionProps {
+  /** The trip's destination, where the maps app is to look. */
+  destination: string;
   /** The heading, for a screen reader to land on after a jump. */
   heading?: Ref<ComponentRef<typeof View>>;
   /** A rule above it, between two sections on the page's paper. */
@@ -26,12 +30,13 @@ interface SectionProps {
 
 function Heading({ heading, onNavy = false, section }: { heading?: Ref<ComponentRef<typeof View>>; onNavy?: boolean; section: DestinationSection }) {
   const theme = useAppTheme();
+  const { t } = useI18n();
   const large = useLargeText();
   return (
     <View accessibilityRole="header" accessible ref={heading} style={styles.heading}>
       {large ? null : <Icon color={onNavy ? theme.color.onNavy : theme.color.link} {...sectionIcon(section.kind)} size={26} />}
       <Text style={styles.grow} tone={onNavy ? 'onNavy' : 'ink'} variant="section">
-        {section.title}
+        {sectionTitle(t, section)}
       </Text>
     </View>
   );
@@ -53,19 +58,20 @@ function WordPair({ first, meaning, word }: { first: boolean; meaning: string; w
   );
 }
 
-function Places({ places }: { places: readonly Place[] }) {
+function Places({ destination, places }: { destination: string; places: readonly Place[] }) {
   const theme = useAppTheme();
   const { t } = useI18n();
   const large = useLargeText();
   const keys = placeKeys(places);
+  const opens = useSearches(places.map(({ mapQuery }) => ({ destination, query: mapQuery })));
   return (
     <View style={styles.places}>
       <ListCard>
         {places.map((place, index) => {
-          const query = place.mapQuery.trim();
+          const open = opens[index];
           return (
             <Row
-              accessibilityLabel={query ? t('plan.mapLabel', { place: place.name }) : undefined}
+              accessibilityLabel={open ? t('plan.mapLabel', { place: place.name }) : undefined}
               key={keys[index]}
               last={index === places.length - 1}
               leading={
@@ -75,10 +81,10 @@ function Places({ places }: { places: readonly Place[] }) {
                   </View>
                 )
               }
-              onPress={query ? () => openUrl(mapUrl(Platform.OS, query)) : undefined}
-              subtitle={query ? t('about.openMaps') : undefined}
+              onPress={open ? () => openPlace(open) : undefined}
+              subtitle={open ? t('about.openMaps') : undefined}
               title={place.name}
-              trailing={query && !large ? <Icon color={theme.color.quiet} ios="arrow.up.right" md="arrow_outward" size={18} /> : null}
+              trailing={open && !large ? <Icon color={theme.color.quiet} ios="arrow.up.right" md="arrow_outward" size={18} /> : null}
             />
           );
         })}
@@ -88,11 +94,11 @@ function Places({ places }: { places: readonly Place[] }) {
 }
 
 /** One line of the navy panel, with a round light button when it has something to open. */
-function PanelLine({ button, children, first }: { button: { icon: IconNames; label: string; onPress: () => void } | null; children: ReactNode; first: boolean }) {
+function PanelLine({ button, children, first, label }: { button: { icon: IconNames; label: string; onPress: () => void } | null; children: ReactNode; first: boolean; /** What a screen reader says for it, when not its words. */ label?: string }) {
   const theme = useAppTheme();
   return (
     <View style={[styles.line, first ? null : { borderTopColor: theme.color.onNavyOff, borderTopWidth: StyleSheet.hairlineWidth }]}>
-      <View accessible style={styles.grow}>
+      <View accessibilityLabel={label} accessible style={styles.grow}>
         {children}
       </View>
       {button ? (
@@ -117,11 +123,11 @@ function EmergencyNumber({ first, row }: { first: boolean; row: Pair }) {
   // A figure the size of a heading, growing as far as one.
   const { section } = useAppTheme().type;
   return (
-    <PanelLine button={number ? { icon: { ios: 'phone', md: 'call' }, label: t('common.call', { name: row.label }), onPress: () => openUrl(`tel:${number}`) } : null} first={first}>
+    <PanelLine button={number ? { icon: { ios: 'phone', md: 'call' }, label: t('common.call', { name: row.label }), onPress: () => openUrl(`tel:${number}`) } : null} first={first} label={`${row.label}, ${row.value}`}>
       <Text tone="onNavyQuiet" variant="secondary">
         {row.label}
       </Text>
-      <Text maxFontSizeMultiplier={section.maxFontSizeMultiplier} style={{ fontSize: section.fontSize, lineHeight: section.lineHeight }} tabular tone="onNavy" variant="figure">
+      <Text {...copyable(row.value)} maxFontSizeMultiplier={section.maxFontSizeMultiplier} style={{ fontSize: section.fontSize, lineHeight: section.lineHeight }} tabular tone="onNavy" variant="figure">
         {row.value}
       </Text>
     </PanelLine>
@@ -129,11 +135,11 @@ function EmergencyNumber({ first, row }: { first: boolean; row: Pair }) {
 }
 
 /** A place to go in an emergency, a hospital say, with a button that finds it in maps. */
-function EmergencyPlace({ first, place }: { first: boolean; place: Place }) {
+function EmergencyPlace({ destination, first, place }: { destination: string; first: boolean; place: Place }) {
   const { t } = useI18n();
-  const query = place.mapQuery.trim();
+  const [open] = useSearches([{ destination, query: place.mapQuery }]);
   return (
-    <PanelLine button={query ? { icon: { ios: 'map', md: 'map' }, label: t('plan.mapLabel', { place: place.name }), onPress: () => openUrl(mapUrl(Platform.OS, query)) } : null} first={first}>
+    <PanelLine button={open ? { icon: { ios: 'map', md: 'map' }, label: t('plan.mapLabel', { place: place.name }), onPress: () => openPlace(open) } : null} first={first}>
       <Text tone="onNavy" variant="rowTitle">
         {place.name}
       </Text>
@@ -142,7 +148,7 @@ function EmergencyPlace({ first, place }: { first: boolean; place: Place }) {
 }
 
 /** Emergency numbers stand apart from the reading, on the navy panel, with any places that go with them. */
-function EmergencyPanel({ heading, section }: Omit<SectionProps, 'ruled'>) {
+function EmergencyPanel({ destination, heading, section }: Omit<SectionProps, 'ruled'>) {
   const theme = useAppTheme();
   const { places = [], rows = [] } = section;
   const numbers = rowKeys(rows);
@@ -159,7 +165,7 @@ function EmergencyPanel({ heading, section }: Omit<SectionProps, 'ruled'>) {
         <EmergencyNumber first={index === 0} key={numbers[index]} row={row} />
       ))}
       {places.map((place, index) => (
-        <EmergencyPlace first={index === 0 && !rows.length} key={spots[index]} place={place} />
+        <EmergencyPlace destination={destination} first={index === 0 && !rows.length} key={spots[index]} place={place} />
       ))}
     </View>
   );
@@ -170,9 +176,9 @@ function EmergencyPanel({ heading, section }: Omit<SectionProps, 'ruled'>) {
  * only the server's own `rows` make word pairs and call buttons, and only its `places` open maps. A
  * kind this build does not know is a plain section.
  */
-export function InfoSection({ heading, ruled, section }: SectionProps) {
+export function InfoSection({ destination, heading, ruled, section }: SectionProps) {
   const theme = useAppTheme();
-  if (section.kind === 'emergencyNumbers') return <EmergencyPanel heading={heading} section={section} />;
+  if (section.kind === 'emergencyNumbers') return <EmergencyPanel destination={destination} heading={heading} section={section} />;
   const words = section.kind === 'usefulWords';
   const { rows = [] } = section;
   const pairs = rowKeys(rows);
@@ -184,7 +190,7 @@ export function InfoSection({ heading, ruled, section }: SectionProps) {
         // "usefulWords" pairs what to say with the local word; the word to say leads.
         <WordPair first={index === 0} key={pairs[index]} meaning={words ? row.label : row.value} word={words ? row.value : row.label} />
       ))}
-      {section.places?.length ? <Places places={section.places} /> : null}
+      {section.places?.length ? <Places destination={destination} places={section.places} /> : null}
     </View>
   );
 }

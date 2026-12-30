@@ -13,6 +13,8 @@ export const PENDING_INVITE_KEY = 'session:pendingInvite';
 export const RETURN_TO_KEY = 'session:returnTo';
 /** The traveller's trips as last answered by the server (`useTrips`). */
 export const TRIPS_KEY = 'trips:list';
+/** Where the stops of the last few trips are on the map (`useTripMap`). */
+export const MAP_PLACES_KEY = 'trips:places';
 /** The id of whoever the saved data belongs to. */
 export const SAVED_FOR_KEY = 'session:savedFor';
 
@@ -29,6 +31,8 @@ export const BOOT_KEYS: readonly string[] = [
   LANGUAGE_KEY,
   PENDING_INVITE_KEY,
   RETURN_TO_KEY,
+  // A page with a map has its room from the first frame, or never.
+  MAP_PLACES_KEY,
   // A specimen build opens on its fake data, not on the real data for a frame.
   ...(SPECIMEN ? [SPECIMEN_KEY] : []),
 ];

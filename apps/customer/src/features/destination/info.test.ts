@@ -1,35 +1,14 @@
 import type { DestinationInfo, DestinationSection } from '@citius/backend/customer';
 
-import { cardTopics, chipOrder, dialled, infoToShow, sectionIcon, sectionKeys, shownSections } from './info';
+import { createI18n } from '@/i18n/create-i18n';
+import { languageFor } from '@/i18n/languages';
+
+import { cardTopics, chipOrder, infoToShow, sectionIcon, sectionKeys, shownSections, sectionTitle } from './info';
 import { sectionAt } from './use-section-jump';
 
+const words = (code: 'en' | 'hi') => createI18n(languageFor(code)!).t;
 const section = (kind: string, more: Partial<DestinationSection> = {}): DestinationSection => ({ body: 'Words.', kind, title: kind, ...more });
 const info = (sections: DestinationSection[], more: Partial<DestinationInfo> = {}): DestinationInfo => ({ intro: '', sections, title: 'Japan', tripNote: null, updatedAt: 0, ...more });
-
-describe('what to dial', () => {
-  it.each([
-    ['110', '110'],
-    ['+81 (3) 3501-0110', '+81335010110'],
-    ['(110)', '110'],
-    ['+81 3 1234 5678', '+81312345678'],
-    ['01 42 34 56 78', '0142345678'],
-    ['1800 11 22 33', '1800112233'],
-    // A country code says it is one number, however its groups look.
-    ['+100 200 300', '+100200300'],
-  ])('cleans %s', (value, number) => {
-    expect(dialled(value)).toBe(number);
-  });
-
-  it.each(['', '1', '+', '110 or 119', 'Dial 110', '110, 119', '11+0', '110/119', '110\n119', '01 42 34\n56 78'])('never makes a number out of "%s"', (value) => {
-    expect(dialled(value)).toBeNull();
-  });
-});
-
-describe('two numbers in one value', () => {
-  it.each(['100-112', '100 101', '112 (24)', '100 101 102', ' 1-1-2 ', '(100) (101)'])('are never dialled as one: %s', (value) => {
-    expect(dialled(value)).toBeNull();
-  });
-});
 
 describe('the sections', () => {
   it('keeps one with an empty body when it has places or rows, and drops one with nothing', () => {
@@ -117,5 +96,18 @@ describe("the page's last sections, too low to come up to the bars", () => {
   it('light nothing by themselves on a page that does not scroll', () => {
     expect(sectionAt(0, [500, 650], 186, { content: 800, view: 874 })).toBeNull();
     expect(sectionAt(0, [200, 650], 186, { content: 800, view: 874 })).toBe(0);
+  });
+});
+
+describe("a section's heading", () => {
+  it("is the app's own word where the server's stands, in the traveller's language", () => {
+    expect(sectionTitle(words('hi'), section('money', { title: 'Money' }))).toBe('पैसे');
+    expect(sectionTitle(words('hi'), section('emergencyNumbers', { title: 'Emergency numbers' }))).toBe('इमरजेंसी नंबर');
+    expect(sectionTitle(words('en'), section('gettingAround', { title: 'Getting around' }))).toBe('Getting around');
+  });
+
+  it('stays as the office typed it, and for a kind this build does not know', () => {
+    expect(sectionTitle(words('hi'), section('money', { title: 'Yen and cards' }))).toBe('Yen and cards');
+    expect(sectionTitle(words('hi'), section('weather', { title: 'Weather' }))).toBe('Weather');
   });
 });

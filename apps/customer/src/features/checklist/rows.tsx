@@ -11,7 +11,7 @@ import { useI18n } from '@/i18n/i18n';
 
 import { canTick, type ChecklistRow, citiusStatus, dueOf, isReady } from './model';
 import { WholeText } from './whole-text';
-import { dueText, statusText, waitingText } from './words';
+import { dueSpoken, dueText, statusText, waitingText } from './words';
 
 /** The tick is a little plane window. */
 const TICK = { height: 38, width: 30 } as const;
@@ -22,7 +22,7 @@ const MARK_ROOM = 30;
 const PANEL_ROOM = 24;
 
 /** A small line under a row's words: an icon or the orange mark, then when it is due or where the tick is. */
-function Line({ mark, strong, taken = 0, text, tone }: { mark: 'clock' | 'late' | 'none'; strong?: boolean; taken?: number; text: string; tone: 'ink' | 'now' | 'quiet' }) {
+function Line({ mark, spoken, strong, taken = 0, text, tone }: { mark: 'clock' | 'late' | 'none'; spoken?: string; strong?: boolean; taken?: number; text: string; tone: 'ink' | 'now' | 'quiet' }) {
   const theme = useAppTheme();
   return (
     <View style={styles.line}>
@@ -32,7 +32,7 @@ function Line({ mark, strong, taken = 0, text, tone }: { mark: 'clock' | 'late' 
         </View>
       ) : null}
       {mark === 'clock' ? <Icon color={theme.color[tone]} ios="clock" md="schedule" scaleWithText size={15} /> : null}
-      <WholeText style={[styles.shrink, strong ? face(theme, 'semibold') : null]} taken={taken + (mark === 'none' ? 0 : MARK_ROOM)} tone={tone} variant="label">
+      <WholeText accessibilityLabel={spoken} style={[styles.shrink, strong ? face(theme, 'semibold') : null]} taken={taken + (mark === 'none' ? 0 : MARK_ROOM)} tone={tone} variant="label">
         {text}
       </WholeText>
     </View>
@@ -44,7 +44,7 @@ function DueLine({ onFill, row, today }: { onFill?: boolean; row: ChecklistRow; 
   const due = dueOf(row, today);
   if (!due) return null;
   const text = dueText(i18n, due);
-  if (due.kind === 'overdue') return <Line mark="late" strong taken={onFill ? PANEL_ROOM : 0} text={text} tone={onFill ? 'ink' : 'now'} />;
+  if (due.kind === 'overdue') return <Line mark="late" spoken={dueSpoken(i18n, due)} strong taken={onFill ? PANEL_ROOM : 0} text={text} tone={onFill ? 'ink' : 'now'} />;
   return due.kind === 'soon' ? <Line mark="clock" text={text} tone="now" /> : <Line mark="none" text={text} tone="quiet" />;
 }
 
@@ -143,7 +143,7 @@ export function OwnRow({ last, onToggle, row, title, today }: Omit<RowProps, 'de
   if (!canTick(row) || today === null) return <StillRow last={last} row={row} title={name} today={today} />;
   const ready = isReady(row);
   const due = row.waiting ? null : dueOf(row, today);
-  const spoken = [name, ready ? null : row.note, due ? dueText(i18n, due) : null, waitingText(i18n, row, offline)];
+  const spoken = [name, ready ? null : row.note, due ? dueSpoken(i18n, due) : null, waitingText(i18n, row, offline)];
   return (
     <PressableScale
       accessibilityLabel={spoken.filter(Boolean).join(', ')}

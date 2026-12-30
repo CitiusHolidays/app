@@ -76,22 +76,24 @@ export const WORDS_PROBLEM: Record<ProblemCode, MessageKey> = {
   offline: 'feedback.offlineBody',
   signIn: 'feedback.signIn',
   tooLarge: 'feedback.keptBody',
-  tooMany: 'feedback.tooMany',
+  tooMany: 'signIn.tooMany',
   wordsFirst: 'feedback.keptBody',
 };
 
 /**
  * What stands at the foot of the form instead of the way to send, for the eye and for a screen reader
  * alike; null when there is nothing to say. `open`: Citius takes feedback. `unsure`: it has some, and
- * whether it is this is not known yet.
+ * whether it is this is not known yet. `kept`: they did not go, and the body does not say that they are saved here.
  */
-export function problemShown({ open, problem, unsure }: { open: boolean; problem: Problem | null; unsure: boolean }): { again: boolean; body: MessageKey | { text: string }; title: MessageKey } | null {
+export function problemShown({ open, problem, unsure }: { open: boolean; problem: Problem | null; unsure: boolean }): { again: boolean; body: MessageKey | { text: string }; kept: boolean; title: MessageKey } | null {
   const again = open || unsure;
   const shown: Problem | null = !again ? { code: 'closed' } : (problem ?? (unsure ? { code: 'network' } : null));
   if (!shown) return null;
   const title = unsure ? 'feedback.unsureTitle' : again ? 'feedback.notSent' : 'feedback.closedTitle';
-  if (shown.code === 'says') return { again, body: { text: shown.text }, title };
-  return { again, body: unsure && shown.code === 'network' ? 'feedback.unsureBody' : WORDS_PROBLEM[shown.code], title };
+  const notSent = title === 'feedback.notSent';
+  if (shown.code === 'says') return { again, body: { text: shown.text }, kept: notSent, title };
+  const body = unsure && shown.code === 'network' ? 'feedback.unsureBody' : WORDS_PROBLEM[shown.code];
+  return { again, body, kept: notSent && body !== 'feedback.keptBody' && body !== 'feedback.offlineBody', title };
 }
 
 /** What is said of a photo that did not go. */
@@ -99,11 +101,11 @@ export const PHOTO_PROBLEM: Record<ProblemCode, MessageKey> = {
   alreadySent: 'feedback.elsewhereBody',
   closed: 'feedback.closedPhoto',
   missing: 'feedback.photoMissing',
-  network: 'feedback.photoKept',
+  network: 'feedback.photosKept_one',
   notYours: 'feedback.notYours',
   offline: 'feedback.photoOffline',
   signIn: 'feedback.signIn',
   tooLarge: 'feedback.photoTooLarge',
-  tooMany: 'feedback.tooMany',
+  tooMany: 'signIn.tooMany',
   wordsFirst: 'feedback.photoWordsFirst',
 };

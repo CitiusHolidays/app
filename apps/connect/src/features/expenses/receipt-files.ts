@@ -1,3 +1,4 @@
+import { keepOutOfBackup } from '@citius/data/src/storage/backup';
 import { UPLOAD_ID_HEADER, UPLOAD_PART_HEADER, UPLOAD_PART_PATH } from '@citius/backend';
 import { CryptoDigestAlgorithm, digest } from 'expo-crypto';
 import { Directory, File, Paths } from 'expo-file-system';
@@ -6,7 +7,6 @@ import { fetch } from 'expo/fetch';
 
 import { publicConfig } from '@/lib/env';
 import { logEvent } from '@/lib/safe-log';
-import { keepOutOfBackup } from '@/lib/storage/backup';
 import { timeLimit } from '@/lib/time-limit';
 
 import { type CropShare, pixelCrop } from './crop-frame';

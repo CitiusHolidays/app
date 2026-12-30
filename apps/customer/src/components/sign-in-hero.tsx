@@ -1,4 +1,4 @@
-import { EASE_OUT, Icon, motion, space, Text, useAppTheme, useReducedMotion } from '@citius/ui';
+import { EASE_OUT, motion, space, Text, useAppTheme, useReducedMotion } from '@citius/ui';
 import { Image } from 'expo-image';
 import { useEffect } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -22,10 +22,10 @@ const DRIFT_MS = 9000;
 
 /**
  * The sign-in's header, after the website's sign-in and the owner's "Places" reference: a
- * destination fills the top of the screen edge to edge, with the planes, the serif title and the
- * place's name on its darkened foot.
+ * destination fills the top of the screen edge to edge, with the planes and the serif title on its
+ * darkened foot.
  */
-export function SignInHero({ intro }: { intro: string }) {
+export function SignInHero({ title }: { title: string }) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -69,18 +69,11 @@ export function SignInHero({ intro }: { intro: string }) {
           <TextScrim bleed={{ bottom: SHEET_OVERLAP + space.xl, side: theme.frame }} />
           <Animated.View style={[styles.title, titleStyle]}>
             <Text accessibilityRole="header" tone="onNavy" variant="display">
-              {t('signIn.title')}
+              {title}
             </Text>
             <Text style={onPhoto} variant="secondary">
               {t('signIn.kicker')}
             </Text>
-            <Text style={onPhoto}>{intro}</Text>
-            <View accessible style={{ alignItems: 'center', flexDirection: 'row', gap: space.xs, marginTop: space.xs }}>
-              <Icon color={theme.color.onPhotoMuted} ios="mappin" md="location_on" scaleWithText size={14} />
-              <Text style={[onPhoto, styles.place]} variant="meta">
-                {t(artwork.place)}
-              </Text>
-            </View>
           </Animated.View>
         </View>
       </View>
@@ -89,8 +82,6 @@ export function SignInHero({ intro }: { intro: string }) {
 }
 
 const styles = StyleSheet.create({
-  // Wraps at the page's margin at a large text size, rather than running to the screen's edge.
-  place: { flexShrink: 1 },
   // Above the words' darkening, which reaches it on a small phone or at large text.
   planes: { height: 64, marginLeft: -26, width: 100, zIndex: 1 },
   title: { gap: space.sm },

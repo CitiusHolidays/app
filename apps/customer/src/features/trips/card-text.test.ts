@@ -18,7 +18,7 @@ describe('the up-next card words', () => {
     const choice = upNext(tripSchedule(PLAN, '2026-12-07', '2026-12-10', now).steps, { phase: 'ongoing' }, now)!;
     const words = upNextText(i18n, choice);
     expect(words).toMatchObject({ figure: 'Day\u00a03', label: 'Today', rest: 'Lunch in the meadow.', title: 'Gulmarg gondola', today: true });
-    expect(words.after).toBe('After that: Day\u00a04: Pahalgam');
+    expect(words.after).toBe('Then: Day\u00a04: Pahalgam');
     expect(words.weekday).toBe(i18n.weekday(new Date(2026, 11, 9).getTime()));
     // The date is said once, beside the figure: no second date line under the title today.
     expect(words.when).toBeNull();
@@ -41,10 +41,10 @@ describe('the up-next card words', () => {
 describe('the up-next figure', () => {
   const CLOCKED = 'Day 1: Land at 09:30 in Srinagar.\nDay 2: Shikara at 16:30 on Dal Lake.\nDay 3: Check out by 11:00 and fly home.';
 
-  it("leads with the day's first time, a deadline included, says today beside it, and puts the day and date under the title", () => {
+  it("leads with the day's first time, a deadline included, and puts the day and date under the title", () => {
     const now = at(2026, 12, 9);
     const words = upNextText(i18n, upNext(tripSchedule(CLOCKED, '2026-12-07', '2026-12-09', now).steps, { phase: 'ongoing' }, now)!);
-    expect(words).toMatchObject({ figure: '11:00', figureNote: 'today', label: 'Today', title: 'Check out by 11:00 and fly home' });
+    expect(words).toMatchObject({ figure: '11:00', figureNote: null, label: 'Today', title: 'Check out by 11:00 and fly home' });
     expect(words.meta).toBe(`Day\u00a03 · ${i18n.weekday(new Date(2026, 11, 9).getTime())}`);
   });
 
@@ -52,7 +52,7 @@ describe('the up-next figure', () => {
     const now = at(2026, 12, 9);
     const text = 'Day 3: Mughal gardens\nLunch\nCoach leaves 16:30';
     const words = upNextText(i18n, upNext(tripSchedule(text, '2026-12-07', '2026-12-09', now).steps, { phase: 'ongoing' }, now)!);
-    expect(words).toMatchObject({ figure: 'Day\u00a03', rest: 'Lunch Coach leaves 16:30', title: 'Mughal gardens' });
+    expect(words).toMatchObject({ figure: 'Day\u00a03', rest: 'Lunch · Coach leaves 16:30', title: 'Mughal gardens' });
   });
 
   it('says how far away a time is beside it', () => {

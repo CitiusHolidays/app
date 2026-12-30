@@ -6,16 +6,11 @@ import Animated, { Extrapolation, interpolate, type SharedValue, useAnimatedScro
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { verticalGradient } from '@/components/gradient';
+import { clearOf, verticalGradient } from '@/components/gradient';
 import { VEIL_FADE, type VeilStops } from '@/components/status-veil';
 
 import { journeysMoved } from './flight';
 import { releasePhotoUnderStatusBar, setPhotoUnderStatusBar } from './status-bar';
-
-/** The ground colour with no alpha, for the gradient's clear end (a plain `transparent` greys the fade on Android). */
-function clearOf(colour: string) {
-  return /^#[0-9a-f]{6}$/i.test(colour) ? `${colour}00` : 'transparent';
-}
 
 /**
  * Journeys' scroll, on the UI thread: its position for the status-bar backdrop and, in the cover

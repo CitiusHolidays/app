@@ -1,6 +1,6 @@
 import { tripSchedule } from '@citius/core/src/schedule';
 
-import { dayPlan, dayStops, firstClock, mapQuery, mapUrl, minuteOfDay, type PlanRow } from './day-plan';
+import { dayPlan, dayStops, firstClock, mapQuery, minuteOfDay, type PlanRow } from './day-plan';
 
 const at = (year: number, month: number, day: number, hour = 9, minute = 0) => new Date(year, month - 1, day, hour, minute).getTime();
 const day = (year: number, month: number, date: number) => new Date(year, month - 1, date).getTime();
@@ -23,7 +23,7 @@ function stopRows(rows: PlanRow[]) {
 
 describe('a stop card from the plan text', () => {
   it('splits a line at the times that open its parts, and keeps a deadline in the words', () => {
-    const stops = dayStops('09:00 team-building at the resort, 15:30 Hawa Mahal visit, 20:00 awards night.\nLunch in the meadow, back by 5 pm.', 'Jaipur', 'd');
+    const stops = dayStops('09:00 team-building at the resort, 15:30 Hawa Mahal visit, 20:00 awards night.\nLunch in the meadow, back by 5 pm.', 'd');
     expect(stops.map(({ minutes, place, time }) => ({ minutes, place, time }))).toEqual([
       { minutes: 540, place: 'team-building at the resort', time: '09:00' },
       { minutes: 930, place: 'Hawa Mahal visit', time: '15:30' },
@@ -33,7 +33,7 @@ describe('a stop card from the plan text', () => {
   });
 
   it('reads 12-hour times, ranges and a time written after its words', () => {
-    const stops = dayStops('3:30 pm Boat ride; 9.15 a.m. Breakfast\n09:00–11:00 City tour\nDinner, 8 pm.', 'Udaipur', 'd');
+    const stops = dayStops('3:30 pm Boat ride; 9.15 a.m. Breakfast\n09:00–11:00 City tour\nDinner, 8 pm.', 'd');
     expect(stops.map(({ minutes, place, time }) => ({ minutes, place, time }))).toEqual([
       { minutes: 930, place: 'Boat ride', time: '3:30 pm' },
       { minutes: 555, place: 'Breakfast', time: '9.15 a.m.' },
@@ -43,54 +43,81 @@ describe('a stop card from the plan text', () => {
   });
 
   it('takes the first sentence or the words before a colon as the place, and the rest as its note', () => {
-    const [arrive, gardens, fort] = dayStops('Arrive in Srinagar. Houseboat check-in on Dal Lake.\nMughal gardens: Nishat and Shalimar.\nAmber Fort (elephant ride optional)', 'Kashmir', 'd');
+    const [arrive, gardens, fort] = dayStops('Arrive in Srinagar. Houseboat check-in on Dal Lake.\nMughal gardens: Nishat and Shalimar.\nAmber Fort (elephant ride optional)', 'd');
     expect(arrive).toMatchObject({ note: 'Houseboat check-in on Dal Lake.', place: 'Arrive in Srinagar', time: null });
     expect(gardens).toMatchObject({ note: 'Nishat and Shalimar.', place: 'Mughal gardens' });
     expect(fort).toMatchObject({ note: 'elephant ride optional', place: 'Amber Fort' });
   });
 
   it('leaves out what the text does not say: no time, no note, no map without a named place', () => {
-    const [stop] = dayStops('Lunch in the meadow', 'Kashmir', 'd');
+    const [stop] = dayStops('Lunch in the meadow', 'd');
     expect(stop).toEqual({ end: null, key: 'd-0', mapQuery: null, minutes: null, note: null, place: 'Lunch in the meadow', stay: false, time: null });
   });
 
   it('takes a time out of the words when it closes its sentence after "at" or "from", and only then', () => {
-    const [dinner, terrace, coach, ride] = dayStops('Dinner at 8 pm.\nDinner on the beach terrace from 19:30.\nCoach at 07:15 from the lobby.\nSunset ride at 18:00 to 19:00.', 'Bali', 'd');
+    const [dinner, terrace, coach, ride] = dayStops('Dinner at 8 pm.\nDinner on the beach terrace from 19:30.\nCoach at 07:15 from the lobby.\nSunset ride at 18:00 to 19:00.', 'd');
     expect(dinner).toMatchObject({ note: null, place: 'Dinner', time: '8 pm' });
     expect(terrace).toMatchObject({ note: null, place: 'Dinner on the beach terrace', time: '19:30' });
     // In the middle of its sentence the time is part of what it says.
     expect(coach).toMatchObject({ place: 'Coach at 07:15 from the lobby', time: '07:15' });
     expect(ride).toMatchObject({ end: 1140, place: 'Sunset ride', time: '18:00–19:00' });
     // Nothing but the time: the words stay as written.
-    expect(dayStops('Lunch. At 13:00.', 'Bali', 'd')[0]).toMatchObject({ note: 'At 13:00.', place: 'Lunch', time: '13:00' });
+    expect(dayStops('Lunch. At 13:00.', 'd')[0]).toMatchObject({ note: 'At 13:00.', place: 'Lunch', time: '13:00' });
   });
 
   it('does not end a sentence at an abbreviation', () => {
-    expect(dayStops("Visit St. Mary's Church. Mass at noon.", 'Goa', 'd')[0]).toMatchObject({ note: 'Mass at noon.', place: "Visit St. Mary's Church" });
+    expect(dayStops("Visit St. Mary's Church. Mass at noon.", 'd')[0]).toMatchObject({ note: 'Mass at noon.', place: "Visit St. Mary's Church" });
   });
 
-  it('makes a hotel card of a check-in, check-out or overnight', () => {
-    const stays = dayStops('Check-in at Hotel Clarks Amer\nOvernight at Pahalgam\nCheck out after breakfast\nHawa Mahal visit', 'Jaipur', 'd').map((stop) => stop.stay);
-    expect(stays).toEqual([true, true, true, false]);
+  it('marks a check-in, a check-out and a night as the hotel, but not a night on the way', () => {
+    const marked = (lines: readonly string[]) => lines.filter((line) => dayStops(line, 'd')[0]!.stay);
+    const hotel = [
+      'Check-in at Hotel Clarks Amer',
+      'Check out after breakfast',
+      'Check out by 11:00, coach to Agra',
+      'Check in at hotel for day use',
+      'Overnight at Pahalgam',
+      'Overnight stay at the hotel after the flight',
+      'Overnight at the hotel near the bus stand',
+      'Overnight in Kyoto, coach at 08:00',
+      'Night stay in Tokyo',
+      'Stay at the Coach House hotel',
+      'Overnight train to Agra, check in at the hotel',
+      'Check-in at the hotel after the overnight flight',
+    ];
+    const onTheWay = [
+      ...['train', 'bus', 'coach', 'flight', 'ferry', 'ship', 'cruise'].flatMap((way) => [`Overnight ${way} to Varanasi`, `Overnight in the ${way}`, `Overnight on ${way}`, `Overnight stay in the ${way}`, `Overnight by AC ${way}`, `Stay on the ${way}`]),
+      'Overnight on board the ship',
+      'Overnight sleeper bus to Manali',
+      'Overnight Volvo to Manali',
+      'Overnight journey to Manali',
+      'Overnight drive to Leh',
+    ];
+    const other = ['Hawa Mahal visit', 'Back to the hotel', 'Early breakfast at the hotel', 'Night market'];
+    expect(marked(hotel)).toEqual(hotel);
+    expect(marked([...onTheWay, ...other])).toEqual([]);
   });
 
-  it('searches the maps app for the named place, with the destination', () => {
-    expect(mapQuery('Arrive in Srinagar', 'Kashmir', false)).toBe('Srinagar, Kashmir');
-    expect(mapQuery('Hawa Mahal visit', 'Jaipur', false)).toBe('Hawa Mahal, Jaipur');
-    expect(mapQuery('Gulmarg gondola to Kongdoori', 'Kashmir', false)).toBe('Kongdoori, Kashmir');
-    expect(mapQuery('Fly home from Jaipur', 'Jaipur', false)).toBe('Jaipur');
-    expect(mapQuery('Check-in at Hotel Clarks Amer', 'Jaipur', false)).toBe('Hotel Clarks Amer, Jaipur');
-    expect(mapQuery("Visit St. Mary's Church", 'Goa', false)).toBe("St. Mary's Church, Goa");
-    expect(mapQuery('Mughal gardens', 'Kashmir', true)).toBe('Mughal gardens, Kashmir');
-    expect(mapQuery('team-building at the resort', 'Jaipur', false)).toBeNull();
-    expect(mapQuery('Lunch in the meadow', 'Kashmir', false)).toBeNull();
-    expect(mapQuery('Free day', 'Goa', false)).toBeNull();
-    expect(mapQuery('Note', 'Goa', true)).toBeNull();
+  it('searches the maps app for the named place, whole and as it is written, with nothing of the trip', () => {
+    expect(mapQuery('Arrive in Srinagar', false)).toBe('Srinagar');
+    expect(mapQuery('Hawa Mahal visit', false)).toBe('Hawa Mahal');
+    expect(mapQuery('Gulmarg gondola to Kongdoori', false)).toBe('Kongdoori');
+    expect(mapQuery('Fly home from Jaipur', false)).toBe('Jaipur');
+    expect(mapQuery('Check-in at Hotel Clarks Amer', false)).toBe('Hotel Clarks Amer');
+    expect(mapQuery("Visit St. Mary's Church", false)).toBe("St. Mary's Church");
+    expect(mapQuery('Mughal gardens', true)).toBe('Mughal gardens');
+    // The town that the line ends in is a part of what is written.
+    expect(mapQuery('City Palace, Udaipur', false)).toBe('City Palace, Udaipur');
+    expect(mapQuery('Golden Temple darshan, Amritsar', false)).toBe('Golden Temple, Amritsar');
+    expect(mapQuery('team-building at the resort', false)).toBeNull();
+    expect(mapQuery('Lunch in the meadow', false)).toBeNull();
+    expect(mapQuery('Free day', false)).toBeNull();
+    expect(mapQuery('City Tour', false)).toBeNull();
+    expect(mapQuery('Note', true)).toBeNull();
   });
 
-  it('opens Apple Maps on iOS and the maps app on Android', () => {
-    expect(mapUrl('ios', 'Hawa Mahal, Jaipur')).toBe('https://maps.apple.com/?q=Hawa%20Mahal%2C%20Jaipur');
-    expect(mapUrl('android', 'Hawa Mahal, Jaipur')).toBe('geo:0,0?q=Hawa%20Mahal%2C%20Jaipur');
+  it.each(['City Palace', 'Gardens by the Bay', 'Museum of Islamic Art', 'Basilica of Bom Jesus', 'Gateway of India', 'Temple of the Tooth', 'Tea Museum', 'The Ridge', 'Night Safari', 'Kuta Beach', 'Forbidden City', 'A Famosa', 'Hotel Yak and Yeti'])('sends every word of a name: %s', (name) => {
+    for (const line of [name, `Visit ${name}`, `Dinner at ${name}`, `Evening at ${name}, 7 pm`]) expect(dayStops(line, 'd')[0]!.mapQuery).toBe(name);
   });
 });
 
@@ -226,7 +253,7 @@ describe('the Bali plan', () => {
 
   it('reads every way of writing a range', () => {
     for (const range of ['09:30 to 13:00', '09:30–13:00', '09:30-13:00']) {
-      expect(dayStops(`Dealers conference at the hotel ballroom, ${range}. Evening beach dinner.`, 'Bali', 'd')).toMatchObject([
+      expect(dayStops(`Dealers conference at the hotel ballroom, ${range}. Evening beach dinner.`, 'd')).toMatchObject([
         { end: 780, minutes: 570, place: 'Dealers conference at the hotel ballroom', time: '09:30–13:00' },
         { minutes: null, place: 'Evening beach dinner', time: null },
       ]);
@@ -234,7 +261,7 @@ describe('the Bali plan', () => {
   });
 
   it('starts a new stop only at a sentence or line that opens with a time', () => {
-    expect(dayStops('Nusa Penida day cruise. 07:15 Coach leaves the lobby.', 'Bali', 'd')).toMatchObject([
+    expect(dayStops('Nusa Penida day cruise. 07:15 Coach leaves the lobby.', 'd')).toMatchObject([
       { minutes: null, place: 'Nusa Penida day cruise' },
       { minutes: 435, place: 'Coach leaves the lobby', time: '07:15' },
     ]);
@@ -243,11 +270,11 @@ describe('the Bali plan', () => {
   it('offers the maps app only for a named place, searching that name in Bali', () => {
     const plan = baliAt(10, 3);
     expect(stopRows(plan.rows).map(({ stop }) => [stop.place, stop.mapQuery])).toEqual([
-      ['Arrive Denpasar', 'Denpasar, Bali'],
-      ['Ubud', 'Ubud, Bali'],
+      ['Arrive Denpasar', 'Denpasar'],
+      ['Ubud', 'Ubud'],
       ['Dealers conference at the hotel ballroom', null],
       ['Evening beach dinner', null],
-      ['Nusa Penida day cruise', 'Nusa Penida, Bali'],
+      ['Nusa Penida day cruise', 'Nusa Penida'],
       ['Free morning', null],
       ['Check out by 11:00 and fly home', null],
     ]);

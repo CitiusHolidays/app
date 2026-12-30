@@ -33,6 +33,8 @@ export interface PlanStop {
 
 /** A day of the plan. `title` and `stops` are there only when the server sent the plan's days (`planSchedule`). */
 export interface PlanStep extends ScheduleStep {
+  /** On the first dated day: what the plan says outside its days, which helps to find its places. It goes where the days go. */
+  aside?: readonly string[];
   stops?: PlanStop[];
   title?: string | null;
 }
@@ -58,6 +60,8 @@ export interface DayPlan {
   rows: PlanRow[];
   /** The days, in order: the bar names the one at the top of the list. */
   days: PlanStep[];
+  /** Where the trip goes, as its days' places are looked for there. */
+  destination: string;
   /** The stop happening now, on today's day. */
   now: NextStop | null;
   next: NextStop | null;
@@ -74,6 +78,9 @@ const DEADLINE = /\b(?:by|before|until|till|latest)\s*$/i;
 const LEAD = /^[\s:\-–—,;.]+/;
 const TRAIL = /[\s,;:.\-–—]+$/;
 const STAY = /\b(?:check[\s-]?in|check[\s-]?out|overnight|night stay|stay (?:at|in|on|overnight))\b/i;
+/** A night or a stay on the way, "Overnight train to Varanasi", "Overnight in the AC bus": there is no hotel in it. */
+const ON_THE_WAY =
+  /\b(?:overnight|stay)(?:\s+(?:stay|in|on|by|aboard|onboard|board|the|a|an|our|your|ac|luxury|sleeper|volvo))*\s+(?:trains?|bus(?:es)?|coach|volvo|sleeper|flights?|ferry|ship|cruise|journey|drive)\b(?!\s+(?:station|stand|stop|terminal)\b)/gi;
 /** Words before a full stop that do not end a sentence ("St. Mary's", "approx. 3 hours", "9.15 a.m. Breakfast"). */
 const ABBREVIATIONS = new Set(['a.m', 'approx', 'dr', 'etc', 'jr', 'mr', 'mrs', 'ms', 'mt', 'no', 'nr', 'opp', 'p.m', 'rd', 'st', 'vs']);
 /**
@@ -91,9 +98,9 @@ const GENERIC = new Set(
   ).split(' '),
 );
 
-/** A hotel stop, by its words: a check-in, a check-out or a night. */
+/** A line about the hotel, by its words: a check-in, a check-out or a night. It does not say that anyone sleeps there. */
 export function isStay(place: string) {
-  return STAY.test(place);
+  return STAY.test(place.replace(ON_THE_WAY, ''));
 }
 
 const CAPITAL = /^[A-ZÀ-Þ]/;
@@ -292,20 +299,34 @@ function isGeneric(word: string) {
   return GENERIC.has(bare(word).toLowerCase());
 }
 
-/** `words[from, to)` without the generic words at its ends, or null when nothing is left. */
+/** Of the generic words, those a name can open or end with: "City Palace", "The Ridge", "Night Safari", "Kuta Beach". */
+const OPENS_NAME = new Set(['a', 'beach', 'city', 'high', 'night', 'sunrise', 'sunset', 'tea', 'the']);
+const ENDS_NAME = new Set(['beach', 'city', 'walk']);
+
+/** `words[from, to)` without the generic words at its ends, or null when nothing but such words is there. */
 function trimmed(words: string[], from: number, to: number) {
+  const isNamed = (word: string, partOfName: Set<string>) => !isGeneric(word) || (CAPITAL.test(bare(word)) && partOfName.has(bare(word).toLowerCase()));
   let start = from;
   let end = to;
-  while (start < end && isGeneric(words[start]!)) start += 1;
-  while (end > start && isGeneric(words[end - 1]!)) end -= 1;
-  return start < end ? { end, start } : null;
+  while (start < end && !isNamed(words[start]!, OPENS_NAME)) start += 1;
+  while (end > start && !isNamed(words[end - 1]!, ENDS_NAME)) end -= 1;
+  return words.slice(start, end).some((word) => !isGeneric(word)) ? { end, start } : null;
 }
+
+const HOUSE = /^(?:bar|cafe|hotel|inn|resort|restaurant)$/i;
+/** Small words inside a name: "Gateway of India", "Gardens by the Bay". */
+const IN_NAME = /^(?:(?:of|de|del|della|di|da|du|des)(?: the| la| los)?|by the|the|la) (?=[A-ZÀ-Þ])/;
+/** How many of the words from `at` on join a name to the rest of it. */
+const joining = (words: string[], at: number) => (IN_NAME.exec(`${words.slice(at, at + 3).join(' ')} `)?.[0].trim().split(' ').length ?? 0);
+
+/** The names a line ends in after its comma, nearly always a town: "Golden Temple darshan, Amritsar". */
+const AFTER_COMMA = /,\s*([A-ZÀ-Þ][^\s,]*(?:[\s,]+[A-ZÀ-Þ][^\s,]*)*)$/;
 
 /**
  * The place a stop names, for a maps search: the label before a colon ("Ubud: rice terraces"), or
  * a run of capitalised words that is more than the sentence's first word ("Arrive Denpasar" →
  * "Denpasar"; "Nusa Penida day cruise" → "Nusa Penida"). Words that say what happens there are
- * left off its ends. A sentence whose only capital opens it ("Dealers conference at the hotel
+ * left off its ends, and a name goes out whole. A sentence whose only capital opens it ("Dealers conference at the hotel
  * ballroom", "Free morning") names no place.
  */
 function placeName(place: string, label: boolean) {
@@ -326,34 +347,29 @@ function placeName(place: string, label: boolean) {
     while (index < words.length && capital(words[index]!)) {
       index += 1;
       if (/[,;:)]$/.test(words[index - 1]!)) break;
+      // "Hotel Yak and Yeti" is one house.
+      index += joining(words, index) || (/^(?:and|&)$/.test(words[index] ?? '') && CAPITAL.test(words[index + 1] ?? '') && words.slice(from, index).some((word) => HOUSE.test(word)) ? 1 : 0);
     }
     const span = trimmed(words, from, index);
-    if (span && !(span.start === 0 && span.end === 1)) return words.slice(span.start, span.end);
+    if (span && !(span.start === 0 && span.end === 1 && !AFTER_COMMA.test(place))) return words.slice(span.start, span.end);
   }
   return null;
 }
 
 /**
- * Words for a maps search, when the place names somewhere (see `placeName`): that name and the
- * trip's destination, unless the name already says it. Never the whole sentence.
+ * Words for a maps search, when the place names somewhere (see `placeName`): that name as it is written, with the town after
+ * it when the line ends in one ("City Palace, Udaipur"). Nothing of the trip is added: the day may be in another town.
  */
-export function mapQuery(place: string, destination: string, label: boolean) {
+export function mapQuery(place: string, label: boolean) {
   const words = placeName(place, label);
   if (!words) return null;
   const name = words.join(' ').replace(/^["'‘“(]+/, '').replace(/["'’”,;:!?)\s.\-–—]+$/, '');
-  if (!name) return null;
-  const where = destination.trim();
-  return where && !name.toLowerCase().includes(where.toLowerCase()) ? `${name}, ${where}` : name;
-}
-
-/** The maps app's search for `query`: Apple Maps on iOS, the phone's maps app on Android. */
-export function mapUrl(os: string, query: string) {
-  const q = encodeURIComponent(query);
-  return os === 'ios' ? `https://maps.apple.com/?q=${q}` : `geo:0,0?q=${q}`;
+  const town = AFTER_COMMA.exec(place)?.[1] ?? '';
+  return !name || !town || name.endsWith(town) ? name || null : `${name}, ${town}`;
 }
 
 /** A day's text as its stops, in the order written. */
-export function dayStops(text: string, destination: string, keyPrefix: string): PlanStop[] {
+export function dayStops(text: string, keyPrefix: string): PlanStop[] {
   const stops: PlanStop[] = [];
   for (const line of text.split('\n')) {
     for (const { clock, text: words } of lineStops(line.trim())) {
@@ -363,7 +379,7 @@ export function dayStops(text: string, destination: string, keyPrefix: string): 
       stops.push({
         end: clock?.end ?? null,
         key: `${keyPrefix}-${stops.length}`,
-        mapQuery: place ? mapQuery(place, destination, label) : null,
+        mapQuery: place ? mapQuery(place, label) : null,
         minutes: clock?.minutes ?? null,
         note: place ? note : null,
         place: shown,
@@ -459,7 +475,7 @@ export function dayPlan(steps: readonly PlanStep[], options: { destination: stri
   const days: Day[] = [];
   for (const step of steps) {
     if (!step.dayLabel) continue;
-    const stops = step.stops ?? dayStops(step.text, options.destination, step.key);
+    const stops = step.stops ?? dayStops(step.text, step.key);
     days.push({ states: stops.map(() => (step.state === 'done' ? 'done' : 'ahead')), step, stops });
   }
   const { next, now } = pickNext(days, options.minutes);
@@ -493,5 +509,5 @@ export function dayPlan(steps: readonly PlanStep[], options: { destination: stri
     const row = pick ? stopRows.get(pick.stop) : undefined;
     return pick && row !== undefined ? { row, step: days[pick.day]!.step, stop: pick.stop, today: pick.today ?? true } : null;
   };
-  return { days: dated, next: found(next), now: found(now), open, rows };
+  return { days: dated, destination: options.destination, next: found(next), now: found(now), open, rows };
 }

@@ -11,9 +11,8 @@ import { LANGUAGES } from '@/i18n/languages';
 const CLOSE_AFTER_MS = 320;
 
 const READY = LANGUAGES.filter((option) => option.status === 'complete');
-const PLANNED = LANGUAGES.filter((option) => option.status !== 'complete');
 
-/** The translated languages to choose from, then one line naming the ones still being translated. */
+/** The translated languages to choose from. */
 export default function LanguageScreen() {
   const theme = useAppTheme();
   const { language, setLanguage, t } = useI18n();
@@ -68,11 +67,6 @@ export default function LanguageScreen() {
           );
         })}
       </ListCard>
-      {PLANNED.length > 0 ? (
-        <Text tone="quiet" variant="secondary">
-          {t('language.comingSoon', { names: PLANNED.map((option) => option.nativeName).join(', ') })}
-        </Text>
-      ) : null}
     </Screen>
   );
 }

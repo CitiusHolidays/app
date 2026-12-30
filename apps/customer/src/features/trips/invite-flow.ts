@@ -30,7 +30,7 @@ export type InviteView =
 /**
  * The invite preview is live, so it turns "claimed by you" the moment the claim lands, which can be
  * before the claim's own answer reaches the screen. While Accept is out the screen therefore stays
- * on the invite it accepted, and "You're all set" follows the answer, not the preview.
+ * on the invite it accepted, and "Trip added" follows the answer, not the preview.
  */
 export function inviteView(preview: InvitePreview | undefined, accept: AcceptState): InviteView {
   if (accept.kind === 'added') return accept;

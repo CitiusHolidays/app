@@ -7,6 +7,7 @@ import Animated, { Extrapolation, interpolate, type SharedValue, useAnimatedReac
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { dialled } from '@/features/travel/phone-number';
 import { CITIUS_EMAIL } from '@/features/support/contacts';
 import { firstCaller } from '@/features/trips/first-caller';
 import { useI18n } from '@/i18n/i18n';
@@ -14,13 +15,11 @@ import { openUrl } from '@/lib/open-url';
 
 import { CELL_PAD, cellWidth, compactTrayWidth, TRAY_BORDER, TRAY_GAP, TRAY_PAD, trayColumns } from './tray-columns';
 
-const call = (phone: string) => openUrl(`tel:${phone.replace(/[^\d+]/g, '')}`);
-
-function TrayButton({ icon, label, onPress, width }: { icon: IconNames; label: string; onPress: () => void; width: number | null }) {
+function TrayButton({ icon, label, onPress, spoken = label, width }: { icon: IconNames; label: string; /** What a screen reader says, when it is more than the label. */ spoken?: string; onPress: () => void; width: number | null }) {
   const theme = useAppTheme();
   return (
     <PressableScale
-      accessibilityLabel={label}
+      accessibilityLabel={spoken}
       accessibilityRole="button"
       onPress={onPress}
       outerStyle={width === null ? styles.trayCell : [styles.trayCellSized, { width }]}
@@ -68,7 +67,7 @@ function LabelMeasure({ labels, onWidth }: { labels: string[]; onWidth: (width: 
  * leaves as the hero comes back, so the poster stays clean (scroll-linked on the UI thread;
  * reduced motion keeps the fade). It takes touches only from halfway in: Android gives them to a
  * view at no opacity, so the unseen tray would open the plan or start a call over the poster, and
- * stop a scroll begun there. Call is there only when someone has a phone number.
+ * stop a scroll begun there. Call is there only when someone has a number that can be dialled.
  */
 export function ActionTray({
   detail,
@@ -89,13 +88,14 @@ export function ActionTray({
   const reduced = useReducedMotion();
   const { t } = useI18n();
   const caller = firstCaller(detail);
+  const phone = dialled(caller?.phone ?? '');
   const [trayWidth, setTrayWidth] = useState<number | null>(null);
   const [labelWidth, setLabelWidth] = useState<number | null>(null);
   const { width: screenWidth } = useWindowDimensions();
   // Navy on paper; at night the floating bars' own lifted navy, so it stands off the page.
   const ground = theme.scheme === 'dark' ? theme.color.bar : theme.color.navy;
   const actions = [
-    caller?.phone ? { icon: { ios: 'phone', md: 'call' } as const, label: t('trip.actionCall'), onPress: () => call(caller.phone!) } : null,
+    caller && phone ? { icon: { ios: 'phone', md: 'call' } as const, label: t('trip.actionCall'), onPress: () => openUrl(`tel:${phone}`), spoken: t('common.call', { name: caller.name }) } : null,
     { icon: { ios: 'calendar', md: 'calendar_month' } as const, label: t('trip.actionPlan'), onPress: () => router.push({ params: { id: tripId }, pathname: '/trip/[id]/plan' }) },
     { icon: { ios: 'megaphone', md: 'campaign' } as const, label: t('trip.actionUpdates'), onPress: () => router.push({ params: { id: tripId }, pathname: '/trip/[id]/updates' }) },
     { icon: { ios: 'envelope', md: 'mail' } as const, label: t('trip.actionEmail'), onPress: () => openUrl(`mailto:${CITIUS_EMAIL}`) },
@@ -128,7 +128,7 @@ export function ActionTray({
       >
         <LabelMeasure labels={actions.map((action) => action.label)} onWidth={setLabelWidth} />
         {actions.map((action) => (
-          <TrayButton icon={action.icon} key={action.label} label={action.label} onPress={action.onPress} width={width} />
+          <TrayButton icon={action.icon} key={action.label} label={action.label} onPress={action.onPress} spoken={'spoken' in action ? action.spoken : undefined} width={width} />
         ))}
       </View>
     </Animated.View>

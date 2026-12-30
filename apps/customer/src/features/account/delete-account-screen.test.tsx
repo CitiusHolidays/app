@@ -43,8 +43,8 @@ jest.mock('@/i18n/i18n', () => {
 
 const { requestEmailLink } = jest.requireMock<{ requestEmailLink: jest.Mock }>('@/features/auth/methods');
 
-const TOO_MANY = 'Too many attempts. Wait a minute, then try again.';
-const SENT = "Link sent to asha@example.com. Open it on this phone and you’ll come straight back here.";
+const TOO_MANY = 'Too many tries. Wait a minute, then try again.';
+const SENT = "Link sent to asha@example.com. Open it on this phone to come back here.";
 
 /** The eligibility check answers with this status. */
 function answering(status: string) {
@@ -77,7 +77,7 @@ describe('delete account screen', () => {
     expect(screen.getByText(SENT)).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Email me a link' }));
     expect(screen.getByText(SENT)).toBeOnTheScreen();
-    expect(screen.getByText('Could not reach Citius Holidays. Check your connection and try again.')).toBeOnTheScreen();
+    expect(screen.getByText('Can’t reach Citius. Check your internet, then try again.')).toBeOnTheScreen();
   });
 
   it('shows the bin at 3:1 on the card while the button is off, and in the button’s own ink once it is on, day and night', async () => {

@@ -206,28 +206,24 @@ export function PlanSkeleton({ label }: { label: string }) {
   );
 }
 
-/** The invite: the greeting and the line under it, the destination card and the paragraph under it. */
+/** The invite: the greeting and the destination card. */
 export function InviteSkeleton({ label }: { label: string }) {
   const theme = useAppTheme();
   return (
     <Pulse>
       <View accessibilityLabel={label} accessible style={{ gap: space.xl }}>
-        <View style={{ gap: 2 }}>
-          <Line variant="display" width="60%" />
-          <Line variant="secondary" width={90} />
-        </View>
-        {/* The trip pass: its paper, the photo window with the destination, the chips and the rule. */}
+        <Line variant="display" width="60%" />
+        {/* The trip pass: its paper, the photo window with the destination, the chips and the line under them. */}
         <View style={[styles.pass, { backgroundColor: theme.color.raised, borderRadius: theme.radius.card, boxShadow: theme.elevation.rest }]}>
           <View style={[styles.passSlot, { backgroundColor: theme.color.paper }]} />
           <View style={[styles.passWindow, { backgroundColor: theme.color.navy, borderRadius: theme.radius.inner }]}>
             <Line dark style={DESTINATION_TYPE.invite} variant="display" width="45%" />
           </View>
-          <Line variant="meta" width={90} />
           <View style={styles.passChips}>
             <Pill paddingVertical={5} width={170} />
             <Pill paddingVertical={5} width={90} />
           </View>
-          <Paragraph last="85%" />
+          <Line variant="secondary" width="85%" />
         </View>
       </View>
     </Pulse>

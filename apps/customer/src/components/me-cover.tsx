@@ -1,4 +1,4 @@
-import { Avatar, Icon, space, Text, useAppTheme } from '@citius/ui';
+import { Avatar, space, Text, useAppTheme } from '@citius/ui';
 import { StyleSheet, View } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,8 +16,7 @@ import { useI18n } from '@/i18n/i18n';
 
 /**
  * The top of Me (board pick 15): a photo edge to edge under the status bar, the page's title over
- * its top and the traveller's avatar, name and email on its darkened foot, with the place the photo
- * shows. It is the trip hero's photo (`HeroPhoto`): BlurHash first, then the sharp photo at the
+ * its top and the traveller's avatar, name and email on its darkened foot. It is the trip hero's photo (`HeroPhoto`): BlurHash first, then the sharp photo at the
  * screen's width, never a smaller one; pinned and stretched on a pull, drifting at half speed as
  * the page scrolls up under it. The cover's foot tucks under the page's paper lip.
  */
@@ -44,7 +43,6 @@ export function MeCover({
   const cover = photo?.trip?.cover ?? null;
   const water = cover ? waterColours(theme.color, cover) : { foot: theme.color.foot, lake: theme.color.lake };
   const foot = theme.radius.card + space.lg;
-  const place = photo ? (photo.place ?? t(HALLSTATT.place)) : null;
   return (
     // At least `height`, and taller when large text needs it, so the name never sits under the page.
     <View onLayout={(event) => onHeight?.(event.nativeEvent.layout.height)} style={{ backgroundColor: theme.color.navy, minHeight: height }}>
@@ -71,24 +69,16 @@ export function MeCover({
           </View>
           <View accessible style={{ gap: space.xs }}>
             {/* The cover grows with its words, so the name and the address wrap whole at a large text
-                size rather than losing their ends ("Signed in as…"). */}
+                size rather than losing their ends. */}
             <Text tone="onNavy" variant="title">
               {name}
             </Text>
             {email ? (
               <Text style={{ color: theme.color.onPhotoMuted }} variant="secondary">
-                {t('me.signedInAs', { email })}
+                {email}
               </Text>
             ) : null}
           </View>
-          {place ? (
-            <View importantForAccessibility="no-hide-descendants" style={styles.place}>
-              <Icon color={theme.color.onPhotoMuted} ios="mappin" md="location_on" scaleWithText size={14} />
-              <Text numberOfLines={1} style={{ color: theme.color.onPhotoMuted, flexShrink: 1 }} variant="meta">
-                {place}
-              </Text>
-            </View>
-          ) : null}
         </View>
       </View>
     </View>

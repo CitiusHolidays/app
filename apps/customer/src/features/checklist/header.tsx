@@ -1,19 +1,20 @@
 import type { TripDetail, TripSummary } from '@citius/backend/customer';
+import { useNow } from '@citius/core/clock';
 import { Icon, PlaneGlyph, space, Text, useAppTheme, useLargeText } from '@citius/ui';
 import type { ReactNode } from 'react';
 import { PixelRatio, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DestinationCover } from '@/components/destination-cover';
+import { freshnessText } from '@/components/copy-from';
 import { viewHeight } from '@/components/journeys/shade';
 import { TripWindow } from '@/components/journeys/trip-window';
 import { GLASS } from '@/components/journeys/window-art';
-import { windowDates } from '@/features/trips/labels';
 import type { TripStage } from '@/features/trips/model';
 import { useI18n } from '@/i18n/i18n';
 
 import type { Checklist } from './model';
-import { leavingOnText, leavingText, readyNames } from './words';
+import { leavingText, pageTitle } from './words';
 
 /** The header's window: 156 by 210 points, drawn from the small pictures; smaller on a narrow phone, where the title keeps its one line. */
 const UNIT = { narrow: 2.2, usual: 3 } as const;
@@ -36,16 +37,16 @@ function ReadyWindow({ share, trip }: { share: number; trip: TripSummary }) {
 }
 
 /** The screen's first piece, loading or not: room for the page's Back (`PinnedBack`), the title, and beside it the window. */
-export function ChecklistHead({ children, onTitle, window }: { children?: ReactNode; onTitle?: (bottom: number) => void; window?: ReactNode }) {
+export function ChecklistHead({ children, onTitle, phase, window }: { children?: ReactNode; onTitle?: (bottom: number) => void; phase: TripStage['phase'] | undefined; window?: ReactNode }) {
   const insets = useSafeAreaInsets();
-  const { t } = useI18n();
+  const i18n = useI18n();
   const large = useLargeText();
   return (
     <View style={[styles.head, { paddingTop: insets.top + space.sm }]}>
       <View style={styles.words}>
         <View onLayout={({ nativeEvent: { layout } }) => onTitle?.(layout.y + layout.height)}>
           <Text accessibilityRole="header" variant="display">
-            {t('checklist.title')}
+            {pageTitle(i18n, phase)}
           </Text>
         </View>
         {children}
@@ -55,19 +56,17 @@ export function ChecklistHead({ children, onTitle, window }: { children?: ReactN
   );
 }
 
-/** How ready everyone is: the count, where and when the trip is, and the window opening with it. */
-export function ChecklistHeader({ checklist, detail, offline, onTitle, stage }: { checklist: Checklist; detail: TripDetail; offline: boolean; onTitle: (bottom: number) => void; stage: TripStage }) {
+/** How ready everyone is: the count, how many days are left, and the window opening with it. */
+export function ChecklistHeader({ checklist, detail, offline, onTitle, savedAt, stage }: { checklist: Checklist; detail: TripDetail; offline: boolean; onTitle: (bottom: number) => void; savedAt: number | null; stage: TripStage }) {
   const theme = useAppTheme();
   const i18n = useI18n();
   const { ready, total } = checklist;
   const { trip } = detail;
   const all = ready === total;
-  const names = all ? readyNames(i18n, checklist) : null;
-  const facts = names
-    ? [i18n.tn('checklist.readyFor', checklist.people.length, { names, place: trip.destination }), leavingOnText(i18n, stage, trip.travelStartDate)]
-    : [i18n.t('checklist.tripLine', { dates: windowDates(i18n, trip, stage), place: trip.destination }), leavingText(i18n, stage)];
+  const leaving = leavingText(i18n, stage);
+  const now = useNow();
   return (
-    <ChecklistHead onTitle={onTitle} window={<ReadyWindow share={ready / total} trip={trip} />}>
+    <ChecklistHead onTitle={onTitle} phase={stage.phase} window={<ReadyWindow share={ready / total} trip={trip} />}>
       <View accessibilityLabel={i18n.t('checklist.count', { ready, total })} accessible style={styles.count}>
         <Text tabular variant="figure">
           {ready}
@@ -75,14 +74,16 @@ export function ChecklistHeader({ checklist, detail, offline, onTitle, stage }: 
         <Text variant="body">{i18n.t('checklist.ofReady', { total })}</Text>
         {all ? <PlaneGlyph height={20} style={styles.plane} /> : null}
       </View>
-      <Text tone="quiet" variant="secondary">
-        {facts.filter(Boolean).join(' ')}
-      </Text>
+      {leaving ? (
+        <Text tone="quiet" variant="secondary">
+          {leaving}
+        </Text>
+      ) : null}
       {offline ? (
         <View accessible style={styles.offline}>
           <Icon color={theme.color.now} ios="wifi.slash" md="wifi_off" scaleWithText size={18} />
           <Text style={styles.shrink} tone="now" variant="secondary">
-            {i18n.t(stage.phase === 'past' ? 'journeys.offline' : 'checklist.offline')}
+            {[freshnessText(i18n.t, true, savedAt === null ? null : i18n.moment(savedAt, now)), stage.phase === 'past' ? null : i18n.t('checklist.offline')].filter(Boolean).join('. ')}
           </Text>
         </View>
       ) : null}

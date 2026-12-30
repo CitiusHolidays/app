@@ -11,7 +11,7 @@ import { ClockShade, HeroShade } from '@/components/text-scrim';
 import { tripTimingText } from '@/features/trips/card-text';
 import { eased } from '@/components/journeys/flight-geometry';
 import { waterColours } from '@/features/trips/cover';
-import { datesAndNights } from '@/features/trips/labels';
+import { datesAndNights, groupUnder } from '@/features/trips/labels';
 import { useI18n } from '@/i18n/i18n';
 
 import { HeroPhoto } from './hero-photo';
@@ -55,6 +55,26 @@ function Line({ children, order, rise }: { children: ReactNode; order: number; r
 /** The plane beside a name: about .46 of the type's size wide, and the gap before it. */
 const planeRoom = (size: number) => size * 0.46 + space.sm;
 
+/** The group and, once they are known, its dates. */
+function GroupAndDates({ trip }: Pick<PosterHeroProps, 'trip'>) {
+  const dates = datesAndNights(useI18n(), trip);
+  const group = groupUnder(trip.groupName, trip.destination);
+  return (
+    <>
+      {group ? (
+        <Text style={styles.group} tone="onNavy" variant="secondary">
+          {group}
+        </Text>
+      ) : null}
+      {dates ? (
+        <Text style={styles.dates} tone="onNavy">
+          {dates}
+        </Text>
+      ) : null}
+    </>
+  );
+}
+
 /**
  * The trip's hero: the place fills the first screen, or the drawn sky when there is no photo of
  * it, with room at the top for the page's Back. Its foot goes down into deep water, and there,
@@ -95,16 +115,7 @@ export function PosterHero({ chips, height, heldPixelWidth, large = false, now, 
                 </Text>
                 {plane && size !== 'title' ? <TitlePlane variant={size} /> : null}
               </View>
-              {large ? null : (
-                <>
-                  <Text style={styles.group} tone="onNavy" variant="secondary">
-                    {trip.groupName}
-                  </Text>
-                  <Text style={styles.dates} tone="onNavy">
-                    {datesAndNights(i18n, trip)}
-                  </Text>
-                </>
-              )}
+              {large ? null : <GroupAndDates trip={trip} />}
             </View>
           </Line>
           <Line order={2} rise={rise}>

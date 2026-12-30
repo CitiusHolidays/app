@@ -263,12 +263,36 @@ export interface ColorRoles {
   scrimTitle: string;
   scrimFoot: string;
 
-  // The day map.
+  // The map, "Window seat": the land as seen from the plane, sunlit hills by day, the lights of the towns by night.
   mapGround: string;
-  mapBlock: string;
-  mapRoad: string;
+  /** Beaches and dunes. */
+  mapBeach: string;
+  /** Parks and gardens, and woods. */
   mapPark: string;
+  mapWood: string;
+  /** Deep water, and the shallows along its shores. */
   mapWater: string;
+  mapShallow: string;
+  /** Hills: the side away from the light, and the side in it. */
+  mapHillShade: string;
+  mapHillLight: string;
+  mapBuilding: string;
+  /** Beside a building. */
+  mapShade: string;
+  /** Railways: at night no black, which is water, and weaker than any road. */
+  mapRail: string;
+  /** Roads, the big ones, the usual and the lanes; the edge that makes them stand on the ground; and the big ones' glow (none by day). */
+  mapRoad: string;
+  mapRoadUsual: string;
+  mapRoadSmall: string;
+  mapRoadEdge: string;
+  mapRoadGlow: string;
+  /** The map's names, and those of its waters. */
+  mapName: string;
+  mapNameWater: string;
+  /** The pin of a stop that is over, and the edge of every pin that is not now. */
+  mapBlock: string;
+  mapPinEdge: string;
   /** A day's card over the map. */
   mapCard: string;
 }
@@ -412,11 +436,26 @@ const day: ColorRoles = {
   ink: citius.night,
   line: "rgba(11, 16, 38, 0.13)",
   link: citius.blue,
+  mapBeach: "#f3e3c0",
   mapBlock: "#cfd8ea",
-  mapGround: "#e3e9f5",
-  mapPark: "#cfe2c3",
-  mapRoad: "#f8fafd",
-  mapWater: "#a5c1ea",
+  mapBuilding: "#e4dac8",
+  mapGround: "#f4eedf",
+  mapHillLight: "#fffaf0",
+  mapHillShade: "#6a6f8c",
+  mapName: "#1d2a52",
+  mapNameWater: "#0f3a66",
+  mapPark: "#c6d9a6",
+  mapPinEdge: "#535e7b",
+  mapRail: "#c4b595",
+  mapRoad: "#ffffff",
+  mapRoadEdge: "#b8a47c",
+  mapRoadGlow: "rgba(255, 255, 255, 0)",
+  mapRoadSmall: "#ffffff",
+  mapRoadUsual: "#ffffff",
+  mapShade: "#c4b595",
+  mapShallow: "#bfe0ea",
+  mapWater: "#86b9dc",
+  mapWood: "#b8d09a",
   now: "#ba3e00",
   onAction: "#ffffff",
   panel: both.navy,
@@ -450,11 +489,27 @@ const night: ColorRoles = {
   ink: both.onNavy,
   line: "rgba(185, 197, 222, 0.18)",
   link: both.onNavyLink,
+  mapBeach: "#1f2342",
   mapBlock: "#222d55",
-  mapGround: "#17203f",
-  mapPark: "#234238",
-  mapRoad: "#33406f",
-  mapWater: "#1f4275",
+  mapBuilding: "#2c3358",
+  mapGround: "#1a2040",
+  mapHillLight: "#33406f",
+  mapHillShade: "#03050f",
+  mapName: both.onNavy,
+  mapNameWater: "#a9bce6",
+  mapPark: "#1a2f42",
+  mapPinEdge: "#6776aa",
+  mapRail: "#39415f",
+  // Gold, but quiet: the orange of the stop that is on now is the strongest thing on the map.
+  mapRoad: "#6b5d40",
+  mapRoadEdge: "#1a2040",
+  mapRoadGlow: "rgba(255, 223, 159, 0.1)",
+  mapRoadSmall: "#565047",
+  mapRoadUsual: "#605641",
+  mapShade: "#0a0d20",
+  mapShallow: "#1c3a6a",
+  mapWater: "#050818",
+  mapWood: "#16293a",
   now: citius.orange,
   onAction: citius.night,
   panel: "#161e3e",

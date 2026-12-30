@@ -23,12 +23,12 @@ const size = (window: typeof before) => act(async () => Dimensions.set({ screen:
 afterEach(() => size(before));
 
 describe("sign-in's words on its photograph", () => {
-  it.each([360, 375, 402])("keep the page's margin at the largest text, the place's name too, on a phone %i wide", async (width) => {
+  it.each([360, 375, 402])("keep the page's margin at the largest text, on a phone %i wide", async (width) => {
     await size({ ...before, fontScale: 3.1, height: 812, width });
-    await renderWithTheme(<SignInHero intro="See your day-by-day plan, documents, tour manager and trip updates." />);
+    await renderWithTheme(<SignInHero title="Sign in to see your trips" />);
     const [root] = layOut([{ drawn: screen.toJSON() as unknown as Drawn, fontScale: 3.1, width }]);
     const words = all(root!).filter(({ drawn }) => drawn.type === 'Text');
-    expect(words.length).toBeGreaterThan(3);
+    expect(words.length).toBe(2);
     // Where each text's words may reach: its box less the room a title's box takes past them.
     const over = words.map(({ box: [x, , wide], style }) => x + wide - ((style.paddingRight as number | undefined) ?? 0)).filter((right) => right > width - customerTheme.frame + 0.5);
     expect(over).toEqual([]);

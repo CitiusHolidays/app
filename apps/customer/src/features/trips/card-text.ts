@@ -30,6 +30,12 @@ function dayName(i18n: I18n, step: Pick<ScheduleStep, 'dayLabel'>) {
   return day ? i18n.t('plan.day', { day }) : (step.dayLabel ?? '');
 }
 
+/** Lines of a day as one: each its own place or thing, with a dot between them ("Senso-ji · Shibuya"). One line stays as written. */
+function linesText(lines: readonly string[]) {
+  const written = lines.map((line) => line.trim()).filter(Boolean);
+  return (written.length > 1 ? written.map((line) => line.replace(/(?<!\.)\.$/, '')).join(' · ') : written[0]) ?? null;
+}
+
 /**
  * The words on the up-next card: its label, the day as the figure with its date ("Mon, 7 Dec"),
  * the day's first line, how far away it is ("In 12 days"; nothing for today), the rest of the
@@ -47,12 +53,12 @@ export function upNextText(i18n: I18n, choice: UpNext) {
   return {
     after: next ? i18n.t('trip.after', { text: [dayName(i18n, next), stepTitle(next)].filter(Boolean).join(': ') }) : null,
     figure: clock ?? dayName(i18n, step),
-    // Beside the figure: when a time is ("11:00 today", "09:30 tomorrow"), or a day's date.
-    figureNote: clock ? (today ? i18n.t('trip.todayNote') : when) : weekday,
+    // Beside the figure: when a time is ("09:30 tomorrow"; the label says today), or a day's date.
+    figureNote: clock ? when : weekday,
     label: i18n.t(today ? 'trip.today' : 'trip.upNext'),
     // Under the title: the day and its date under a time, or how far away a day is.
     meta: clock ? dayAndDate(i18n, step) || null : when,
-    rest: rest.join(' ').trim() || null,
+    rest: linesText(rest),
     title: stepTitle(step) || null,
     today,
     weekday,

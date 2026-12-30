@@ -73,7 +73,7 @@ export function upNextWords(i18n: I18n, choice: UpNext<PlanStep>, minutes: numbe
       after,
       day: false,
       figure: time,
-      figureNote: plain.today ? (now ? null : i18n.t('trip.todayNote')) : plain.when,
+      figureNote: plain.when,
       label: now ? i18n.t('plan.now') : plain.label,
       meta: dayAndDate(i18n, step) || null,
       title: stop.place,

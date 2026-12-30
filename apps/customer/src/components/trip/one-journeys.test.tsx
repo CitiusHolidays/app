@@ -107,8 +107,8 @@ const press = (name: string) => act(async () => fireEvent.press(screen.getByRole
 /** Every page that leads to Journeys by itself, and how. */
 const WAYS: Record<string, { page: string; leave: () => Promise<unknown> }> = {
   'closes a broken invite link': { leave: () => press('Close'), page: '/invite?token=broken' },
-  'closes "You’re all set"': { leave: () => press('Close'), page: '/added' },
-  'lets "You’re all set" go by itself': { leave: () => pass(1900), page: '/added' },
+  'closes "Trip added"': { leave: () => press('Close'), page: '/added' },
+  'lets "Trip added" go by itself': { leave: () => pass(1900), page: '/added' },
 };
 
 /** One Journeys, nothing under it, and the next trip there and back through its window. */

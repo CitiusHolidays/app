@@ -9,6 +9,7 @@ import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { copyFrom } from '@/components/copy-from';
 import type { CardOpen } from '@/components/journeys/card-open';
 import { JourneysCover } from '@/components/journeys/cover';
 import { FirstViewportProvider, useFirstViewport } from '@/components/journeys/first-viewport';
@@ -71,7 +72,7 @@ export default function Journeys() {
   const front = useMemo(() => journeyWall(rows).front, [rows]);
   const insets = useSafeAreaInsets();
   const large = useLargeText();
-  const savedAt = trips.status === 'live' ? null : trips.savedAt;
+  const savedAt = copyFrom(trips, offline);
   /** All the layer needs to go through this trip's window, the middle of whose glass is at `middle` (not known until it is tapped). */
   const flightOf = (trip: TripSummary, pixelWidth: number, middle?: { x: number; y: number }): Omit<Flight, 'phase'> => {
     const up = shadeUp(tripStage(trip, today));

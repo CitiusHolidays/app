@@ -4,7 +4,7 @@ import { Dimensions, StyleSheet } from 'react-native';
 
 import { renderWithTheme } from '@/test/render';
 
-import { ContactRow, DocumentsCard } from './trip-sections';
+import { AnnouncementItem, ContactRow, DocumentsCard } from './trip-sections';
 
 jest.mock('@/i18n/i18n', () => {
   const { createI18n } = jest.requireActual('@/i18n/create-i18n');
@@ -25,14 +25,17 @@ afterEach(async () => {
 });
 
 describe('documents card', () => {
-  it('gives a name or document its own line over the pill at a large text size, never "Tick/et" (C-M6)', async () => {
+  it('says that it shows where each document stands', async () => {
+    await renderWithTheme(<DocumentsCard documents={documents} />);
+    expect(screen.getByText('This shows where each document stands.')).toBeOnTheScreen();
+  });
+
+  it('gives a document its own line over the pill at a large text size, never "Tick/et" (C-M6)', async () => {
     const direction = (text: string) => StyleSheet.flatten(screen.getByText(text).parent?.props.style)?.flexDirection;
     await textSize(1);
     await renderWithTheme(<DocumentsCard documents={documents} />);
-    expect(direction('Ravi Testguest')).toBe('row');
     expect(direction('Ticket')).toBe('row');
     await textSize(1.9);
-    expect(direction('Ravi Testguest')).toBeUndefined();
     expect(direction('Ticket')).toBeUndefined();
   });
 });
@@ -47,5 +50,13 @@ describe('a contact', () => {
     expect(words()).toEqual({ flexGrow: 1, gap: 2, width: 0 });
     await textSize(1.9);
     expect(words()).toEqual({ flexGrow: 1, gap: 2, width: '100%' });
+  });
+});
+
+describe('a message on the trip page', () => {
+  it('names its sender alone to the eye, and says who it is from to a screen reader', async () => {
+    const announcement = { authorName: 'Rahul Mehta', body: 'Coach at 08:30.', id: 'a', sharedAt: Date.now() } as unknown as TripDetail['announcements'][number];
+    await renderWithTheme(<AnnouncementItem announcement={announcement} last />);
+    expect(screen.getByLabelText(/^From Rahul Mehta · /)).toHaveTextContent(/^Rahul Mehta · /);
   });
 });

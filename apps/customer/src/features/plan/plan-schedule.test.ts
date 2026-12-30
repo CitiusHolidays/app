@@ -44,6 +44,11 @@ describe('the plan as its days', () => {
     ]);
   });
 
+  it('marks the hotel by the words of a stop, but not a night on the way', () => {
+    const marked = (place: string) => planSchedule(plan({ days: [{ ...DAYS[1]!, stops: [{ ...DAYS[1]!.stops[0]!, place }] }] }), TRIP, NOW).steps[0]!.stops?.[0]?.stay;
+    expect(['Check in at the hotel', 'Overnight in Kyoto', 'Overnight train to Varanasi', 'Mughal gardens'].map(marked)).toEqual([true, true, false, false]);
+  });
+
   it('reads the text as before when the days are missing or empty', () => {
     const asBefore = tripSchedule(CONTENT, TRIP.travelStartDate, TRIP.travelEndDate, NOW);
     expect(planSchedule(plan({}), TRIP, NOW)).toEqual({ published: true, ...asBefore });

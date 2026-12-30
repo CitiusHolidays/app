@@ -1,8 +1,7 @@
 import type { TripSummary } from '@citius/backend/customer';
 
-/** The photo on Me's cover: a trip's destination (`place` its name), or Citius's own (both null). */
+/** The photo on Me's cover: a trip's destination or Citius's own (null). */
 export interface MeCoverPhoto {
-  place: string | null;
   trip: TripSummary | null;
 }
 
@@ -18,5 +17,5 @@ export function meCoverHeight(screenHeight: number) {
  */
 export function meCoverPhoto(trip: TripSummary | null, loading: boolean): MeCoverPhoto | null {
   if (loading) return null;
-  return trip?.cover ? { place: trip.destination, trip } : { place: null, trip: null };
+  return trip?.cover ? { trip } : { trip: null };
 }

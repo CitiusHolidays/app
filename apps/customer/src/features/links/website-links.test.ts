@@ -34,4 +34,12 @@ describe('website links that open the app directly', () => {
     expect(appPathForSystemLink('/trip/abc')).toBe('/trip/abc');
     expect(appPathForSystemLink(`https://evil.example/app/sign-in#token=${SIGN_IN}`)).toBe(`https://evil.example/app/sign-in#token=${SIGN_IN}`);
   });
+
+  it.each(['citius://', 'citius:///', 'citius://trip/abc', 'citius:///trip/abc/plan', 'citius://invite?token=short', 'citius://me', 'CITIUS://updates/'])('lets its own link to a page through: %s', (link) => {
+    expect(appPathForSystemLink(link)).toBe(link);
+  });
+
+  it.each(['citius://foo', 'citius://trip', 'citius://trip/abc/photos', 'citius://_sitemap', 'citius://+not-found', 'citius://trip/%E0%A4%A', 'citius://sign-inn?token=x'])('opens the home for its own link to nothing: %s', (link) => {
+    expect(appPathForSystemLink(link)).toBe('/');
+  });
 });

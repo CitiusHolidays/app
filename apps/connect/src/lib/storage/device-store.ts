@@ -1,10 +1,9 @@
 import type { KeyValueStore } from '@citius/data';
 import { openDeviceStore as openNamedStore } from '@citius/data/device-store';
+import { fileUrl, keepOutOfBackup } from '@citius/data/src/storage/backup';
 import { defaultDatabaseDirectory } from 'expo-sqlite';
 
 import { logEvent } from '@/lib/safe-log';
-
-import { fileUrl, keepOutOfBackup } from './backup';
 
 /**
  * Connect's encrypted store. These names are fixed: a different name is a different (empty)

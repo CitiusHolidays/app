@@ -73,7 +73,7 @@ describe('opening a trip from Journeys', () => {
 
   it('says all of a past trip on its row', async () => {
     await withTheme(<Journeys />);
-    expect(screen.getByRole('button', { name: 'Bali, 20 to 24 July 2026, completed, Rao family · Bali, You: Asha Rao, With 1 child, Group B02' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Bali, Finished, 20 to 24 July 2026, Rao family, You: Asha Rao, With 1 child, Group B02' })).toBeOnTheScreen();
   });
 
   it('never breaks a one-word name, in a window or a row: it shrinks to its line', async () => {
@@ -256,7 +256,7 @@ describe('opening a trip from Journeys', () => {
       });
       const slide = (x: number) => fireEvent.scroll(screen.getByTestId('rail-list'), { nativeEvent: { contentOffset: { x, y: 0 } } });
       // It reaches the page's own list, which the words are in.
-      const roll = (y: number) => fireEvent.scroll(screen.getByText('Past journeys'), { nativeEvent: { contentOffset: { x: 0, y } } });
+      const roll = (y: number) => fireEvent.scroll(screen.getByText('Past trips'), { nativeEvent: { contentOffset: { x: 0, y } } });
       const seat = () => flightStore.get()?.course.centre;
       /** Where the last window to set off stood. */
       let from: { x: number; y: number } | undefined;
@@ -389,7 +389,7 @@ describe('opening a trip from Journeys', () => {
   it('shows the offline seed saved this morning, in place of the date', async () => {
     mockSeed = 'offline';
     await withTheme(<Journeys />);
-    expect(screen.getByText(/^Offline\. Saved today at 0?7:12/)).toBeOnTheScreen();
+    expect(screen.getByText(/^Offline\. Updated 0?7:12/)).toBeOnTheScreen();
     expect(screen.queryByText('Monday, 7 December')).toBeNull();
   });
 });

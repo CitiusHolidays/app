@@ -25,7 +25,7 @@ function OnNavy() {
 
 /** Every loading screen of the app, and the file its bars are in. */
 const SCREENS: { draw: () => ReactElement; file: string; screen: string }[] = [
-  { draw: () => <RailSkeleton label="Loading" />, file: 'components/journeys/skeletons.tsx', screen: 'Journeys' },
+  { draw: () => <RailSkeleton label="Loading" />, file: 'components/journeys/skeletons.tsx', screen: 'Trips' },
   { draw: () => <TripHeroSkeleton back={null} />, file: 'components/skeletons.tsx', screen: 'trip, header' },
   { draw: () => <TripSheetSkeleton label="Loading" ongoing />, file: 'components/skeletons.tsx', screen: 'trip, sheet' },
   { draw: () => <PlanSkeleton label="Loading" />, file: 'components/skeletons.tsx', screen: 'day plan' },

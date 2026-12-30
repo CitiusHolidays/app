@@ -1,16 +1,15 @@
 import type { TripDetail } from '@citius/backend/customer';
 import { useToday } from '@citius/core/clock';
-import { SectionTitle, space, StatusPill, Surface, Text, useAppTheme, useLargeText } from '@citius/ui';
+import { SectionTitle, space, Surface, Text, useAppTheme } from '@citius/ui';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { tripStage } from '@/features/trips/model';
 import { useI18n } from '@/i18n/i18n';
 
-import { nextRows, rowKey } from './model';
+import { isReady, NEXT_SHOWN, nextRows, rowKey } from './model';
 import { LateCitiusRow, OwnRow } from './rows';
-import { useChecklist } from './use-checklist';
-import { leavingOnText, readyNames, titleFor } from './words';
+import { useOpenChecklist } from './use-checklist';
+import { titleFor } from './words';
 
 /** The rows bring their own room below. */
 const WITH_ROWS = { gap: space.sm, paddingBottom: 3 } as const;
@@ -26,40 +25,34 @@ function ProgressBar({ ready, total }: { ready: number; total: number }) {
 
 /**
  * The checklist on the trip page: how much is ready and the next few things to do, ticked right here.
- * Draws nothing when the trip has no list for this traveller, or is over.
+ * Draws nothing when the trip has no list for this traveller or is over, or has begun with nothing left open.
  */
 export function ChecklistSection({ detail }: { detail: TripDetail }) {
   const i18n = useI18n();
-  const large = useLargeText();
   const today = useToday();
-  const checklist = useChecklist(detail);
-  const stage = tripStage(detail.trip, today);
-  if (!checklist || stage.phase === 'past') return null;
-  const { people, ready, rows, toggle, total } = checklist;
-  const { t, tn } = i18n;
+  const checklist = useOpenChecklist(detail);
+  if (!checklist) return null;
+  const { begun, people, ready, rows, toggle, total } = checklist;
+  const { t } = i18n;
   const all = ready === total;
-  const next = nextRows(rows, today);
-  const names = readyNames(i18n, checklist);
-  const leaving = leavingOnText(i18n, stage, detail.trip.travelStartDate);
+  const mine = nextRows(rows, today);
+  // Once the trip has begun, what is open is named, also when only Citius can close it.
+  const theirs = begun && !mine.length ? rows.filter((row) => !isReady(row)).slice(0, NEXT_SHOWN) : [];
+  const next = mine.length ? mine : theirs;
   return (
     <View style={{ gap: space.sm }}>
-      <SectionTitle action={{ label: t('common.seeAll'), onPress: () => router.push({ params: { id: detail.trip.tripId }, pathname: '/trip/[id]/checklist' }) }}>{t('checklist.title')}</SectionTitle>
+      <SectionTitle action={{ label: t('common.seeAll'), onPress: () => router.push({ params: { id: detail.trip.tripId }, pathname: '/trip/[id]/checklist' }) }}>{t(begun ? 'checklist.stillToDo' : 'checklist.title')}</SectionTitle>
       <Surface style={[styles.card, next.length ? WITH_ROWS : null]}>
-        <View style={large ? styles.stack : styles.head}>
-          <Text style={large ? null : styles.grow} variant="bodyStrong">
-            {all && names ? tn('checklist.ready', people.length, { names }) : t('checklist.count', { ready, total })}
-          </Text>
-          {all ? <StatusPill kind="good" label={t('checklist.allDone', { total })} /> : null}
-        </View>
+        <Text variant="bodyStrong">{t('checklist.count', { ready, total })}</Text>
         <ProgressBar ready={ready} total={total} />
-        {all && leaving ? (
-          <Text tone="quiet" variant="secondary">
-            {leaving}
-          </Text>
-        ) : null}
         {!all && !next.length ? (
           <Text tone="quiet" variant="secondary">
             {t('checklist.citiusNext')}
+          </Text>
+        ) : null}
+        {theirs.length ? (
+          <Text tone="quiet" variant="secondary">
+            {t('checklist.citiusConfirms')}
           </Text>
         ) : null}
         {next.length ? (
@@ -77,8 +70,5 @@ export function ChecklistSection({ detail }: { detail: TripDetail }) {
 
 const styles = StyleSheet.create({
   card: { gap: space.md },
-  grow: { flex: 1 },
-  head: { alignItems: 'center', columnGap: space.md, flexDirection: 'row' },
-  stack: { alignItems: 'flex-start', rowGap: space.xs },
   track: { height: 6, overflow: 'hidden' },
 });

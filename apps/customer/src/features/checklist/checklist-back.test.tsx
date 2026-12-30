@@ -15,6 +15,8 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('@citius/ui/src/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('@/components/destination-cover', () => ({ DestinationCover: () => null }));
+// Before the trip, whatever day the test runs on.
+jest.mock('@citius/core/clock', () => ({ ...jest.requireActual('@citius/core/clock'), useToday: () => new Date(2026, 11, 11).getTime() }));
 jest.mock('@/lib/env', () => ({ WEBSITE_URL: 'https://www.citiusholidays.com' }));
 jest.mock('@/i18n/i18n', () => {
   const i18n = jest.requireActual('@/i18n/create-i18n').createI18n(jest.requireActual('@/i18n/languages').languageFor('en'));

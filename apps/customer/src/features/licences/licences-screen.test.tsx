@@ -22,7 +22,7 @@ describe('licences screen', () => {
     Platform.OS = 'ios';
     await renderWithTheme(<Licences />);
     for (const family of embeddedFamilies('customer')) expect(screen.getByText(families[family].name)).toBeOnTheScreen();
-    expect(screen.getByText(/The interface in Hindi\sCopyright 2022 The Noto Project Authors/)).toBeOnTheScreen();
+    expect(screen.getByText(/Hindi text\sCopyright 2022 The Noto Project Authors/)).toBeOnTheScreen();
     expect(screen.getByText('SIL Open Font License 1.1')).toBeOnTheScreen();
     expect(screen.getByRole('header', { name: 'PERMISSION AND CONDITIONS' })).toBeOnTheScreen();
     // iOS draws icons with SF Symbols, so no Material Symbols font ships there.

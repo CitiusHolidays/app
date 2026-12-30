@@ -39,8 +39,8 @@ describe('Journeys with no trips', () => {
   it('is a real window with its shade shut, and says how a trip gets here', async () => {
     await render(withTheme(customerTheme));
     expect(screen.getByRole('header', { name: 'No trips yet' })).toBeOnTheScreen();
-    expect(screen.getByText(/open the invite link on this phone/)).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'I have an invite link' })).toBeOnTheScreen();
+    expect(screen.getByText(/^Open your invite link/)).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Add a trip' })).toBeOnTheScreen();
     // The window and the wall beside it, both shut; nothing behind either.
     expect(sources().filter((source) => source === WINDOW_ART.light.large.frame.shut)).toHaveLength(2);
     expect(screen.queryByTestId('drawn-sky', hidden)).toBeNull();

@@ -92,7 +92,7 @@ export function JourneysCover({ invited, kicker, offline, onInvite, onOpen, onPr
   const { t } = useI18n();
   const { height, width } = useWindowDimensions();
   const sizes = windowSizes({ height, large: useLargeText(), width });
-  const { earlier, front, past } = useMemo(() => journeyWall(rows), [rows]);
+  const { front, past } = useMemo(() => journeyWall(rows), [rows]);
   const { onScroll, scrollY } = useJourneysScroll(null);
   const refreshColours = useRefreshColours(false);
   // With no trips the invite is the window itself; beside trips, or while they are on their way, it is a card.
@@ -122,7 +122,7 @@ export function JourneysCover({ invited, kicker, offline, onInvite, onOpen, onPr
               <Wall foot={foot} front={front} invited={invited} onInvite={onInvite} onOpen={onOpen} onPressIn={onPressIn} state={state} today={today} />
             </View>
             {card && besideBar ? <UnderRow at={at} heights={heights}>{invite}</UnderRow> : card ? invite : null}
-            {past.length ? inFrame(<SectionTitle>{t(earlier ? 'journeys.earlier' : 'journeys.past')}</SectionTitle>, card ? space.lg + 4 : 0) : null}
+            {past.length ? inFrame(<SectionTitle>{t('journeys.past')}</SectionTitle>, card ? space.lg + 4 : 0) : null}
           </>
         }
         contentInsetAdjustmentBehavior="never"

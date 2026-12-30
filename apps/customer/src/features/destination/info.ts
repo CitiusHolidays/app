@@ -1,6 +1,7 @@
 import type { DestinationInfo, DestinationSection } from '@citius/backend/customer';
 import type { IconNames } from '@citius/ui';
 
+import type { I18n } from '@/i18n/i18n';
 import type { MessageKey } from '@/i18n/locales/en';
 
 /**
@@ -30,6 +31,26 @@ const NAMED_FIRST = ['gettingAround', 'money', 'food', 'usefulWords', 'emergency
 /** A section's picture; one for a kind this build does not know. */
 export function sectionIcon(kind: string): IconNames {
   return TOPICS.get(kind)?.icon ?? { ios: 'info.circle', md: 'info' };
+}
+
+/** What the server calls a section when the office has given it no title of its own. */
+const SERVER_TITLES: Record<string, string> = {
+  dressAndCustoms: 'dress and customs',
+  emergencyNumbers: 'emergency numbers',
+  food: 'food',
+  gettingAround: 'getting around',
+  money: 'money',
+  places: 'places',
+  plugsAndPhone: 'plugs and phone',
+  usefulWords: 'useful words',
+};
+
+/** A section's heading: the app's own word where the server's stands, in the traveller's language, else what the office typed. */
+export function sectionTitle(t: I18n['t'], { kind, title }: Pick<DestinationSection, 'kind' | 'title'>) {
+  const topic = TOPICS.get(kind);
+  if (!topic || title.trim().toLowerCase() !== SERVER_TITLES[kind]) return title;
+  const word = t(topic.word);
+  return word.charAt(0).toLocaleUpperCase() + word.slice(1);
 }
 
 /** The sections with something to read, in Citius's order. */
@@ -70,24 +91,4 @@ export function uniqueKeys(names: readonly string[]): string[] {
 /** One key for each section, the same for a section that stays while others come and go. */
 export function sectionKeys(sections: readonly DestinationSection[]): string[] {
   return uniqueKeys(sections.map((section) => `${section.kind} ${section.title}`));
-}
-
-/**
- * Whether a value reads as two short numbers in one ("100-112", "112 (24)"): with no country code,
- * more than one group of digits, and all of them three long or fewer than seven digits in all.
- */
-function severalNumbers(value: string) {
-  const groups = value.match(/\d+/g) ?? [];
-  return groups.length > 1 && (groups.every((group) => group.length === 3) || groups.join('').length < 7);
-}
-
-/**
- * What to dial for an emergency row, without its spaces, dashes and brackets. Null when the value is
- * anything but one number a phone can call, which is then shown with no button: a wrong emergency
- * number is worse than none. A line break is no space, as it parts two numbers.
- */
-export function dialled(value: string): string | null {
-  const number = value.replace(/[ ()-]/g, '');
-  if (!/^\+?\d{2,}$/.test(number)) return null;
-  return !number.startsWith('+') && severalNumbers(value) ? null : number;
 }
