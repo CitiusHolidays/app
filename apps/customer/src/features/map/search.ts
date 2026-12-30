@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { Platform } from 'react-native';
 
 import { logEvent } from '@/lib/safe-log';
 
@@ -71,21 +70,18 @@ const saysPlace = (text: string, place: string) => piecesOf(text).some((piece) =
 const adding = (text: string, place: string) => (place && !saysPlace(text, place) ? `${text}, ${place}` : text);
 
 /**
- * What a hotel's button searches for: its name and its address as the office wrote them. With a postal code the maps app finds
+ * What a hotel's button searches for: its name and its address as the office wrote them. With a postal code Google finds
  * it by that, wherever it is, and only the city is added, where the address does not say it. Without one its town has to be
  * certain: the town is added, and the state or country it is in. Nothing is taken from the trip or the day.
  */
 function hotelPlace({ query, said = [] }: Sought, found: { part: string; town: Found } | null, region: { country: string; state: string }): PlaceToOpen | null {
   const [city = '', address = ''] = said.map((text) => text?.trim() ?? '');
   const words = written([query, address.replace(/[\s,]*\n\s*/g, ', ')]).join(', ');
-  const near = found && nearTown(found.town);
-  // Apple's search goes to other countries for a hotel in no certain town, and to other towns for one with no address.
-  if (Platform.OS === 'ios' && !(near && address)) return null;
-  if (hasPostCode(address)) return { near: Platform.OS === 'ios' ? near : null, query: saysPlace(address, city) || !city ? words : `${words}, ${city}` };
+  if (hasPostCode(address)) return { near: null, query: saysPlace(address, city) || !city ? words : `${words}, ${city}` };
   if (!found) return null;
   const inTown = adding(words, found.part);
   const isSaid = [region.state, region.country].some((name) => name && saysPlace(inTown, name));
-  return { near, query: isSaid ? inTown : adding(inTown, region.state || region.country) };
+  return { near: nearTown(found.town), query: isSaid ? inTown : adding(inTown, region.state || region.country) };
 }
 
 /** What the list says to `answer` of what is `asked`, once, as the page comes up; null: it has not answered. */

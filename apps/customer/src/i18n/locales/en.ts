@@ -400,6 +400,7 @@ export const en = {
   'travel.title': 'Flights and hotels',
   'travel.flights': 'Flights',
   'travel.hotels': 'Hotels',
+  'travel.googleMapLabel': 'Find {place} in Maps, opens Google Maps',
   'travel.tonight': 'Tonight',
   'licences.map': 'Maps and places',
 } as const;

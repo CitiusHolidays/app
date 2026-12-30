@@ -4,7 +4,6 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import { Dimensions, Linking, Platform, StyleSheet } from 'react-native';
 
 import { TripSheet } from '@/components/trip/sheet';
-import { mapsAppUrl } from '@/features/map/links';
 import { planSchedule } from '@/features/plan/plan-schedule';
 import { upNext } from '@/features/trips/up-next';
 import { translate } from '@/i18n/catalog';
@@ -146,9 +145,9 @@ describe('the hotels', () => {
     expect(screen.getByText('Hotels')).toBeOnTheScreen();
     expect(open(/^Tonight, Lake View Houseboats, Srinagar · 9 to 12 Dec · 3/)).toBe(true);
     expect(screen.getByText('Ghat 9, Dal Lake, Srinagar')).toBeOnTheScreen();
-    await fireEvent.press(await screen.findByRole('button', { name: translate('en', 'plan.mapLabel', { place: 'Lake View Houseboats' }) }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Find Lake View Houseboats in Maps, opens Google Maps' }));
     await fireEvent.press(button('Call Lake View Houseboats'));
-    expect(jest.mocked(Linking.openURL).mock.calls).toEqual([[mapsAppUrl(Platform.OS, { near: { lat: 34.0911, lng: 74.8061, reach: 20 }, query: 'Lake View Houseboats, Dal Lake, Ghat 9, Dal Lake, Srinagar, Jammu and Kashmir' }, String(Platform.Version))], ['tel:+911940000001']]);
+    expect(jest.mocked(Linking.openURL).mock.calls).toEqual([[`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('Lake View Houseboats, Dal Lake, Ghat 9, Dal Lake, Srinagar, Jammu and Kashmir')}`], ['tel:+911940000001']]);
   });
 
   it('open and close with a tap, and say which they are', async () => {
@@ -176,9 +175,29 @@ describe('the hotels', () => {
     expect(size(endless!)).toBe(customerTheme.type.body.fontSize);
   });
 
+  it('say on an iPhone that the map is Google’s, in Hindi too, and not on Android; the word on it stays', async () => {
+    const before = Platform.OS;
+    try {
+      const page = await show({ stays: [TONIGHT] });
+      expect(await screen.findByRole('button', { name: /opens Google Maps$/ })).toHaveTextContent(/Map$/);
+      await page.unmount();
+      mockLanguage = 'hi';
+      const hindi = await show({ stays: [TONIGHT] });
+      expect(await screen.findByRole('button', { name: 'Lake View Houseboats नक्शे में देखें, Google Maps में खुलेगा' })).toHaveTextContent(/नक्शा$/);
+      await hindi.unmount();
+      mockLanguage = 'en';
+      Platform.OS = 'android';
+      await show({ stays: [TONIGHT] });
+      expect(await screen.findByRole('button', { name: 'Find Lake View Houseboats in Maps' })).toBeOnTheScreen();
+    } finally {
+      mockLanguage = 'en';
+      Platform.OS = before;
+    }
+  });
+
   it('offer no map without words for one, and are no button with nothing to open', async () => {
     await show({ stays: [{ ...TONIGHT, mapPlace: ' ' }, stay('Plain Inn', {})] });
-    expect(screen.queryByRole('button', { name: translate('en', 'plan.mapLabel', { place: 'Lake View Houseboats' }) })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Find Lake View Houseboats/ })).toBeNull();
     expect(screen.getByLabelText('Plain Inn')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: /Plain Inn/ })).toBeNull();
   });

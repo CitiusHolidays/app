@@ -1,6 +1,6 @@
-import { Linking } from 'react-native';
+import { Linking, Platform } from 'react-native';
 
-import { mapsAppUrl, openPlace, webMapUrl } from './links';
+import { mapsAppUrl, openHotel, openPlace, webMapUrl } from './links';
 
 jest.mock('@/lib/safe-log', () => ({ logEvent: jest.fn() }));
 
@@ -44,5 +44,47 @@ describe('the way into the maps app', () => {
     openPlace(FORT);
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(openURL).toHaveBeenCalledTimes(2);
+  });
+
+  describe('for a hotel', () => {
+    const before = Platform.OS;
+    afterEach(() => {
+      Platform.OS = before;
+    });
+    const near = { lat: 34.0911, lng: 74.8061, reach: 20 };
+    const CODED = { near: null, query: 'Radisson Blu, Plot #4 & 5, Dwarka, New Delhi 110075' };
+    const IN_TOWN = { near, query: 'Lake View, Srinagar, Jammu and Kashmir' };
+    const opened = async (phone: 'android' | 'ios', open: () => void) => {
+      Platform.OS = phone;
+      const openURL = jest.spyOn(Linking, 'openURL').mockClear().mockResolvedValue(undefined);
+      open();
+      await new Promise(process.nextTick);
+      return openURL.mock.calls.map(([url]) => url);
+    };
+
+    it('is Google’s search on an iPhone, with the words and nothing else', async () => {
+      expect(await opened('ios', () => openHotel(CODED))).toEqual(['https://www.google.com/maps/search/?api=1&query=Radisson%20Blu%2C%20Plot%20%234%20%26%205%2C%20Dwarka%2C%20New%20Delhi%20110075']);
+      expect(await opened('ios', () => openHotel(IN_TOWN))).toEqual(['https://www.google.com/maps/search/?api=1&query=Lake%20View%2C%20Srinagar%2C%20Jammu%20and%20Kashmir']);
+      const link = new URL((await opened('ios', () => openHotel(CODED)))[0]!);
+      expect([...link.searchParams]).toEqual([['api', '1'], ['query', CODED.query]]);
+      expect(link.hash).toBe('');
+    });
+
+    it('is the maps app on Android, from the town where there is one', async () => {
+      expect(await opened('android', () => openHotel(CODED))).toEqual(['geo:0,0?q=Radisson%20Blu%2C%20Plot%20%234%20%26%205%2C%20Dwarka%2C%20New%20Delhi%20110075']);
+      expect(await opened('android', () => openHotel(IN_TOWN))).toEqual(['geo:34.09110,74.80610?z=11&q=Lake%20View%2C%20Srinagar%2C%20Jammu%20and%20Kashmir']);
+    });
+
+    it('is tried once on an iPhone, as any web link', async () => {
+      Platform.OS = 'ios';
+      const openURL = jest.spyOn(Linking, 'openURL').mockClear().mockRejectedValue(new Error('none'));
+      openHotel(CODED);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(openURL).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves every other place to Apple’s maps on an iPhone', async () => {
+      for (const place of [FORT, IN_TOWN]) expect(await opened('ios', () => openPlace(place))).toEqual([expect.stringMatching(/^https:\/\/maps\.apple\.com\//)]);
+    });
   });
 });

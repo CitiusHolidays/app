@@ -401,6 +401,7 @@ export const hi: Messages = {
   'travel.title': 'फ़्लाइट और होटल',
   'travel.flights': 'फ़्लाइट',
   'travel.hotels': 'होटल',
+  'travel.googleMapLabel': '{place} नक्शे में देखें, Google Maps में खुलेगा',
   'travel.tonight': 'आज रात',
   'licences.map': 'नक्शे और जगहें',
 };

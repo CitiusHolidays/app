@@ -1,11 +1,11 @@
 import type { TripStay } from '@citius/backend/customer';
 import { Button, Icon, ICON_TEXT_SCALE_MAX, NOTICE_IN, NOTICE_OUT, NoticeRoom, PressableScale, space, Text, useAppTheme, useLargeText, wholeWordScale } from '@citius/ui';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { useCardRoom, WholeText } from '@/features/checklist/whole-text';
-import { openPlace, type PlaceToOpen } from '@/features/map/links';
+import { openHotel, type PlaceToOpen } from '@/features/map/links';
 import { useHotelSearch } from '@/features/map/search';
 import { useI18n } from '@/i18n/i18n';
 import { openUrl } from '@/lib/open-url';
@@ -34,7 +34,7 @@ function HotelActions({ map, name, number }: { map: PlaceToOpen | null; name: st
     <View style={large ? styles.actionsLarge : styles.actions}>
       {map ? (
         <View style={large ? null : styles.action}>
-          <Button accessibilityLabel={t('plan.mapLabel', { place: name })} icon={<Icon color={theme.color.link} ios="map" md="map" scaleWithText />} label={t('plan.map')} onPress={() => openPlace(map)} variant="secondary" />
+          <Button accessibilityLabel={t(Platform.OS === 'ios' ? 'travel.googleMapLabel' : 'plan.mapLabel', { place: name })} icon={<Icon color={theme.color.link} ios="map" md="map" scaleWithText />} label={t('plan.map')} onPress={() => openHotel(map)} variant="secondary" />
         </View>
       ) : null}
       {number ? (

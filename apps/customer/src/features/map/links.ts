@@ -65,3 +65,12 @@ export function webMapUrl({ at, query }: PlaceToOpen) {
 export function openPlace(place: PlaceToOpen) {
   openUrl(mapsAppUrl(Platform.OS, place, String(Platform.Version)), webMapUrl(place));
 }
+
+/**
+ * Opens a hotel in Google Maps, on an iPhone too: Apple's search misses many hotels whose name and address are right. The
+ * link there opens Google's app, or the browser, and carries nothing but the words.
+ */
+export function openHotel(hotel: PlaceToOpen) {
+  if (Platform.OS === 'ios') openUrl(webMapUrl(hotel));
+  else openPlace(hotel);
+}

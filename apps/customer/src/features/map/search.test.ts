@@ -227,14 +227,11 @@ describe('the buttons of a page', () => {
       ['Japan', 'Quexley Inn, Kyoto', null, null, 'Quexley Inn, Kyoto'],
       ['Kerala', 'Hotel Sagar', 'Cochin', 'MG Road', 'Hotel Sagar, MG Road, Cochin, Kerala'],
     ])('start in a hotel’s town where that is certain, with its state or country in the words: %s, %s, %s, %s', async (destination, query, city, address, words) => {
-      const open = await hotel(destination, query, city, address);
-      if (phone === 'ios' && !address) expect(open).toBeNull();
-      else expect(open).toEqual({ near: { lat: expect.any(Number), lng: expect.any(Number), reach: 20 }, query: words });
+      expect(await hotel(destination, query, city, address)).toEqual({ near: { lat: expect.any(Number), lng: expect.any(Number), reach: 20 }, query: words });
     });
 
     it('search for a hotel with a postal code by its name and address alone, in a certain town too', async () => {
-      const open = await hotel('Kashmir', 'Lake View Houseboats', 'Srinagar', 'Boulevard Road, Srinagar 190001');
-      expect(open).toMatchObject({ near: phone === 'android' ? null : { lat: 34.0911 }, query: 'Lake View Houseboats, Boulevard Road, Srinagar 190001' });
+      expect(await hotel('Kashmir', 'Lake View Houseboats', 'Srinagar', 'Boulevard Road, Srinagar 190001')).toEqual({ near: null, query: 'Lake View Houseboats, Boulevard Road, Srinagar 190001' });
     });
 
     it.each([
@@ -254,8 +251,8 @@ describe('the buttons of a page', () => {
       ['Punjab', 'होटल सिटी पार्क', 'अमृतसर', 'माल रोड, अमृतसर १४३००१', 'होटल सिटी पार्क, माल रोड, अमृतसर १४३००१'],
       // Nothing in this plan is in letters the list has.
       ['पंजाब', 'होटल सिटी पार्क', 'अमृतसर', 'माल रोड १४३००१', 'होटल सिटी पार्क, माल रोड १४३००१, अमृतसर'],
-    ])('search on Android alone for a hotel in no certain town, by its own words with a postal code: %s, %s, %s, %s', async (destination, query, city, address, words) => {
-      expect(await hotel(destination, query, city, address)).toEqual(phone === 'android' ? { near: null, query: words } : null);
+    ])('search for a hotel in no certain town by its own words, where it has a postal code: %s, %s, %s, %s', async (destination, query, city, address, words) => {
+      expect(await hotel(destination, query, city, address)).toEqual({ near: null, query: words });
     });
 
     it.each([
@@ -282,7 +279,7 @@ describe('the buttons of a page', () => {
       jest.mocked(findNames).mockReturnValue(new Promise(() => undefined));
       expect(await hotel('Kashmir', 'Lake View Houseboats', 'Srinagar', 'Boulevard Road 190001')).toBeNull();
       jest.mocked(findNames).mockRejectedValue(new Error('No list of places'));
-      expect(await hotel('Kashmir', 'Lake View Houseboats', 'Srinagar', 'Boulevard Road 190001')).toEqual(phone === 'android' ? { near: null, query: 'Lake View Houseboats, Boulevard Road 190001, Srinagar' } : null);
+      expect(await hotel('Kashmir', 'Lake View Houseboats', 'Srinagar', 'Boulevard Road 190001')).toEqual({ near: null, query: 'Lake View Houseboats, Boulevard Road 190001, Srinagar' });
     });
 
     it('let no stop, sight or hospital by with a hotel’s own words, whatever is handed over with it', async () => {
