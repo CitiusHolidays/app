@@ -6,7 +6,7 @@ import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { useCardRoom, WholeText } from '@/features/checklist/whole-text';
 import { openPlace, type PlaceToOpen } from '@/features/map/links';
-import { useSearches } from '@/features/map/search';
+import { useHotelSearch } from '@/features/map/search';
 import { useI18n } from '@/i18n/i18n';
 import { openUrl } from '@/lib/open-url';
 
@@ -85,7 +85,7 @@ export function Hotel({ destination, stay, today }: { destination: string; stay:
   const fits = wholeWordScale(stay.name.replace(/[-\u2010]/g, '$& '), useCardRoom(CHEVRON_ROOM), 1);
   const nameSize = Math.max(theme.type.body.fontSize, Math.min(section.fontSize, fits));
   const nameScale = Math.max(1, Math.min(section.maxFontSizeMultiplier ?? fits, fits / nameSize));
-  const [map = null] = useSearches([{ destination, query: stay.mapPlace ?? '', said: [stay.city, stay.address] }]);
+  const map = useHotelSearch({ destination, query: stay.mapPlace ?? '', said: [stay.city, stay.address] });
   const parts = hotelParts(stay, map);
   const opens = Object.values(parts).some(Boolean);
   const open = opens && (chosen ?? tonight);

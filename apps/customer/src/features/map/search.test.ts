@@ -1,10 +1,11 @@
-import { renderHook, waitFor } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 
 import { mapsAppUrl, webMapUrl } from './links';
 import { kilometres, type Names } from './place';
 import { findNames, namesFrom, placesQuery } from './places-list';
-import { aimed, searchKeys, type Sought, useSearches } from './search';
+import { aimed, searchKeys, type Sought, useHotelSearch, useSearches } from './search';
+import { openingOf } from './trip-map';
 
 jest.mock('expo-sqlite', () => ({}));
 jest.mock('expo-asset', () => ({ Asset: { fromModule: () => ({ hash: null }) } }));
@@ -164,7 +165,13 @@ describe('the buttons of a page', () => {
     Platform.OS = os;
   });
   const HOSPITAL: Sought = { destination: 'Kashmir', query: 'SMHS Hospital, Srinagar' };
-  const buttons = async (places: readonly (Sought | null)[]) => (await renderHook(() => useSearches(places))).result;
+  const buttons = async (places: Parameters<typeof useSearches>[0]) => (await renderHook(() => useSearches(places))).result;
+  /** A hotel's button, once the list has answered. */
+  const hotel = async (destination: string, query: string, city: string | null, address: string | null) => {
+    const { result } = await renderHook(() => useHotelSearch({ destination, query, said: [city, address] }));
+    await act(async () => undefined);
+    return result.current;
+  };
 
   describe.each(['ios', 'android'] as const)('on %s', (phone) => {
     beforeEach(() => {
@@ -172,17 +179,16 @@ describe('the buttons of a page', () => {
       jest.mocked(findNames).mockImplementation(async (keys) => find(keys));
     });
 
-    it('start in the town that is written of a hotel, a hospital or a sight', async () => {
-      const hotel = { destination: 'Kashmir', query: 'Lake View Houseboats' };
-      const found = await buttons([{ ...hotel, said: ['Srinagar', null] }, { ...hotel, said: [null, 'Boulevard Road, Srinagar 190001'] }, HOSPITAL, { destination: 'Rajasthan and Agra', query: 'Mehtab Bagh, Agra' }]);
-      await waitFor(() => expect(found.current[0]).toMatchObject({ near: { lat: 34.0911 }, query: 'Lake View Houseboats, Srinagar, Kashmir' }));
-      expect(found.current.slice(1)).toMatchObject([{ near: { lat: 34.0911 } }, { near: { lat: 34.0911 }, query: 'SMHS Hospital, Srinagar' }, { near: { lat: 27.18 }, query: 'Mehtab Bagh, Agra' }]);
+    it('start in the town that is written of a hospital or a sight', async () => {
+      const found = await buttons([HOSPITAL, { destination: 'Rajasthan and Agra', query: 'Mehtab Bagh, Agra' }]);
+      await waitFor(() => expect(found.current[0]).toMatchObject({ near: { lat: 34.0911 }, query: 'SMHS Hospital, Srinagar' }));
+      expect(found.current.slice(1)).toMatchObject([{ near: { lat: 27.18 }, query: 'Mehtab Bagh, Agra' }]);
     });
 
     it('are not there where no town is certain, which a maps app may look for anywhere', async () => {
-      const found = await buttons([HOSPITAL, { destination: 'Kashmir', query: 'Lake View Houseboats', said: [null, null] }, { destination: 'Kashmir', query: 'City Hospital' }, { destination: 'Rajasthan and Agra', query: 'Mehtab Bagh' }, null, { ...HOSPITAL, query: ' ' }]);
+      const found = await buttons([HOSPITAL, { destination: 'Kashmir', query: 'City Hospital' }, { destination: 'Rajasthan and Agra', query: 'Mehtab Bagh' }, null, { ...HOSPITAL, query: ' ' }]);
       await waitFor(() => expect(found.current[0]).not.toBeNull());
-      expect(found.current.slice(1)).toEqual([null, null, null, null, null]);
+      expect(found.current.slice(1)).toEqual([null, null, null, null]);
     });
 
     it('are not there until the list has answered, nor when it fails', async () => {
@@ -190,6 +196,49 @@ describe('the buttons of a page', () => {
       expect((await buttons([HOSPITAL])).current).toEqual([null]);
       jest.mocked(findNames).mockRejectedValue(new Error('No list of places'));
       expect((await buttons([HOSPITAL])).current).toEqual([null]);
+    });
+
+    it('start in a hotel’s own town where that is certain', async () => {
+      const near = { lat: 34.0911, lng: 74.8061, reach: 20 };
+      expect(await hotel('Kashmir', 'Lake View Houseboats', 'Srinagar', null)).toEqual({ near, query: 'Lake View Houseboats, Srinagar, Kashmir' });
+      expect(await hotel('Kashmir', 'Lake View Houseboats', null, 'Boulevard Road, Srinagar 190001')).toMatchObject({ near });
+    });
+
+    it.each([
+      ['Delhi', 'Radisson Blu', 'Dwarka', 'Sector 13, Dwarka, New Delhi 110075', 'Radisson Blu, Sector 13, Dwarka, New Delhi 110075'],
+      ['Kashmir', 'ITC Maurya', 'New Delhi', 'Sardar Patel Marg, New Delhi', 'ITC Maurya, Sardar Patel Marg, New Delhi'],
+      // The number a post office gives says more than the town, a line break ends a part, and so does a comma after one.
+      ['North India', 'Hotel Sagar', 'Bilaspur', 'Bilaspur,\nHimachal Pradesh 174001', 'Hotel Sagar, Bilaspur, Himachal Pradesh 174001'],
+      ['Rajasthan', 'Hotel Lake View', 'Udaipur', '12 Lake Road\nUdaipur 313001', 'Hotel Lake View, 12 Lake Road, Udaipur 313001'],
+      // "Udaipur Road" is a road, and does not say the city.
+      ['Rajasthan', 'Hotel Lake View', 'Udaipur', 'Udaipur Road', 'Hotel Lake View, Udaipur Road, Udaipur'],
+      // The office's words for the map may have some of the address.
+      ['Delhi', 'Radisson Blu, Dwarka', 'Dwarka', 'Sector 13, Dwarka, New Delhi', 'Radisson Blu, Dwarka, Sector 13, New Delhi'],
+      ['Punjab', 'होटल सिटी पार्क', 'अमृतसर', 'माल रोड, अमृतसर १४३००१', 'होटल सिटी पार्क, माल रोड, अमृतसर १४३००१'],
+      ['पंजाब', 'होटल सिटी पार्क', 'अमृतसर', 'माल रोड', 'होटल सिटी पार्क, माल रोड, अमृतसर'],
+    ])('search for a hotel in no certain town by its own words, where it has a street or a number: %s, %s, %s, %s', async (destination, query, city, address, words) => {
+      expect(await hotel(destination, query, city, address)).toEqual({ query: words });
+    });
+
+    it('are not there for a hotel with neither a city nor an address, nor without words for a map', async () => {
+      expect(await hotel('Rajasthan', 'Hotel Lake View', null, null)).toBeNull();
+      expect(await hotel('Rajasthan', 'Hotel Lake View', ' ', '')).toBeNull();
+      expect(await hotel('Rajasthan', ' ', 'Udaipur', '12 Lake Road')).toBeNull();
+    });
+
+    it('wait for the list for a hotel too, and have its own words when that fails', async () => {
+      jest.mocked(findNames).mockReturnValue(new Promise(() => undefined));
+      expect(await hotel('Kashmir', 'Lake View Houseboats', 'Srinagar', 'Boulevard Road 9')).toBeNull();
+      jest.mocked(findNames).mockRejectedValue(new Error('No list of places'));
+      expect(await hotel('Kashmir', 'Lake View Houseboats', 'Srinagar', 'Boulevard Road 9')).toEqual({ query: 'Lake View Houseboats, Boulevard Road 9, Srinagar' });
+    });
+
+    it('let no stop, sight or hospital by with a hotel’s own words, whatever is handed over with it', async () => {
+      const like = { destination: 'Rajasthan', query: 'Hotel Lake View', said: ['Udaipur', '12 Lake Road, Udaipur 313001'] };
+      const found = await buttons([like, HOSPITAL]);
+      await waitFor(() => expect(found.current[1]).not.toBeNull());
+      expect(found.current[0]).toBeNull();
+      expect(openingOf({ mapQuery: '12 Lake Road, Udaipur 313001' }, null)).toBeNull();
     });
   });
 });

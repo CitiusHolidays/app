@@ -53,24 +53,58 @@ export function aimed(sought: Sought, names: Names): PlaceToOpen {
   return { near, query: says(asked, town.part) ? asked : join(join(asked, town.part), town.region) };
 }
 
+const piecesOf = (text: string) => written(text.split(/[,\n]/));
+const wordsIn = (text: string) => ` ${text.normalize('NFKC').toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean).join(' ')}`;
+/** "Boulevard Road Srinagar 190001" says Srinagar; "Agra Road" does not say Agra. */
+const endsIn = (piece: string, part: string) => [piece, piece.replace(/[\s\p{N}-]+$/u, '')].some((text) => wordsIn(text).endsWith(wordsIn(part)));
+
+/** Whether an address holds more than its town: a number, or something before the city ("Sardar Patel Marg, New Delhi"). */
+function isStreet(address: string, city: string) {
+  const [first] = piecesOf(address);
+  return /\p{N}/u.test(address) || (first !== undefined && city !== '' && wordsIn(first) !== wordsIn(city));
+}
+
 /**
- * What the buttons for these places open, in their order; null: it has none (`offered`). The list is asked once, as the
- * page comes up: until it has answered, and when it fails, no town is known.
+ * What a hotel's button searches for when its town is not certain: its own words as the office wrote them, name, address and
+ * city, each part once. It is the way back to the bed, and nothing in it is guessed: no centre, nothing of the trip or day.
  */
-export function useSearches(places: readonly (Sought | null)[]): readonly (PlaceToOpen | null)[] {
+function inOwnWords({ query, said = [] }: Sought): PlaceToOpen | null {
+  const [city = '', address = ''] = said.map((text) => text?.trim() ?? '');
+  const words: string[] = [];
+  for (const part of [query, address, city].flatMap(piecesOf)) if (!words.some((piece) => endsIn(piece, part))) words.push(part);
+  if (isStreet(address, city)) return { query: words.join(', ') };
+  return null;
+}
+
+/** What the list knows of these places, asked once, as the page comes up; null: it has not answered. When it fails, nothing. */
+function useNames(places: readonly (Sought | null)[]): Names | null {
   const asked = JSON.stringify(places);
   const [found, setFound] = useState<{ asked: string; names: Names } | null>(null);
   useEffect(() => {
     let active = true;
     const all = (JSON.parse(asked) as typeof places).flatMap((sought) => (sought ? searchKeys(sought) : []));
-    if (!all.length) return undefined;
-    findNames([...new Set(all)])
-      .then((names) => (active ? setFound({ asked, names }) : undefined))
-      .catch((error: unknown) => logEvent('map.search-town-failed', error));
+    // A plan in letters the list does not have asks for nothing, and is answered too.
+    (all.length ? findNames([...new Set(all)]) : Promise.resolve(NO_NAMES))
+      .catch((error: unknown) => {
+        logEvent('map.search-town-failed', error);
+        return NO_NAMES;
+      })
+      .then((names) => (active ? setFound({ asked, names }) : undefined));
     return () => {
       active = false;
     };
   }, [asked]);
-  const names = found?.asked === asked ? found.names : NO_NAMES;
+  return found?.asked === asked ? found.names : null;
+}
+
+/** What the buttons for these places open, in their order; null: it has none (`offered`), as before the list has answered. */
+export function useSearches(places: readonly (Omit<Sought, 'said'> | null)[]): readonly (PlaceToOpen | null)[] {
+  const names = useNames(places) ?? NO_NAMES;
   return places.map((sought) => (sought?.query.trim() ? offered(aimed(sought, names)) : null));
+}
+
+/** What a hotel's button opens: it alone has one without a certain town, once the list has answered that it knows none. */
+export function useHotelSearch(hotel: Sought): PlaceToOpen | null {
+  const names = useNames([hotel]);
+  return names && hotel.query.trim() ? (offered(aimed(hotel, names)) ?? inOwnWords(hotel)) : null;
 }
