@@ -75,7 +75,7 @@ interface Words {
 }
 
 /** How the words are set, in the room there is. */
-function useSetting(low: boolean) {
+export function useSetting(low: boolean) {
   const { fontSize } = useAppTheme().type.label;
   return { maxFontSizeMultiplier: low ? LOW_SCALE : USUAL_SCALE, style: { lineHeight: fontSize * LINE } };
 }

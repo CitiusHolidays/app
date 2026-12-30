@@ -19,7 +19,7 @@ import { hasPins, MAP_OPEN, onePerSpot, viewOf, wholeView, wordsOf } from '@/fea
 import type { TripMap } from '@/features/map/use-trip-map';
 import { useI18n } from '@/i18n/i18n';
 
-import { MapPiece, useFootHeight } from './map-piece';
+import { MapPiece, useFootHeight, useSetting } from './map-piece';
 import { onPage, pageAt, releaseCorrection, trailingRoom } from './pager-dots';
 import { PinDots, PinWords } from './pin-words';
 
@@ -245,13 +245,14 @@ function roomOf(low: boolean, mapped: boolean) {
  */
 function Foot({ credit, height, low, map, needs }: { credit: boolean; height: number; low: boolean; map: TripMap; needs: boolean }) {
   const theme = useAppTheme();
+  const { style: close } = useSetting(low);
   return (
     <View pointerEvents="box-none" style={[styles.foot, { backgroundColor: theme.color.mapGround, height }]} testID="map-foot">
       <MapPiece low={low} needs={needs} online={map.online} piece={map.piece} />
       {credit ? (
         <View pointerEvents="none" style={styles.credit} testID="map-credit">
           {CREDIT.map((name) => (
-            <Text allowFontScaling={false} key={name} numberOfLines={1} style={{ lineHeight: theme.type.label.fontSize * 1.4 }} tone="quiet" variant="label">
+            <Text allowFontScaling={false} key={name} numberOfLines={1} style={close} tone="quiet" variant="label">
               {name}
             </Text>
           ))}
