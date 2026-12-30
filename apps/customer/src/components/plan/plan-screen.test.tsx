@@ -170,7 +170,7 @@ const PALACE = { lat: 26.924, lng: 75.8267, name: 'Hawa Mahal' };
 const PLACES = { 'day-2-1-0': FORT, 'day-2-1-2': PALACE };
 /** The cards 153 high, as they are laid out, under 148 of open map, on the 402-wide phone. */
 const CARDS = { height: 153, width: 370, x: 0, y: 0 };
-const MAP_SIZE = { height: 148 + space.sm + CARDS.height + 20 + space.xs, width: 402 - customerTheme.frame * 2 + space.xs * 2 };
+const MAP_SIZE = { height: 148 + space.sm + CARDS.height, width: 402 - customerTheme.frame * 2 + space.xs * 2 };
 /** The map as last told, once its place on the page is measured. */
 const mapNow = () => mockMap.mock.lastCall![0] as StopMapProps;
 const layCards = (height = CARDS.height) => fireEvent(screen.getAllByTestId('pager-card')[0]!, 'layout', { nativeEvent: { layout: { ...CARDS, height } } });
@@ -329,7 +329,7 @@ describe('the day plan', () => {
     expect(mapNow().free).toBeFalsy();
     expect(openMap()).toHaveProp('accessibilityLabel', 'Map. Stop 1 of 3: Amber Fort. Stop 3 of 3: Hawa Mahal visit');
     // The credit the licences ask for, in sight.
-    expect(screen.getByText('© OpenMapTiles.org © OpenStreetMap')).toBeVisible();
+    for (const name of ['© OpenMapTiles.org', '© OpenStreetMap']) expect(screen.getByText(name)).toBeVisible();
   });
 
   it('shows the card of a tapped pin, moves the ring and the map to it, and ticks once', async () => {
@@ -514,7 +514,7 @@ describe('the day plan', () => {
     [320, themeForScript(customerTheme, 'indic')],
     [360, themeForScript(customerTheme, 'indic')],
     [402, themeForScript(customerTheme, 'indic')],
-  ])('has the whole credit on one line, %s wide, whatever the language and text size', async (width, theme) => {
+  ])('has the whole credit, each name on one line, %s wide, whatever the language and text size', async (width, theme) => {
     look = theme;
     try {
       for (const fontScale of [1, 3.1]) {
@@ -523,14 +523,18 @@ describe('the day plan', () => {
         const { unmount } = await show();
         await layCards();
         await act(async () => mapNow().onDrawn!());
-        const credit = screen.getByText(MAP_CREDIT);
+        const names = ['© OpenMapTiles.org', '© OpenStreetMap'];
+        expect(names.join(' ')).toBe(MAP_CREDIT);
         // It is a licence's condition: it does not grow, for grown it would be cut.
-        expect(credit).toHaveProp('allowFontScaling', false);
+        for (const name of names) expect(screen.getByText(name)).toHaveProp('allowFontScaling', false);
         const [root] = layOut([{ drawn: screen.toJSON() as unknown as Drawn, fontScale: 1, width }]);
         const holder = all(root!).find(({ drawn }) => drawn.props.testID === 'map-credit')!;
-        const words = holder.children[0]!;
-        expect(words.box[2]).toBeGreaterThan(150);
-        expect(words.box[2]).toBeLessThan(holder.box[2] - 2 * space.lg);
+        const row = all(root!).find(({ drawn }) => drawn.props.testID === 'map-foot')!;
+        // In the row, with half of it and more left for the words on the copy.
+        expect(holder.box[1]).toBeGreaterThanOrEqual(row.box[1]);
+        expect(holder.box[1] + holder.box[3]).toBeLessThanOrEqual(row.box[1] + row.box[3]);
+        expect(holder.box[2]).toBeGreaterThan(80);
+        expect(holder.box[2]).toBeLessThan(row.box[2] / 2);
         await unmount();
       }
     } finally {
@@ -582,41 +586,6 @@ describe('the day plan', () => {
     expect(screen.getByLabelText('Map. Jaipur. Udaipur')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: /^Map\. / })).toBeNull();
     expect(screen.getAllByTestId('open-map', { includeHiddenElements: true })[0]!.props.style).toMatchObject({ height: 148 + space.sm });
-  });
-
-  it('has the map’s ground behind the words on its copy, fading out below them, where no pin stands', async () => {
-    const piece = { bytes: null, save: jest.fn(), state: 'saved' } as const;
-    mockTripMap = { ...mockNoMap, from: { tiles: 't' }, piece, places: { 'day-2-1-0': FORT } };
-    const { rerender } = await show();
-    await layCards();
-    const lay = (height: number) => fireEvent(screen.getByTestId('map-piece'), 'layout', { nativeEvent: { layout: { height, width: 150, x: 0, y: 0 } } });
-    const band = () => screen.queryByTestId('piece-band', { includeHiddenElements: true });
-    await lay(24);
-    const words = space.xs + 24;
-    expect(band()!.props.pointerEvents).toBe('none');
-    const { backgroundImage, height } = StyleSheet.flatten(band()!.props.style) as unknown as { backgroundImage: { colorStops: { color: string; positions: string[] }[] }[]; height: number };
-    expect(height).toBe(words + 16);
-    const [, solid, clear] = backgroundImage[0]!.colorStops;
-    expect((parseFloat(solid!.positions[0]!) / 100) * height).toBeCloseTo(words, 2);
-    expect(clear!.color).toBe(`${customerTheme.color.mapGround}00`);
-    // The pin stands at 74.
-    await lay(60);
-    expect(band()).toBeNull();
-    // A button hides nothing that it does not cover.
-    await lay(24);
-    mockTripMap = { ...mockTripMap, piece: { ...piece, state: 'ready' } };
-    await rerender(page());
-    expect(band()).toBeNull();
-  });
-
-  it('has that band above a whole trip too, whose towns stand lower', async () => {
-    const towns = [{ lat: 34.05, lng: 74.38, name: 'Gulmarg' }, { lat: 34.084, lng: 74.797, name: 'Srinagar' }, { lat: 34.01, lng: 75.31, name: 'Pahalgam' }];
-    mockTripMap = { ...mockNoMap, from: { tiles: 't' }, online: false, piece: { bytes: null, save: jest.fn(), state: 'saved' }, places: { 'day-1-0-0': towns[0]! }, whole: towns };
-    await show();
-    await layCards();
-    await fireEvent(screen.getByTestId('map-piece'), 'layout', { nativeEvent: { layout: { height: 24, width: 150, x: 0, y: 0 } } });
-    expect(mapNow().at).toBeNull();
-    expect(screen.queryByTestId('piece-band', { includeHiddenElements: true })).not.toBeNull();
   });
 
   describe('a small map that is blank for want of internet', () => {
@@ -695,7 +664,7 @@ describe('the day plan', () => {
     });
   });
 
-  it('draws the whole trip from the phone’s own copy with no line, and no town under the words on it', async () => {
+  it('draws the whole trip from the phone’s own copy with no line, with all of its towns', async () => {
     const UDAIPUR = { lat: 24.5833, lng: 73.6833, name: 'Udaipur' };
     const from = { tiles: 't' };
     mockTripMap = { ...mockNoMap, from, online: false, piece: { bytes: null, save: jest.fn(), state: 'saved' }, places: { 'day-1-0-0': JAIPUR, 'day-3-2-0': UDAIPUR }, whole: [JAIPUR, UDAIPUR] };
@@ -703,10 +672,6 @@ describe('the day plan', () => {
     await layCards();
     expect(mapNow()).toMatchObject({ at: null, from });
     expect(mapNow().stops.map(({ name }) => name)).toEqual(['Jaipur', 'Udaipur']);
-    // Jaipur lies to the north, here as far as the words are made to reach.
-    const spot = onScreen(JAIPUR, mapNow().view, MAP_SIZE.width, mapHeight());
-    await fireEvent(screen.getByTestId('map-piece'), 'layout', { nativeEvent: { layout: { height: spot.y, width: spot.x, x: 0, y: 0 } } });
-    expect(mapNow().stops.map(({ name }) => name)).toEqual(['Udaipur']);
   });
 
   describe('the page', () => {
@@ -1157,10 +1122,9 @@ describe('the day plan', () => {
       [320, 1.3],
       [402, 3.1],
       [440, 2],
-    ])('come and go with nothing on the page moved, clear of the page’s own pin and cards, %i wide at %sx', async (width, fontScale) => {
+    ])('come and go with nothing on the page moved, clear of the map, the cards and the credit, %i wide at %sx', async (width, fontScale) => {
       await atPhone({ fontScale, height: 956, width });
       const pictures: Drawn[] = [];
-      let tall = 0;
       for (const piece of PIECES) {
         mockTripMap = { ...mockNoMap, piece: { ...piece, save }, places: PLACES };
         const { unmount } = await show();
@@ -1169,7 +1133,6 @@ describe('the day plan', () => {
         const words = screen.queryByTestId('map-piece');
         expect(words !== null).toBe(piece.state !== 'none');
         pictures.push(screen.toJSON() as unknown as Drawn);
-        tall = mapHeight();
         await unmount();
       }
       const roots = layOut(pictures.map((drawn) => ({ drawn, fontScale, width })));
@@ -1180,19 +1143,17 @@ describe('the day plan', () => {
         return all(root).filter((view) => !own.has(view)).map(({ box, drawn }) => [drawn.type, drawn.props.testID, ...box]);
       });
       for (const other of others.slice(1)) expect(other).toEqual(others[0]);
-      const { at, stops, view } = mapNow();
       for (const root of roots.slice(1)) {
         const { box, drawn } = mine(root)!;
-        const map = all(root).find((one) => one.drawn.props.testID === 'stop-map')!.box;
-        const card = all(root).find((one) => one.drawn.props.testID === 'pager-card')!.box;
-        expect(box[0]).toBeGreaterThanOrEqual(map[0]);
-        expect(box[0] + box[2]).toBeLessThanOrEqual(map[0] + map[2]);
-        expect(box[1] + box[3]).toBeLessThanOrEqual(card[1]);
+        const of = (id: string) => all(root).find((one) => one.drawn.props.testID === id)!.box;
+        const [card, credit, row] = [of('pager-card'), of('map-credit'), of('map-foot')];
+        expect(row[1]).toBeGreaterThanOrEqual(card[1] + card[3]);
+        expect(box[0]).toBeGreaterThanOrEqual(row[0]);
+        expect(box[0] + box[2]).toBeLessThanOrEqual(credit[0]);
+        expect(box[1]).toBeGreaterThanOrEqual(row[1]);
+        expect(box[1] + box[3]).toBeLessThanOrEqual(row[1] + row[3]);
         // A thumb's size, for what takes one.
         if (drawn.props.pointerEvents !== 'none') expect(box[3]).toBeGreaterThanOrEqual(customerTheme.minTarget);
-        const pin = onScreen(stops.find(({ key }) => key === at)!, view, map[2], tall);
-        const beside = map[0] + pin.x - 20 >= box[0] + box[2];
-        expect(beside || map[1] + pin.y - 20 >= box[1] + box[3]).toBe(true);
       }
     });
 
@@ -1206,7 +1167,7 @@ describe('the day plan', () => {
       await open(PIECES[1]);
       expect(told().line).toBeNull();
       expect(told().button).toHaveProp('accessibilityLabel', 'Save map, 6.6 MB');
-      expect(screen.getByText('Save map · 6.6 MB')).toBeOnTheScreen();
+      for (const line of ['Save map', '6.6 MB']) expect(screen.getByText(line)).toBeOnTheScreen();
       await fireEvent.press(told().button!);
       expect(save).toHaveBeenCalledTimes(1);
       // The map itself did not take the finger.
@@ -1216,7 +1177,7 @@ describe('the day plan', () => {
       expect(told().button).toBeDisabled();
       await open(PIECES[3]);
       await fireEvent.press(told().button!);
-      expect(screen.getByText('Map not saved · Try again')).toBeOnTheScreen();
+      for (const line of ['Map not saved', 'Try again']) expect(screen.getByText(line)).toBeOnTheScreen();
       expect(save).toHaveBeenCalledTimes(2);
       await open(PIECES[4]);
       expect(told().button).toBeNull();
@@ -1229,25 +1190,6 @@ describe('the day plan', () => {
         await open(piece, false);
         expect(told()).toEqual({ button: null, line: null });
       }
-    });
-
-    it('have no pin under them, and leave every other where it is', async () => {
-      // Lunch in the corner of the small map.
-      const corner = { lat: 26.9859 + 0.02, lng: 75.8507 - 0.058, name: 'Lunch place' };
-      mockTripMap = { ...mockNoMap, places: { ...PLACES, 'day-2-1-1': corner } };
-      await show();
-      await layCards();
-      const keys = () => mapNow().stops.map(({ key }) => key);
-      const spot = onScreen(corner, mapNow().view, MAP_SIZE.width, mapHeight());
-      expect(keys()).toContain('day-2-1-1');
-      const before = keys();
-      mockTripMap = { ...mockTripMap, piece: { ...PIECES[1], save } };
-      await screen.rerender(page());
-      const lay = (width: number, height: number) => fireEvent(screen.getByTestId('map-piece'), 'layout', { nativeEvent: { layout: { height, width, x: 0, y: 0 } } });
-      await lay(spot.x + 5, spot.y + 5);
-      expect(keys()).toEqual(before.filter((key) => key !== 'day-2-1-1'));
-      await lay(1, 1);
-      expect(keys()).toEqual(before);
     });
 
     it('are not there where the page has no map', async () => {

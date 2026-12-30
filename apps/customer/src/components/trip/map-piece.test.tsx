@@ -1,13 +1,14 @@
 import { customerDarkTheme, customerTheme, themeForScript, ThemeProvider } from '@citius/ui';
-import { act, render, screen } from '@testing-library/react-native';
+import { act, render, renderHook, screen } from '@testing-library/react-native';
 import { isLargeText } from '@citius/ui/src/text-size';
-import { AccessibilityInfo, Dimensions } from 'react-native';
+import type { ReactNode } from 'react';
+import { AccessibilityInfo, Dimensions, View } from 'react-native';
 
 import { inMegabytes } from '@/features/map/piece-words';
 import type { PieceState } from '@/features/map/trip-piece';
 import { all, type Drawn, layOut, wordsOf } from '@/test/touch';
 
-import { MapPiece } from './map-piece';
+import { MapPiece, useFootHeight } from './map-piece';
 
 let mockLanguage: 'en' | 'hi' = 'en';
 jest.mock('@/i18n/i18n', () => {
@@ -22,28 +23,33 @@ const atPhone = (width: number, fontScale: number) => act(async () => Dimensions
 afterAll(() => act(async () => Dimensions.set({ screen: before, window: before })));
 
 const piece = (state: PieceState, bytes: number | null = 12_400_000, save = jest.fn()) => ({ bytes, save, state });
-const drawn = (state: PieceState, { dark = false, low = false, needs = false, width = 370 } = {}) => (
+const drawn = (state: PieceState, { dark = false, low = false, needs = false, room = 217 } = {}) => (
   <ThemeProvider theme={themeForScript(dark ? customerDarkTheme : customerTheme, mockLanguage === 'hi' ? 'indic' : 'latin')}>
-    <MapPiece band={null} low={low} needs={needs} onBox={() => undefined} online piece={piece(state)} width={width} />
+    <View style={{ flexDirection: 'row', width: room }}>
+      <MapPiece low={low} needs={needs} online piece={piece(state)} />
+    </View>
   </ThemeProvider>
 );
 
 describe('the words on the map’s copy', () => {
   it.each(['en', 'hi'] as const)('fit in every state, on every phone and at every text size (%s)', async (language) => {
     mockLanguage = language;
-    const pictures: { drawn: Drawn; fontScale: number; low: boolean; panel: number; width: number }[] = [];
+    const pictures: { drawn: Drawn; fontScale: number; foot: number; room: number; width: number }[] = [];
     for (const width of [320, 360, 402, 440]) {
       for (const fontScale of [1, 1.3, 1.5, 2, 3.1]) {
         await atPhone(width, fontScale);
         const low = isLargeText(fontScale, width);
-        const panel = width - customerTheme.frame * 2 + 8;
+        // The row, less its edges, the credit (`plan-screen.test.tsx` has them side by side) and the gap before it.
+        const room = width - customerTheme.frame * 2 + 8 - 4 - 12 - 129 - 8;
+        const { result } = await renderHook(() => useFootHeight(low), { wrapper: ({ children }: { children: ReactNode }) => <ThemeProvider theme={themeForScript(customerTheme, language === 'hi' ? 'indic' : 'latin')}>{children}</ThemeProvider> });
+        const foot = result.current;
         for (const state of ['ready', 'saving', 'failed', 'refused', 'saved'] as const) {
-          const { unmount } = await render(drawn(state, { low, width: panel }));
-          pictures.push({ drawn: screen.toJSON() as unknown as Drawn, fontScale, low, panel, width });
+          const { unmount } = await render(drawn(state, { low, room }));
+          pictures.push({ drawn: screen.toJSON() as unknown as Drawn, fontScale, foot, room, width });
           await unmount();
         }
-        const { unmount } = await render(drawn('ready', { low, needs: true, width: panel }));
-        pictures.push({ drawn: screen.toJSON() as unknown as Drawn, fontScale, low, panel, width });
+        const { unmount } = await render(drawn('ready', { low, needs: true, room }));
+        pictures.push({ drawn: screen.toJSON() as unknown as Drawn, fontScale, foot, room, width });
         await unmount();
       }
     }
@@ -52,14 +58,13 @@ describe('the words on the map’s copy', () => {
     const roots = layOut(pictures);
     const whole = layOut(pictures.map((picture) => ({ ...picture, drawn: free(picture.drawn) })));
     const cut = roots.flatMap((root, index) => {
-      const { fontScale, low, panel, width } = pictures[index]!;
+      const { foot, fontScale, room, width } = pictures[index]!;
       const texts = (from: typeof root) => all(from).filter(({ drawn: { type } }) => type === 'Text');
-      const tall = low ? 48 : 52;
-      const wide = low ? panel / 2 - 20 : panel;
+      const words = all(root).find(({ drawn: { props } }) => props.testID === 'map-piece')!;
       const every = texts(whole[index]!);
       const short = texts(root).filter(({ box }, at) => box[3] !== every[at]!.box[3]);
-      const fits = short.length === 0 && root.box[3] <= tall && root.box[0] + root.box[2] <= wide;
-      return fits ? [] : [`${wordsOf(root.drawn)} ${width} at ${fontScale}: ${root.box.join()} of ${wide}, cut: ${short.map((one) => wordsOf(one.drawn)).join()}`];
+      const fits = short.length === 0 && words.box[3] <= foot && words.box[0] + words.box[2] <= room;
+      return fits ? [] : [`${wordsOf(root.drawn)} ${width} at ${fontScale}: ${words.box.join()} of ${room} by ${foot}, cut: ${short.map((one) => wordsOf(one.drawn)).join()}`];
     });
     expect(cut).toEqual([]);
   });

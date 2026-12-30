@@ -54,7 +54,7 @@ export function layOut(screens: readonly { drawn: Drawn; fontScale: number; pixe
     if (drawn.type === 'RCTScrollView') Object.assign(style, { overflow: 'scroll' });
     const placed: Placed = { box: [0, 0, 0, 0], children: [], drawn, parent, style };
     byId.set(id, placed);
-    if (drawn.type === 'Text') return { id, placed, spec: { id, lines: drawn.props.numberOfLines, maxScale: drawn.props.maxFontSizeMultiplier, style, text: wordsOf(drawn) } };
+    if (drawn.type === 'Text') return { id, placed, spec: { id, lines: drawn.props.numberOfLines, maxScale: drawn.props.allowFontScaling === false ? 1 : drawn.props.maxFontSizeMultiplier, style, text: wordsOf(drawn) } };
     const children = (drawn.children ?? []).filter((child): child is Drawn => typeof child !== 'string').map((child) => describe(child, placed));
     placed.children = children.map((child) => child.placed);
     return { id, placed, spec: { children: children.map((child) => child.spec), id, style } };

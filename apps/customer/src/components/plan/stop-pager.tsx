@@ -116,10 +116,12 @@ function StopFacts({ stop: { state, stop } }: { stop: PagerStop }) {
 function useStopTitle({ state, stop }: PagerStop, { large, width }: { large: boolean; width: number }) {
   const i18n = useI18n();
   const { meta, section } = useAppTheme().type;
-  const { fontScale } = useWindowDimensions();
+  const { fontScale, height } = useWindowDimensions();
   const room = width - 2 * (large ? space.md : space.lg);
   const title = cardTitle(stop.place, { large, most: large ? 1 : CARD_MAX_SCALE, room, type: section });
   const facts = state === 'now' || state === 'next' || stop.note || meetingLine(i18n, stop);
+  // The list keeps half the screen, and has the whole name.
+  if (large && height < THREE_LINES_FROM) return { close: null, title: { ...title, numberOfLines: 2 } };
   if (large || facts) return { close: null, title };
   const below = stop.time ? meta.lineHeight * textScale(fontScale, CARD_MAX_SCALE) : 0;
   const close = thirdLine(stop.place, title, { below, fontScale, height: CARD_HEIGHT, room, type: section });
@@ -163,6 +165,8 @@ function StopPagerCard({ dayName, onShowRow, stop, width }: { dayName: string; o
 }
 
 const CARD_HEIGHT = 148;
+/** The least height of a screen that has room for three lines of a name at a large text size, over half a screen of list. */
+const THREE_LINES_FROM = 870;
 
 const styles = StyleSheet.create({
   card: { gap: space.sm, minHeight: CARD_HEIGHT },

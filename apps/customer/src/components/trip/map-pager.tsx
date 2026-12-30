@@ -10,18 +10,16 @@ import { LargeMap, type LargeMapStop } from '@/components/map/large-map';
 import { LazyMap } from '@/components/map/lazy-map';
 import { useSheet } from '@/components/map/needs-internet';
 import type { MapStop, StopLook, StopMapProps } from '@/components/map/stop-map';
-import { VEIL_FADE } from '@/components/status-veil';
 import { onScreen, type View as MapView } from '@/features/map/camera';
 import type { PlaceToOpen } from '@/features/map/links';
 import { whenMapsAnswer } from '@/features/map/maps-answer';
 import type { Placed } from '@/features/map/place';
-import { pieceShows } from '@/features/map/piece-words';
 import { MAP_CREDIT } from '@/features/map/style';
 import { hasPins, MAP_OPEN, onePerSpot, viewOf, wholeView, wordsOf } from '@/features/map/trip-map';
 import type { TripMap } from '@/features/map/use-trip-map';
 import { useI18n } from '@/i18n/i18n';
 
-import { MapPiece, type PieceBox } from './map-piece';
+import { MapPiece, useFootHeight } from './map-piece';
 import { onPage, pageAt, releaseCorrection, trailingRoom } from './pager-dots';
 import { PinDots, PinWords } from './pin-words';
 
@@ -74,8 +72,8 @@ const PIN_REACH = 26;
 /** From a pin's middle to its edge, and the height of a name of two lines under it. */
 const PIN = 15;
 const NAME = 38;
-/** The credit's height. */
-const CREDIT = 20;
+/** The credit, a line for each of the two it names: so there is room beside it for the words on the copy. */
+const CREDIT = MAP_CREDIT.split(/ (?=©)/);
 
 /**
  * A card pager over the real map (board picks 16 and 17): the stops as numbered pins where they are, one dark card per
@@ -121,8 +119,7 @@ export function MapPager<T>({ bodyKey, everyPage, initialIndex, low = false, map
   const panel = usePanel(shown, pins, map?.whole ?? NOWHERE, { cards, low, mapped: room });
   const { above, foot, height, view, width } = panel;
   const { bare, ...streets } = useStreets(map, view);
-  const { corner, onBox } = useCorner(room ? map : null, bare);
-  const seen = useSeen(shown, pins, panel, { corner, low });
+  const seen = useSeen(shown, pins, panel, low);
   useImperativeHandle(ref, () => ({ show: (to, key) => pager.current?.show(to, key) ?? false }));
   const showStop = (key: string) => {
     if (key !== at) pager.current?.show(body.pageStops.indexOf(stops.findIndex((stop) => stop.key === key)), id);
@@ -155,7 +152,7 @@ export function MapPager<T>({ bodyKey, everyPage, initialIndex, low = false, map
           )}
         </Turning>
       </View>
-      {map && room ? <MapPiece band={bandUnder(corner, seen, view, { height, width })} low={low} needs={bare} onBox={onBox} online={map.online} piece={map.piece} width={width} /> : null}
+      {map && room ? <Foot credit={streets.streets && view !== null} height={foot} low={low} map={map} needs={bare} /> : null}
       {everyPage ? <Tallest cardWidth={cardOf(width).card} onHeight={taller} pageKey={body.pageKey} pages={everyPage} renderCard={body.renderCard} /> : null}
       <LargeWhen initial={large ? current?.key : undefined} map={map} onClose={(left) => {
         setLarge(false);
@@ -163,12 +160,6 @@ export function MapPager<T>({ bodyKey, everyPage, initialIndex, low = false, map
       }} stops={pins} />
     </View>
   );
-}
-
-/** The corner that the words on the map take, of its copy or that it is `bare` for want of internet. */
-function useCorner(map: TripMap | null, bare: boolean) {
-  const [box, onBox] = useState<PieceBox | null>(null);
-  return { corner: map && (bare || pieceShows(map.piece, map.online)) ? box : null, onBox };
 }
 
 /** A number of its own for each time `id` changes: a day come back to is a new list too, on its own opening card. */
@@ -241,20 +232,45 @@ function usePins(stops: readonly PagerMapStop[], shown: number) {
   return { at, current, pins, ring: current?.key === at ? at : null };
 }
 
-/** The open part of the map, with the gap under it, and what is left of it under the cards: its bottom corner, with the credit in it. No pin is ever there. */
+/** The open part of the map, with the gap under it. */
 function roomOf(low: boolean, mapped: boolean) {
   const open = low ? MAP_OPEN.low : MAP_OPEN.usual;
-  return { above: mapped ? open + space.sm : 0, foot: mapped ? (low ? CREDIT : CREDIT + space.xs) : 0, open };
+  return { above: mapped ? open + space.sm : 0, open };
+}
+
+/**
+ * The row under the cards: the words on the map's copy, and the credit. They stand under the map and not on it, for on it
+ * there is no place that is clear of the pins of every trip. It is as high with words as without, so nothing moves as they
+ * come and go.
+ */
+function Foot({ credit, height, low, map, needs }: { credit: boolean; height: number; low: boolean; map: TripMap; needs: boolean }) {
+  const theme = useAppTheme();
+  return (
+    <View pointerEvents="box-none" style={[styles.foot, { backgroundColor: theme.color.mapGround, height }]} testID="map-foot">
+      <MapPiece low={low} needs={needs} online={map.online} piece={map.piece} />
+      {credit ? (
+        <View pointerEvents="none" style={styles.credit} testID="map-credit">
+          {CREDIT.map((name) => (
+            <Text allowFontScaling={false} key={name} numberOfLines={1} style={{ lineHeight: theme.type.label.fontSize * 1.4 }} tone="quiet" variant="label">
+              {name}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
 }
 
 /** The panel's size, and where its map looks: at the current pin, or over the `towns` of the whole trip. */
 function usePanel(current: LargeMapStop | undefined, pins: readonly LargeMapStop[], whole: readonly Placed[], { cards, low, mapped }: { cards: number; low: boolean; mapped: boolean }) {
   const theme = useAppTheme();
   const { width: phone } = useWindowDimensions();
-  const { above, foot, open } = roomOf(low, mapped);
+  const { above, open } = roomOf(low, mapped);
+  const footHeight = useFootHeight(low);
+  const foot = mapped ? footHeight : 0;
   // The panel is the column, out by `space.xs` each side.
   const width = phone - theme.frame * 2 + space.xs * 2;
-  const height = above + cards + foot;
+  const height = above + cards;
   const towns = useSame(whole);
   const view = useMemo(() => {
     if (!mapped || (!current && !towns.length)) return null;
@@ -263,14 +279,14 @@ function usePanel(current: LargeMapStop | undefined, pins: readonly LargeMapStop
   return { above, foot, height, open, towns, view, width };
 }
 
-/** The pins drawn on the panel; `corner`: what the words on the map take of its top left. */
-function useSeen(current: LargeMapStop | undefined, pins: readonly LargeMapStop[], { height, open, towns, view, width }: ReturnType<typeof usePanel>, { corner, low }: { corner: PieceBox | null; low: boolean }) {
+/** The pins drawn on the panel. */
+function useSeen(current: LargeMapStop | undefined, pins: readonly LargeMapStop[], { height, open, towns, view, width }: ReturnType<typeof usePanel>, low: boolean) {
   return useMemo((): readonly MapStop[] => {
     if (!view) return pins;
-    if (current) return pinsInSight(current, onePerSpot([current, ...pins]), view, { corner, height, low, open, width });
+    if (current) return pinsInSight(current, onePerSpot([current, ...pins]), view, { height, low, open, width });
     const all = towns.map(({ lat, lng, name }, index) => ({ key: `whole-${index}`, lat, lng, look: 'ahead' as const, name, number: 0 }));
-    return pinsInSight(all.find((pin) => !isUnder(corner, onScreen(pin, view, width, height))) ?? all[0]!, all, view, { corner, height, low, open, width });
-  }, [corner, current, height, low, open, pins, towns, view, width]);
+    return pinsInSight(all[0]!, all, view, { height, low, open, width });
+  }, [current, height, low, open, pins, towns, view, width]);
 }
 
 /** The pin under a finger, or null. */
@@ -283,26 +299,15 @@ function pinAt(finger: { x: number; y: number }, pins: readonly MapStop[], view:
   return closest.apart <= PIN_REACH ? closest.pin : null;
 }
 
-/** How far down the words in the map's corner reach, for the band behind them; null where that would take a pin with it. */
-function bandUnder(corner: PieceBox | null, pins: readonly MapStop[], view: MapView | null, { height, width }: { height: number; width: number }) {
-  if (!corner || !view) return null;
-  const foot = space.xs + corner.height;
-  // The last of the fade, over a pin's edge, is not seen.
-  return pins.every((pin) => onScreen(pin, view, width, height).y - PIN >= foot + VEIL_FADE / 2) ? foot : null;
-}
-
-/** Whether a pin there would lie under the words in the map's top left corner. */
-const isUnder = (corner: PieceBox | null, { x, y }: { x: number; y: number }) => corner !== null && x < space.xs + corner.width + PIN && y < space.xs + corner.height + PIN;
-
 /**
  * The pins to draw, the page's own first. No pin and no name lies under a card, or half under it: a pin is drawn where it
- * is whole, and its name where that is. Nor under the words on the map's copy, in its corner.
+ * is whole, and its name where that is.
  */
-function pinsInSight(current: MapStop, pins: readonly MapStop[], view: MapView, { corner, height, low, open, width }: { corner: PieceBox | null; height: number; low: boolean; open: number; width: number }) {
+function pinsInSight(current: MapStop, pins: readonly MapStop[], view: MapView, { height, low, open, width }: { height: number; low: boolean; open: number; width: number }) {
   const others = pins.flatMap((pin) => {
     if (pin === current) return [];
     const spot = onScreen(pin, view, width, height);
-    if (spot.y < PIN || spot.y > open - PIN || isUnder(corner, spot)) return [];
+    if (spot.y < PIN || spot.y > open - PIN) return [];
     return [low || spot.y <= open - PIN - NAME ? pin : { ...pin, name: '' }];
   });
   const pinned = [current, ...others];
@@ -404,13 +409,6 @@ function MapBehind({ at, bare, height, low, map, onBlank, onDrawn, onLost, stops
         )}
       </View>
       {here ? <PinWords height={height} low={low} still={!streets} stops={stops} view={view} width={width} /> : null}
-      {streets && here ? (
-        <View pointerEvents="none" style={[styles.credit, { backgroundColor: theme.color.mapGround }]} testID="map-credit">
-          <Text allowFontScaling={false} numberOfLines={1} tone="quiet" variant="label">
-            {MAP_CREDIT}
-          </Text>
-        </View>
-      ) : null}
     </>
   );
 }
@@ -611,7 +609,8 @@ const styles = StyleSheet.create({
   box: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
   clip: { overflow: 'hidden' },
   leaves: { left: 0, position: 'absolute', right: 0, top: 0 },
-  credit: { alignItems: 'flex-end', bottom: 0, height: CREDIT, justifyContent: 'center', left: 0, paddingHorizontal: space.lg, position: 'absolute', right: 0 },
+  credit: { alignItems: 'flex-end' },
+  foot: { alignItems: 'center', bottom: 0, flexDirection: 'row', gap: space.sm, justifyContent: 'flex-end', left: 0, paddingLeft: space.xs, paddingRight: space.md, position: 'absolute', right: 0 },
   map: { left: 0, position: 'absolute', right: 0, top: 0 },
   tallest: { alignItems: 'flex-start', flexDirection: 'row', left: 0, opacity: 0, position: 'absolute', top: 0 },
   outer: { marginHorizontal: -space.xs },

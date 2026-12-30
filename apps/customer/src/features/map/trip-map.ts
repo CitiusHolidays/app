@@ -106,7 +106,7 @@ export function onePerSpot<T extends Point>(points: readonly T[]): T[] {
  * The view of the whole trip: all its towns, none in the middle. Of one town, the region round it (`REGION`): above a day
  * that may be anywhere, its streets would say that the day is there.
  */
-export const wholeView = (towns: readonly Point[], room: { height: number; open: number; width: number }) => lookOver(towns, room, { x: 60, y: Math.min(54, room.open * 0.36) });
+export const wholeView = (towns: readonly Point[], room: { height: number; open: number; width: number }) => lookOver(towns, room, { x: 60, y: Math.min(54, room.open * 0.38) });
 
 /** The narrowest panel there is, on a phone 320 wide. */
 const NARROWEST = 280;
