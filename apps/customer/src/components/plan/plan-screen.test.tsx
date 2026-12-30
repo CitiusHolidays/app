@@ -68,7 +68,7 @@ const mockKept = jest.fn((): SavedMap | null => null);
 const mockNoMap: TripMap = { check: false, from: null, keptAt: mockKept, known: false, online: true, piece: { bytes: null, save: jest.fn(), state: 'none' }, places: {}, ready: true, takeCopy: jest.fn(), whole: [] };
 let mockTripMap = mockNoMap;
 jest.mock('@/features/map/map-built', () => ({ MAP_BUILT: true }));
-jest.mock('@/features/map/use-trip-map', () => ({ useTripMap: () => mockTripMap }));
+jest.mock('@/features/map/use-trip-map', () => ({ useTripMap: () => mockTripMap, useTripPlaces: () => ({ known: true, places: {} }) }));
 /** Each map made, and each taken away. */
 const mockLives = jest.fn();
 jest.mock('@/components/map/lazy-map', () => ({

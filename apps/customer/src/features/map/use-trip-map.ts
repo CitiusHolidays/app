@@ -56,8 +56,8 @@ export interface TripMap {
   whole: readonly Placed[];
 }
 
-/** The places of the trip's stops, with the map in this build or without: kept from last time, else looked up once the page stands. */
-export function useTripPlaces(trip: TripMapTrip, steps: readonly PlanStep[]): Pick<Kept, 'places'> & { known: boolean } {
+/** The places of the trip's stops, with the map in this build or without: kept from last time, else looked up once the page stands, or after `wait`. */
+export function useTripPlaces(trip: TripMapTrip, steps: readonly PlanStep[], wait = AFTER_PAGE): Pick<Kept, 'places'> & { known: boolean } {
   const [all, keep, loaded] = useStoredValue<Readonly<Record<string, Kept>>>(MAP_PLACES_KEY, NO_TRIPS);
   const { tripId } = trip;
   const kept = all[tripId];
@@ -65,7 +65,7 @@ export function useTripPlaces(trip: TripMapTrip, steps: readonly PlanStep[]): Pi
   const lines = useMemo(() => tripToPlace(steps, destination, hotels), [destination, hotels, steps]);
   const asked = useMemo(() => askedOf(lines, `${PLACES_VERSION} ${RULES}`), [lines]);
   const current = kept?.asked === asked;
-  const wanted = loaded && !current;
+  const wanted = loaded && !current && steps.length > 0;
   useEffect(() => {
     if (!wanted) return;
     let active = true;
@@ -77,12 +77,12 @@ export function useTripPlaces(trip: TripMapTrip, steps: readonly PlanStep[]): Pi
           return keep((now) => Object.fromEntries([[tripId, found], ...Object.entries(now).filter(([id]) => id !== tripId)].slice(0, MOST_TRIPS)));
         })
         .catch((error: unknown) => logEvent('map.places-failed', error));
-    }, AFTER_PAGE);
+    }, wait);
     return () => {
       active = false;
       clearTimeout(timer);
     };
-  }, [asked, keep, lines, steps, tripId, wanted]);
+  }, [asked, keep, lines, steps, tripId, wait, wanted]);
   // A plan that changed keeps no old pin.
   return useMemo(() => (current && kept ? { known: true, places: kept.places } : NOTHING), [current, kept]);
 }

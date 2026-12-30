@@ -10,6 +10,7 @@ import { Freshness } from '@/components/freshness';
 import { Screen } from '@/components/kit';
 import { DAY_BAR_GAP } from '@/components/plan/day-bar';
 import { DayPlanList } from '@/components/plan/day-plan-list';
+import { usePlacesFirst } from '@/components/plan/use-places-first';
 import { PlanSkeleton } from '@/components/skeletons';
 import { NotSaved, TripUnavailable } from '@/components/trip-states';
 import { hotelLines } from '@/features/map/trip-map';
@@ -34,11 +35,12 @@ export default function PlanScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { offline, trip } = useTripData(id);
   const detail = trip.data;
+  const ready = usePlacesFirst(id ?? '', detail);
   if (detail === null) return <TripUnavailable />;
   // The plan crossfades in over its placeholder when it lands after the screen opened (F1).
   return (
     <SkeletonReveal
-      loading={!detail && trip.status !== 'unavailable'}
+      loading={detail ? !ready : trip.status !== 'unavailable'}
       skeleton={
         <Screen contentInsetAdjustmentBehavior="automatic" tabBar={false}>
           <PlanSkeleton label={i18n.t('common.loading')} />

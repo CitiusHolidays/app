@@ -13,7 +13,7 @@ import { useI18n } from '@/i18n/i18n';
 /** Where a stop is, as far as it is known. */
 interface Where {
   at?: Placed | null;
-  /** The place of its map button is kept when it has none. */
+  /** Its places were not known when it was drawn: it keeps the place of a map button where it could have one, and takes no other. */
   holds?: boolean;
 }
 
@@ -136,7 +136,8 @@ function StayMark() {
 function MapAction({ at, holds = false, stop }: Where & { stop: PlanStop }) {
   const { t } = useI18n();
   const place = openingOf(stop, at);
-  if (!place && !(holds && stop.mapQuery)) return null;
+  // Found only now, a button that had no place kept for it would push what is under it: it is there the next time.
+  if (holds ? !stop.mapQuery : !place) return null;
   return (
     <View accessibilityElementsHidden={!place} importantForAccessibility={place ? 'auto' : 'no-hide-descendants'} pointerEvents={place ? 'auto' : 'none'} style={[styles.action, place ? null : styles.held]}>
       <ActionPill

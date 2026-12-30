@@ -65,7 +65,7 @@ function UnmappedList({ hotels = '', tripId, ...props }: DayPlanListProps & { tr
 
 function PlanList({ footer, header, known, map, places, plan }: DayPlanListProps & { known: boolean; map: TripMap | null; places: TripPlaces }) {
   const theme = useAppTheme();
-  // The first time a plan is ever opened its towns are found when it is up: for that visit every card keeps the place of its map button, and nothing moves.
+  // The plan waits for its towns (`usePlacesFirst`). Should they take longer, every card keeps the place of a map button for that visit, and nothing moves.
   const [holds] = useState(() => !known);
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
