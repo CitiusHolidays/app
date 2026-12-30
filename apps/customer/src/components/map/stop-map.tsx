@@ -21,6 +21,8 @@ export interface MapStop extends Point {
 }
 
 export interface StopMapProps {
+  /** It takes the place of a map that was found blank: it is looked at at once, not only after a while. */
+  bare?: boolean;
   /** With no line: as far as the middle of the map may go (west, south, east, north), and no further out than it opens. */
   bounds?: [number, number, number, number];
   /** The depth of the phone's own files, which the map draws larger closer in. */
@@ -44,6 +46,8 @@ export interface StopMapProps {
   /** Only with `free`: a pin was tapped. */
   onStop?: (key: string) => void;
   stops: readonly MapStop[];
+  /** Another number is another map, which asks for everything anew. */
+  turn?: number;
   view: MapView;
   /** The app writes the pins' numbers and names itself; the map only keeps its own names off them. */
   wordless?: boolean;
@@ -79,10 +83,10 @@ export default function StopMap(props: StopMapProps) {
   const letters = useLetters();
   // Before the first map there is, for a moment, only its ground.
   if (letters === undefined) return null;
-  return <Drawn letters={letters} key={`${theme.color.mapGround} ${props.from?.tiles ?? ''} ${props.bounds?.join() ?? ''}`} {...props} />;
+  return <Drawn letters={letters} key={`${theme.color.mapGround} ${props.from?.tiles ?? ''} ${props.bounds?.join() ?? ''} ${props.turn ?? 0}`} {...props} />;
 }
 
-function Drawn({ at, bounds, deepest, free = false, from, letters, low = false, onBlank, onDrawn, onFirst, onLost, onStop, stops, view, wordless = false }: StopMapProps & { letters: string | null }) {
+function Drawn({ at, bare = false, bounds, deepest, free = false, from, letters, low = false, onBlank, onDrawn, onFirst, onLost, onStop, stops, view, wordless = false }: StopMapProps & { letters: string | null }) {
   const { color } = useAppTheme();
   const reduced = useReducedMotion();
   const camera = useRef<CameraRef>(null);
@@ -110,6 +114,7 @@ function Drawn({ at, bounds, deepest, free = false, from, letters, low = false, 
     sayBlank.current = onBlank;
   }, [onBlank]);
   const asked = onBlank !== undefined;
+  const soon = useRef(bare);
   // Made anew for the same place, as a line comes or goes, a view is no move.
   const place = `${view.lat} ${view.lng} ${view.zoom}`;
   useEffect(() => {
@@ -117,7 +122,8 @@ function Drawn({ at, bounds, deepest, free = false, from, letters, low = false, 
     const every = free ? BLANK_AGAIN.free : BLANK_AGAIN.still;
     let asking = false;
     let gone = false;
-    let waited = 0;
+    let waited = soon.current ? BLANK_AFTER : 0;
+    soon.current = false;
     const timer = setInterval(() => {
       waited += every;
       // An old phone can take seconds to answer for a large city.

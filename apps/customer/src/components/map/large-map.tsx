@@ -74,7 +74,7 @@ export function LargeMap({ initial, map, onClose, stops }: { initial: string; ma
     return { bounds: kept.bounds, deepest: kept.deepest, from: keptAt(tilesOf(kept.view, 1, 1, kept.deepest)), view: kept.view };
   }, [keptAt, network, panel, size, stop, stops]);
   const kept = Boolean(shown?.from);
-  const { bare, onBlank } = useSheet({ at: stop?.key ?? '', kept, online, setStuck });
+  const { bare, onBlank, turn } = useSheet({ answers: backs, at: stop?.key ?? '', kept, online, setStuck });
   // A link or a notification opens its page under a window of the phone's own, where nobody sees it: this one makes way.
   const path = usePathname();
   const [opened] = useState(path);
@@ -97,7 +97,7 @@ export function LargeMap({ initial, map, onClose, stops }: { initial: string; ma
       <View testID="large-map" onLayout={({ nativeEvent: { layout } }) => setSize({ height: layout.height, width: layout.width })} style={[styles.fill, { backgroundColor: theme.color.mapGround }]}>
         {shown ? (
           <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
-            <LazyMap {...shown} at={stop.key} free onBlank={kept ? undefined : onBlank} onDrawn={() => setCame(true)} onFirst={first ? undefined : () => setFirst(true)} onLost={() => setFirst(false)} onStop={pick} stops={onePerSpot([stop, ...stops])} />
+            <LazyMap {...shown} at={stop.key} bare={bare} free onBlank={kept ? undefined : onBlank} onDrawn={() => setCame(true)} onFirst={first ? undefined : () => setFirst(true)} onLost={() => setFirst(false)} onStop={pick} stops={onePerSpot([stop, ...stops])} turn={turn} />
             {/* Android shows black for a map with no picture yet. */}
             {first ? null : <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: theme.color.mapGround }]} testID="large-map-cover" />}
           </View>

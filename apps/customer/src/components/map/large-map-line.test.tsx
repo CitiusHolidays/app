@@ -23,6 +23,7 @@ jest.mock('@maplibre/maplibre-react-native', () => {
     Layer: () => null,
     Map: ({ ref, ...props }: any) => {
       mockNative = props;
+      jest.requireActual('react').useEffect(() => void (mockMade += 1), []);
       useImperativeHandle(ref, () => ({ queryRenderedFeatures: async (options: unknown) => (mockFind ? mockFind(options) : mockDrawn) }));
       return null;
     },
@@ -47,6 +48,8 @@ jest.mock('@/i18n/i18n', () => {
 const mockOpenPlace = jest.fn();
 jest.mock('@/features/map/links', () => ({ openPlace: (place: unknown) => mockOpenPlace(place) }));
 jest.mock('@/lib/open-url', () => ({ openUrl: jest.fn() }));
+/** How many maps were made. */
+let mockMade = 0;
 let mockAnswer: (() => void) | null = null;
 jest.mock('@/features/map/maps-answer', () => ({
   whenMapsAnswer: (answer: () => void) => {
@@ -86,6 +89,7 @@ beforeEach(() => {
   jest.useFakeTimers();
   jest.clearAllMocks();
   mockAnswer = null;
+  mockMade = 0;
   mockDrawn = [];
   mockFind = null;
   mockLanguage = 'en';
@@ -326,4 +330,63 @@ it('asks the map one thing at a time, on a phone that takes seconds to answer', 
   expect(line()).toBeNull();
   for (let second = 0; second < 9; second += 1) await wait(1000);
   expect(answers).toHaveLength(2);
+});
+
+describe('a line that comes back under a blank map', () => {
+  it('has the map ask again, once each time, and never in a loop', async () => {
+    const again = await open({ online: false });
+    await wait(6000);
+    expect(line()).not.toBeNull();
+    expect(mockMade).toBe(1);
+    for (const made of [2, 3]) {
+      await again({ online: true });
+      expect(mockMade).toBe(made);
+      // It stays blank: no other map, and the line stands all the while.
+      for (let second = 0; second < 60; second += 1) {
+        await wait(1000);
+        expect(line()).not.toBeNull();
+      }
+      expect(mockMade).toBe(made);
+      await again({ online: false });
+      await wait(6000);
+      expect(mockMade).toBe(made);
+    }
+    await again({ online: true });
+    mockDrawn = [{}];
+    await wait(1100);
+    expect(line()).toBeNull();
+  });
+
+  it('counts from before the map was found blank, too', async () => {
+    const again = await open({ online: false });
+    await wait(2000);
+    await again({ online: true });
+    expect(mockMade).toBe(1);
+    await wait(3100);
+    expect(mockMade).toBe(2);
+    await wait(60_000);
+    expect(mockMade).toBe(2);
+  });
+
+  it('leaves a map alone that has drawn', async () => {
+    const again = await open({ online: false });
+    await mapComes();
+    await wait(6000);
+    await again({ online: true });
+    await wait(60_000);
+    expect(mockMade).toBe(1);
+  });
+
+  it('is heard of on a line that did not answer and does now', async () => {
+    await open();
+    await wait(6000);
+    expect(mockMade).toBe(1);
+    await act(async () => mockAnswer!());
+    expect(mockMade).toBe(2);
+    expect(line()).not.toBeNull();
+    mockDrawn = [{}];
+    await wait(1100);
+    expect(line()).toBeNull();
+    expect(mockMade).toBe(2);
+  });
 });

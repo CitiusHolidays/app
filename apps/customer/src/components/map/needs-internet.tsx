@@ -16,21 +16,44 @@ import { useAnnounce } from '@/lib/use-announce';
  * Once the network has drawn something, a place where nothing is found may have nothing to draw, so it counts only while
  * the phone has no line. What is drawn from the phone's own copy (`kept`) says nothing of the network.
  */
-export function useSheet({ at, kept, online, setStuck }: { at: string; kept: boolean; online: boolean; setStuck: (stuck: boolean) => void }) {
+export function useSheet({ answers, at, kept, online, setStuck }: { /** How often the maps' server was heard to answer after it had not. */ answers: number; at: string; kept: boolean; online: boolean; setStuck?: (stuck: boolean) => void }) {
   const [blankAt, setBlankAt] = useState<string | null>(null);
   const [drawn, setDrawn] = useState(false);
   const blank = blankAt === at && !kept;
   if (blankAt !== null && !blank) setBlankAt(null);
+  const turn = useTurnOnceHeard({ at, blank, heard: online ? answers : -1, kept });
   const onBlank = useCallback(
     (nothing: boolean) => {
       setBlankAt(nothing ? at : null);
       if (!nothing) setDrawn(true);
       // With no line there is nothing for the network to be stuck on.
-      if (online || !nothing) setStuck(nothing);
+      if (online || !nothing) setStuck?.(nothing);
     },
     [at, online, setStuck],
   );
-  return { bare: blank && !(online && drawn), onBlank };
+  return { bare: blank && !(online && drawn), onBlank, turn };
+}
+
+/**
+ * Counts the maps made for one place because the last was blank when a line came back: MapLibre on its own may not ask
+ * again for minutes. One for each time the line is `heard` of, or its server, so a line that brings nothing makes no loop.
+ */
+function useTurnOnceHeard({ at, blank, heard, kept }: { at: string; blank: boolean; /** Another number each time; -1: there is no line. */ heard: number; kept: boolean }) {
+  const [turn, setTurn] = useState(0);
+  const [last, setLast] = useState({ heard, kept });
+  /** Where a map from before may still turn out to be blank. */
+  const [due, setDue] = useState<string | null>(null);
+  if (last.heard !== heard || last.kept !== kept) {
+    setLast({ heard, kept });
+    // One that was drawn from the phone's own copy is followed by a new map anyway.
+    if (last.heard !== heard) setDue(heard >= 0 && !last.kept && !kept ? at : null);
+  }
+  if (due !== null && due !== at) setDue(null);
+  else if (due !== null && blank) {
+    setDue(null);
+    setTurn(turn + 1);
+  }
+  return turn;
 }
 
 /** Beside the close button, over the map, so that nothing moves as it comes and goes. Read out once, as it comes. */
