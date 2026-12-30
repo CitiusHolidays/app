@@ -261,16 +261,16 @@ describe('a trip’s map from our own server', () => {
 
   it.each([
     // What the app is told of an argument the server does not know: nothing.
-    ['does not know the word', () => { throw new Error('[CONVEX M(customerTripMap:ask)] [Request ID: 1a2b] Server Error'); }],
-    ['refuses the heights', () => null],
-  ])('is asked for once more without heights when the server %s, and is saved, flat', async (_, answer) => {
+    ['does not know the word', () => { throw new Error('[CONVEX M(customerTripMap:ask)] [Request ID: 1a2b] Server Error'); }, 1],
+    ['refuses the heights', () => null, 0],
+  ])('is asked for once more without heights when the server %s, and is saved, flat', async (_, answer, logged) => {
     mockServer.refusesHeights = answer;
     const { logEvent } = jest.requireMock('@/lib/safe-log');
     const { result } = await open();
     await wait();
     expect(mockServer.asked.mock.calls).toEqual([[{ heights: PLAN, tiles: PLAN, tripId: 'trip 1' }], [{ tiles: PLAN, tripId: 'trip 1' }]]);
     expect(result.current.state).toBe('saved');
-    expect(logEvent).not.toHaveBeenCalled();
+    expect(logEvent).toHaveBeenCalledTimes(logged);
     await wait(60_000);
     expect(mockServer.asked).toHaveBeenCalledTimes(2);
   });
@@ -479,6 +479,17 @@ describe('a trip’s map from our own server', () => {
     await wait();
     await say({ ...PIECE });
     expect(mockFetch).toHaveBeenCalledTimes(4);
+    expect(result.current.state).toBe('saved');
+  });
+
+  it('is not fetched, nor offered, when it is said to be larger than the server makes any', async () => {
+    mockServer.answer = { bytes: 20_000_001, version: 'v1' };
+    const { result } = await open();
+    await wait();
+    await act(async () => result.current.save());
+    expect(result.current.state).toBe('none');
+    expect(mockFetch).not.toHaveBeenCalled();
+    await say({ bytes: 20_000_000, version: 'v1' });
     expect(result.current.state).toBe('saved');
   });
 

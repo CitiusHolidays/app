@@ -215,6 +215,23 @@ describe('a phone with what the last version of the app left', () => {
   });
 });
 
+describe('a file that is broken', () => {
+  it('is fetched once, not at every opening or start', async () => {
+    const whole = globalThis.fetch;
+    globalThis.fetch = (async (...args: Parameters<typeof fetch>) => ({ arrayBuffer: async () => new Uint8Array((await (await whole(...args)).arrayBuffer()).byteLength).buffer, ok: true, status: 200 })) as unknown as typeof fetch;
+    for (let opening = 0; opening < 4; opening += 1) {
+      const page = await open();
+      await settle();
+      expect(page.result.current.state).toBe('none');
+      await page.unmount();
+      await goTo('CELLULAR');
+      await goTo('WIFI');
+    }
+    expect(requests).toHaveLength(1);
+    expect(onPhone('trip1')).toBe(false);
+  });
+});
+
 describe('a map with hills', () => {
   const tiles = [{ x: 1, y: 1, z: 12 }, { x: 1, y: 2, z: 12 }];
 

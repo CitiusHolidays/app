@@ -73,7 +73,9 @@ const AFTER_PAGE = 2000;
 const MOST_TRIES = 2;
 /** A slow line may take as long as it needs; one that brings nothing for this long is dead. */
 const SILENCE = 5 * 60_000;
-/** The files of a later kind that are remembered. */
+/** The server makes none larger: a size beyond it is no size of a map, and is not fetched. */
+const MOST_BYTES = 20_000_000;
+/** The files of a later kind, or broken, that are remembered. */
 const MOST_UNREAD = 20;
 /** The longest day there is: a rest that seems longer is a clock put back. */
 const DAY = 25 * 60 * 60_000;
@@ -325,6 +327,7 @@ async function askServer({ squares, tripId }: Entry, isOver: () => boolean) {
   } catch (error) {
     // What it threw does not say why: a server of ours tells nobody.
     if (isUnknown(error) || isOver()) throw error;
+    logEvent('map.heights-refused', error);
   }
   return convex.mutation(customerApi.askForTripMap.ref, flat);
 }
@@ -355,7 +358,7 @@ async function follow(entry: Entry, isOver: () => boolean, onWatch: (stop: () =>
     entry.found = null;
     try {
       const piece = watch.localQueryResult();
-      const found = piece ? { bytes: piece.bytes, key, version: piece.version } : null;
+      const found = piece && piece.bytes <= MOST_BYTES ? { bytes: piece.bytes, key, version: piece.version } : null;
       if (found && !pieceNotes().unread.includes(unreadName(found))) entry.found = found;
       if (piece === null && had && entry.has === null) {
         entry.gone = true;
