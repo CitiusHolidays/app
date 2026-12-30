@@ -339,17 +339,22 @@ function useRoom(map: TripMap | null, box: RefObject<ComponentRef<typeof View> |
 /** Whether the streets are on the screen. They come and go in the room there is. */
 function useStreets(map: TripMap | null, view: MapView | null) {
   const [state, set] = useState<'blank' | 'drawn' | 'none'>('none');
-  const [answers, setAnswers] = useState(0);
-  const { check = false, from = null, online = true } = map ?? {};
+  const [woke, setWoke] = useState(false);
+  const { check = false, from = null, online = true, piece, takeCopy } = map ?? {};
   const kept = from !== null && !check;
-  const { bare, onBlank, turn } = useSheet({ answers, at: view ? `${view.lat} ${view.lng} ${view.zoom}` : '', kept, online });
-  // A line that did not answer is asked until it does, once for as long as the map is bare.
-  const waits = bare && online;
+  const { bare, blank, onBlank, turn } = useSheet({ at: view ? `${view.lat} ${view.lng} ${view.zoom}` : '', kept, online, woke });
+  // A copy that came to the phone in the meantime is not left lying beside a blank map.
+  const copied = blank && piece?.state === 'saved';
+  useEffect(() => {
+    if (copied) takeCopy?.();
+  }, [copied, takeCopy]);
+  // A line that did not answer is asked until it does, once in the life of the page: after that it is no news.
+  const waits = bare && online && !woke;
   useEffect(() => {
     if (!waits) return;
-    const stop = whenMapsAnswer(() => {
+    const stop = whenMapsAnswer((after) => {
       stop();
-      setAnswers((times) => times + 1);
+      setWoke(after);
     });
     return stop;
   }, [waits]);

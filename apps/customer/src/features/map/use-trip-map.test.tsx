@@ -122,6 +122,19 @@ describe('the map of a trip', () => {
     expect(again.result.current.from).toBe(from);
   });
 
+  it('takes a copy that came meanwhile only when it is told to, and only a whole one', async () => {
+    const { rerender, result } = await renderHook(({ plan }: { plan: PlanStep[] }) => useTripMap(TRIP, plan), { initialProps: { plan: PLAN } });
+    await wait(400);
+    await act(async () => result.current.takeCopy());
+    expect(result.current.from).toBeNull();
+    jest.mocked(savedMap).mockReturnValue({ tiles: 't' });
+    await act(async () => result.current.takeCopy());
+    expect(result.current).toMatchObject({ check: false, from: { tiles: 't' } });
+    const { from } = result.current;
+    await rerender({ plan: steps('Hawa Mahal visit, Jaipur') });
+    expect(result.current.from).toBe(from);
+  });
+
   it('goes by the last known line for the moment in which the phone has not said', async () => {
     mockNet = { online: true, type: 'UNKNOWN' };
     mockLast = false;

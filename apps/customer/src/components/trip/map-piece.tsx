@@ -35,19 +35,18 @@ export function MapPiece({ band, low, needs, onBox, online, piece, width }: { /*
   const { save, state } = piece;
   const spoken = { failed: t('map.notSaved'), none: null, ready: null, refused: t('map.notSaved'), saved: t('map.savedSpoken'), saving: t('map.saving') }[state];
   useAnnounce(asked ? spoken : null);
-  const blank = needs && state !== 'saved';
-  const line = useLine(blank, state);
-  const first = useFirstTime(blank);
+  const line = useLine(needs, state);
+  const first = useFirstTime(needs);
   useAnnounce(first ? t('map.needsInternet') : null);
-  if (!blank && !pieceShows(piece, online)) return null;
-  const live = first || (asked && !blank) ? 'polite' : 'none';
+  if (!needs && !pieceShows(piece, online)) return null;
+  const live = first || (asked && !needs) ? 'polite' : 'none';
   const onSave = () => {
     setAsked(true);
     save();
   };
   return (
     <>
-      {band !== null && line && !blank ? <GroundBand ground={color.mapGround} height={band} testID="piece-band" /> : null}
+      {band !== null && line && !needs ? <GroundBand ground={color.mapGround} height={band} testID="piece-band" /> : null}
       <View
         onLayout={({ nativeEvent: { layout } }) => onBox({ height: layout.height, width: layout.width })}
         pointerEvents={line ? 'none' : 'box-none'}

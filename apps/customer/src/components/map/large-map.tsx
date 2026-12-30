@@ -53,7 +53,9 @@ export function LargeMap({ initial, map, onClose, stops }: { initial: string; ma
   const [came, setCame] = useState(false);
   // Seen to answer, the network has the map again, and all the time it needs. Twice, so that it never goes to and fro.
   const [backs, setBacks] = useState(0);
-  const back = useCallback(() => {
+  const [woke, setWoke] = useState(false);
+  const back = useCallback((after: boolean) => {
+    if (after) setWoke(true);
     setStuck(false);
     setCame(true);
     setBacks((times) => times + 1);
@@ -66,15 +68,17 @@ export function LargeMap({ initial, map, onClose, stops }: { initial: string; ma
     return () => clearTimeout(timer);
   }, [came, online]);
   const network = online && !stuck;
+  // Read anew as a copy comes to the phone, but not under a map that does without: it would go back to its stop.
+  const read = network ? null : keptAt;
   const shown = useMemo(() => {
     if (!stop || !size || !panel) return null;
     const room = { height: size.height, open: size.height - panel, width: size.width };
-    const kept = network ? null : keptView(stop, stops, room, (tiles) => keptAt(tiles) !== null);
-    if (!kept) return { from: null, view: viewOf(stop, stops, room) };
-    return { bounds: kept.bounds, deepest: kept.deepest, from: keptAt(tilesOf(kept.view, 1, 1, kept.deepest)), view: kept.view };
-  }, [keptAt, network, panel, size, stop, stops]);
+    const kept = read && keptView(stop, stops, room, (tiles) => read(tiles) !== null);
+    if (!kept || !read) return { from: null, view: viewOf(stop, stops, room) };
+    return { bounds: kept.bounds, deepest: kept.deepest, from: read(tilesOf(kept.view, 1, 1, kept.deepest)), view: kept.view };
+  }, [panel, read, size, stop, stops]);
   const kept = Boolean(shown?.from);
-  const { bare, onBlank, turn } = useSheet({ answers: backs, at: stop?.key ?? '', kept, online, setStuck });
+  const { bare, onBlank, turn } = useSheet({ at: stop?.key ?? '', kept, online, setStuck, woke });
   // A link or a notification opens its page under a window of the phone's own, where nobody sees it: this one makes way.
   const path = usePathname();
   const [opened] = useState(path);

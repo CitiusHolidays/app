@@ -50,16 +50,16 @@ jest.mock('@/features/map/links', () => ({ openPlace: (place: unknown) => mockOp
 jest.mock('@/lib/open-url', () => ({ openUrl: jest.fn() }));
 /** How many maps were made. */
 let mockMade = 0;
-let mockAnswer: (() => void) | null = null;
+let mockAnswer: ((woke: boolean) => void) | null = null;
 jest.mock('@/features/map/maps-answer', () => ({
-  whenMapsAnswer: (answer: () => void) => {
+  whenMapsAnswer: (answer: (woke: boolean) => void) => {
     mockAnswer = answer;
     return () => undefined;
   },
 }));
 
 const KEPT: SavedMap = { tiles: 't' };
-const MAP: TripMap = { check: false, from: null, keptAt: () => null, known: true, online: true, piece: { bytes: null, save: jest.fn(), state: 'none' }, places: {}, ready: true, whole: [] };
+const MAP: TripMap = { check: false, from: null, keptAt: () => null, known: true, online: true, piece: { bytes: null, save: jest.fn(), state: 'none' }, places: {}, ready: true, takeCopy: jest.fn(), whole: [] };
 const stop = (key: string, number: number, title: string, lat: number): LargeMapStop => ({ key, label: `Stop ${number} of 2: ${title}`, lat, lng: 75.8507, look: 'ahead', name: title, number, open: { lat, lng: 75.8507, name: title } as unknown as LargeMapStop['open'], title });
 const STOPS = [stop('a', 1, 'Amber Fort', 26.9859), stop('b', 2, 'Hawa Mahal', 26.924)];
 
@@ -381,7 +381,7 @@ describe('a line that comes back under a blank map', () => {
     await open();
     await wait(6000);
     expect(mockMade).toBe(1);
-    await act(async () => mockAnswer!());
+    await act(async () => mockAnswer!(true));
     expect(mockMade).toBe(2);
     expect(line()).not.toBeNull();
     mockDrawn = [{}];
@@ -389,4 +389,34 @@ describe('a line that comes back under a blank map', () => {
     expect(line()).toBeNull();
     expect(mockMade).toBe(2);
   });
+
+  it('makes no other map for an answer that is no news: on a line that is only slow, or that came back before', async () => {
+    const again = await open();
+    await wait(6000);
+    await act(async () => mockAnswer!(false));
+    await wait(60_000);
+    expect(mockMade).toBe(1);
+    await again({ online: false });
+    await again({ online: true });
+    expect(mockMade).toBe(2);
+    await wait(6000);
+    await act(async () => mockAnswer!(true));
+    await wait(60_000);
+    expect(mockMade).toBe(2);
+  });
+});
+
+it('takes a copy that comes to the phone while the map is blank, and leaves alone one that does without', async () => {
+  const saved = { piece: { bytes: null, save: jest.fn(), state: 'saved' }, keptAt: () => KEPT } as const;
+  const again = await open();
+  await wait(6000);
+  expect(line()).not.toBeNull();
+  await again(saved);
+  expect(mockFrom).toHaveBeenLastCalledWith(KEPT);
+  expect(line()).toBeNull();
+  await screen.unmount();
+  const other = await open();
+  await mapComes();
+  await other(saved);
+  expect(mockFrom).toHaveBeenLastCalledWith(null);
 });

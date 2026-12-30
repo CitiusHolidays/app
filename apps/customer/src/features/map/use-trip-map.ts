@@ -50,6 +50,8 @@ export interface TripMap {
   places: TripPlaces;
   /** There is something to draw it from: the network, or a whole copy on the phone. */
   ready: boolean;
+  /** Draws from the copy on the phone from now on, if the whole of it is there: for a page whose map from the network is blank. */
+  takeCopy: () => void;
   /** All its towns, for a day or a stop that has no place of its own. */
   whole: readonly Placed[];
 }
@@ -100,6 +102,9 @@ function sourceOf(tripId: string, tiles: readonly Tile[], online: boolean): Sour
   return { from: last, partly: last !== null };
 }
 
+/** Reads the phone's copy of a trip: another function once it has come, so that who was told there is none asks again. */
+const readerOf = (tripId: string, _saved: boolean) => (some: readonly Tile[]) => savedMap(tripId, some);
+
 /** For a build with the map in it (`MAP_BUILT`): where the trip's stops are, and what is known of its map. */
 export function useTripMap(trip: TripMapTrip, steps: readonly PlanStep[]): TripMap {
   const { tripId } = trip;
@@ -129,8 +134,12 @@ export function useTripMap(trip: TripMapTrip, steps: readonly PlanStep[]): TripM
   if (source.files !== files || (source.from === null && source.line !== online)) setSource({ files, line: online, ...(source.files !== files || !online ? sourceOf(tripId, tiles, online) : NETWORK) });
   const { from, partly } = source;
   const whole = useMemo(() => townsOf(steps, places), [places, steps]);
-  const keptAt = useCallback((some: readonly Tile[]) => savedMap(tripId, some), [tripId]);
+  const keptAt = useMemo(() => readerOf(tripId, piece.state === 'saved'), [piece.state, tripId]);
+  const takeCopy = useCallback(() => {
+    const copy = savedMap(tripId, tiles);
+    if (copy) setSource((now) => ({ ...now, from: copy, partly: false }));
+  }, [tiles, tripId]);
   const check = !online && (from === null || partly);
   const ready = online || from !== null;
-  return useMemo(() => ({ check, from, keptAt, known, online, piece, places, ready, whole }), [check, from, keptAt, known, online, piece, places, ready, whole]);
+  return useMemo(() => ({ check, from, keptAt, known, online, piece, places, ready, takeCopy, whole }), [check, from, keptAt, known, online, piece, places, ready, takeCopy, whole]);
 }

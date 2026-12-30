@@ -65,7 +65,7 @@ jest.mock('@/features/trips/use-trips', () => ({ useTrip: () => mockTrip, useTri
 // The map itself is native: what it is told stands in for it.
 const mockMap = jest.fn();
 const mockKept = jest.fn((): SavedMap | null => null);
-const mockNoMap: TripMap = { check: false, from: null, keptAt: mockKept, known: false, online: true, piece: { bytes: null, save: jest.fn(), state: 'none' }, places: {}, ready: true, whole: [] };
+const mockNoMap: TripMap = { check: false, from: null, keptAt: mockKept, known: false, online: true, piece: { bytes: null, save: jest.fn(), state: 'none' }, places: {}, ready: true, takeCopy: jest.fn(), whole: [] };
 let mockTripMap = mockNoMap;
 jest.mock('@/features/map/map-built', () => ({ MAP_BUILT: true }));
 jest.mock('@/features/map/use-trip-map', () => ({ useTripMap: () => mockTripMap }));
@@ -662,12 +662,17 @@ describe('the day plan', () => {
       await blank(true);
       expect(says()).toBe(1);
       expect(mapNow().bare).toBe(true);
-      await now({ piece: { bytes: null, save: jest.fn(), state: 'saved' } });
-      expect(says()).toBe(0);
-      expect(screen.getByText('Works without internet')).toBeOnTheScreen();
-      await now({ from: { tiles: 't' }, piece: { bytes: null, save: jest.fn(), state: 'none' } });
+      // The copy has come to the phone: the page takes it, and only then are its words true.
+      const piece = { bytes: null, save: jest.fn(), state: 'saved' } as const;
+      const takeCopy = jest.fn();
+      await now({ piece, takeCopy });
+      expect(takeCopy).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText('Works without internet')).toBeNull();
+      await now({ from: { tiles: 't' }, piece });
       expect(mapNow().onBlank).toBeUndefined();
       expect(says()).toBe(0);
+      expect(screen.getByText('Works without internet')).toBeOnTheScreen();
+      expect(takeCopy).toHaveBeenCalledTimes(1);
     });
 
     it('asks again as the line comes back, once each time, and shows what then comes', async () => {
