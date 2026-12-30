@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { logEvent } from '@/lib/safe-log';
 
 import { offered, type PlaceToOpen, TOWN_REACH } from './links';
-import { type Found, keysOf, type Names, townNamed, townOf } from './place';
+import { type Found, isTownName, keysOf, type Names, townNamed, townOf } from './place';
 import { findNames, findRegion } from './places-list';
 import { placeKey, plainName } from './words';
 
@@ -67,21 +67,29 @@ export const hasPostCode = (address: string) => POST_CODE.test(address.replace(T
 
 /** "Dal Lake Srinagar-190001" says Srinagar; "Agra-Delhi Road" does not say Agra. */
 const saysPlace = (text: string, place: string) => piecesOf(text).some((piece) => wordsIn(piece.replace(/[\s\p{Nd}-]+$/u, '')).endsWith(wordsIn(place)));
-const adding = (text: string, place: string) => (place && !saysPlace(text, place) ? `${text}, ${place}` : text);
 
 /**
- * What a hotel's button searches for: its name and its address as the office wrote them. With a postal code Google finds
- * it by that, wherever it is, and only the city is added, where the address does not say it. Without one its town has to be
- * certain: the town is added, and the state or country it is in. Nothing is taken from the trip or the day.
+ * Whether an address is written that leads somewhere: more than the city again, and with no city beside it, a postal code or
+ * a town that the list knows ("Station Road" alone is in every town, and "Udaipur" alone is no address).
  */
-function hotelPlace({ query, said = [] }: Sought, found: { part: string; town: Found } | null, region: { country: string; state: string }): PlaceToOpen | null {
+function isAddress(address: string, city: string, names: Names) {
+  const pieces = piecesOf(address).filter((piece) => wordsIn(piece).trim() && wordsIn(piece) !== wordsIn(city));
+  return pieces.length > 0 && (city !== '' || hasPostCode(address) || (pieces.length > 1 && pieces.some((piece) => isTownName(bare(piece), names))));
+}
+
+/**
+ * What a hotel's button searches for: its name and its address as the office wrote them, and its city where the address does
+ * not say it. Null: it has no address, and a name and a town alone may lead to another town. Google finds it by a postal code
+ * wherever it is; without one, a town that is certain adds its own state or country, and the search starts there. Nothing is
+ * taken from the trip or the day.
+ */
+function hotelPlace({ query, said = [] }: Sought, names: Names, town: Found | null, region: { country: string; state: string }): PlaceToOpen | null {
   const [city = '', address = ''] = said.map((text) => text?.trim() ?? '');
-  const words = written([query, address.replace(/[\s,]*\n\s*/g, ', ')]).join(', ');
-  if (hasPostCode(address)) return { near: null, query: saysPlace(address, city) || !city ? words : `${words}, ${city}` };
-  if (!found) return null;
-  const inTown = adding(words, found.part);
-  const isSaid = [region.state, region.country].some((name) => name && saysPlace(inTown, name));
-  return { near: nearTown(found.town), query: isSaid ? inTown : adding(inTown, region.state || region.country) };
+  if (!isAddress(address, city, names)) return null;
+  const words = written([query, address.replace(/[\s,]*\n\s*/g, ', '), saysPlace(address, city) ? '' : city]).join(', ');
+  if (!town || hasPostCode(address)) return { near: null, query: words };
+  const isSaid = [region.state, region.country].some((name) => name && saysPlace(words, name));
+  return { near: nearTown(town), query: written([words, isSaid ? '' : region.state || region.country]).join(', ') };
 }
 
 /** What the list says to `answer` of what is `asked`, once, as the page comes up; null: it has not answered. */
@@ -122,7 +130,7 @@ const answerHotel = async (asked: string) => {
   // Singapore and Hong Kong are countries on the list too, and need no other beside them.
   const isCountry = found !== null && (names.get(placeKey(found.part)) ?? []).some(({ area, kind, plain }) => kind === 'area' && !area && plain === plainName(found.part));
   const region = found && !isCountry ? await findRegion(found.town).catch((error: unknown) => (logEvent('map.search-town-failed', error), NO_REGION)) : NO_REGION;
-  return { open: hotelPlace(hotel, found, region) };
+  return { open: hotelPlace(hotel, names, found?.town ?? null, region) };
 };
 
 /** What the buttons for these places open, in their order; null: it has none (`offered`), as before the list has answered. */
@@ -130,5 +138,5 @@ export function useSearches(places: readonly (Omit<Sought, 'said'> | null)[]): r
   return useAnswer(JSON.stringify(places), answerPlaces) ?? places.map(() => null);
 }
 
-/** What a hotel's button opens (`hotelPlace`): it alone may have one without a certain town, once the list has answered. */
+/** What a hotel's button opens (`hotelPlace`), once the list has answered: with an address it needs no certain town. */
 export const useHotelSearch = (hotel: Sought): PlaceToOpen | null => useAnswer(JSON.stringify(hotel), answerHotel)?.open ?? null;

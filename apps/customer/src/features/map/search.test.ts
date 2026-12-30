@@ -213,7 +213,6 @@ describe('the buttons of a page', () => {
     });
 
     it.each([
-      ['Kashmir', 'Lake View Houseboats', 'Srinagar', null, 'Lake View Houseboats, Srinagar, Jammu and Kashmir'],
       ['Kashmir', 'Lake View Houseboats', 'Srinagar', 'Boulevard Road', 'Lake View Houseboats, Boulevard Road, Srinagar, Jammu and Kashmir'],
       ['Kashmir', 'Lake View Houseboats', 'Srinagar', 'Boulevard Road\nSrinagar', 'Lake View Houseboats, Boulevard Road, Srinagar, Jammu and Kashmir'],
       // The state is the town's own: Agra is not in Rajasthan, whatever the trip is called.
@@ -221,12 +220,13 @@ describe('the buttons of a page', () => {
       // The state or the country is said already, or is the town.
       ['Rajasthan', 'Hotel Sagar', 'Jodhpur', 'Fort Road, Jodhpur, Rajasthan', 'Hotel Sagar, Fort Road, Jodhpur, Rajasthan'],
       ['France', 'Hotel Sagar', 'Paris', 'Rue Cler, Paris, France', 'Hotel Sagar, Rue Cler, Paris, France'],
-      ['Dubai', 'Hotel Rove Downtown', 'Dubai', null, 'Hotel Rove Downtown, Dubai'],
+      ['Dubai', 'Hotel Rove Downtown', 'Dubai', 'Al Asayel Street', 'Hotel Rove Downtown, Al Asayel Street, Dubai'],
       ['Singapore', 'Hilton Orchard', 'Singapore', 'Orchard Road', 'Hilton Orchard, Orchard Road, Singapore'],
       ['Hong Kong', 'The Salisbury', 'Hong Kong', 'Salisbury Road', 'The Salisbury, Salisbury Road, Hong Kong'],
-      ['Japan', 'Quexley Inn, Kyoto', null, null, 'Quexley Inn, Kyoto'],
+      // The city stands in the address alone.
+      ['Rajasthan', 'Hotel Agra Palace', null, 'Agra Road, Jaipur', 'Hotel Agra Palace, Agra Road, Jaipur, Rajasthan'],
       ['Kerala', 'Hotel Sagar', 'Cochin', 'MG Road', 'Hotel Sagar, MG Road, Cochin, Kerala'],
-    ])('start in a hotel’s town where that is certain, with its state or country in the words: %s, %s, %s, %s', async (destination, query, city, address, words) => {
+    ])('start in the town of a hotel’s address where that is certain, with its state or country in the words: %s, %s, %s, %s', async (destination, query, city, address, words) => {
       expect(await hotel(destination, query, city, address)).toEqual({ near: { lat: expect.any(Number), lng: expect.any(Number), reach: 20 }, query: words });
     });
 
@@ -236,6 +236,12 @@ describe('the buttons of a page', () => {
 
     it.each([
       ['Delhi', 'Radisson Blu', 'Dwarka', 'Sector 13, Dwarka, New Delhi 110075', 'Radisson Blu, Sector 13, Dwarka, New Delhi 110075'],
+      ['Delhi', 'Radisson Blu', 'New Delhi', 'Sector 13, Dwarka, New Delhi', 'Radisson Blu, Sector 13, Dwarka, New Delhi'],
+      ['Kashmir', 'ITC Maurya', 'New Delhi', 'Sardar Patel Marg, New Delhi', 'ITC Maurya, Sardar Patel Marg, New Delhi'],
+      ['Rajasthan', 'Hotel Lake View', 'Udaipur', 'Station Road', 'Hotel Lake View, Station Road, Udaipur'],
+      // No city beside it: a town in the address does, or a postal code.
+      ['Rajasthan', 'Hotel Lake View', null, 'Station Road, Udaipur', 'Hotel Lake View, Station Road, Udaipur'],
+      ['Rajasthan', 'Hotel Lake View', null, 'Station Road 313001', 'Hotel Lake View, Station Road 313001'],
       // A line break is a comma.
       ['North India', 'Hotel Sagar', 'Bilaspur', 'Bilaspur,\nHimachal Pradesh 174001', 'Hotel Sagar, Bilaspur, Himachal Pradesh 174001'],
       ['Rajasthan', 'Hotel Lake View', 'Udaipur', '12 Lake Road\nUdaipur 313001', 'Hotel Lake View, 12 Lake Road, Udaipur 313001'],
@@ -251,22 +257,29 @@ describe('the buttons of a page', () => {
       ['Punjab', 'होटल सिटी पार्क', 'अमृतसर', 'माल रोड, अमृतसर १४३००१', 'होटल सिटी पार्क, माल रोड, अमृतसर १४३००१'],
       // Nothing in this plan is in letters the list has.
       ['पंजाब', 'होटल सिटी पार्क', 'अमृतसर', 'माल रोड १४३००१', 'होटल सिटी पार्क, माल रोड १४३००१, अमृतसर'],
-    ])('search for a hotel in no certain town by its own words, where it has a postal code: %s, %s, %s, %s', async (destination, query, city, address, words) => {
+    ])('search for a hotel with an address in no certain town by its own words, with nothing of the trip: %s, %s, %s, %s', async (destination, query, city, address, words) => {
       expect(await hotel(destination, query, city, address)).toEqual({ near: null, query: words });
     });
 
     it.each([
+      // In a town that is certain, and in one that is not.
+      ['Goa', 'Taj Exotica', 'Benaulim', null],
+      ['USA', 'Hilton', 'Newport', ''],
+      ['India', 'Radisson Blu', 'Dwarka', null],
+      ['India', 'Radisson Blu, Dwarka', null, null],
       ['Rajasthan', 'Hotel Lake View', 'Udaipur', null],
-      ['North India', 'Hotel Sagar', 'Bilaspur', 'Bilaspur, Himachal Pradesh'],
-      ['North India', 'Hotel Sagar', null, 'Bilaspur\nHimachal Pradesh'],
       ['Punjab', 'होटल सिटी पार्क', 'अमृतसर', null],
-      ['Rajasthan', 'Hotel Lake View', 'Udaipur', '-'],
-      ['Kashmir', 'ITC Maurya', 'New Delhi', 'Sardar Patel Marg, New Delhi'],
-      ['Rajasthan', 'Hotel Lake View', 'Udaipur', '12 Lake Road, Udaipur. Tel 98200 00000'],
-      ['Rajasthan', 'Hotel Lake View', null, '-'],
-      ['Rajasthan', 'Hotel Lake View', null, 'Call reception'],
-    ])('are not there for a hotel in no certain town without a postal code: %s, %s, %s, %s', async (destination, query, city, address) => {
+      // The city again, or nothing, is no address.
+      ['Goa', 'Taj Exotica', 'Benaulim', ' benaulim. '],
+      ['Goa', 'Taj Exotica', 'Benaulim', 'Benaulim,\nBenaulim'],
+      ['Goa', 'Taj Exotica', 'Benaulim', '-'],
+      ['Goa', 'Taj Exotica', null, 'Benaulim'],
+    ])('are not there for a hotel without an address: %s, %s, %s, %s', async (destination, query, city, address) => {
       expect(await hotel(destination, query, city, address)).toBeNull();
+    });
+
+    it.each(['Station Road', 'Station Road, Old Town', 'Station Road, Rajasthan', 'Station Road. Tel 98200 00000', 'Call reception', '-'])('are not there for a hotel whose address says no town, with no city beside it: %s', async (address) => {
+      for (const destination of ['Rajasthan', 'Jaipur']) expect(await hotel(destination, 'Hotel Lake View', null, address)).toBeNull();
     });
 
     it('are not there for a hotel with neither a city nor an address, nor without words for a map', async () => {
@@ -275,11 +288,23 @@ describe('the buttons of a page', () => {
       expect(await hotel('Rajasthan', ' ', 'Udaipur', '12 Lake Road 313001')).toBeNull();
     });
 
-    it('wait for the list for a hotel too, and have its own words when that fails', async () => {
+    it('wait for the list for a hotel too', async () => {
       jest.mocked(findNames).mockReturnValue(new Promise(() => undefined));
       expect(await hotel('Kashmir', 'Lake View Houseboats', 'Srinagar', 'Boulevard Road 190001')).toBeNull();
+      jest.mocked(findNames).mockImplementation(async (keys) => find(keys));
+      jest.mocked(findRegion).mockReturnValue(new Promise(() => undefined));
+      expect(await hotel('Kashmir', 'Lake View Houseboats', 'Srinagar', 'Boulevard Road')).toBeNull();
+    });
+
+    it('have a hotel’s own words and no more when the list fails, and none where only the list could tell the town', async () => {
       jest.mocked(findNames).mockRejectedValue(new Error('No list of places'));
-      expect(await hotel('Kashmir', 'Lake View Houseboats', 'Srinagar', 'Boulevard Road 190001')).toEqual({ near: null, query: 'Lake View Houseboats, Boulevard Road 190001, Srinagar' });
+      expect(await hotel('Kashmir', 'Lake View Houseboats', 'Srinagar', 'Boulevard Road')).toEqual({ near: null, query: 'Lake View Houseboats, Boulevard Road, Srinagar' });
+      expect(await hotel('Kashmir', 'Lake View Houseboats', null, 'Boulevard Road, Srinagar 190001')).toEqual({ near: null, query: 'Lake View Houseboats, Boulevard Road, Srinagar 190001' });
+      expect(await hotel('Kashmir', 'Lake View Houseboats', null, 'Boulevard Road, Srinagar')).toBeNull();
+      expect(await hotel('Kashmir', 'Lake View Houseboats', 'Srinagar', null)).toBeNull();
+      jest.mocked(findNames).mockImplementation(async (keys) => find(keys));
+      jest.mocked(findRegion).mockRejectedValue(new Error('No list of places'));
+      expect(await hotel('Kashmir', 'Lake View Houseboats', 'Srinagar', 'Boulevard Road')).toMatchObject({ near: { lat: 34.0911 }, query: 'Lake View Houseboats, Boulevard Road, Srinagar' });
     });
 
     it('let no stop, sight or hospital by with a hotel’s own words, whatever is handed over with it', async () => {

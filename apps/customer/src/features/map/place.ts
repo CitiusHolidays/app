@@ -817,6 +817,9 @@ function townIn(scope: readonly Found[], parts: readonly string[], names: Names)
   return null;
 }
 
+/** Whether `text` is a town's name and no more, and not of common words ("Old Town"). */
+export const isTownName = (text: string, names: Names) => calledSo(names, plainName(text)).exact.some(isTownFound) && !isCommon(wordsOf(text));
+
 /** The town that the place's own name holds (`townInName`). */
 export function townNamed(name: string, destination: string, names: Names): Found | null {
   const [town, sure] = [scopeOf(destination, names), scopeOf(destination, names, [destination, name])].map((scope) => townInName(name, names, scope)?.town);
