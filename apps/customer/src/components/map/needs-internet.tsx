@@ -9,30 +9,28 @@ import { useAnnounce } from '@/lib/use-announce';
 
 /**
  * Whether the large map is bare for want of internet: its ground and its pins, and no map. It goes by what the map finds
- * on itself a while after each move (`BLANK_AFTER` in `stop-map.tsx`, long enough for a weak line), and again after as long
- * for as long as it finds nothing. A map with nothing on it can call itself whole, so its word for that is not taken.
+ * on itself a while after each move (`BLANK_AFTER` in `stop-map.tsx`, long enough for a weak line), and then every second
+ * for as long as it finds nothing. A map with nothing on it can call itself whole, so its word for that is not taken. What
+ * it found is of the stop it stood `at` alone: the next one may have its map there.
  *
  * Once the network has drawn something, a place where nothing is found may have nothing to draw, so it counts only while
  * the phone has no line. What is drawn from the phone's own copy (`kept`) says nothing of the network.
  */
-export function useSheet({ kept, online, setStuck }: { kept: boolean; online: boolean; setStuck: (stuck: boolean) => void }) {
-  const [blank, setBlank] = useState(false);
+export function useSheet({ at, kept, online, setStuck }: { at: string; kept: boolean; online: boolean; setStuck: (stuck: boolean) => void }) {
+  const [blankAt, setBlankAt] = useState<string | null>(null);
   const [drawn, setDrawn] = useState(false);
-  // The next place with no copy is another map, not looked at yet.
-  if (kept && blank) setBlank(false);
-  const [asked, setAsked] = useState(0);
-  // Another function each time it was bare, for that is what has the map asked again.
+  const blank = blankAt === at && !kept;
+  if (blankAt !== null && !blank) setBlankAt(null);
   const onBlank = useCallback(
     (nothing: boolean) => {
-      setBlank(nothing);
-      if (nothing) setAsked(asked + 1);
-      else setDrawn(true);
+      setBlankAt(nothing ? at : null);
+      if (!nothing) setDrawn(true);
       // With no line there is nothing for the network to be stuck on.
       if (online || !nothing) setStuck(nothing);
     },
-    [asked, online, setStuck],
+    [at, online, setStuck],
   );
-  return { bare: blank && !kept && !(online && drawn), onBlank };
+  return { bare: blank && !(online && drawn), onBlank };
 }
 
 /** Beside the close button, over the map, so that nothing moves as it comes and goes. Read out once, as it comes. */

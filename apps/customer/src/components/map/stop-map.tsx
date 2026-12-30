@@ -33,7 +33,7 @@ export interface StopMapProps {
   low?: boolean;
   /** The phone's own copy; null: from the network. */
   from: SavedMap | null;
-  /** Asked to say, a while after each move, whether there is a map there or only its ground (with no line, and nothing kept of the place). */
+  /** Asked to say, a while after each move, and again for as long as there is none, whether there is a map there or only its ground (with no line, and nothing kept of the place). */
   onBlank?: (blank: boolean) => void;
   /** The first map is on the screen, streets and names and all (`useDrawn`). Never said while there is only the ground. */
   onDrawn?: () => void;
@@ -51,6 +51,10 @@ export interface StopMapProps {
 
 /** Long enough for a weak line. */
 const BLANK_AFTER = 5000;
+/** One found blank is looked at again this soon, for as long as it is: the large map says so in words, which must go as it draws. */
+const BLANK_AGAIN = { free: 1000, still: 5000 };
+/** Any of these is a map: some places have a name in sight, and no road, water or wood. */
+const ANY_MAP = [...MAP_LAYERS, ...NAME_LAYERS];
 /** From the middle of a pin to its edge, and of the ring. */
 const PIN_SIZE = 13;
 const RING = 18;
@@ -101,16 +105,30 @@ function Drawn({ at, bounds, deepest, free = false, from, letters, low = false, 
     if (far) camera.current?.flyTo({ ...to, duration: ms });
     else camera.current?.easeTo({ ...to, duration: ms });
   }, [reduced, view]);
+  const sayBlank = useRef(onBlank);
   useEffect(() => {
-    if (!onBlank) return;
-    const timer = setTimeout(() => {
-      map.current
-        ?.queryRenderedFeatures({ layers: MAP_LAYERS })
-        .then((found) => onBlank(found.length === 0))
-        .catch(() => undefined);
-    }, BLANK_AFTER);
-    return () => clearTimeout(timer);
-  }, [onBlank, view]);
+    sayBlank.current = onBlank;
+  }, [onBlank]);
+  const asked = onBlank !== undefined;
+  // Made anew for the same place, as a line comes or goes, a view is no move.
+  const place = `${view.lat} ${view.lng} ${view.zoom}`;
+  useEffect(() => {
+    if (!asked) return;
+    let gone = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const look = async () => {
+      // One that cannot be asked yet has said nothing.
+      const found = await map.current?.queryRenderedFeatures({ layers: ANY_MAP }).catch(() => undefined);
+      if (gone) return;
+      if (found) sayBlank.current?.(found.length === 0);
+      if (!found?.length) timer = setTimeout(look, free ? BLANK_AGAIN.free : BLANK_AGAIN.still);
+    };
+    timer = setTimeout(look, BLANK_AFTER);
+    return () => {
+      gone = true;
+      clearTimeout(timer);
+    };
+  }, [asked, free, place]);
   const lost = useRef(onLost);
   useEffect(() => {
     lost.current = onLost;
@@ -121,7 +139,7 @@ function Drawn({ at, bounds, deepest, free = false, from, letters, low = false, 
     onDrawn?.();
     // Something on it is said at once; nothing, only after its time.
     map.current
-      ?.queryRenderedFeatures({ layers: MAP_LAYERS })
+      ?.queryRenderedFeatures({ layers: ANY_MAP })
       .then((found) => (found.length > 0 ? onBlank?.(false) : undefined))
       .catch(() => undefined);
   });

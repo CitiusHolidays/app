@@ -74,7 +74,7 @@ export function LargeMap({ initial, map, onClose, stops }: { initial: string; ma
     return { bounds: kept.bounds, deepest: kept.deepest, from: keptAt(tilesOf(kept.view, 1, 1, kept.deepest)), view: kept.view };
   }, [keptAt, network, panel, size, stop, stops]);
   const kept = Boolean(shown?.from);
-  const { bare, onBlank } = useSheet({ kept, online, setStuck });
+  const { bare, onBlank } = useSheet({ at: stop?.key ?? '', kept, online, setStuck });
   // A link or a notification opens its page under a window of the phone's own, where nobody sees it: this one makes way.
   const path = usePathname();
   const [opened] = useState(path);

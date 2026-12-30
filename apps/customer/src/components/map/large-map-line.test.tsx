@@ -13,6 +13,8 @@ import StopMap, { type StopMapProps } from './stop-map';
 let mockNative: { onDidFinishRenderingFrameFully?: () => void; onDidFinishRenderingMapFully?: () => void } = {};
 /** What the map has drawn, when it is asked. */
 let mockDrawn: unknown[] = [];
+/** What each list of layers finds, where that matters. */
+let mockFind: ((options: unknown) => unknown[]) | null = null;
 jest.mock('@maplibre/maplibre-react-native', () => {
   const { useImperativeHandle } = jest.requireActual('react');
   return {
@@ -21,7 +23,7 @@ jest.mock('@maplibre/maplibre-react-native', () => {
     Layer: () => null,
     Map: ({ ref, ...props }: any) => {
       mockNative = props;
-      useImperativeHandle(ref, () => ({ queryRenderedFeatures: async () => mockDrawn }));
+      useImperativeHandle(ref, () => ({ queryRenderedFeatures: async (options: unknown) => (mockFind ? mockFind(options) : mockDrawn) }));
       return null;
     },
   };
@@ -61,13 +63,14 @@ const STOPS = [stop('a', 1, 'Amber Fort', 26.9859), stop('b', 2, 'Hawa Mahal', 2
 const LINE = /needs internet|इंटरनेट/;
 const line = () => screen.queryByText(LINE);
 const wait = (ms: number) => act(async () => jest.advanceTimersByTime(ms));
-const open = async (map: Partial<TripMap> = {}, stops = STOPS) => {
+const open = async (map: Partial<TripMap> = {}, stops = STOPS, late = 0) => {
   const page = (more: Partial<TripMap> = {}) => (
     <ThemeProvider theme={customerTheme}>
       <LargeMap initial="a" map={{ ...MAP, ...map, ...more }} onClose={() => undefined} stops={stops} />
     </ThemeProvider>
   );
   const { rerender } = await render(page());
+  await wait(late);
   await fireEvent(screen.getByTestId('large-map'), 'layout', { nativeEvent: { layout: { height: 874, width: 402, x: 0, y: 0 } } });
   await fireEvent(screen.getByTestId('large-map-words'), 'layout', { nativeEvent: { layout: { height: 240, width: 402, x: 0, y: 634 } } });
   return (more: Partial<TripMap>) => rerender(page(more));
@@ -84,6 +87,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockAnswer = null;
   mockDrawn = [];
+  mockFind = null;
   mockLanguage = 'en';
 });
 afterEach(() => jest.useRealTimers());
@@ -141,7 +145,7 @@ it('goes with the first streets, before the map is whole', async () => {
   await open();
   await wait(5100);
   mockDrawn = [{}];
-  await wait(5100);
+  await wait(1100);
   expect(line()).toBeNull();
 });
 
@@ -233,4 +237,76 @@ it('comes on a line that does not answer too, past a stop drawn from the phone�
   await fireEvent.press(screen.getByRole('button', { name: 'Stop 2 of 2: City Palace' }));
   await wait(4900);
   expect(line()).toBeNull();
+});
+
+it('a line that works, a first place with names but no road, wood or water in sight: no word of internet', async () => {
+  await openTwo({ online: true });
+  mockFind = (options) => (JSON.stringify(options).includes('name-town') ? [{}] : []);
+  await act(async () => mockNative.onDidFinishRenderingMapFully?.());
+  await act(async () => mockNative.onDidFinishRenderingFrameFully?.());
+  await wait(6000);
+  expect(line()).toBeNull();
+});
+
+it('no line: a blank far stop, then back to the one that is drawn: the word goes with the map there', async () => {
+  const again = await openTwo({});
+  await mapComes();
+  await again({ online: false });
+  mockDrawn = [];
+  await fireEvent.press(screen.getByRole('button', { name: 'Stop 2 of 2: City Palace' }));
+  await wait(6000);
+  expect(line()).not.toBeNull();
+  // Back: its squares are still there, and are drawn at once.
+  mockDrawn = [{}];
+  await fireEvent.press(screen.getByRole('button', { name: 'Stop 1 of 2: Amber Fort' }));
+  // Another stop is picked: it goes at once.
+  expect(line()).toBeNull();
+  await wait(20_000);
+  expect(line()).toBeNull();
+});
+
+it('no line, the word is up, the line comes back and the map is drawn: the word is gone in about a second', async () => {
+  const again = await openTwo({ online: false });
+  await act(async () => mockNative.onDidFinishRenderingMapFully?.());
+  await wait(7000);
+  expect(line()).not.toBeNull();
+  await again({ online: true });
+  mockDrawn = [{}];
+  await act(async () => mockNative.onDidFinishRenderingMapFully?.());
+  let ms = 0;
+  while (line() && ms < 20_000) {
+    await wait(250);
+    ms += 250;
+  }
+  expect(ms).toBeLessThan(1500);
+});
+
+it('a slow start: drawn after 4.8 s, no word', async () => {
+  await openTwo({ online: true });
+  await wait(4800);
+  await mapComes();
+  await wait(15_000);
+  expect(line()).toBeNull();
+});
+
+it('waits no longer than five seconds from when the map is up, though the app gives the network up in the meantime', async () => {
+  await open({}, STOPS, 600);
+  await wait(4900);
+  expect(line()).toBeNull();
+  await wait(200);
+  expect(line()).not.toBeNull();
+});
+
+it('stands anew at each stop the map cannot draw, and only once it has been looked at', async () => {
+  await openTwo({ online: false });
+  await wait(6000);
+  expect(line()).not.toBeNull();
+  for (const name of ['Stop 2 of 2: City Palace', 'Stop 1 of 2: Amber Fort']) {
+    await fireEvent.press(screen.getByRole('button', { name }));
+    expect(line()).toBeNull();
+    await wait(4900);
+    expect(line()).toBeNull();
+    await wait(200);
+    expect(line()).not.toBeNull();
+  }
 });
