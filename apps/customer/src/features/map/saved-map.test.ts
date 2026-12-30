@@ -1,12 +1,13 @@
 import { customerTheme } from '@citius/ui';
 import { gzipSync, strToU8 } from 'fflate';
+import { Platform } from 'react-native';
 
 import type * as PhoneFiles from '@/test/phone-files';
 import { heightOf, phoneFiles, pieceOf } from '@/test/phone-files';
 
 import { type Tile, tileName } from './camera';
 import type * as SavedMaps from './saved-map';
-import { choosePiece, deleteSavedMaps, lastMap, notePiece, pieceNotes, savedMap, savedPiece, savePiece } from './saved-map';
+import { choosePiece, deleteSavedMaps, finishWipe, lastMap, notePiece, pieceNotes, savedMap, savedPiece, savePiece } from './saved-map';
 import { hillsOf } from './style';
 
 const mockForget = jest.fn();
@@ -14,6 +15,21 @@ let mockDown: Promise<void> = Promise.resolve();
 const mockGone = jest.fn();
 jest.mock('./seen-maps', () => ({ filesGone: () => mockGone(), forgetSeenMaps: () => mockForget(), mapsDown: () => mockDown, wipeDue: () => 1, wipeLeft: () => ({ files: false, store: false }) }));
 jest.mock('@/lib/safe-log', () => ({ logEvent: jest.fn() }));
+/** The folders the phone was asked to leave out of its backup, and what lay in each then. */
+const mockLeftOut: { files: number; path: string }[] = [];
+let mockRefuses = false;
+jest.mock('react-native-blob-util', () => ({
+  __esModule: true,
+  default: {
+    ios: {
+      excludeFromBackupKey: async (path: string) => {
+        if (mockRefuses) throw new Error('setResourceValue failed');
+        const { phoneFiles: phone } = jest.requireMock<typeof PhoneFiles>('expo-file-system');
+        mockLeftOut.push({ files: [...phone.disk.keys()].filter((one) => one.startsWith(`file://${path}/`) && !one.endsWith('/')).length, path });
+      },
+    },
+  },
+}));
 jest.mock('expo-file-system', () => jest.requireActual('@/test/phone-files'));
 const { disk } = phoneFiles;
 
@@ -356,6 +372,42 @@ describe('the map kept on the phone', () => {
       expect(await next.savePiece('trip-1', NAMES, name(), async () => pieceOf(NAMES))).toBe('saved');
       expect([...phone.disk.keys()].filter((path) => path.includes('/letters/'))).toEqual([]);
       expect(next.savedMap('trip-1', TILES)).not.toBeNull();
+    });
+  });
+
+  describe('and the iCloud backup', () => {
+    const FOLDER = '/app/saved-map';
+    beforeEach(() => {
+      mockLeftOut.length = 0;
+      mockRefuses = false;
+    });
+
+    it('is left out of it before there is a file, and again after a sign-out, which takes the flag with the folder', async () => {
+      expect(await keep()).toBe('saved');
+      expect(mockLeftOut).toEqual([{ files: 0, path: FOLDER }]);
+      deleteSavedMaps();
+      expect(await keep()).toBe('saved');
+      expect(mockLeftOut).toEqual([{ files: 0, path: FOLDER }, { files: 0, path: FOLDER }]);
+    });
+
+    it('is left out of it at the start of the app, when an earlier one saved it, and with none nothing is asked', async () => {
+      finishWipe();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(mockLeftOut).toEqual([]);
+      disk.set(`${ROOT}/trips/trip-1/1700000000000/whole.json`, strToU8('{}'));
+      finishWipe();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(mockLeftOut).toEqual([{ files: 1, path: FOLDER }]);
+    });
+
+    it('is saved all the same when the phone refuses, and nothing is asked of Android', async () => {
+      mockRefuses = true;
+      expect(await keep()).toBe('saved');
+      mockRefuses = false;
+      const os = jest.replaceProperty(Platform, 'OS', 'android');
+      expect(await keep('trip-2')).toBe('saved');
+      os.restore();
+      expect(mockLeftOut).toEqual([]);
     });
   });
 });

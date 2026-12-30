@@ -1,3 +1,4 @@
+import { keepOutOfBackup } from '@citius/data/src/storage/backup';
 import { Directory, File, Paths } from 'expo-file-system';
 
 import { logEvent } from '@/lib/safe-log';
@@ -200,6 +201,15 @@ function dropOldTrips(saved: string, underWay: readonly string[]) {
   }
 }
 
+/** An iPhone copies what lies in Documents to iCloud; maps can be fetched again. A map is no worse for a flag that was refused. */
+async function leaveOutOfBackup() {
+  try {
+    await keepOutOfBackup(root().uri);
+  } catch (error) {
+    logEvent('map.backup-exclusion-failed', error);
+  }
+}
+
 /** What is over is cleared away as well as it can be: a save does not fail for it. */
 function clearAway(work: () => void) {
   try {
@@ -254,6 +264,10 @@ async function save({ bring, name, squares, tripId, underWay }: Order, signal: A
       return true;
     };
     const pace = makePace();
+    // Before there is anything in it: the flag goes with the folder at each sign-out.
+    makeFolder(root());
+    await leaveOutOfBackup();
+    goOn(signal);
     // After every other, also on a phone whose clock was put back.
     const folder = new Directory(trip, String(Math.max(Date.now(), lastTime(trip) + 1)));
     piece = folder;
@@ -356,4 +370,6 @@ export function finishWipe() {
   const { files, store } = wipeLeft();
   if (files) deleteSavedMaps();
   else if (store) forgetSeenMaps();
+  // Those an earlier version of the app saved, too.
+  if (!files && root().exists) void leaveOutOfBackup();
 }
