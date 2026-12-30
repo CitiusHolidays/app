@@ -1,11 +1,11 @@
-import { useAppTheme, useReducedTransparency } from '@citius/ui';
+import { useAppTheme } from '@citius/ui';
 import { useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { underClock } from '@/components/clock-over';
-import { clearOf, verticalGradient } from '@/components/gradient';
-import { VEIL_FADE } from '@/components/status-veil';
+
+import { GroundBand } from './ground-band';
 
 /**
  * Whether the clock over the large map is white by day. It is as it was on the page when the map opened, white over the
@@ -28,20 +28,5 @@ function useWhiteByDay() {
 export function ClockBand() {
   const { color } = useAppTheme();
   const { top } = useSafeAreaInsets();
-  const solid = useReducedTransparency();
-  const ground = useWhiteByDay() ? color.navy : color.mapGround;
-  const height = top + VEIL_FADE;
-  return (
-    <View
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-      pointerEvents="none"
-      style={[styles.band, { height: solid ? top : height }, solid ? { backgroundColor: ground } : verticalGradient([ground, ground, clearOf(ground)], [0, top / height, 1])]}
-      testID="clock-band"
-    />
-  );
+  return <GroundBand ground={useWhiteByDay() ? color.navy : color.mapGround} height={top} testID="clock-band" />;
 }
-
-const styles = StyleSheet.create({
-  band: { left: 0, position: 'absolute', right: 0, top: 0 },
-});

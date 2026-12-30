@@ -10,6 +10,7 @@ import { LargeMap, type LargeMapStop } from '@/components/map/large-map';
 import { LazyMap } from '@/components/map/lazy-map';
 import { useSheet } from '@/components/map/needs-internet';
 import type { MapStop, StopLook, StopMapProps } from '@/components/map/stop-map';
+import { VEIL_FADE } from '@/components/status-veil';
 import { onScreen, type View as MapView } from '@/features/map/camera';
 import type { PlaceToOpen } from '@/features/map/links';
 import { whenMapsAnswer } from '@/features/map/maps-answer';
@@ -152,7 +153,7 @@ export function MapPager<T>({ bodyKey, everyPage, initialIndex, low = false, map
           )}
         </Turning>
       </View>
-      {map && room ? <MapPiece low={low} needs={needs} onBox={onBox} online={map.online} piece={map.piece} width={width} /> : null}
+      {map && room ? <MapPiece band={bandUnder(corner, seen, view, { height, width })} low={low} needs={needs} onBox={onBox} online={map.online} piece={map.piece} width={width} /> : null}
       {everyPage ? <Tallest cardWidth={cardOf(width).card} onHeight={taller} pageKey={body.pageKey} pages={everyPage} renderCard={body.renderCard} /> : null}
       <LargeWhen initial={large ? current?.key : undefined} map={map} onClose={(left) => {
         setLarge(false);
@@ -276,6 +277,14 @@ function pinAt(finger: { x: number; y: number }, pins: readonly MapStop[], view:
   });
   const closest = near.reduce((best, one) => (one.apart < best.apart ? one : best), near[0]!);
   return closest.apart <= PIN_REACH ? closest.pin : null;
+}
+
+/** How far down the words in the map's corner reach, for the band behind them; null where that would take a pin with it. */
+function bandUnder(corner: PieceBox | null, pins: readonly MapStop[], view: MapView | null, { height, width }: { height: number; width: number }) {
+  if (!corner || !view) return null;
+  const foot = space.xs + corner.height;
+  // The last of the fade, over a pin's edge, is not seen.
+  return pins.every((pin) => onScreen(pin, view, width, height).y - PIN >= foot + VEIL_FADE / 2) ? foot : null;
 }
 
 /** Whether a pin there would lie under the words in the map's top left corner. */

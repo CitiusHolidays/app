@@ -24,7 +24,7 @@ afterAll(() => act(async () => Dimensions.set({ screen: before, window: before }
 const piece = (state: PieceState, bytes: number | null = 12_400_000, save = jest.fn()) => ({ bytes, save, state });
 const drawn = (state: PieceState, { dark = false, low = false, needs = false, width = 370 } = {}) => (
   <ThemeProvider theme={themeForScript(dark ? customerDarkTheme : customerTheme, mockLanguage === 'hi' ? 'indic' : 'latin')}>
-    <MapPiece low={low} needs={needs} onBox={() => undefined} online piece={piece(state)} width={width} />
+    <MapPiece band={null} low={low} needs={needs} onBox={() => undefined} online piece={piece(state)} width={width} />
   </ThemeProvider>
 );
 

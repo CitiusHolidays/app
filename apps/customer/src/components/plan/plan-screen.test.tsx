@@ -573,6 +573,41 @@ describe('the day plan', () => {
     expect(screen.getAllByTestId('open-map', { includeHiddenElements: true })[0]!.props.style).toMatchObject({ height: 148 + space.sm });
   });
 
+  it('has the map’s ground behind the words on its copy, fading out below them, where no pin stands', async () => {
+    const piece = { bytes: null, save: jest.fn(), state: 'saved' } as const;
+    mockTripMap = { ...mockNoMap, from: { tiles: 't' }, piece, places: { 'day-2-1-0': FORT } };
+    const { rerender } = await show();
+    await layCards();
+    const lay = (height: number) => fireEvent(screen.getByTestId('map-piece'), 'layout', { nativeEvent: { layout: { height, width: 150, x: 0, y: 0 } } });
+    const band = () => screen.queryByTestId('piece-band', { includeHiddenElements: true });
+    await lay(24);
+    const words = space.xs + 24;
+    expect(band()!.props.pointerEvents).toBe('none');
+    const { backgroundImage, height } = StyleSheet.flatten(band()!.props.style) as unknown as { backgroundImage: { colorStops: { color: string; positions: string[] }[] }[]; height: number };
+    expect(height).toBe(words + 16);
+    const [, solid, clear] = backgroundImage[0]!.colorStops;
+    expect((parseFloat(solid!.positions[0]!) / 100) * height).toBeCloseTo(words, 2);
+    expect(clear!.color).toBe(`${customerTheme.color.mapGround}00`);
+    // The pin stands at 74.
+    await lay(60);
+    expect(band()).toBeNull();
+    // A button hides nothing that it does not cover.
+    await lay(24);
+    mockTripMap = { ...mockTripMap, piece: { ...piece, state: 'ready' } };
+    await rerender(page());
+    expect(band()).toBeNull();
+  });
+
+  it('has that band above a whole trip too, whose towns stand lower', async () => {
+    const towns = [{ lat: 34.05, lng: 74.38, name: 'Gulmarg' }, { lat: 34.084, lng: 74.797, name: 'Srinagar' }, { lat: 34.01, lng: 75.31, name: 'Pahalgam' }];
+    mockTripMap = { ...mockNoMap, from: { tiles: 't' }, online: false, piece: { bytes: null, save: jest.fn(), state: 'saved' }, places: { 'day-1-0-0': towns[0]! }, whole: towns };
+    await show();
+    await layCards();
+    await fireEvent(screen.getByTestId('map-piece'), 'layout', { nativeEvent: { layout: { height: 24, width: 150, x: 0, y: 0 } } });
+    expect(mapNow().at).toBeNull();
+    expect(screen.queryByTestId('piece-band', { includeHiddenElements: true })).not.toBeNull();
+  });
+
   describe('a small map that is blank for want of internet', () => {
     const NEEDS = 'The map needs internet';
     const says = () => screen.queryAllByText(NEEDS).length;

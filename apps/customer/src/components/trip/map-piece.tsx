@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { corners } from '@/components/corners';
+import { GroundBand } from '@/components/map/ground-band';
 import { inMegabytes, pieceShows } from '@/features/map/piece-words';
 import type { TripPiece } from '@/features/map/trip-piece';
 import { useI18n } from '@/i18n/i18n';
@@ -26,8 +27,9 @@ export interface PieceBox {
  * so nothing on the page moves as it comes and goes, and no pin is drawn under it (`onBox`). The pin of the page is below it,
  * or at a large text size beside it.
  */
-export function MapPiece({ low, needs, onBox, online, piece, width }: { low: boolean; needs: boolean; onBox: (box: PieceBox) => void; online: boolean; piece: TripPiece; /** The panel's. */ width: number }) {
+export function MapPiece({ band, low, needs, onBox, online, piece, width }: { /** How far down the map's ground stands behind a line of words, so that it cuts no name; null: not at all. */ band: number | null; low: boolean; needs: boolean; onBox: (box: PieceBox) => void; online: boolean; piece: TripPiece; /** The panel's. */ width: number }) {
   const { t } = useI18n();
+  const { color } = useAppTheme();
   // Only who asked is told how it goes: a copy that comes by itself is not worth a word in the middle of another.
   const [asked, setAsked] = useState(false);
   const { save, state } = piece;
@@ -49,14 +51,17 @@ export function MapPiece({ low, needs, onBox, online, piece, width }: { low: boo
     save();
   };
   return (
-    <View
-      onLayout={({ nativeEvent: { layout } }) => onBox({ height: layout.height, width: layout.width })}
-      pointerEvents={line ? 'none' : 'box-none'}
-      style={[styles.place, low ? { maxWidth: width / 2 - RING - space.xs, top: 0 } : { maxWidth: width - space.xs * 2 }]}
-      testID="map-piece"
-    >
-      {line ? <StateLine {...line} live={live} low={low} /> : <SaveButton live={live} low={low} onSave={onSave} piece={piece} />}
-    </View>
+    <>
+      {band !== null && line && !blank ? <GroundBand ground={color.mapGround} height={band} testID="piece-band" /> : null}
+      <View
+        onLayout={({ nativeEvent: { layout } }) => onBox({ height: layout.height, width: layout.width })}
+        pointerEvents={line ? 'none' : 'box-none'}
+        style={[styles.place, low ? { maxWidth: width / 2 - RING - space.xs, top: 0 } : { maxWidth: width - space.xs * 2 }]}
+        testID="map-piece"
+      >
+        {line ? <StateLine {...line} live={live} low={low} /> : <SaveButton live={live} low={low} onSave={onSave} piece={piece} />}
+      </View>
+    </>
   );
 }
 
