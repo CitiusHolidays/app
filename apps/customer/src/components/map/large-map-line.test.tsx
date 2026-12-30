@@ -61,10 +61,10 @@ const STOPS = [stop('a', 1, 'Amber Fort', 26.9859), stop('b', 2, 'Hawa Mahal', 2
 const LINE = /needs internet|इंटरनेट/;
 const line = () => screen.queryByText(LINE);
 const wait = (ms: number) => act(async () => jest.advanceTimersByTime(ms));
-const open = async (map: Partial<TripMap> = {}) => {
+const open = async (map: Partial<TripMap> = {}, stops = STOPS) => {
   const page = (more: Partial<TripMap> = {}) => (
     <ThemeProvider theme={customerTheme}>
-      <LargeMap initial="a" map={{ ...MAP, ...map, ...more }} onClose={() => undefined} stops={STOPS} />
+      <LargeMap initial="a" map={{ ...MAP, ...map, ...more }} onClose={() => undefined} stops={stops} />
     </ThemeProvider>
   );
   const { rerender } = await render(page());
@@ -173,5 +173,64 @@ it('is there with no line at all and nothing saved, and the map is asked of the 
   // Not held back as a network that has failed would be.
   expect(mockAnswer).toBeNull();
   await mapComes();
+  expect(line()).toBeNull();
+});
+
+const FAR = stop('b', 2, 'City Palace', 24.576);
+const openTwo = (map: Partial<TripMap>) => open(map, [STOPS[0]!, FAR]);
+/** Only the squares north of 26 degrees are kept: tile rows at depth z. */
+const northOnly = (tiles: readonly { x: number; y: number; z: number }[]) => (tiles.every(({ y, z }) => y / 2 ** z < 0.426) ? KEPT : null);
+
+it('with no line: a stop the phone holds is drawn, the next one is not held: the line says why it is blank', async () => {
+  await openTwo({ keptAt: northOnly, online: false });
+  expect(mockFrom).toHaveBeenLastCalledWith(KEPT);
+  await mapComes();
+  await fireEvent.press(screen.getByRole('button', { name: 'Stop 2 of 2: City Palace' }));
+  expect(mockFrom).toHaveBeenLastCalledWith(null);
+  mockDrawn = [];
+  await wait(20_000);
+  expect(line()).not.toBeNull();
+});
+
+it('comes too where the map was drawn with a line, which then goes; the next stop is far off and blank', async () => {
+  const again = await openTwo({});
+  await mapComes();
+  await again({ online: false });
+  mockDrawn = [];
+  await fireEvent.press(screen.getByRole('button', { name: 'Stop 2 of 2: City Palace' }));
+  await wait(20_000);
+  expect(line()).not.toBeNull();
+});
+
+it('the map says it is whole with nothing on it (squares that failed count as there): the line still comes', async () => {
+  await openTwo({ online: false });
+  mockDrawn = [];
+  await act(async () => mockNative.onDidFinishRenderingMapFully?.());
+  await wait(20_000);
+  expect(line()).not.toBeNull();
+});
+
+it('nothing drawn, one stop: the line comes', async () => {
+  await openTwo({ online: false });
+  await wait(6000);
+  expect(line()).not.toBeNull();
+});
+
+it('comes on a line that does not answer too, past a stop drawn from the phone’s own copy, and goes back there', async () => {
+  await openTwo({ keptAt: northOnly });
+  await wait(6000);
+  await mapComes();
+  expect(mockFrom).toHaveBeenLastCalledWith(KEPT);
+  mockDrawn = [];
+  await fireEvent.press(screen.getByRole('button', { name: 'Stop 2 of 2: City Palace' }));
+  await wait(4900);
+  expect(line()).toBeNull();
+  await wait(200);
+  expect(line()).not.toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Stop 1 of 2: Amber Fort' }));
+  expect(line()).toBeNull();
+  // The next bare map is looked at anew.
+  await fireEvent.press(screen.getByRole('button', { name: 'Stop 2 of 2: City Palace' }));
+  await wait(4900);
   expect(line()).toBeNull();
 });

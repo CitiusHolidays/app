@@ -8,24 +8,31 @@ import { useI18n } from '@/i18n/i18n';
 import { useAnnounce } from '@/lib/use-announce';
 
 /**
- * Whether the large map is still bare: its ground and its pins, and no map. The map is asked a while after it opens
- * (`BLANK_AFTER` in `stop-map.tsx`, long enough for a weak line), and again after as long for as long as it is bare. Once
- * there has been a map it is never bare again: a place moved to later may have nothing to draw.
+ * Whether the large map is bare for want of internet: its ground and its pins, and no map. It goes by what the map finds
+ * on itself a while after each move (`BLANK_AFTER` in `stop-map.tsx`, long enough for a weak line), and again after as long
+ * for as long as it finds nothing. A map with nothing on it can call itself whole, so its word for that is not taken.
+ *
+ * Once the network has drawn something, a place where nothing is found may have nothing to draw, so it counts only while
+ * the phone has no line. What is drawn from the phone's own copy (`kept`) says nothing of the network.
  */
-export function useSheet(online: boolean, setStuck: (stuck: boolean) => void) {
-  const [state, setState] = useState<'bare' | 'drawn' | 'waits'>('waits');
+export function useSheet({ kept, online, setStuck }: { kept: boolean; online: boolean; setStuck: (stuck: boolean) => void }) {
+  const [blank, setBlank] = useState(false);
+  const [drawn, setDrawn] = useState(false);
+  // The next place with no copy is another map, not looked at yet.
+  if (kept && blank) setBlank(false);
   const [asked, setAsked] = useState(0);
   // Another function each time it was bare, for that is what has the map asked again.
   const onBlank = useCallback(
-    (blank: boolean) => {
-      if (blank) setAsked(asked + 1);
-      setState((now) => (now === 'drawn' ? now : blank ? 'bare' : 'drawn'));
+    (nothing: boolean) => {
+      setBlank(nothing);
+      if (nothing) setAsked(asked + 1);
+      else setDrawn(true);
       // With no line there is nothing for the network to be stuck on.
-      if (online || !blank) setStuck(blank);
+      if (online || !nothing) setStuck(nothing);
     },
     [asked, online, setStuck],
   );
-  return { bare: state === 'bare', onBlank, onDrawn: () => setState('drawn') };
+  return { bare: blank && !kept && !(online && drawn), onBlank };
 }
 
 /** Beside the close button, over the map, so that nothing moves as it comes and goes. Read out once, as it comes. */

@@ -117,7 +117,14 @@ function Drawn({ at, bounds, deepest, free = false, from, letters, low = false, 
   }, [onLost]);
   useEffect(() => () => lost.current?.(), []);
   const closest = useClosest(map, free);
-  const drawing = useDrawn(map, camera, shown, onDrawn);
+  const drawing = useDrawn(map, camera, shown, () => {
+    onDrawn?.();
+    // Something on it is said at once; nothing, only after its time.
+    map.current
+      ?.queryRenderedFeatures({ layers: MAP_LAYERS })
+      .then((found) => (found.length > 0 ? onBlank?.(false) : undefined))
+      .catch(() => undefined);
+  });
   // One letter it cannot have would stop the whole map: without them the pins are bare.
   const worded = letters !== null;
   const data = useMemo(
