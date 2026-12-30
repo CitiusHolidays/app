@@ -1,6 +1,6 @@
 import { openDatabaseAsync } from 'expo-sqlite';
 
-import { findNames, findRegion, PLACES_VERSION } from './places-list';
+import { findNames, PLACES_VERSION } from './places-list';
 
 jest.mock('@/lib/safe-log', () => ({ logEvent: jest.fn() }));
 jest.mock('@/assets/places.db', () => 7, { virtual: true });
@@ -20,8 +20,7 @@ jest.mock('expo-file-system', () => {
   }
   return { Directory: class { list = () => mockFiles.map((name) => new File(name)); }, File, Paths: { cache: 'file:///cache' } };
 });
-const mockAll = jest.fn(async (..._asked: unknown[]): Promise<unknown[]> => []);
-jest.mock('expo-sqlite', () => ({ openDatabaseAsync: jest.fn(async () => ({ getAllAsync: mockAll })) }));
+jest.mock('expo-sqlite', () => ({ openDatabaseAsync: jest.fn(async () => ({ getAllAsync: async () => [] })) }));
 
 describe('the list of places on the phone', () => {
   it('goes by the fingerprint of the file itself', () => expect(PLACES_VERSION).toBe('f00d'));
@@ -38,14 +37,5 @@ describe('the list of places on the phone', () => {
     expect(mockGone).toEqual(['ExponentAsset-0ld.db']);
     await findNames(['jpr']);
     expect(openDatabaseAsync).toHaveBeenCalledTimes(1);
-  });
-
-  it('tells the state that a town is in, the first of those by a border, and its country', async () => {
-    await findNames(['gmrg']);
-    mockAll.mockResolvedValueOnce([{ area: '07', name: 'Delhi' }, { area: '', name: 'India' }]);
-    expect(await findRegion({ area: '07 10 36', country: 'IN' })).toEqual({ country: 'India', state: 'Delhi' });
-    expect(mockAll.mock.calls.at(-1)?.[1]).toEqual(['IN', '07']);
-    mockAll.mockResolvedValueOnce([{ area: '', name: 'Singapore' }]);
-    expect(await findRegion({ area: '', country: 'SG' })).toEqual({ country: 'Singapore', state: '' });
   });
 });

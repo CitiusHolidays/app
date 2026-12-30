@@ -820,6 +820,26 @@ function townIn(scope: readonly Found[], parts: readonly string[], names: Names)
 /** Whether `text` is a town's name and no more, and not of common words ("Old Town"). */
 export const isTownName = (text: string, names: Names) => calledSo(names, plainName(text)).exact.some(isTownFound) && !isCommon(wordsOf(text));
 
+/**
+ * Whether an address without commas ends in a town that is well known: "14 MG Road Udaipur". With a number and a word before
+ * it, or "Call Udaipur" would do; and by the town's own name, as "14 Gandhi Nagar" is not in Gandhinagar.
+ */
+export function endsInTown(address: string, names: Names) {
+  const words = wordsOf(address).map(({ plain }) => plain);
+  return words.some((_, from) => {
+    const [before, name] = [words.slice(0, from), words.slice(from)];
+    if (!before.some((word) => /^\d/.test(word)) || before.every((word) => /^\d/.test(word)) || ALSO_WORDS.has(name.join('')) || name.every(isPlain)) return false;
+    return calledSo(names, name.join('')).exact.some((found) => isTownFound(found) && found.rank >= FAMOUS && isExactName(found) && plainWords(found.name).length === name.length);
+  });
+}
+
+/** Whether `text` is the town by another name, or a state or country it is in (`in`), or another state (`out`); null: it is no place of these. */
+export function isTownIn(town: Found, text: string, names: Names): 'in' | 'out' | null {
+  const { exact } = calledSo(names, plainName(text));
+  if (exact.some((found) => (found.kind === 'area' ? isIn(town, found) : isTownFound(found) && kilometres(found, town) <= SAME_TOWN))) return 'in';
+  return exact.some((found) => found.kind === 'area') ? 'out' : null;
+}
+
 /** The town that the place's own name holds (`townInName`). */
 export function townNamed(name: string, destination: string, names: Names): Found | null {
   const [town, sure] = [scopeOf(destination, names), scopeOf(destination, names, [destination, name])].map((scope) => townInName(name, names, scope)?.town);

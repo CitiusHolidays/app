@@ -3,12 +3,10 @@ import { useEffect, useState } from 'react';
 import { logEvent } from '@/lib/safe-log';
 
 import { offered, type PlaceToOpen, TOWN_REACH } from './links';
-import { type Found, isTownName, keysOf, type Names, townNamed, townOf } from './place';
-import { findNames, findRegion } from './places-list';
-import { placeKey, plainName } from './words';
+import { endsInTown, type Found, isTownIn, isTownName, keysOf, type Names, townNamed, townOf } from './place';
+import { findNames } from './places-list';
 
 const NO_NAMES: Names = new Map();
-const NO_REGION = { country: '', state: '' };
 
 /** A place the maps app has to look for: a hotel, a stop with no spot of its own, a hospital. */
 export interface Sought {
@@ -74,22 +72,32 @@ const saysPlace = (text: string, place: string) => piecesOf(text).some((piece) =
  */
 function isAddress(address: string, city: string, names: Names) {
   const pieces = piecesOf(address).filter((piece) => wordsIn(piece).trim() && wordsIn(piece) !== wordsIn(city));
-  return pieces.length > 0 && (city !== '' || hasPostCode(address) || (pieces.length > 1 && pieces.some((piece) => isTownName(bare(piece), names))));
+  if (!pieces.length || city || hasPostCode(address)) return pieces.length > 0;
+  return (pieces.length > 1 && pieces.some((piece) => isTownName(bare(piece), names))) || endsInTown(bare(address), names);
 }
 
 /**
- * What a hotel's button searches for: its name and its address as the office wrote them, and its city where the address does
- * not say it. Null: it has no address, and a name and a town alone may lead to another town. Google finds it by a postal code
- * wherever it is; without one, a town that is certain adds its own state or country, and the search starts there. Nothing is
- * taken from the trip or the day.
+ * Whether the address puts its town (`part`) where the list has it. What follows the town has to be a state or country it is
+ * in: "Aurangabad Bihar" is not the one in Maharashtra, and in "Niagara Falls, ON" the list does not know what ON is. An
+ * address that leaves the town out may name no other state.
  */
-function hotelPlace({ query, said = [] }: Sought, names: Names, town: Found | null, region: { country: string; state: string }): PlaceToOpen | null {
-  const [city = '', address = ''] = said.map((text) => text?.trim() ?? '');
-  if (!isAddress(address, city, names)) return null;
-  const words = written([query, address.replace(/[\s,]*\n\s*/g, ', '), saysPlace(address, city) ? '' : city]).join(', ');
-  if (!town || hasPostCode(address)) return { near: null, query: words };
-  const isSaid = [region.state, region.country].some((name) => name && saysPlace(words, name));
-  return { near: nearTown(town), query: written([words, isSaid ? '' : region.state || region.country]).join(', ') };
+function isThere(address: string, { part, town }: { part: string; town: Found }, names: Names) {
+  const pieces = piecesOf(address).map((piece) => wordsIn(piece));
+  const at = pieces.findLastIndex((piece) => piece.includes(wordsIn(part)));
+  if (at >= 0) return [pieces[at]!.slice(pieces[at]!.lastIndexOf(wordsIn(part)) + wordsIn(part).length), ...pieces.slice(at + 1)].every((after) => !after.trim() || isTownIn(town, after, names) === 'in');
+  return pieces.every((piece) => piece.trim().split(' ').every((_, from, words) => isTownIn(town, words.slice(from).join(' '), names) !== 'out'));
+}
+
+/**
+ * What a hotel's button searches for: the office's own words and nothing else, its name, its address as written, and its city
+ * where the address does not say it. Null: it has no address, and a name and a town alone may lead to another town. Android
+ * starts at a town that is certain, but not where the address has a postal code, by which Google finds it wherever it is.
+ */
+function hotelPlace(hotel: Sought, names: Names): PlaceToOpen | null {
+  const [city = '', address = ''] = (hotel.said ?? []).map((text) => text?.trim() ?? '');
+  if (!hotel.query.trim() || !isAddress(address, city, names)) return null;
+  const found = hasPostCode(address) ? null : townFor(hotel, names);
+  return { near: found && isThere(address, found, names) ? nearTown(found.town) : null, query: written([hotel.query, address.replace(/[\s,]*\n\s*/g, ', '), saysPlace(address, city) ? '' : city]).join(', ') };
 }
 
 /** What the list says to `answer` of what is `asked`, once, as the page comes up; null: it has not answered. */
@@ -124,13 +132,7 @@ const answerPlaces = async (asked: string) => {
 
 const answerHotel = async (asked: string) => {
   const hotel = JSON.parse(asked) as Sought;
-  if (!hotel.query.trim()) return { open: null };
-  const names = await namesFor([hotel]);
-  const found = townFor(hotel, names);
-  // Singapore and Hong Kong are countries on the list too, and need no other beside them.
-  const isCountry = found !== null && (names.get(placeKey(found.part)) ?? []).some(({ area, kind, plain }) => kind === 'area' && !area && plain === plainName(found.part));
-  const region = found && !isCountry ? await findRegion(found.town).catch((error: unknown) => (logEvent('map.search-town-failed', error), NO_REGION)) : NO_REGION;
-  return { open: hotelPlace(hotel, names, found?.town ?? null, region) };
+  return hotelPlace(hotel, await namesFor([hotel]));
 };
 
 /** What the buttons for these places open, in their order; null: it has none (`offered`), as before the list has answered. */
@@ -139,4 +141,4 @@ export function useSearches(places: readonly (Omit<Sought, 'said'> | null)[]): r
 }
 
 /** What a hotel's button opens (`hotelPlace`), once the list has answered: with an address it needs no certain town. */
-export const useHotelSearch = (hotel: Sought): PlaceToOpen | null => useAnswer(JSON.stringify(hotel), answerHotel)?.open ?? null;
+export const useHotelSearch = (hotel: Sought): PlaceToOpen | null => useAnswer(JSON.stringify(hotel), answerHotel);
