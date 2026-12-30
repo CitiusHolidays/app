@@ -21,7 +21,7 @@ export function usePlacesFirst(tripId: string, detail: TripDetail | null | undef
   const steps = useMemo(() => (detail ? planSchedule(detail.plan, detail.trip, today).steps : NONE), [detail, today]);
   const { known } = useTripPlaces({ destination: detail?.trip.destination ?? '', hotels: hotelLines(detail?.stays), tripId }, steps, 0);
   const [ready, setReady] = useState(false);
-  if (!ready && detail && (known || steps.length === 0 || !tripId)) setReady(true);
+  if (!ready && detail && (known || !tripId || !steps.some((step) => step.dayLabel))) setReady(true);
   const waits = Boolean(detail) && !ready;
   useEffect(() => {
     if (!waits) return;

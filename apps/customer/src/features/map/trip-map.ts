@@ -32,9 +32,12 @@ function linesOf(step: PlanStep): LineToPlace[] {
 /** What the hotels say of where the trip is, a line for each: where they stand, as one goes there. */
 export const hotelLines = (stays: readonly { address: string | null; city: string | null; name: string }[] = []) => stays.map(({ address, city, name }) => (city?.trim() ? `Arrive in ${city.trim()}` : [name, address].filter(Boolean).join(', ').replace(/\n/g, ', '))).join('\n');
 
-/** The trip's lines, a list for each dated day, as both pagers show them. `hotels`: `hotelLines`. */
+/**
+ * The trip's lines, a list for each dated day, as both pagers show them. `hotels`: `hotelLines`. The same whether it is
+ * given all the steps of a plan or its days alone: only the days are read, which carry the words outside them (`aside`).
+ */
 export function tripToPlace(steps: readonly PlanStep[], destination: string, hotels = ''): TripToPlace {
-  const aside = [...steps.flatMap((step) => (step.dayLabel ? [] : sentencesOf(step.text))), ...hotels.split('\n').filter(Boolean)];
+  const aside = [...steps.flatMap((step) => (step.dayLabel ? (step.aside ?? []).flatMap(sentencesOf) : [])), ...hotels.split('\n').filter(Boolean)];
   return { aside, days: steps.filter((step) => step.dayLabel).map(linesOf), destination };
 }
 

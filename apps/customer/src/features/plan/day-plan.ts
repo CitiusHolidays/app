@@ -33,6 +33,8 @@ export interface PlanStop {
 
 /** A day of the plan. `title` and `stops` are there only when the server sent the plan's days (`planSchedule`). */
 export interface PlanStep extends ScheduleStep {
+  /** On the first dated day: what the plan says outside its days, which helps to find its places. It goes where the days go. */
+  aside?: readonly string[];
   stops?: PlanStop[];
   title?: string | null;
 }

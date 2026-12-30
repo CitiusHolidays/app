@@ -62,6 +62,13 @@ function dayStep(day: PlanDay, index: number, travelStartDate: string | null, to
   return { date, dayLabel: `Day ${day.day}`, key, state, stops, text: dayText(title, stops), title };
 }
 
+/** The steps, with the words outside the days on the first of the days too: so whoever is given the days alone has them all the same. */
+function withAside(steps: readonly PlanStep[]): PlanStep[] {
+  const aside = steps.flatMap((step) => (step.dayLabel || !step.text.trim() ? [] : [step.text]));
+  const first = steps.findIndex((step) => step.dayLabel);
+  return steps.map((step, index) => (aside.length && index === first ? { ...step, aside } : step));
+}
+
 /**
  * The plan as its days. The server's own `days` lead: their times, titles, notes, meeting points and
  * map words are shown as sent. A plan without them (an older server, a trip saved earlier, an
@@ -79,5 +86,6 @@ export function planSchedule(
     return { published: true, steps: plan.days.map((day, index) => dayStep(day, index, trip.travelStartDate, today)), summary: null };
   }
   const content = plan?.content ?? '';
-  return { published: Boolean(content.trim()), ...tripSchedule(content, trip.travelStartDate ?? '', trip.travelEndDate ?? '', now) };
+  const { steps, summary } = tripSchedule(content, trip.travelStartDate ?? '', trip.travelEndDate ?? '', now);
+  return { published: Boolean(content.trim()), steps: withAside(steps), summary };
 }

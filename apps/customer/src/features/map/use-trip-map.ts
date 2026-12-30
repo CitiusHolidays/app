@@ -11,7 +11,7 @@ import { useOnline, wasOnline } from '@/lib/network';
 import { logEvent } from '@/lib/safe-log';
 import { MAP_PLACES_KEY, TRIPS_KEY } from '@/lib/store-keys';
 
-import { keysOf, type Placed } from './place';
+import { keysOf, type Placed, type TripToPlace } from './place';
 import { findNames, PLACES_VERSION } from './places-list';
 import { lastMap, type SavedMap, savedMap } from './saved-map';
 import { type Tile, tileName } from './camera';
@@ -56,6 +56,16 @@ export interface TripMap {
   whole: readonly Placed[];
 }
 
+/** What is being looked up now: a page over another asks for the same, and has the same answer. */
+const looking = new Map<string, ReturnType<typeof findNames>>();
+function lookUp(what: string, lines: TripToPlace) {
+  const under = looking.get(what);
+  if (under) return under;
+  const names = findNames(keysOf(lines)).finally(() => looking.delete(what));
+  looking.set(what, names);
+  return names;
+}
+
 /** The places of the trip's stops, with the map in this build or without: kept from last time, else looked up once the page stands, or after `wait`. */
 export function useTripPlaces(trip: TripMapTrip, steps: readonly PlanStep[], wait = AFTER_PAGE): Pick<Kept, 'places'> & { known: boolean } {
   const [all, keep, loaded] = useStoredValue<Readonly<Record<string, Kept>>>(MAP_PLACES_KEY, NO_TRIPS);
@@ -65,16 +75,16 @@ export function useTripPlaces(trip: TripMapTrip, steps: readonly PlanStep[], wai
   const lines = useMemo(() => tripToPlace(steps, destination, hotels), [destination, hotels, steps]);
   const asked = useMemo(() => askedOf(lines, `${PLACES_VERSION} ${RULES}`), [lines]);
   const current = kept?.asked === asked;
-  const wanted = loaded && !current && steps.length > 0;
+  const wanted = loaded && !current && lines.days.length > 0;
   useEffect(() => {
     if (!wanted) return;
     let active = true;
     const timer = setTimeout(() => {
-      findNames(keysOf(lines))
+      lookUp(`${tripId} ${asked}`, lines)
         .then((names) => {
           if (!active) return undefined;
           const found = { asked, places: placesOf(lines, steps, names) };
-          return keep((now) => Object.fromEntries([[tripId, found], ...Object.entries(now).filter(([id]) => id !== tripId)].slice(0, MOST_TRIPS)));
+          return keep((now) => (now[tripId]?.asked === asked ? now : Object.fromEntries([[tripId, found], ...Object.entries(now).filter(([id]) => id !== tripId)].slice(0, MOST_TRIPS))));
         })
         .catch((error: unknown) => logEvent('map.places-failed', error));
     }, wait);
