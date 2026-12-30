@@ -63,4 +63,15 @@ describe('the installed map library, on iOS', () => {
     expect(map.match(/self\.styleURL = /g)).toHaveLength(1);
     expect(map).toContain('if (styleURL) self.styleURL = styleURL;');
   });
+
+  /**
+   * iOS never shows what a map draws outside the window, and MapLibre rests after it: without this, a map that was drawn
+   * below the screen is bare ground, or its last picture, once the page is scrolled to it.
+   */
+  it('draws once more as the map comes into the window', () => {
+    const frame = block(map, '- (void)updateFromDisplayLink:(CADisplayLink *)displayLink {');
+    expect(frame).toMatch(/BOOL inSight =[^;]*CGRectIntersectsRect\(\[self convertRect:self\.bounds toView:self\.window\], self\.window\.bounds\);/);
+    // Asked for before the library looks whether there is something to draw, and only as it comes in.
+    expect(frame).toMatch(/if \(inSight && !_inSight\) \[self triggerRepaint\];\s*_inSight = inSight;\s*\[super updateFromDisplayLink:displayLink\];/);
+  });
 });
