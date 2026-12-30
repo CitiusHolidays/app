@@ -38,7 +38,7 @@ let mockLive = true;
 jest.mock('@/features/session/session', () => ({ useCustomerSession: () => ({ live: mockLive }) }));
 /** The piece from our own server, by the trip, its squares, and whether the server may be asked. */
 const mockPiece = jest.fn();
-const mockPieceNow = { bytes: null, save: () => {}, state: 'none' };
+let mockPieceNow = { bytes: null, save: () => {}, state: 'none' };
 const mockTrips = jest.fn();
 jest.mock('./trip-piece', () => ({ tellTrips: (trips: unknown) => mockTrips(trips), useTripPiece: (...asked: unknown[]) => (mockPiece(...asked), mockPieceNow) }));
 
