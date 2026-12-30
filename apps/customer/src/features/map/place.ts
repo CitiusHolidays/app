@@ -18,8 +18,6 @@ import { ISLAND, KIND_WORDS, misspelt, placeKey, plainName, plainWords, sortOf }
  */
 export const SIGHTS_HAVE_PINS: boolean = false;
 
-type Point = { lat: number; lng: number };
-
 export type PlaceKind = 'area' | 'sight' | 'station' | 'town';
 
 /** A place in the list, found by one of its names. */
@@ -788,14 +786,14 @@ function dayTown(lines: readonly ReadLine[], isPart: (town: Found) => boolean): 
 /**
  * The town that an address says for certain, of `parts`, its pieces, the surest first: one of the trip's, or one anywhere
  * when another piece names its state or country. The first piece that is a town at all decides, and another one far from it
- * makes both uncertain. `region` is the part of the trip it is in; empty: it is in none.
+ * makes both uncertain. `part` is the piece that names it.
  */
-export function townOf(parts: readonly string[], destination: string, names: Names): (Point & { part: string; region: string }) | null {
-  const [town, sure] = [scopeOf(destination, names), scopeOf(destination, names, [destination, parts.join(', ')])].map((scope) => townIn(scope, parts, destination, names));
+export function townOf(parts: readonly string[], destination: string, names: Names): { part: string; town: Found } | null {
+  const [town, sure] = [scopeOf(destination, names), scopeOf(destination, names, [destination, parts.join(', ')])].map((scope) => townIn(scope, parts, names));
   return town && isAlike(town, sure) ? town : null;
 }
 
-function townIn(scope: readonly Found[], parts: readonly string[], destination: string, names: Names): (Point & { part: string; region: string }) | null {
+function townIn(scope: readonly Found[], parts: readonly string[], names: Names): { part: string; town: Found } | null {
   const pieces = parts.map((part) => ({ part, plain: plainName(part), ...calledSo(names, plainName(part)) }));
   for (const { exact, part, plain, slip } of pieces) {
     // The region of the trip is no town of it.
@@ -814,13 +812,13 @@ function townIn(scope: readonly Found[], parts: readonly string[], destination: 
     if (!town || (town.rank < FAMOUS && 3 * town.rank <= rival)) return null;
     // "Dwarka, New Delhi" is not the Dwarka of Gujarat.
     if (others.some((piece) => piece.exact.some((found) => isTownFound(found) && found.country === town.country) && !piece.exact.some((found) => isTownFound(found) && kilometres(found, town) <= BY_TOWN))) return null;
-    return { lat: town.lat, lng: town.lng, part, region: regionOf(town, scope, destination) };
+    return { part, town };
   }
   return null;
 }
 
 /** The town that the place's own name holds (`townInName`). */
-export function townNamed(name: string, destination: string, names: Names): Point | null {
+export function townNamed(name: string, destination: string, names: Names): Found | null {
   const [town, sure] = [scopeOf(destination, names), scopeOf(destination, names, [destination, name])].map((scope) => townInName(name, names, scope)?.town);
   return town && town === sure ? town : null;
 }

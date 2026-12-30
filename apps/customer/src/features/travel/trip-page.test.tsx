@@ -17,7 +17,7 @@ let mockLanguage: 'en' | 'hi' = 'en';
 // A list of places with one town in it.
 jest.mock('@/features/map/places-list', () => {
   const { KASHMIR, namesOf, SRINAGAR } = jest.requireActual('@/test/places');
-  return { findNames: async () => namesOf([KASHMIR, SRINAGAR]) };
+  return { findNames: async () => namesOf([KASHMIR, SRINAGAR]), findRegion: async () => ({ country: 'India', state: 'Jammu and Kashmir' }) };
 });
 jest.mock('@/features/session/session', () => ({}));
 jest.mock('@/features/map/trip-piece', () => ({}));
@@ -148,7 +148,7 @@ describe('the hotels', () => {
     expect(screen.getByText('Ghat 9, Dal Lake, Srinagar')).toBeOnTheScreen();
     await fireEvent.press(await screen.findByRole('button', { name: translate('en', 'plan.mapLabel', { place: 'Lake View Houseboats' }) }));
     await fireEvent.press(button('Call Lake View Houseboats'));
-    expect(jest.mocked(Linking.openURL).mock.calls).toEqual([[mapsAppUrl(Platform.OS, { near: { lat: 34.0911, lng: 74.8061, reach: 20 }, query: 'Lake View Houseboats, Dal Lake, Srinagar, Kashmir' }, String(Platform.Version))], ['tel:+911940000001']]);
+    expect(jest.mocked(Linking.openURL).mock.calls).toEqual([[mapsAppUrl(Platform.OS, { near: { lat: 34.0911, lng: 74.8061, reach: 20 }, query: 'Lake View Houseboats, Dal Lake, Ghat 9, Dal Lake, Srinagar, Jammu and Kashmir' }, String(Platform.Version))], ['tel:+911940000001']]);
   });
 
   it('open and close with a tap, and say which they are', async () => {

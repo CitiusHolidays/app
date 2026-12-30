@@ -39,6 +39,7 @@ const SHORT = [null, 'sort', 'town'] as const;
 /** Under SQLite's own limit on the values of one question. */
 const AT_ONCE = 400;
 
+export const REGION_QUERY = "SELECT area, name FROM place WHERE kind = 0 AND country = ? AND area IN ('', ?)";
 export const placesQuery = (count: number) =>
   `SELECT n.key AS nameKey, n.name AS plain, n.short, p.* FROM name n JOIN place p ON p.id = n.place WHERE n.key IN (${Array.from({ length: count }, () => '?').join(',')})`;
 
@@ -79,6 +80,14 @@ async function open() {
   dropOldLists();
   const slash = localUri.lastIndexOf('/');
   return openDatabaseAsync(localUri.slice(slash + 1), undefined, localUri.slice(0, slash));
+}
+
+/** The country that a town is in, and its state there; empty: the list has none. A town near a border has its own state first. */
+export async function findRegion({ area, country }: Pick<Found, 'area' | 'country'>): Promise<{ country: string; state: string }> {
+  const db = await opened;
+  const [own = ''] = area.split(' ');
+  const rows = (await db?.getAllAsync<{ area: string; name: string }>(REGION_QUERY, [country, own])) ?? [];
+  return { country: rows.find((row) => row.area === '')?.name ?? '', state: own ? (rows.find((row) => row.area === own)?.name ?? '') : '' };
 }
 
 /** What the list has for these keys. */
