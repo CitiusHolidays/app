@@ -13,7 +13,7 @@ import type { StopMapProps } from './stop-map';
 
 /** What the map has drawn, the calls it answers, and where it stands. */
 let mockThings: () => object[] = () => [];
-let mockNative: Record<string, (() => void) | undefined> = {};
+let mockNative: Record<string, ((event?: object) => void) | undefined> = {};
 let mockAt = { lat: 0, lng: 0, zoom: 0 };
 let mockMade = 0;
 jest.mock('@maplibre/maplibre-react-native', () => {
@@ -84,15 +84,16 @@ const TOKYO = { lat: 35.6812, lng: 139.7671, name: 'Tokyo' };
 const NAHA = { lat: 26.2124, lng: 127.6809, name: 'Naha' };
 const MAP: TripMap = { check: false, from: null, keptAt: () => null, known: true, online: true, piece: { bytes: null, save: jest.fn(), state: 'none' }, places: { 'day-1-0-0': TOKYO }, ready: true, takeCopy: jest.fn(), whole: [TOKYO, NAHA] };
 const stop = (key: string, at: typeof TOKYO | null): PagerMapStop => ({ at, key, label: key, look: 'ahead', open: at && { at, query: at.name }, title: at?.name ?? '' });
-const LARGE: LargeMapStop[] = [{ key: 'a', label: 'Stop 1 of 1: Naha', lat: NAHA.lat, lng: NAHA.lng, look: 'ahead', name: 'Naha', number: 1, open: { at: NAHA, query: 'Naha' }, title: 'Naha' }];
+const large = (key: string, number: number, at: typeof TOKYO): LargeMapStop => ({ key, label: `Stop ${number}: ${at.name}`, lat: at.lat, lng: at.lng, look: 'ahead', name: at.name, number, open: { at, query: at.name }, title: at.name });
+const LARGE = [large('a', 1, NAHA)];
 const offline = { check: true, line: 'NONE', online: false };
 
 type Kind = 'large' | 'small, a day with no place' | 'small, a day with its pin';
 const KINDS: Kind[] = ['small, a day with its pin', 'small, a day with no place', 'large'];
-const pageOf = (kind: Kind, map: Partial<TripMap>) => (
+const pageOf = (kind: Kind, map: Partial<TripMap>, stops = LARGE) => (
   <ThemeProvider theme={customerTheme}>
     {kind === 'large' ? (
-      <LargeMap initial="a" map={{ ...MAP, ...map }} onClose={() => undefined} stops={LARGE} />
+      <LargeMap initial="a" map={{ ...MAP, ...map }} onClose={() => undefined} stops={stops} />
     ) : (
       <MapPager initialIndex={0} map={{ ...MAP, ...map }} pageKey={(page) => page} pageStops={[0, 1]} pages={['one', 'two']} renderCard={() => <View />} stops={kind.endsWith('pin') ? [stop('one', NAHA), stop('two', TOKYO)] : [stop('one', null), stop('two', TOKYO)]} />
     )}
@@ -108,13 +109,13 @@ const wait = async (seconds: number) => {
     if (log.at(-1) !== now) log.push(now);
   }
 };
-const open = async (kind: Kind, map: Partial<TripMap> = {}) => {
-  const { rerender } = await render(pageOf(kind, map));
+const open = async (kind: Kind, map: Partial<TripMap> = {}, stops = LARGE) => {
+  const { rerender } = await render(pageOf(kind, map, stops));
   if (kind === 'large') {
     await fireEvent(screen.getByTestId('large-map'), 'layout', { nativeEvent: { layout: { height: 874, width: 402, x: 0, y: 0 } } });
     await fireEvent(screen.getByTestId('large-map-words'), 'layout', { nativeEvent: { layout: { height: 240, width: 402, x: 0, y: 634 } } });
   } else await fireEvent(screen.getAllByTestId('pager-card')[0]!, 'layout', { nativeEvent: { layout: { height: 150, width: 300, x: 0, y: 0 } } });
-  return (next: Partial<TripMap>) => rerender(pageOf(kind, { ...map, ...next }));
+  return (next: Partial<TripMap>) => rerender(pageOf(kind, { ...map, ...next }, stops));
 };
 /** The map says that it waits for nothing more, as it does too when all that it asked for has failed. */
 const idle = () =>
@@ -310,5 +311,129 @@ describe.each(KINDS)('%s', (kind) => {
       await wait(20);
     }
     expect(log).toEqual(['off']);
+  });
+});
+
+describe('a hand on the large map', () => {
+  type At = typeof mockAt;
+  const tell = (name: 'onRegionDidChange' | 'onRegionIsChanging', userInteraction: boolean) => act(async () => mockNative[name]?.({ nativeEvent: { bearing: 0, bounds: [0, 0, 0, 0], center: [mockAt.lng, mockAt.lat], pitch: 0, userInteraction, zoom: mockAt.zoom } }));
+  const goes = async (to: At, by = true) => {
+    mockAt = to;
+    await tell('onRegionIsChanging', by);
+  };
+  const aside = (at: At, screens = 1): At => ({ ...at, lng: at.lng + (screens * 402 * 360) / (512 * 2 ** at.zoom) });
+  const closer = (at: At, by = 1.5): At => ({ ...at, zoom: at.zoom + by });
+  const KEPT = { keptAt: () => ({ tiles: 'file:///kept' }) };
+  /** It stands where the hand left it, with no word and no other map. */
+  const stands = (at: At) => expect({ at: mockAt, log, made: mockMade }).toEqual({ at, log: ['off'], made: 1 });
+  beforeEach(() => {
+    server = 'answers';
+    mockThings = ground;
+  });
+
+  describe.each([
+    ['saved', KEPT],
+    ['not saved', {}],
+  ])('of a trip %s, on a good line', (_saved, copy) => {
+    it.each([
+      ['dragged', 'still held', aside],
+      ['dragged', 'let go', aside],
+      ['dragged', 'let go, told as no hand', aside],
+      ['pinched', 'still held', closer],
+      ['pinched', 'let go', closer],
+      ['pinched', 'let go, told as no hand', closer],
+    ] as const)('leaves the map alone, %s and %s', async (_name, how, move) => {
+      await open('large', { line: 'WIFI', ...copy });
+      await idle();
+      await wait(how === 'still held' ? 4 : 2);
+      const to = move(mockAt);
+      await goes(to);
+      if (how !== 'still held') await tell('onRegionDidChange', how === 'let go');
+      await wait(3);
+      if (how === 'still held') await tell('onRegionDidChange', true);
+      await wait(6);
+      stands(to);
+    });
+
+    it('leaves it alone as it glides on after a fling, past the fifth second', async () => {
+      await open('large', { line: 'WIFI', ...copy });
+      await wait(3);
+      for (let step = 0; step < 16; step += 1) {
+        await goes(aside(mockAt, 0.4), step < 3);
+        await wait(0.25);
+      }
+      await tell('onRegionDidChange', false);
+      const to = mockAt;
+      await wait(6);
+      stands(to);
+    });
+
+    it('leaves it alone after a double tap', async () => {
+      await open('large', { line: 'WIFI', ...copy });
+      await wait(4.5);
+      await goes(closer(mockAt, 0.5), false);
+      await wait(0.25);
+      await goes(closer(mockAt, 0.5), false);
+      await tell('onRegionDidChange', false);
+      const to = mockAt;
+      await wait(8);
+      stands(to);
+    });
+
+    it('goes by the ground that was there as the hand took hold, where the hand then leaves for land that is slow to come', async () => {
+      await open('large', { line: 'WIFI', ...copy });
+      await wait(3);
+      const to = aside(mockAt, 6);
+      await goes(aside(mockAt, 0.02));
+      mockThings = nothing;
+      await goes(to);
+      await tell('onRegionDidChange', true);
+      await wait(12);
+      stands(to);
+    });
+  });
+
+  it.each([
+    ['has its ground', ground, ['off']],
+    ['has none', nothing, ['off', 'on']],
+  ])('goes to a stop that is tapped as the map glides, and says of it what is so: it %s', async (_what, things, said) => {
+    await open('large', { line: 'WIFI' }, [large('a', 1, NAHA), large('b', 2, TOKYO)]);
+    await idle();
+    await wait(3);
+    await goes(aside(mockAt));
+    await goes(aside(mockAt), false);
+    const glides = mockAt;
+    await fireEvent.press(screen.getByRole('button', { name: 'Stop 2: Tokyo' }));
+    const there = mockAt;
+    // The glide's own last word comes late, then the camera's.
+    mockAt = glides;
+    await tell('onRegionDidChange', false);
+    await goes(glides, false);
+    mockThings = things;
+    mockAt = there;
+    await tell('onRegionDidChange', false);
+    await wait(12);
+    expect({ at: mockAt, log, made: mockMade }).toEqual({ at: there, log: said, made: 1 });
+    expect(there.lat).toBeCloseTo(TOKYO.lat, 0);
+  });
+
+  it('stays where a hand leaves it with no line, over land the phone has not got', async () => {
+    const again = await open('large', { line: 'WIFI' });
+    await idle();
+    await wait(6);
+    await again(offline);
+    const to = aside(mockAt, 6);
+    await goes(aside(mockAt, 0.02));
+    mockThings = nothing;
+    await goes(to);
+    await tell('onRegionDidChange', true);
+    await wait(30);
+    stands(to);
+    // Nor does the line take it back as it comes and goes.
+    await again({});
+    await wait(10);
+    await again(offline);
+    await wait(10);
+    stands(to);
   });
 });

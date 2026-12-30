@@ -63,6 +63,8 @@ export interface StopMapProps {
 const BLANK_AFTER = 5000;
 /** One found blank is looked at again this soon, for as long as it is: it is said in words, which must go as it draws. */
 const BLANK_AGAIN = 1000;
+/** After so many looks a map not heard to stop, nor to move on, is taken to stand: a finger rests on it, say. */
+const STILL_AFTER = 10;
 /** All that is asked for: some places have a name in sight, and no road, water or wood. */
 const ANY_MAP = [...MAP_LAYERS, ...NAME_LAYERS];
 /** From the middle of a pin to its edge, and of the ring. */
@@ -106,8 +108,9 @@ function Drawn({ at, bare = false, bounds, deepest, free = false, from, letters,
   const shown = useRef(view);
   useEffect(() => {
     const before = shown.current;
-    if (before === view) return;
     shown.current = view;
+    // Made anew for the same place, it takes nobody back who has moved the map.
+    if (before.lat === view.lat && before.lng === view.lng && before.zoom === view.zoom) return;
     const to = { center: [view.lng, view.lat] as [number, number], zoom: view.zoom };
     if (reduced) {
       camera.current?.jumpTo(to);
@@ -126,25 +129,34 @@ function Drawn({ at, bare = false, bounds, deepest, free = false, from, letters,
   useEffect(() => {
     seen.current = sight ?? { height: screen.height, open: screen.height, width: screen.width };
   }, [screen, sight]);
-  /** Where a hand has moved it. */
-  const moved = useRef<MapView>(null);
+  /** Where the map is, by its own last word, whoever moved it; null: where it was sent. */
+  const now = useRef<MapView>(null);
+  /** On its way, by a hand or on its own, for so many looks more; 0: it stands. */
+  const moving = useRef(0);
   /** Its last picture had all it had asked for, be it only that nothing came. */
   const idle = useRef(false);
   const grounded = async () => {
+    const where = now.current;
     const drawn = await map.current?.queryRenderedFeatures({ layers: ANY_MAP });
-    return drawn && seen.current ? hasGround(drawn, moved.current ?? shown.current, seen.current) : undefined;
+    // Nothing is made of what it had as it moved.
+    if (!drawn || !seen.current || moving.current > 0 || now.current !== where) return undefined;
+    return hasGround(drawn, where ?? shown.current, seen.current);
   };
   const isGrounded = useRef(grounded);
   useEffect(() => {
     isGrounded.current = grounded;
   });
+  /** The ground of the place has been there: whatever comes after, a hand moving on or a line going, it is not looked for again. */
+  const found = useRef(false);
   const asked = onBlank !== undefined;
   const soon = useRef(bare);
   // Made anew for the same place, as a line comes or goes, a view is no move.
   const place = `${view.lat} ${view.lng} ${view.zoom}`;
   useEffect(() => {
-    moved.current = null;
+    now.current = null;
+    moving.current = 0;
     idle.current = false;
+    found.current = false;
     if (!asked) return;
     let asking = false;
     let gone = false;
@@ -152,14 +164,19 @@ function Drawn({ at, bare = false, bounds, deepest, free = false, from, letters,
     soon.current = false;
     const timer = setInterval(() => {
       waited += BLANK_AGAIN;
+      moving.current = Math.max(0, moving.current - 1);
       // An old phone can take seconds to answer for a large city.
       if (waited < BLANK_AFTER || asking || !map.current) return;
+      if (found.current) {
+        clearInterval(timer);
+        return;
+      }
       asking = true;
       isGrounded
         .current()
         .then((there) => {
-          if (gone || there === undefined) return;
-          if (there) clearInterval(timer);
+          if (gone || there === undefined || found.current) return;
+          found.current = there;
           sayBlank.current?.(!there, idle.current);
         })
         // One that cannot be asked yet has said nothing.
@@ -179,11 +196,35 @@ function Drawn({ at, bare = false, bounds, deepest, free = false, from, letters,
   }, [onLost]);
   useEffect(() => () => lost.current?.(), []);
   const closest = useClosest(map, free);
+  const onRegion = (event: NativeSyntheticEvent<ViewStateChangeEvent>, stopped: boolean) => {
+    const { center, zoom } = event.nativeEvent;
+    if (!stopped && moving.current === 0) onHold();
+    now.current = { lat: center[1], lng: center[0], zoom };
+    moving.current = stopped ? 0 : STILL_AFTER;
+    closest.onMove?.(event);
+  };
+  /** As a hand takes hold: a place that has its ground by now keeps that word, though the map may still wait for more. */
+  const onHold = () => {
+    const [to, room] = [shown.current, seen.current];
+    if (!asked || found.current || !room) return;
+    map.current
+      ?.queryRenderedFeatures({ layers: ANY_MAP })
+      .then((drawn) => {
+        if (shown.current !== to || !hasGround(drawn, to, room)) return;
+        found.current = true;
+        onBlank?.(false, false);
+      })
+      .catch(() => undefined);
+  };
   const drawing = useDrawn(map, camera, shown, () => {
     onDrawn?.();
     // Its ground is said at once; none, only after its time.
     grounded()
-      .then((there) => (there ? onBlank?.(false, false) : undefined))
+      .then((there) => {
+        if (!there) return;
+        found.current = true;
+        onBlank?.(false, false);
+      })
       .catch(() => undefined);
   });
   // One letter it cannot have would stop the whole map: without them the pins are bare.
@@ -236,12 +277,8 @@ function Drawn({ at, bare = false, bounds, deepest, free = false, from, letters,
         drawing.onMap();
         closest.onWhole?.();
       }}
-      onRegionDidChange={(event) => {
-        const { center, userInteraction, zoom } = event.nativeEvent;
-        if (userInteraction) moved.current = { lat: center[1], lng: center[0], zoom };
-        closest.onMove?.(event);
-      }}
-      onRegionIsChanging={closest.onMove}
+      onRegionDidChange={(event) => onRegion(event, true)}
+      onRegionIsChanging={free ? (event) => onRegion(event, false) : undefined}
       ref={map}
       style={StyleSheet.absoluteFill}
       touchPitch={false}

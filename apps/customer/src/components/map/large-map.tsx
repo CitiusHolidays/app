@@ -83,6 +83,14 @@ export function LargeMap({ initial, map, onClose, stops }: { initial: string; ma
   const kept = Boolean(shown?.from);
   const sight = useMemo(() => (size ? { height: size.height, open: size.height - panel, width: size.width } : undefined), [panel, size]);
   const { bare, onBlank, turn } = useSheet({ at: stop?.key ?? '', kept, line: map.line, online, setStuck });
+  const tell = useCallback(
+    (blank: boolean, idle: boolean) => {
+      // Its ground is there, though it may still wait for more.
+      if (!blank) setCame(true);
+      onBlank(blank, idle);
+    },
+    [onBlank, setCame],
+  );
   // A link or a notification opens its page under a window of the phone's own, where nobody sees it: this one makes way.
   const path = usePathname();
   const [opened] = useState(path);
@@ -105,7 +113,7 @@ export function LargeMap({ initial, map, onClose, stops }: { initial: string; ma
       <View testID="large-map" onLayout={({ nativeEvent: { layout } }) => setSize({ height: layout.height, width: layout.width })} style={[styles.fill, { backgroundColor: theme.color.mapGround }]}>
         {shown ? (
           <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
-            <LazyMap {...shown} at={stop.key} bare={bare} free onBlank={kept ? undefined : onBlank} onDrawn={() => setCame(true)} onFirst={first ? undefined : () => setFirst(true)} onLost={() => setFirst(false)} onStop={pick} sight={sight} stops={onePerSpot([stop, ...stops])} turn={turn} />
+            <LazyMap {...shown} at={stop.key} bare={bare} free onBlank={kept ? undefined : tell} onDrawn={() => setCame(true)} onFirst={first ? undefined : () => setFirst(true)} onLost={() => setFirst(false)} onStop={pick} sight={sight} stops={onePerSpot([stop, ...stops])} turn={turn} />
             {/* Android shows black for a map with no picture yet. */}
             {first ? null : <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: theme.color.mapGround }]} testID="large-map-cover" />}
           </View>

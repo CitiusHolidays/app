@@ -10,7 +10,7 @@ jest.mock('@/features/map/letters', () => ({ useLetters: jest.fn() }));
 const mockLetters = jest.mocked(useLetters);
 const LETTERS = 'file:///letters/{fontstack}/{range}.pbf';
 
-const at = (zoom: number) => ({ nativeEvent: { zoom } });
+const at = (zoom: number) => ({ nativeEvent: { center: [75.8, 26.9] as [number, number], zoom } });
 
 interface NativeProps {
   onRegionDidChange?: (event: ReturnType<typeof at>) => void;
