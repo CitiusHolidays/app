@@ -139,10 +139,9 @@ it('takes the line away when the map comes, whole or in part, and does not say i
   expect(line()).not.toBeNull();
   await mapComes();
   expect(line()).toBeNull();
-  mockDrawn = [];
-  await fireEvent.press(screen.getByRole('button', { name: 'Stop 2 of 2: Hawa Mahal' }));
   await wait(20_000);
   expect(line()).toBeNull();
+  expect(announced).toHaveBeenCalledTimes(1);
 });
 
 it('goes with the first streets, before the map is whole', async () => {
@@ -178,8 +177,8 @@ it('is there with no line at all and nothing saved, and the map is asked of the 
   await wait(5100);
   expect(line()).not.toBeNull();
   await again({ online: true });
-  // Not held back as a network that has failed would be.
-  expect(mockAnswer).toBeNull();
+  // At once, by a new map.
+  expect(mockMade).toBe(2);
   await mapComes();
   expect(line()).toBeNull();
 });
@@ -390,7 +389,7 @@ describe('a line that comes back under a blank map', () => {
     expect(mockMade).toBe(2);
   });
 
-  it('makes no other map for an answer that is no news: on a line that is only slow, or that came back before', async () => {
+  it('makes no other map for an answer on a line that is only slow, and one when a line that came back wakes late', async () => {
     const again = await open();
     await wait(6000);
     await act(async () => mockAnswer!(false));
@@ -400,9 +399,16 @@ describe('a line that comes back under a blank map', () => {
     await again({ online: true });
     expect(mockMade).toBe(2);
     await wait(6000);
-    await act(async () => mockAnswer!(true));
+    await act(async () => mockAnswer!(false));
     await wait(60_000);
     expect(mockMade).toBe(2);
+    await again({ online: false });
+    await again({ online: true });
+    expect(mockMade).toBe(3);
+    await wait(6000);
+    await act(async () => mockAnswer!(true));
+    await wait(60_000);
+    expect(mockMade).toBe(4);
   });
 });
 

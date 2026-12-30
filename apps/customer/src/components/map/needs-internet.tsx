@@ -1,50 +1,112 @@
 import { NOTICE_IN, NOTICE_OUT, space, Text, useAppTheme } from '@citius/ui';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { corners } from '@/components/corners';
+import { whenMapsAnswer } from '@/features/map/maps-answer';
 import { useI18n } from '@/i18n/i18n';
 import { useAnnounce } from '@/lib/use-announce';
 
+/** New maps made for one place because the last had given up, before the place is taken to have nothing to draw. */
+const MOST_TRIES = 2;
+/** A map may lose what it asked for and not know it. By now a line of 100 kbit/s has brought the largest city. */
+const LONG = 180_000;
+
 /**
- * Whether a map, large or small, is bare for want of internet: its ground and its pins, and no map. It goes by what the map finds
- * on itself a while after each move (`BLANK_AFTER` in `stop-map.tsx`, long enough for a weak line), and then every second
- * for as long as it finds nothing. A map with nothing on it can call itself whole, so its word for that is not taken. What
- * it found is of the stop it stood `at` alone: the next one may have its map there.
+ * Whether a map, large or small, is bare for want of internet: its ground colour and its pins, and not the ground of the
+ * place. It goes by what the map finds on itself a while after each move (`BLANK_AFTER` in `stop-map.tsx`, long enough for
+ * a weak line), and then every second until the ground is there. A map with nothing on it can call itself whole, so its
+ * word for that is not taken. What it found is of the stop it stood `at` alone: the next one may have its map there.
  *
- * Once the network has drawn something, a place where nothing is found may have nothing to draw, so it counts only while
- * the phone has no line. What is drawn from the phone's own copy (`kept`) says nothing of the network.
+ * So the words come once and go once for each place, however the line trickles: what has come of the ground does not go.
  */
-export function useSheet({ at, kept, online, setStuck, woke }: { at: string; kept: boolean; online: boolean; setStuck?: (stuck: boolean) => void; /** The maps' server answers, after a while in which it did not. */ woke: boolean }) {
-  const [blankAt, setBlankAt] = useState<string | null>(null);
-  const [drawn, setDrawn] = useState(false);
-  const blank = blankAt === at && !kept;
-  if (blankAt !== null && !blank) setBlankAt(null);
-  const turn = useTurnOnceHeard({ at, blank, heard: useHeard(online, woke), kept });
+export function useSheet({ at, kept, line, online, setStuck }: { at: string; kept: boolean; line?: string; online: boolean; setStuck?: (stuck: boolean) => void }) {
+  const [found, setFound] = useState<{ at: string; idle: boolean } | null>(null);
+  // For one place, on one line.
+  const [tries, setTries] = useState({ count: 0, of: '' });
+  // Once for each line.
+  const [wokeOn, setWokeOn] = useState<string | null>(null);
+  const which = `${line ?? ''} ${online}`;
+  const woke = online && wokeOn === which;
+  const of = `${at} ${which}`;
+  const count = tries.of === of ? tries.count : 0;
+  const quiet = online && count > MOST_TRIES;
+  const missing = found?.at === at && !kept;
+  if (found && !missing) setFound(null);
+  const blank = missing && !quiet;
+  const idle = missing && found.idle;
+  // One that has given up is made anew once the maps' server is heard to answer; one that still waits is left to it.
+  useAnswers({ asks: blank && online, idle, last: count >= MOST_TRIES, map: `${of} ${count} ${woke}`, onGivenUp: () => setTries({ count: idle ? count + 1 : Math.min(MOST_TRIES, count + 1), of }), onWoke: () => setWokeOn(which) });
+  const heard = useHeard({ line, online, tries: quiet ? MOST_TRIES : count, woke });
+  const turn = useTurnOnceHeard({ at, blank, heard, kept });
   const onBlank = useCallback(
-    (nothing: boolean) => {
-      setBlankAt(nothing ? at : null);
-      if (!nothing) setDrawn(true);
+    (nothing: boolean, given: boolean) => {
+      setFound((now) => (!nothing ? null : now?.at === at && now.idle === given ? now : { at, idle: given }));
       // With no line there is nothing for the network to be stuck on.
       if (online || !nothing) setStuck?.(nothing);
     },
     [at, online, setStuck],
   );
-  return { bare: blank && !(online && drawn), blank, onBlank, turn };
+  return { bare: blank, blank, onBlank, turn };
 }
 
 /**
- * Another number each time there is news of a line; -1: there is none. It is news when the line comes back, and when the
- * maps' server wakes on a line that never went, as a hotel's does. After a line that came back its answer is none: a map
- * made for it would throw away the squares that are on their way.
+ * Asks the maps' server while a map is blank on a line. `onWoke`: it answers, after a while in which it did not.
+ * `onGivenUp`: it answers, and the map is `idle`, blank with nothing on its way: Android gives a square up for good when
+ * its fetch is cut off, as when Wi-Fi takes over from mobile. After a `LONG` while a map that still waits counts as such too.
  */
-function useHeard(online: boolean, woke: boolean) {
-  const [first] = useState(online);
-  const [steady, setSteady] = useState(true);
-  if (steady && online !== first) setSteady(false);
-  if (!online) return -1;
-  return steady && woke ? 1 : 0;
+function useAnswers({ asks, idle, last, map, onGivenUp, onWoke }: { asks: boolean; idle: boolean; /** No other is made for one that waits. */ last: boolean; /** Another for each new map. */ map: string; onGivenUp: () => void; onWoke: () => void }) {
+  const [heard, setHeard] = useState(false);
+  if (heard && !asks) setHeard(false);
+  const [late, setLate] = useState<string | null>(null);
+  useEffect(() => {
+    if (!asks) return;
+    const timer = setTimeout(() => setLate(map), LONG);
+    return () => clearTimeout(timer);
+  }, [asks, map]);
+  const lost = idle || (late === map && !last);
+  const hear = useRef((_woke: boolean) => {});
+  useEffect(() => {
+    hear.current = (woke) => {
+      if (woke) onWoke();
+      if (lost) onGivenUp();
+      setHeard(true);
+    };
+  });
+  // Heard once, a slow line is left in peace.
+  const waits = asks && (lost || !heard);
+  useEffect(() => {
+    if (!waits) return;
+    return whenMapsAnswer((woke) => hear.current(woke));
+  }, [waits]);
+}
+
+/**
+ * Another number each time there is news of a line; -1: there is none. It is news when a line comes back, when another
+ * takes over, when the maps' server answers on it after a while in which it did not, as a hotel's does once one has signed
+ * in, and when it answers a map that has given up (`tries`). A map made at any other time would throw away the squares that are on their way.
+ */
+function useHeard(told: Line) {
+  const [last, setLast] = useState({ ...told, news: 0 });
+  // Not told for a moment, it is still the last one.
+  const now = { ...told, line: told.line ?? last.line };
+  if (last.line !== now.line || last.online !== now.online || last.tries !== now.tries || last.woke !== now.woke) setLast({ ...now, news: last.news + (isNews(last, now) ? 1 : 0) });
+  return now.online ? last.news : -1;
+}
+
+interface Line {
+  line: string | undefined;
+  online: boolean;
+  tries: number;
+  woke: boolean;
+}
+
+function isNews(last: Line, now: Line) {
+  if (!now.online) return false;
+  if (!last.online || now.tries > last.tries || (now.woke && !last.woke)) return true;
+  // Which line it is may only be known a moment later: that is no other.
+  return last.line !== undefined && now.line !== undefined && last.line !== now.line;
 }
 
 /**

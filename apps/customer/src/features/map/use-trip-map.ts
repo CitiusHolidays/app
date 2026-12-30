@@ -45,6 +45,8 @@ export interface TripMap {
   /** The places and towns have been looked up. */
   known: boolean;
   online: boolean;
+  /** Which line it is ("WIFI", "CELLULAR"), where the phone says: when another takes over, what was being fetched is lost. */
+  line?: string;
   /** Its copy on the phone: whether it is there, or can be fetched. */
   piece: TripPiece;
   places: TripPlaces;
@@ -122,6 +124,7 @@ export function useTripMap(trip: TripMapTrip, steps: readonly PlanStep[]): TripM
   const network = useNetworkState();
   const told = useOnline();
   const online = network.isConnected === undefined ? wasOnline() : told;
+  const line = network.type === undefined || network.type === 'UNKNOWN' ? undefined : String(network.type);
   const { known, places } = useTripPlaces(trip, steps);
   // The same list on every phone; this one draws from its part of it.
   const squares = useMemo(() => squaresOfTrip(steps, places), [places, steps]);
@@ -151,5 +154,5 @@ export function useTripMap(trip: TripMapTrip, steps: readonly PlanStep[]): TripM
   }, [tiles, tripId]);
   const check = !online && (from === null || partly);
   const ready = online || from !== null;
-  return useMemo(() => ({ check, from, keptAt, known, online, piece, places, ready, takeCopy, whole }), [check, from, keptAt, known, online, piece, places, ready, takeCopy, whole]);
+  return useMemo(() => ({ check, from, keptAt, known, line, online, piece, places, ready, takeCopy, whole }), [check, from, keptAt, known, line, online, piece, places, ready, takeCopy, whole]);
 }

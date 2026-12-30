@@ -150,6 +150,8 @@ export function mapStyle(color: MapPalette, letters: string | null, saved: Saved
     ...(letters ? { glyphs: letters } : {}),
     layers: [
       { id: 'ground', paint: { 'background-color': color.mapGround }, type: 'background' },
+      // All land that is no more than ground, in the ground's own colour: nobody sees it, but the map finds it, and so knows a desert from a square that has not come.
+      fill('land', 'landcover', color.mapGround),
       fill('beach', 'landcover', color.mapBeach, { filter: BEACH }),
       fill('park', 'landcover', color.mapPark, { filter: TENDED }),
       fill('wood', 'landcover', color.mapWood, { filter: classes('wood') }),
@@ -205,7 +207,7 @@ export function hillsOf(color: MapPalette, saved: SavedMap | null = null, on = H
 }
 
 /** The layers that show there is a map, and not only its ground. Not the hills: they may never come. */
-export const MAP_LAYERS = ['wood', 'park', 'water', 'river', 'road-small', 'road-usual', 'road-big'];
+export const MAP_LAYERS = ['land', 'beach', 'wood', 'park', 'water', 'river', 'road-small', 'road-usual', 'road-big'];
 /** The layers of its names. */
 export const NAME_LAYERS = ['name-water', 'name-spot', 'name-village', 'name-town', 'name-city', 'name-country'];
 /** What a pin can be known by close in: how much of it there is says how close the map goes (`closestFor`). */

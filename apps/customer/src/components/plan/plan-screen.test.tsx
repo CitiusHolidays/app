@@ -603,7 +603,7 @@ describe('the day plan', () => {
         await rerender(page());
       };
     };
-    const blank = (is: boolean) => act(async () => mapNow().onBlank!(is));
+    const blank = (is: boolean) => act(async () => mapNow().onBlank!(is, false));
 
     it('says so where the button to save it was, until something is drawn, and aloud once, not on every card', async () => {
       const now = await open({ piece: { bytes: 12_400_000, save: jest.fn(), state: 'ready' }, places: PLACES });
@@ -782,10 +782,10 @@ describe('the day plan', () => {
         await now({ check: true, online: false, ready: false });
         still();
         streets();
-        await act(async () => mapNow().onBlank!(true));
+        await act(async () => mapNow().onBlank!(true, false));
         still();
         pinsAlone();
-        await act(async () => mapNow().onBlank!(false));
+        await act(async () => mapNow().onBlank!(false, false));
         still();
         streets();
         await now({ check: false, online: true, ready: true });
@@ -981,7 +981,7 @@ describe('the day plan', () => {
       await act(async () => mapNow().onDrawn!());
       await pass(20_000);
       expect(mapNow().from).toBeNull();
-      await act(async () => mapNow().onBlank!(true));
+      await act(async () => mapNow().onBlank!(true, false));
       expect(mapNow().from).toEqual(kept);
     } finally {
       mockKept.mockReturnValue(null);
@@ -1018,7 +1018,7 @@ describe('the day plan', () => {
       await pass(60_000);
       expect(mapNow().from).toBeNull();
       for (let turn = 0; turn < 2; turn += 1) {
-        await act(async () => mapNow().onBlank!(true));
+        await act(async () => mapNow().onBlank!(true, false));
         expect(mapNow().from).toEqual(kept);
         await pass(20_000);
       }

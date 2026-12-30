@@ -6,6 +6,7 @@ import { type NativeSyntheticEvent, StyleSheet, useWindowDimensions } from 'reac
 import { closestFor, CLOSEST_UNKNOWN, moveOf, type Point, type View as MapView } from '@/features/map/camera';
 import { useLetters } from '@/features/map/letters';
 import type { SavedMap } from '@/features/map/saved-map';
+import { hasGround, type Sight } from '@/features/map/real-tiles';
 import { GROUND_LAYERS, hillsOf, MAP_FONT_BOLD, MAP_LAYERS, mapStyle, NAME_LAYERS } from '@/features/map/style';
 
 /** How a stop looks: happening (Citius orange), done, or still to come. */
@@ -35,8 +36,11 @@ export interface StopMapProps {
   low?: boolean;
   /** The phone's own copy; null: from the network. */
   from: SavedMap | null;
-  /** Asked to say, a while after each move, and again for as long as there is none, whether there is a map there or only its ground (with no line, and nothing kept of the place). */
-  onBlank?: (blank: boolean) => void;
+  /**
+   * Asked to say, a while after each move, and again for as long as there is none, whether the ground of the place is there
+   * (`hasGround`). `idle`: it is not, and nothing more is on its way.
+   */
+  onBlank?: (blank: boolean, idle: boolean) => void;
   /** The first map is on the screen, streets and names and all (`useDrawn`). Never said while there is only the ground. */
   onDrawn?: () => void;
   /** There is something on the screen, if only the map's ground. */
@@ -45,6 +49,8 @@ export interface StopMapProps {
   onLost?: () => void;
   /** Only with `free`: a pin was tapped. */
   onStop?: (key: string) => void;
+  /** The part of it that is not under cards; unset: all of the screen. */
+  sight?: Sight;
   stops: readonly MapStop[];
   /** Another number is another map, which asks for everything anew. */
   turn?: number;
@@ -57,7 +63,7 @@ export interface StopMapProps {
 const BLANK_AFTER = 5000;
 /** One found blank is looked at again this soon, for as long as it is: it is said in words, which must go as it draws. */
 const BLANK_AGAIN = 1000;
-/** Any of these is a map: some places have a name in sight, and no road, water or wood. */
+/** All that is asked for: some places have a name in sight, and no road, water or wood. */
 const ANY_MAP = [...MAP_LAYERS, ...NAME_LAYERS];
 /** From the middle of a pin to its edge, and of the ring. */
 const PIN_SIZE = 13;
@@ -86,7 +92,7 @@ export default function StopMap(props: StopMapProps) {
   return <Drawn letters={letters} key={`${theme.color.mapGround} ${props.from?.tiles ?? ''} ${props.bounds?.join() ?? ''} ${props.turn ?? 0}`} {...props} />;
 }
 
-function Drawn({ at, bare = false, bounds, deepest, free = false, from, letters, low = false, onBlank, onDrawn, onFirst, onLost, onStop, stops, view, wordless = false }: StopMapProps & { letters: string | null }) {
+function Drawn({ at, bare = false, bounds, deepest, free = false, from, letters, low = false, onBlank, onDrawn, onFirst, onLost, onStop, sight, stops, view, wordless = false }: StopMapProps & { letters: string | null }) {
   const { color } = useAppTheme();
   const reduced = useReducedMotion();
   const camera = useRef<CameraRef>(null);
@@ -115,11 +121,30 @@ function Drawn({ at, bare = false, bounds, deepest, free = false, from, letters,
   useEffect(() => {
     sayBlank.current = onBlank;
   }, [onBlank]);
+  const screen = useWindowDimensions();
+  const seen = useRef<Sight>(null);
+  useEffect(() => {
+    seen.current = sight ?? { height: screen.height, open: screen.height, width: screen.width };
+  }, [screen, sight]);
+  /** Where a hand has moved it. */
+  const moved = useRef<MapView>(null);
+  /** Its last picture had all it had asked for, be it only that nothing came. */
+  const idle = useRef(false);
+  const grounded = async () => {
+    const drawn = await map.current?.queryRenderedFeatures({ layers: ANY_MAP });
+    return drawn && seen.current ? hasGround(drawn, moved.current ?? shown.current, seen.current) : undefined;
+  };
+  const isGrounded = useRef(grounded);
+  useEffect(() => {
+    isGrounded.current = grounded;
+  });
   const asked = onBlank !== undefined;
   const soon = useRef(bare);
   // Made anew for the same place, as a line comes or goes, a view is no move.
   const place = `${view.lat} ${view.lng} ${view.zoom}`;
   useEffect(() => {
+    moved.current = null;
+    idle.current = false;
     if (!asked) return;
     let asking = false;
     let gone = false;
@@ -130,12 +155,12 @@ function Drawn({ at, bare = false, bounds, deepest, free = false, from, letters,
       // An old phone can take seconds to answer for a large city.
       if (waited < BLANK_AFTER || asking || !map.current) return;
       asking = true;
-      map.current
-        .queryRenderedFeatures({ layers: ANY_MAP })
-        .then((found) => {
-          if (gone) return;
-          if (found.length > 0) clearInterval(timer);
-          sayBlank.current?.(found.length === 0);
+      isGrounded
+        .current()
+        .then((there) => {
+          if (gone || there === undefined) return;
+          if (there) clearInterval(timer);
+          sayBlank.current?.(!there, idle.current);
         })
         // One that cannot be asked yet has said nothing.
         .catch(() => undefined)
@@ -156,10 +181,9 @@ function Drawn({ at, bare = false, bounds, deepest, free = false, from, letters,
   const closest = useClosest(map, free);
   const drawing = useDrawn(map, camera, shown, () => {
     onDrawn?.();
-    // Something on it is said at once; nothing, only after its time.
-    map.current
-      ?.queryRenderedFeatures({ layers: ANY_MAP })
-      .then((found) => (found.length > 0 ? onBlank?.(false) : undefined))
+    // Its ground is said at once; none, only after its time.
+    grounded()
+      .then((there) => (there ? onBlank?.(false, false) : undefined))
       .catch(() => undefined);
   });
   // One letter it cannot have would stop the whole map: without them the pins are bare.
@@ -199,13 +223,24 @@ function Drawn({ at, bare = false, bounds, deepest, free = false, from, letters,
       dragPan={free}
       logo={false}
       mapStyle={style}
-      onDidFinishRenderingFrame={onFirst}
-      onDidFinishRenderingFrameFully={drawing.onFrame ?? onFirst}
+      onDidFinishRenderingFrame={() => {
+        idle.current = false;
+        onFirst?.();
+      }}
+      onDidFinishRenderingFrameFully={() => {
+        idle.current = true;
+        (drawing.onFrame ?? onFirst)?.();
+      }}
       onDidFinishRenderingMapFully={() => {
+        idle.current = true;
         drawing.onMap();
         closest.onWhole?.();
       }}
-      onRegionDidChange={closest.onMove}
+      onRegionDidChange={(event) => {
+        const { center, userInteraction, zoom } = event.nativeEvent;
+        if (userInteraction) moved.current = { lat: center[1], lng: center[0], zoom };
+        closest.onMove?.(event);
+      }}
       onRegionIsChanging={closest.onMove}
       ref={map}
       style={StyleSheet.absoluteFill}

@@ -79,7 +79,7 @@ const show = async ({ fontScale, language, map, needs, stops, width }: Case) => 
     </ThemeProvider>,
   );
   await fireEvent(screen.getAllByTestId('pager-card')[0]!, 'layout', { nativeEvent: { layout: { height: 150, width: 300, x: 0, y: 0 } } });
-  if (needs) await act(async () => mockMap.onBlank!(true));
+  if (needs) await act(async () => mockMap.onBlank!(true, false));
   else await act(async () => mockMap.onDrawn!());
   return unmount;
 };

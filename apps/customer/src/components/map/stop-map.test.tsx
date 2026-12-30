@@ -111,7 +111,9 @@ describe('when the map is said to be drawn', () => {
     await frameFull();
     expect(drawn).toHaveBeenCalledTimes(1);
     // At rest it is asked nothing more.
-    expect(mockNative.onDidFinishRenderingFrameFully).toBeUndefined();
+    const asked = mockQuery.mock.calls.length;
+    await frameFull();
+    expect(mockQuery).toHaveBeenCalledTimes(asked);
     await mapFull();
     expect(drawn).toHaveBeenCalledTimes(1);
     expect(mockJump).toHaveBeenCalledTimes(2);

@@ -38,9 +38,7 @@ function useNetwork(online: boolean) {
   const [came, setCame] = useState(false);
   // Seen to answer, the network has the map again, and all the time it needs. Twice, so that it never goes to and fro.
   const [backs, setBacks] = useState(0);
-  const [woke, setWoke] = useState(false);
-  const back = useCallback((after: boolean) => {
-    if (after) setWoke(true);
+  const back = useCallback(() => {
     setStuck(false);
     setCame(true);
     setBacks((times) => times + 1);
@@ -52,7 +50,7 @@ function useNetwork(online: boolean) {
     const timer = setTimeout(() => setStuck(true), NETWORK_WAIT);
     return () => clearTimeout(timer);
   }, [came, online]);
-  return { network: online && !stuck, setCame, setStuck, woke };
+  return { network: online && !stuck, setCame, setStuck };
 }
 
 /**
@@ -72,7 +70,7 @@ export function LargeMap({ initial, map, onClose, stops }: { initial: string; ma
   const [first, setFirst] = useState(false);
   const stop = stops.find((item) => item.key === key) ?? stops[0];
   const { keptAt, online } = map;
-  const { network, setCame, setStuck, woke } = useNetwork(online);
+  const { network, setCame, setStuck } = useNetwork(online);
   // Read anew as a copy comes to the phone, but not under a map that does without: it would go back to its stop.
   const read = network ? null : keptAt;
   const shown = useMemo(() => {
@@ -83,7 +81,8 @@ export function LargeMap({ initial, map, onClose, stops }: { initial: string; ma
     return { bounds: kept.bounds, deepest: kept.deepest, from: read(tilesOf(kept.view, 1, 1, kept.deepest)), view: kept.view };
   }, [panel, read, size, stop, stops]);
   const kept = Boolean(shown?.from);
-  const { bare, onBlank, turn } = useSheet({ at: stop?.key ?? '', kept, online, setStuck, woke });
+  const sight = useMemo(() => (size ? { height: size.height, open: size.height - panel, width: size.width } : undefined), [panel, size]);
+  const { bare, onBlank, turn } = useSheet({ at: stop?.key ?? '', kept, line: map.line, online, setStuck });
   // A link or a notification opens its page under a window of the phone's own, where nobody sees it: this one makes way.
   const path = usePathname();
   const [opened] = useState(path);
@@ -106,7 +105,7 @@ export function LargeMap({ initial, map, onClose, stops }: { initial: string; ma
       <View testID="large-map" onLayout={({ nativeEvent: { layout } }) => setSize({ height: layout.height, width: layout.width })} style={[styles.fill, { backgroundColor: theme.color.mapGround }]}>
         {shown ? (
           <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
-            <LazyMap {...shown} at={stop.key} bare={bare} free onBlank={kept ? undefined : onBlank} onDrawn={() => setCame(true)} onFirst={first ? undefined : () => setFirst(true)} onLost={() => setFirst(false)} onStop={pick} stops={onePerSpot([stop, ...stops])} turn={turn} />
+            <LazyMap {...shown} at={stop.key} bare={bare} free onBlank={kept ? undefined : onBlank} onDrawn={() => setCame(true)} onFirst={first ? undefined : () => setFirst(true)} onLost={() => setFirst(false)} onStop={pick} sight={sight} stops={onePerSpot([stop, ...stops])} turn={turn} />
             {/* Android shows black for a map with no picture yet. */}
             {first ? null : <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: theme.color.mapGround }]} testID="large-map-cover" />}
           </View>

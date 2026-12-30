@@ -47,7 +47,10 @@ describe('the map takes no side on where a country ends', () => {
   });
 
   it('fills no heath, scrub or plain grass, which end on the border in the squares, and keeps woods, parks and gardens', () => {
-    const green = layers.filter((layer) => layer['source-layer'] === 'landcover');
+    // One layer has them all, for the map to know a desert by: in the ground's own colour, so nobody sees where it ends.
+    const [land] = layers.filter(({ id }) => id === 'land');
+    expect(land).toMatchObject({ paint: { 'fill-color': customerTheme.color.mapGround } });
+    const green = layers.filter((layer) => layer['source-layer'] === 'landcover' && layer !== land);
     const filled = (kind: string, subclass: string) => [5, 7, 9, 11, 14].some((zoom) => green.some((layer) => featureFilter(layer.filter, `${layer.id}.filter`).filter({ zoom }, { properties: { class: kind, subclass }, type: 1 })));
     const kinds = [['grass', 'heath'], ['grass', 'scrub'], ['grass', 'grass'], ['grass', 'grassland'], ['grass', 'fell'], ['grass', 'tundra'], ['farmland', 'farmland'], ['sand', 'sand'], ['wetland', 'wetland'], ['ice', 'glacier'], ['rock', 'bare_rock']] as const;
     expect(kinds.filter(([kind, subclass]) => filled(kind, subclass))).toEqual([]);
