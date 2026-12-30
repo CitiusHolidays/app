@@ -243,12 +243,12 @@ describe('the one list of squares asked of the server', () => {
 });
 
 describe('the heights that go with the squares', () => {
-  it('are one zoom deeper than each square, over the same ground, and never past 12', () => {
+  it('are one zoom deeper than each square, over the same ground, and never past 11', () => {
     // Around Srinagar: the four quarters of a square, and one height under many deep squares.
     expect(heightsOf(['6/45/25'])).toEqual(['7/90/50', '7/90/51', '7/91/50', '7/91/51']);
-    expect(heightsOf(['11/1449/817'])).toEqual(['12/2898/1634', '12/2898/1635', '12/2899/1634', '12/2899/1635']);
-    expect(heightsOf(['12/2899/1635'])).toEqual(['12/2899/1635']);
-    expect(heightsOf(['14/11596/6540', '14/11599/6543', '13/5798/3270', '12/2899/1635'])).toEqual(['12/2899/1635']);
+    expect(heightsOf(['10/724/408'])).toEqual(['11/1448/816', '11/1448/817', '11/1449/816', '11/1449/817']);
+    expect(heightsOf(['11/1449/817'])).toEqual(['11/1449/817']);
+    expect(heightsOf(['14/11596/6540', '14/11599/6543', '13/5798/3270', '12/2899/1635'])).toEqual(['11/1449/817']);
     expect(heightsOf(['0/0/0'])).toHaveLength(4);
     expect(heightsOf([])).toEqual([]);
   });
@@ -258,7 +258,7 @@ describe('the heights that go with the squares', () => {
     expect(heightsOf([...squares].reverse())).toEqual(heightsOf(squares));
   });
 
-  it('are all the map asks for in any view of the trip: at each zoom those one deeper, to 12', () => {
+  it('are all the map asks for in any view of the trip: at each zoom those one deeper, to 11', () => {
     const squares = squaresOfTrip(STEPS, PLACES);
     const kept = new Set(heightsOf(squares));
     const missing: string[] = [];
@@ -268,23 +268,23 @@ describe('the heights that go with the squares', () => {
           for (const open of [height - 170, height - 340]) {
             const view = viewOf(point, group, { height, open, width });
             // Closer in, too, as two fingers bring it.
-            for (const closer of [0, 1, 2]) for (const tile of tilesOf({ ...view, zoom: view.zoom + closer }, width, height, Math.min(12, Math.floor(view.zoom + closer) + 1))) if (!kept.has(tileName(tile))) missing.push(tileName(tile));
+            for (const closer of [0, 1, 2]) for (const tile of tilesOf({ ...view, zoom: view.zoom + closer }, width, height, Math.min(11, Math.floor(view.zoom + closer) + 1))) if (!kept.has(tileName(tile))) missing.push(tileName(tile));
           }
         }
       }
       const towns = townsOf(STEPS, PLACES);
       const whole = wholeView(towns, { height: 336, open: MAP_OPEN.usual, width: width - 32 });
-      for (const tile of tilesOf(whole, width - 32, 336, Math.min(12, Math.floor(whole.zoom) + 1))) if (!kept.has(tileName(tile))) missing.push(tileName(tile));
+      for (const tile of tilesOf(whole, width - 32, 336, Math.min(11, Math.floor(whole.zoom) + 1))) if (!kept.has(tileName(tile))) missing.push(tileName(tile));
     }
     expect(missing).toEqual([]);
   });
 
   it('are never more than the server cuts: a list too long is made of shallower ones, and still lies under every square', () => {
     // As many as there may be, far apart, each with four heights of its own.
-    const squares = Array.from({ length: MOST_SQUARES }, (_, index) => `11/${(index % 20) * 8}/${Math.floor(index / 20) * 8}`);
+    const squares = Array.from({ length: MOST_SQUARES }, (_, index) => `10/${(index % 20) * 8}/${Math.floor(index / 20) * 8}`);
     const heights = heightsOf(squares);
     expect(heights.length).toBeLessThanOrEqual(MOST_HEIGHTS);
-    expect(new Set(heights.map((name) => name.split('/')[0]))).toEqual(new Set(['11']));
+    expect(new Set(heights.map((name) => name.split('/')[0]))).toEqual(new Set(['10']));
     expect(new Set(heights)).toEqual(new Set(squares));
   });
 });

@@ -159,7 +159,7 @@ describe('the hills', () => {
     mockQuery.mockResolvedValue([{}]);
     await frameFull();
     expect(drawn).toHaveBeenCalledTimes(1);
-    expect(mockHeights).toMatchObject({ encoding: 'terrarium', maxzoom: 12, tiles: [expect.stringMatching(/^https:.*\{z\}\/\{x\}\/\{y\}\.png$/)] });
+    expect(mockHeights).toMatchObject({ encoding: 'terrarium', maxzoom: 11, tiles: [expect.stringMatching(/^https:.*\{z\}\/\{x\}\/\{y\}\.png$/)] });
     expect(mockLayers.get('hills')).toMatchObject({ beforeId: 'water', paint: { 'hillshade-shadow-color': theme.color.mapHillShade }, type: 'hillshade' });
   });
 

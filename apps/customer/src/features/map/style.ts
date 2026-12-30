@@ -31,8 +31,11 @@ export const MAP_FONT_BOLD = [BOLD];
 export const HILLS_ON = true;
 /** Open heights: Terrain Tiles on AWS (Tilezen; no key, no account), each point's height in its colour. */
 const HILLS_URL = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
-/** The closest heights that are read; closer in, the map draws these larger. */
-export const HILLS_MAX_ZOOM = 12;
+/**
+ * The closest heights that are read; closer in, the map draws these larger. One step closer they hold the tall houses of a flat
+ * city, and lay grey smudges between its streets.
+ */
+export const HILLS_MAX_ZOOM = 11;
 /** Among the buildings the heights are too coarse to look like anything but stains: there the hills are gone. */
 const HILLS_GONE = 14.5;
 
@@ -47,6 +50,7 @@ export type MapPalette = Pick<
   | 'mapName'
   | 'mapNameWater'
   | 'mapPark'
+  | 'mapRail'
   | 'mapRoad'
   | 'mapRoadEdge'
   | 'mapRoadGlow'
@@ -155,7 +159,8 @@ export function mapStyle(color: MapPalette, letters: string | null, saved: Saved
       line('river', 'waterway', { 'line-color': color.mapWater, 'line-width': grows(8, 0.6, 16, 6) }, { minzoom: 8 }),
       { ...source, id: 'building-shade', minzoom: 14, paint: { 'fill-color': color.mapShade, 'fill-translate': [1.5, 2] }, 'source-layer': 'building', type: 'fill' },
       fill('building', 'building', color.mapBuilding, { minzoom: 14 }),
-      { ...source, filter: BIG, id: 'glow', minzoom: 9, paint: { 'line-blur': grows(9, 4, 13, 10), 'line-color': color.mapRoadGlow, 'line-width': grows(9, 5, 13, 16) }, 'source-layer': 'transportation', type: 'line' },
+      // Narrow, and hardly blurred: a broad blur sticks out in thorns at every sharp bend.
+      line('glow', 'transportation', { 'line-blur': grows(9, 0.5, 13, 0.9), 'line-color': color.mapRoadGlow, 'line-width': grows(9, 2.4, 13, 6.5) }, { filter: BIG, minzoom: 9 }),
       // Every edge before any road, so that roads run into one another.
       road('road-edge-small', SMALL, 12, color.mapRoadEdge, grows(12, 0.9, 18, 11)),
       road('road-edge-usual', USUAL, 10, color.mapRoadEdge, grows(10, 1.2, 18, 15.5)),
@@ -163,7 +168,7 @@ export function mapStyle(color: MapPalette, letters: string | null, saved: Saved
       road('road-small', SMALL, 12, color.mapRoadSmall, grows(12, 0.5, 18, 9)),
       road('road-usual', USUAL, 10, color.mapRoadUsual, grows(10, 0.6 * broad, 18, 13 * broad)),
       road('road-big', BIG, 6, color.mapRoad, grows(6, 0.7 * broad, 18, 17 * broad)),
-      line('rail', 'transportation', { 'line-color': color.mapShade, 'line-width': 1 }, { filter: classes('rail'), minzoom: 12 }),
+      line('rail', 'transportation', { 'line-color': color.mapRail, 'line-width': 1 }, { filter: classes('rail'), minzoom: 12 }),
       ...(letters ? words : []),
     ],
     sources: { openmaptiles: saved ? { maxzoom: deepest, tiles: [saved.tiles], type: 'vector' } : { type: 'vector', url: TILES_URL } },

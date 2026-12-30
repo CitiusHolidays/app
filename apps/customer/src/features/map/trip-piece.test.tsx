@@ -73,6 +73,8 @@ const mockFetch = jest.fn(async (_url: string, _init: { headers: Record<string, 
 const wiped = jest.mocked(onWipe).mock.calls[0]![0];
 
 const PLAN = ['12/1/1', '12/1/2'];
+/** What lies under them. */
+const HEIGHTS = ['11/0/0', '11/0/1'];
 const PIECE = { bytes: 6_640_000, version: 'v1' };
 const open = (squares: readonly string[] = PLAN, asks = true, trip = 'trip 1') => renderHook((props: { asks: boolean; squares: readonly string[] }) => useTripPiece(trip, props.squares, props.asks), { initialProps: { asks, squares } });
 const wait = (ms = 2100) => act(async () => jest.advanceTimersByTimeAsync(ms));
@@ -118,7 +120,7 @@ describe('a trip’s map from our own server', () => {
     await wait(1900);
     expect(mockServer.asked).not.toHaveBeenCalled();
     await wait(300);
-    expect(mockServer.asked.mock.calls).toEqual([[{ heights: PLAN, tiles: PLAN, tripId: 'trip 1' }]]);
+    expect(mockServer.asked.mock.calls).toEqual([[{ heights: HEIGHTS, tiles: PLAN, tripId: 'trip 1' }]]);
     expect(result.current.state).toBe('saved');
     expect(mockFetch.mock.calls.map(([url, { headers }]) => [url, headers])).toEqual([['https://site.test/customer/trip-map?trip=trip%201&key=k1', { Authorization: 'Bearer token' }]]);
     // The clock makes the plan anew each minute, and another page of the trip opens.
@@ -268,7 +270,7 @@ describe('a trip’s map from our own server', () => {
     const { logEvent } = jest.requireMock('@/lib/safe-log');
     const { result } = await open();
     await wait();
-    expect(mockServer.asked.mock.calls).toEqual([[{ heights: PLAN, tiles: PLAN, tripId: 'trip 1' }], [{ tiles: PLAN, tripId: 'trip 1' }]]);
+    expect(mockServer.asked.mock.calls).toEqual([[{ heights: HEIGHTS, tiles: PLAN, tripId: 'trip 1' }], [{ tiles: PLAN, tripId: 'trip 1' }]]);
     expect(result.current.state).toBe('saved');
     expect(logEvent).toHaveBeenCalledTimes(logged);
     await wait(60_000);
@@ -293,7 +295,7 @@ describe('a trip’s map from our own server', () => {
     const { result } = await open();
     await wait(60_000);
     expect([before.current.state, result.current.state]).toEqual(['saved', 'saved']);
-    expect(mockServer.asked).toHaveBeenLastCalledWith({ heights: PLAN, tiles: PLAN, tripId: 'trip 1' });
+    expect(mockServer.asked).toHaveBeenLastCalledWith({ heights: HEIGHTS, tiles: PLAN, tripId: 'trip 1' });
     expect(mockFetch).not.toHaveBeenCalled();
   });
 

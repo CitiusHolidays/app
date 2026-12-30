@@ -45,7 +45,7 @@ const drawn = (from: { tiles: string } | null, tile: string) => {
   const square = from && disk.get(from.tiles.replace('{z}', z!).replace('{x}', x!).replace('{y}', y!));
   return square ? String.fromCharCode(...square) : null;
 };
-const HEIGHTS = { '12/2890/1635': heightOf('hill'), '12/2892/1635': heightOf('far hill') };
+const HEIGHTS = { '11/1445/817': heightOf('hill'), '11/1446/817': heightOf('far hill') };
 const keepHilly = (tripId = 'trip-1', version = 'v1') => savePiece(tripId, NAMES, name(version), async () => pieceOf(NAMES, 'town', 1, HEIGHTS));
 /** What the map finds where it is told to look for a height. */
 const height = (from: { hills?: string } | null, tile: string) => {
@@ -294,7 +294,7 @@ describe('the map kept on the phone', () => {
     expect(savedMap('trip-1', TILES)).not.toBeNull();
     expect(savedMap('trip-1', TILES)).not.toHaveProperty('hills');
     // Each of them no picture: flat, and saved.
-    expect(await savePiece('trip-2', NAMES, name(), async () => pieceOf(NAMES, 'town', 1, { '12/2892/1635': strToU8('AccessDenied') }))).toBe('saved');
+    expect(await savePiece('trip-2', NAMES, name(), async () => pieceOf(NAMES, 'town', 1, { '11/1446/817': strToU8('AccessDenied') }))).toBe('saved');
     expect(savedMap('trip-2', TILES)).not.toHaveProperty('hills');
     expect(heightsOnDisk()).toEqual([]);
   });
@@ -319,7 +319,7 @@ describe('the map kept on the phone', () => {
     await keep();
     const up = savedMap('trip-1', TILES);
     phoneFiles.onWrite = (path) => {
-      if (path.endsWith('12/2892/1635.png')) throw new Error('DiskFull');
+      if (path.endsWith('11/1446/817.png')) throw new Error('DiskFull');
     };
     expect(await keepHilly('trip-1', 'v2')).toBe('failed');
     expect(heightsOnDisk()).toEqual([]);

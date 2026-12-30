@@ -116,11 +116,19 @@ describe('the look', () => {
     }
     // Moved aside, a line sticks out in spikes along a ragged coast.
     expect(JSON.stringify(drawn)).not.toContain('line-offset');
+    // So does one that is blurred by much: none is by more than a point.
+    const blurs = drawn.flatMap(({ paint }) => {
+      const blur = paint['line-blur'] as number | [string, unknown, unknown, ...number[]] | undefined;
+      // Zoom and blur by turns, after the first three words.
+      return Array.isArray(blur) ? (blur.slice(3) as number[]).filter((_, index) => index % 2 === 1) : [blur ?? 0];
+    });
+    expect(Math.max(...blurs)).toBeLessThanOrEqual(1);
+    for (const { layout, type } of layers) if (type === 'line') expect(layout).toMatchObject({ 'line-cap': 'round', 'line-join': 'round' });
   });
 
   it('has one switch that turns the hills off, and has them no closer than their heights go', () => {
     expect(hillsOf(customerTheme.color, null, false)).toBeNull();
     expect(hillsOf(customerTheme.color)!.source.maxzoom).toBe(HILLS_MAX_ZOOM);
-    expect(HILLS_MAX_ZOOM).toBe(12);
+    expect(HILLS_MAX_ZOOM).toBe(11);
   });
 });

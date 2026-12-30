@@ -184,6 +184,12 @@ describe.each(THEMES)('$name on the day map', (theme) => {
     if (theme.scheme === 'light') for (const ground of [c.mapGround, c.mapBuilding, c.mapRoadSmall]) expect(contrast(c.mapRoadEdge, ground)).toBeGreaterThanOrEqual(1.75);
     else for (const ground of [c.mapGround, c.mapBuilding, c.mapPark, c.mapWood]) expect(contrast(c.mapRoadSmall, ground)).toBeGreaterThanOrEqual(1.5);
   });
+  it('takes a railway neither for water nor for a road, at night', () => {
+    if (theme.scheme !== 'dark') return;
+    expect(contrast(c.mapRail, c.mapWater)).toBeGreaterThanOrEqual(1.8);
+    expect(contrast(c.mapRail, c.mapGround)).toBeGreaterThanOrEqual(1.4);
+    for (const road of [c.mapRoad, c.mapRoadUsual, c.mapRoadSmall]) expect(contrast(c.mapRail, c.mapGround)).toBeLessThan(contrast(road, c.mapGround) - 0.3);
+  });
   it('edges a pin at 3:1 on land, woods and water', () => {
     for (const ground of [c.mapGround, c.mapPark, c.mapWood, c.mapWater]) expect(contrast(c.mapPinEdge, ground)).toBeGreaterThanOrEqual(3);
   });

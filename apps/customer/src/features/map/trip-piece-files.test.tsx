@@ -38,7 +38,7 @@ jest.mock('expo-network', () => ({
 const PLAN = ['12/1/1', '12/1/2'];
 const LONGER = [...PLAN, '12/9/9'];
 for (const plan of [PLAN, LONGER]) mockSizes.set(plan.join('-'), pieceOf(plan).length);
-const HILLY = { '12/1/1': heightOf('hill') };
+const HILLY = { '11/0/0': heightOf('hill') };
 const fileOf = (key: string) => (key.endsWith('+') ? pieceOf(key.slice(0, -1).split('-'), 'town', 1, HILLY) : pieceOf(key.split('-')));
 mockSizes.set(`${PLAN.join('-')}+`, fileOf(`${PLAN.join('-')}+`).length);
 const onPhone = (trip: string, plan = PLAN) =>
@@ -241,13 +241,13 @@ describe('a map with hills', () => {
     const { result } = await open();
     await settle();
     expect(result.current).toMatchObject({ bytes: fileOf(`${PLAN.join('-')}+`).length, state: 'ready' });
-    expect(result.current.bytes).toBeGreaterThan(pieceOf(PLAN).length + HILLY['12/1/1'].length);
+    expect(result.current.bytes).toBeGreaterThan(pieceOf(PLAN).length + HILLY['11/0/0'].length);
     await act(async () => result.current.save());
     await settle();
     expect(result.current.state).toBe('saved');
     const { hills } = savedMap('trip1', tiles)!;
-    const at = (y: number) => phoneFiles.disk.get(hills!.replace('{z}', '12').replace('{x}', '1').replace('{y}', String(y)));
-    expect([at(1), at(2)]).toEqual([HILLY['12/1/1'], undefined]);
+    const at = (y: number) => phoneFiles.disk.get(hills!.replace('{z}', '11').replace('{x}', '0').replace('{y}', String(y)));
+    expect([at(0), at(1)]).toEqual([HILLY['11/0/0'], undefined]);
   });
 
   it('is not fetched for its hills where a flat one is saved', async () => {

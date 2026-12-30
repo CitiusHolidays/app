@@ -277,8 +277,10 @@ export interface ColorRoles {
   mapHillShade: string;
   mapHillLight: string;
   mapBuilding: string;
-  /** Beside a building, and railways. */
+  /** Beside a building. */
   mapShade: string;
+  /** Railways: at night no black, which is water, and weaker than any road. */
+  mapRail: string;
   /** Roads, the big ones, the usual and the lanes; the edge that makes them stand on the ground; and the big ones' glow (none by day). */
   mapRoad: string;
   mapRoadUsual: string;
@@ -444,6 +446,7 @@ const day: ColorRoles = {
   mapNameWater: "#0f3a66",
   mapPark: "#c6d9a6",
   mapPinEdge: "#535e7b",
+  mapRail: "#c4b595",
   mapRoad: "#ffffff",
   mapRoadEdge: "#b8a47c",
   mapRoadGlow: "rgba(255, 255, 255, 0)",
@@ -496,6 +499,7 @@ const night: ColorRoles = {
   mapNameWater: "#a9bce6",
   mapPark: "#1a2f42",
   mapPinEdge: "#6776aa",
+  mapRail: "#39415f",
   // Gold, but quiet: the orange of the stop that is on now is the strongest thing on the map.
   mapRoad: "#6b5d40",
   mapRoadEdge: "#1a2040",
