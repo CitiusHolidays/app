@@ -12,6 +12,11 @@ import { useAnnounce } from '@/lib/use-announce';
 const MOST_TRIES = 2;
 /** A map may lose what it asked for and not know it. By now a line of 100 kbit/s has brought the largest city. */
 const LONG = 180_000;
+/**
+ * A map made as a line comes back can ask on a connection from before, which is dead: Android gives that up after ten
+ * seconds, and takes a new one a second later (okhttp's read timeout, and its ping). A map made by now has the new one.
+ */
+const SOON = 15_000;
 
 /**
  * Whether a map, large or small, is bare for want of internet: its ground colour and its pins, and not the ground of the
@@ -36,9 +41,9 @@ export function useSheet({ at, kept, line, online, setStuck }: { at: string; kep
   if (found && !missing) setFound(null);
   const blank = missing && !quiet;
   const idle = missing && found.idle;
+  const { back, heard } = useHeard({ line, online, tries: quiet ? MOST_TRIES : count, woke });
   // One that has given up is made anew once the maps' server is heard to answer; one that still waits is left to it.
-  useAnswers({ asks: blank && online, idle, last: count >= MOST_TRIES, map: `${of} ${count} ${woke}`, onGivenUp: () => setTries({ count: idle ? count + 1 : Math.min(MOST_TRIES, count + 1), of }), onWoke: () => setWokeOn(which) });
-  const heard = useHeard({ line, online, tries: quiet ? MOST_TRIES : count, woke });
+  useAnswers({ asks: blank && online, back, idle, last: count >= MOST_TRIES, map: `${of} ${count} ${woke}`, onGivenUp: () => setTries({ count: idle ? count + 1 : Math.min(MOST_TRIES, count + 1), of }), onWoke: () => setWokeOn(which) });
   const turn = useTurnOnceHeard({ at, blank, heard, kept });
   const onBlank = useCallback(
     (nothing: boolean, given: boolean) => {
@@ -54,9 +59,10 @@ export function useSheet({ at, kept, line, online, setStuck }: { at: string; kep
 /**
  * Asks the maps' server while a map is blank on a line. `onWoke`: it answers, after a while in which it did not.
  * `onGivenUp`: it answers, and the map is `idle`, blank with nothing on its way: Android gives a square up for good when
- * its fetch is cut off, as when Wi-Fi takes over from mobile. After a `LONG` while a map that still waits counts as such too.
+ * its fetch is cut off, as when Wi-Fi takes over from mobile. After a `LONG` while a map that still waits counts as such too;
+ * once, on a line that is just `back`, `SOON`. A line too slow to answer in time beside the map is left to it.
  */
-function useAnswers({ asks, idle, last, map, onGivenUp, onWoke }: { asks: boolean; idle: boolean; /** No other is made for one that waits. */ last: boolean; /** Another for each new map. */ map: string; onGivenUp: () => void; onWoke: () => void }) {
+function useAnswers({ asks, back, idle, last, map, onGivenUp, onWoke }: { asks: boolean; /** `useHeard`. */ back: boolean; idle: boolean; /** No other is made for one that waits. */ last: boolean; /** Another for each new map. */ map: string; onGivenUp: () => void; onWoke: () => void }) {
   const [heard, setHeard] = useState(false);
   if (heard && !asks) setHeard(false);
   const [late, setLate] = useState<string | null>(null);
@@ -67,13 +73,20 @@ function useAnswers({ asks, idle, last, map, onGivenUp, onWoke }: { asks: boolea
   }, [asks, map]);
   const lost = idle || (late === map && !last);
   const hear = useRef((_woke: boolean) => {});
+  const soon = useRef(() => {});
   useEffect(() => {
+    soon.current = () => (heard ? onGivenUp() : setLate(map));
     hear.current = (woke) => {
       if (woke) onWoke();
       if (lost) onGivenUp();
       setHeard(true);
     };
   });
+  useEffect(() => {
+    if (!asks || !back) return;
+    const timer = setTimeout(() => soon.current(), SOON);
+    return () => clearTimeout(timer);
+  }, [asks, back]);
   // Heard once, a slow line is left in peace.
   const waits = asks && (lost || !heard);
   useEffect(() => {
@@ -86,13 +99,17 @@ function useAnswers({ asks, idle, last, map, onGivenUp, onWoke }: { asks: boolea
  * Another number each time there is news of a line; -1: there is none. It is news when a line comes back, when another
  * takes over, when the maps' server answers on it after a while in which it did not, as a hotel's does once one has signed
  * in, and when it answers a map that has given up (`tries`). A map made at any other time would throw away the squares that are on their way.
+ * `back`: the last news is that there is a line again after none.
  */
 function useHeard(told: Line) {
-  const [last, setLast] = useState({ ...told, news: 0 });
-  // Not told for a moment, it is still the last one.
-  const now = { ...told, line: told.line ?? last.line };
-  if (last.line !== now.line || last.online !== now.online || last.tries !== now.tries || last.woke !== now.woke) setLast({ ...now, news: last.news + (isNews(last, now) ? 1 : 0) });
-  return now.online ? last.news : -1;
+  const [last, setLast] = useState({ ...told, back: false, news: 0 });
+  // Not told for a moment, it is still the last one; "none" is no line that another could take over from.
+  const now = { ...told, line: told.line ?? (last.online || !told.online ? last.line : undefined) };
+  if (last.line !== now.line || last.online !== now.online || last.tries !== now.tries || last.woke !== now.woke) {
+    const news = isNews(last, now);
+    setLast({ ...now, back: news ? !last.online : last.back, news: last.news + (news ? 1 : 0) });
+  }
+  return { back: now.online && last.back, heard: now.online ? last.news : -1 };
 }
 
 interface Line {

@@ -389,7 +389,7 @@ describe('a line that comes back under a blank map', () => {
     expect(mockMade).toBe(2);
   });
 
-  it('makes no other map for an answer on a line that is only slow, and one when a line that came back wakes late', async () => {
+  it('makes no other map for an answer on a line that is only slow, one soon after a line came back, and one when a line that came back wakes late', async () => {
     const again = await open();
     await wait(6000);
     await act(async () => mockAnswer!(false));
@@ -401,14 +401,14 @@ describe('a line that comes back under a blank map', () => {
     await wait(6000);
     await act(async () => mockAnswer!(false));
     await wait(60_000);
-    expect(mockMade).toBe(2);
+    expect(mockMade).toBe(3);
     await again({ online: false });
     await again({ online: true });
-    expect(mockMade).toBe(3);
+    expect(mockMade).toBe(4);
     await wait(6000);
     await act(async () => mockAnswer!(true));
     await wait(60_000);
-    expect(mockMade).toBe(4);
+    expect(mockMade).toBe(5);
   });
 });
 
