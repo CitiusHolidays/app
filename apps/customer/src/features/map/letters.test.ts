@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { unzipSync } from 'fflate';
 
-import { MAP_FONTS } from './style';
+import { GREEK_ALONE, MAP_FONTS } from './style';
 
 const { readFileSync } = jest.requireActual<{ readFileSync: (path: string) => Uint8Array }>('node:fs');
 
@@ -164,6 +164,39 @@ const WRITTEN = {
   Seoul: '’',
 };
 
+/** The Cyrillic and Greek letters in names the squares call English or Latin, round 56 places (176,228 names of every kind), 27 December 2026. */
+const MIXED_IN = {
+  Almaty: 'БЖЗИКМНОПРТЦабдезийклмнорстуфцшыя',
+  Astana: 'ОУабвгеийклмопрстцыьә',
+  Athens: 'ΑΒΕΗΙ',
+  Baku: 'АМТабгдежзиклмнопрстыә',
+  Belgrade: 'а',
+  Bishkek: 'КОТабгежкпр',
+  Corfu: 'ΕΙΚ',
+  Dushanbe: 'ЁАБВГДЖМПРСТабвгдежзийклмнопрстуфхчшыьэҷ',
+  Grozny: 'аекф',
+  Heraklion: 'ΕΙ',
+  Istanbul: 'ВДНОСТЦабвдежийклмнопрстуцыья',
+  Kathmandu: 'БГКМСабвгдезийклмнорстушыя',
+  Kazan: 'с',
+  Khujand: 'МНРСШавгезийклмнортуъыь',
+  Kyiv: 'АБВДЕКЛНПСУЦШЭабвдежзиклнопрстуфхчяі',
+  Limassol: 'ΓΙΚΣΤάαγειλμνοπρσυό',
+  Lviv: 'ВПСавдезийлмнопрстухцьяєі',
+  Minsk: 'ІАБВДКМСУЯабвгдезклмнопрстуцчшыьэяёіў',
+  Moscow: 'с',
+  Rhodes: 'ΑΕΙΟΡ',
+  Samarkand: 'АСШабеиклмнопрстфхшы',
+  Skopje: 'ЈЕСабвезилморст',
+  Sofia: 'ГДЕИКНОПабвгеиклнорстуфчщ',
+  Tashkent: 'АБВГДЕЗКЛМНОПРСТУФХШЭЯабвгдежзийклмнопрстуфхцчшыья',
+  Tbilisi: 'Те',
+  Thessaloniki: 'ΑΒΕΙΤο',
+  Turkistan: 'АФЯавгеиклмнорстуфхьяіҚ',
+  Ulaanbaatar: 'БДИКМНПСФХЦЭабвгдежзийклмнопрстуфхцшыьэяҮүө',
+  Varanasi: 'ийкрсу',
+};
+
 /** The letters a file has something to draw for, or room to leave (a space): of a protocol buffer, field 1 holds the font, in it each field 3 a letter, and in that field 1 its number. */
 function lettersIn(file: Uint8Array) {
   const found = new Set<string>();
@@ -199,6 +232,16 @@ describe('no name is written with a hole in it', () => {
     const holes = Object.entries(WRITTEN).flatMap(([place, letters]) => [...letters].filter((letter) => !carried[font]!.has(letter)).map((letter) => `${place} ${letter}`));
     expect(holes).toEqual([]);
     for (const name of ['Srinagar', 'Lənkəran', 'Gǝncǝ', 'Əmircan', 'București', 'Ploiești', 'Oʻahu', 'Đà Nẵng', 'Tōkyō', 'Ḩaḑramawt', 'ＫＰＭＧ', '№ 45']) expect([...name].filter((letter) => !carried[font]!.has(letter))).toEqual([]);
+  });
+
+  it.each(MAP_FONTS)('%s has all Cyrillic there is in its files, and the Greek of every name that is not left out whole', (font) => {
+    const holes = Object.entries(MIXED_IN).flatMap(([place, letters]) => [...letters].filter((letter) => !carried[font]!.has(letter) && !GREEK_ALONE.includes(letter)).map((letter) => `${place} ${letter}`));
+    expect(holes).toEqual([]);
+    const cyrillic = Array.from({ length: 256 }, (_, more) => String.fromCodePoint(1024 + more)).filter((letter) => /\p{L}/u.test(letter));
+    expect(cyrillic.filter((letter) => !carried[font]!.has(letter))).toEqual([]);
+    const greek = Array.from({ length: 144 }, (_, more) => String.fromCodePoint(880 + more)).filter((letter) => /[Α-ώ]/u.test(letter) && /\p{L}/u.test(letter));
+    expect(greek.filter((letter) => !carried[font]!.has(letter) && !GREEK_ALONE.includes(letter))).toEqual([]);
+    for (const name of ['Элба төв', 'Үр минь', 'Toҷikkristal', 'АҚ', 'DΕΙ blue', 'Ta Κokopia']) expect([...name].filter((letter) => !carried[font]!.has(letter))).toEqual([]);
   });
 
   it.each(MAP_FONTS)('%s has a like letter for every Latin one there is in its files, seen or not', (font) => {

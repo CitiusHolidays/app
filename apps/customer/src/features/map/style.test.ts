@@ -1,6 +1,6 @@
 import { customerDarkTheme, customerTheme } from '@citius/ui';
 
-import { CLAIMING_NAMES, CLAIMING_WORDS, HILLS_MAX_ZOOM, hillsOf, MAP_FONTS, MAP_LAYERS, mapStyle, NAME_LAYERS } from './style';
+import { CLAIMING_NAMES, CLAIMING_WORDS, GREEK_ALONE, HILLS_MAX_ZOOM, hillsOf, MAP_FONTS, MAP_LAYERS, mapStyle, NAME_LAYERS } from './style';
 
 type Drawn = (globals: { zoom: number }, feature: { properties: Record<string, unknown>; type: 1 }) => boolean;
 /** MapLibre's own reading of a filter. */
@@ -68,6 +68,11 @@ describe('the map takes no side on where a country ends', () => {
     for (const name of ['Srinagar', 'Leh', 'Kargil', 'Demchok', 'Jammu', 'Muzaffarabad', 'Skardu', 'Tawang', 'Itanagar', 'Kibithu', 'Tsona']) expect(writing(name)).toEqual(expect.arrayContaining(['name-city', 'name-town', 'name-village']));
     expect(writing('Pangong Tso')).toContain('name-water');
     expect(writing('India')).toContain('name-country');
+  });
+
+  it('leaves a Greek name out whole, and writes one that has only letters like the Latin ones', () => {
+    expect(['Γυμνάσιο Καλογερόπουλου', "ΙΣΤ' Limassol Zakaki Kindergarten", 'Αθήνα', ...GREEK_ALONE].filter((name) => writing(name).length > 0)).toEqual([]);
+    for (const name of ['Theatre Dimitris Ηorn', 'ΑΒ Shop and Go', 'Τhe Caravan', 'Элба төв']) expect(writing(name)).toContain('name-spot');
   });
 
   it('asks the map only for layers it has', () => {

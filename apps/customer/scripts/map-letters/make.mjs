@@ -108,9 +108,64 @@ const LIKE = {
   '‘': 'ʕʢ',
   '’': 'Ɂɂʔʖʡ',
 };
+/** Cyrillic beyond Russian (Mongolian, Tajik, Kazakh and others), the same way. */
+const CYRILLIC = {
+  I: 'Ӏӏ',
+  V: 'ѴѶ',
+  Y: 'ҮҰ',
+  h: 'Һһ',
+  v: 'ѵѷ',
+  Æ: 'Ӕ',
+  æ: 'ӕ',
+  Г: 'ҒҔӶӺ',
+  Е: 'ѤҼҾ',
+  Ж: 'Җ',
+  З: 'ѮҘӠ',
+  Й: 'Ҋ',
+  К: 'ҚҜҞҠӃ',
+  Л: 'Ӆ',
+  М: 'Ӎ',
+  Н: 'ҢҤӇӉ',
+  О: 'ѠѲѺѼѾҨӨӪ',
+  П: 'ѰҦ',
+  Р: 'Ҏ',
+  С: 'ҀҪ',
+  Т: 'Ҭ',
+  У: 'ѪѸ',
+  Х: 'ҲӼӾ',
+  Ц: 'Ҵ',
+  Ч: 'ҶҸӋ',
+  Ь: 'ѢҌ',
+  Э: 'Ӭ',
+  Ю: 'Ѭ',
+  Я: 'ѦѨ',
+  г: 'ғҕӷӻ',
+  е: 'ѥҽҿ',
+  ж: 'җ',
+  з: 'ѯҙӡ',
+  й: 'ҋ',
+  к: 'қҝҟҡӄ',
+  л: 'ӆ',
+  м: 'ӎ',
+  н: 'ңҥӈӊ',
+  о: 'ѡѳѻѽѿҩөӫ',
+  п: 'ѱҧ',
+  р: 'ҏ',
+  с: 'ҁҫ',
+  т: 'ҭ',
+  у: 'ѫѹүұ',
+  х: 'ҳӽӿ',
+  ц: 'ҵ',
+  ч: 'ҷҹӌ',
+  ь: 'ѣҍ',
+  ю: 'ѭ',
+  я: 'ѧѩ',
+};
+/** Greek letters that look like a Latin one, which some names have in its place. Names with any other are left out (`style.ts`). */
+const GREEK = Object.fromEntries([...'ABEZHIKMNOPTYXo'].map((latin, index) => [latin, 'ΑΒΕΖΗΙΚΜΝΟΡΤΥΧο'[index]]));
 /** Signs of other kinds. */
 const SIGNS = { '\u2018': 'ʻʽʿˋ‛', '\u2019': 'ʹʼʾˈˊ′', '\u201c': '‟', '\u201d': 'ʺ″', '-': '‐‑⁃', '\u00b7': '‧・･', '\u2026': '‥', '|': '‖' };
-const LIKES = new Map([...Object.entries(LIKE), ...Object.entries(SIGNS)].flatMap(([like, some]) => [...some].map((letter) => [letter, like])));
+const LIKES = new Map([LIKE, CYRILLIC, GREEK, SIGNS].flatMap(Object.entries).flatMap(([like, some]) => [...some].map((letter) => [letter, like])));
 /** The schwa of Azerbaijani: an e turned round. */
 const TURNED = { Ə: 'E', ə: null, ǝ: null, Ә: 'E', ә: null, Ǝ: 'E' };
 
@@ -118,7 +173,7 @@ const TURNED = { Ə: 'E', ə: null, ǝ: null, Ә: 'E', ә: null, Ǝ: 'E' };
 function standIn(letter) {
   if (LIKES.has(letter)) return LIKES.get(letter);
   if (/\p{Zs}/u.test(letter)) return ' ';
-  if (!/[\p{Script=Latin}\p{N}\p{P}\p{S}]/u.test(letter)) return null;
+  if (!/[\p{Script=Latin}\p{Script=Cyrillic}\p{N}\p{P}\p{S}]/u.test(letter)) return null;
   const plain = letter.normalize('NFKD').replace(/\p{M}/gu, '');
   return plain && plain !== letter ? [...plain].map((one) => LIKES.get(one) ?? one).join('') : null;
 }
@@ -218,7 +273,7 @@ async function filesOf([face, file]) {
   const drawn = (letter) => {
     if (letter in TURNED) return turned(all.get('e'), TURNED[letter] && all.get(TURNED[letter]));
     const like = standIn(letter);
-    const parts = like === null ? [] : [...like].map((one) => (one in TURNED ? turned(all.get('e')) : all.get(one)));
+    const parts = like === null ? [] : [...like].map((one) => (one in TURNED ? turned(all.get('e'), TURNED[one] && all.get(TURNED[one])) : all.get(one)));
     return parts.length && parts.every(Boolean) ? row(parts) : null;
   };
   return STARTS.map((start, index) => {

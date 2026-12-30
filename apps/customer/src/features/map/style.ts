@@ -101,6 +101,9 @@ export const CLAIMING_NAMES = [
   ...['Luowa', 'Luowa New Village', 'Zhuangna Village', 'Zhuangna No. 2 resettlement site', 'Zhuangdui Village', 'Sambadong Village', 'Mipa New Village', 'Langgong', 'Langgong Rumu No.1 Project', 'Langgong Rumu No.2 Project'],
 ];
 
+/** Greek letters with none like them in Latin. A few names there call English are Greek: one is left out whole, sooner than written with letters missing. */
+export const GREEK_ALONE = [...'ΓΔΘΛΞΠΣΦΨΩαβγδεζηθικλμνξπρςστυφχψωΆΈΉΊΌΎΏΪΫΐάέήίΰϊϋόύώ'];
+
 /**
  * Names are in Latin letters in every language: the map cannot join Hindi letters, and sets their vowel signs in the wrong place.
  * A place with no such name has none here.
@@ -117,9 +120,10 @@ export function mapStyle(color: MapPalette, letters: string | null, saved: Saved
   const line = (id: string, layer: string, paint: LinePaint, more: { filter?: FilterSpecification; minzoom?: number } = {}): LayerSpecification => ({ ...source, ...more, id, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint, 'source-layer': layer, type: 'line' });
   const road = (id: string, filter: FilterSpecification, minzoom: number, paint: string, width: Width) => line(id, 'transportation', { 'line-color': paint, 'line-width': width }, { filter, minzoom });
   const claims: ExpressionSpecification = ['any', ['match', name, CLAIMING_NAMES, true, false], ...CLAIMING_WORDS.map((word): ExpressionSpecification => ['in', word, name])];
+  const left: ExpressionSpecification = ['any', claims, ...GREEK_ALONE.map((letter): ExpressionSpecification => ['in', letter, name])];
   const label = (id: string, layer: string, size: number, more: { bold?: boolean; close?: boolean; filter?: ExpressionSpecification; maxzoom?: number; minzoom?: number; water?: boolean }): LayerSpecification => ({
     ...source,
-    filter: more.filter ? ['all', more.filter, ['!', claims]] : ['!', claims],
+    filter: more.filter ? ['all', more.filter, ['!', left]] : ['!', left],
     ...(more.maxzoom ? { maxzoom: more.maxzoom } : {}),
     ...(more.minzoom ? { minzoom: more.minzoom } : {}),
     id,
