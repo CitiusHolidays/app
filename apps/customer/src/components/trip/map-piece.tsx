@@ -30,11 +30,12 @@ export function MapPiece({ low, onBox, online, piece, width }: { low: boolean; o
   // Only who asked is told how it goes: a copy that comes by itself is not worth a word in the middle of another.
   const [asked, setAsked] = useState(false);
   const { save, state } = piece;
-  const spoken = { failed: t('map.notSaved'), none: null, ready: null, saved: t('map.savedSpoken'), saving: t('map.saving') }[state];
+  const spoken = { failed: t('map.notSaved'), none: null, ready: null, refused: t('map.notSaved'), saved: t('map.savedSpoken'), saving: t('map.saving') }[state];
   useAnnounce(asked ? spoken : null);
   if (!pieceShows(piece, online)) return null;
   const live = asked ? 'polite' : 'none';
-  const saved = state === 'saved';
+  // There is nothing to tap once it is saved, nor when the server gives no more today: another try would only meet the same.
+  const line = state === 'saved' ? { spoken: t('map.savedSpoken'), words: t('map.saved') } : state === 'refused' ? { spoken: t('map.notSaved'), words: t('map.notSaved') } : null;
   const onSave = () => {
     setAsked(true);
     save();
@@ -42,11 +43,11 @@ export function MapPiece({ low, onBox, online, piece, width }: { low: boolean; o
   return (
     <View
       onLayout={({ nativeEvent: { layout } }) => onBox({ height: layout.height, width: layout.width })}
-      pointerEvents={saved ? 'none' : 'box-none'}
+      pointerEvents={line ? 'none' : 'box-none'}
       style={[styles.place, low ? { maxWidth: width / 2 - RING - space.xs, top: 0 } : { maxWidth: width - space.xs * 2 }]}
       testID="map-piece"
     >
-      {saved ? <SavedLine live={live} low={low} /> : <SaveButton live={live} low={low} onSave={onSave} piece={piece} />}
+      {line ? <StateLine {...line} live={live} low={low} /> : <SaveButton live={live} low={low} onSave={onSave} piece={piece} />}
     </View>
   );
 }
@@ -63,14 +64,13 @@ function useSetting(low: boolean) {
   return { maxFontSizeMultiplier: low ? LOW_SCALE : USUAL_SCALE, style: low ? { lineHeight: fontSize * LOW_LINE } : null };
 }
 
-function SavedLine({ live, low }: Words) {
+function StateLine({ live, low, spoken, words }: Words & { spoken: string; words: string }) {
   const theme = useAppTheme();
-  const { t } = useI18n();
   const setting = useSetting(low);
   return (
-    <View accessibilityLabel={t('map.savedSpoken')} accessibilityLiveRegion={live} accessible style={[styles.line, low && styles.lowLine, { backgroundColor: theme.color.mapGround }]}>
+    <View accessibilityLabel={spoken} accessibilityLiveRegion={live} accessible style={[styles.line, low && styles.lowLine, { backgroundColor: theme.color.mapGround }]}>
       <Text {...setting} numberOfLines={low ? 2 : 1} variant="label">
-        {t('map.saved')}
+        {words}
       </Text>
     </View>
   );

@@ -1024,6 +1024,7 @@ describe('the day plan', () => {
       { bytes: 6_640_000, state: 'saving' },
       { bytes: 6_640_000, state: 'failed' },
       { bytes: 6_640_000, state: 'saved' },
+      { bytes: 6_640_000, state: 'refused' },
     ] as const;
     const save = jest.fn();
     const told = () => ({ button: screen.queryByRole('button', { name: /^(Save map|Saving map|Map not saved)/ }), line: screen.queryByLabelText('The map works without internet') });

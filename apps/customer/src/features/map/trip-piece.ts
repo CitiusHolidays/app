@@ -20,9 +20,9 @@ import { heightsOf, shortOf } from './trip-map';
 
 /**
  * `none`: the server has no piece, or there is no word yet. `ready`: it can be fetched. `failed`: it was asked for by hand,
- * and did not come, or the server gives no more today. `saved`: the whole of the plan, as it is now, is on the phone.
+ * and did not come. `refused`: it was asked for by hand, and the server gives no more today. `saved`: the whole of the plan, as it is now, is on the phone.
  */
-export type PieceState = 'failed' | 'none' | 'ready' | 'saved' | 'saving';
+export type PieceState = 'failed' | 'none' | 'ready' | 'refused' | 'saved' | 'saving';
 
 export interface TripPiece {
   /** How much there is to fetch, where that is known. */
@@ -49,7 +49,7 @@ interface Entry {
   came: boolean;
   /** Set while the server is asked and listened to. */
   ends: (() => void) | null;
-  /** The last fetch that counts did not come. */
+  /** The last fetch was asked for by hand, and did not come. */
   failed: boolean;
   found: Found | null;
   /** The server had the piece, and has it no more. */
@@ -62,6 +62,8 @@ interface Entry {
   look: (() => void) | null;
   /** How many pages show it. */
   pages: number;
+  /** Asked for by hand, on a day the server gives no more: until its pages are left, or the day is over. */
+  refused: boolean;
   /** Asked for once more since a page last opened. */
   renewed: boolean;
   shown: Shown;
@@ -102,10 +104,11 @@ export function tellTrips(all: readonly TripDates[]) {
 }
 const underWay = () => trips.filter((trip) => tripStage(trip, Date.now()).phase === 'ongoing').map(({ tripId }) => tripId);
 
-function stateOf({ asked, busy, came, failed, found, has }: Entry): PieceState {
+function stateOf({ asked, busy, came, failed, found, has, refused }: Entry): PieceState {
   if (has !== null) return 'saved';
   if (busy && (asked || came || wifi)) return 'saving';
   if (!found) return 'none';
+  if (refused) return 'refused';
   return failed ? 'failed' : 'ready';
 }
 
@@ -124,7 +127,7 @@ function entryOf({ short, squares, tripId }: Pick<Entry, 'short' | 'squares' | '
   if (known) return known;
   const has = savedPiece(tripId, short);
   const shown = has === null ? NOTHING : ({ bytes: null, state: 'saved' } as const);
-  const entry: Entry = { asked: false, busy: false, came: false, ends: null, failed: false, found: null, gone: false, has, leave: null, look: null, pages: 0, renewed: false, short, shown, squares, tapped: null, tries: 0, tripId };
+  const entry: Entry = { asked: false, busy: false, came: false, ends: null, failed: false, found: null, gone: false, has, leave: null, look: null, pages: 0, refused: false, renewed: false, short, shown, squares, tapped: null, tries: 0, tripId };
   entries.set(nameOf(entry), entry);
   return entry;
 }
@@ -154,9 +157,21 @@ function isResting() {
   const left = pieceNotes().rest - Date.now();
   return left > 0 && left <= DAY;
 }
+let restEnds: ReturnType<typeof setTimeout> | undefined;
 function restToday() {
   const now = new Date();
-  notePiece({ rest: new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() });
+  const rest = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
+  notePiece({ rest });
+  clearTimeout(restEnds);
+  restEnds = setTimeout(goOnTomorrow, rest - now.getTime());
+}
+/** A page may stand open through the night. */
+function goOnTomorrow() {
+  for (const entry of entries.values()) {
+    entry.refused = false;
+    bringOnWifi(entry);
+    tell(entry);
+  }
 }
 /** An app that reads other files looks at it anew. */
 const unreadName = ({ key, version }: Found) => `${KNOWN} ${key} ${version}`;
@@ -263,7 +278,7 @@ async function fetchPiece(entry: Entry, found: Found, signedOut: AbortSignal): P
 async function bringPiece(entry: Entry) {
   const { found, short, squares, tripId } = entry;
   if (!found || entry.busy || entry.has === found.version) return;
-  Object.assign(entry, { busy: true, came: false, failed: false });
+  Object.assign(entry, { busy: true, came: false, failed: false, refused: false });
   // A newer one comes in unseen: the one on the phone is good until then.
   tell(entry);
   let refused = 0;
@@ -289,7 +304,9 @@ async function bringPiece(entry: Entry) {
   if (lost) logEvent('map.piece-lost', new Error('PieceLost'));
   if (came === 'failed') {
     if (!asked) entry.tries += 1;
-    entry.failed = asked || refused === ENOUGH;
+    // One that nobody asked for says nothing.
+    entry.refused = asked && refused === ENOUGH && entry.pages > 0;
+    entry.failed = asked && refused !== ENOUGH;
   }
   lookAgain();
   if (came === 'stopped') {
@@ -447,12 +464,17 @@ function begin(entry: Entry) {
   start(entry);
 }
 
-/** A page shows it, until what this returns is called. With the last of them goes the word that a file which cannot be read has failed. */
+/** A page shows it, until what this returns is called. With the last of them goes the word that a file cannot be read, or that there is no more today. */
 function showOn(entry: Entry) {
   entry.pages += 1;
   return () => {
     entry.pages -= 1;
-    if (entry.pages > 0 || entry.tapped === null) return;
+    if (entry.pages > 0) return;
+    if (entry.refused) {
+      entry.refused = false;
+      tell(entry);
+    }
+    if (entry.tapped === null) return;
     entry.tapped = null;
     if (entry.busy || !entry.found || !isUnread(entry.found)) return;
     Object.assign(entry, { failed: false, found: null });

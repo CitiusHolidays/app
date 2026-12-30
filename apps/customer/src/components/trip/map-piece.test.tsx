@@ -37,7 +37,7 @@ describe('the words on the map’s copy', () => {
         await atPhone(width, fontScale);
         const low = isLargeText(fontScale, width);
         const panel = width - customerTheme.frame * 2 + 8;
-        for (const state of ['ready', 'saving', 'failed', 'saved'] as const) {
+        for (const state of ['ready', 'saving', 'failed', 'refused', 'saved'] as const) {
           const { unmount } = await render(drawn(state, { low, width: panel }));
           pictures.push({ drawn: screen.toJSON() as unknown as Drawn, fontScale, low, panel, width });
           await unmount();
@@ -76,6 +76,18 @@ describe('the words on the map’s copy', () => {
     await again(drawn('saving'));
     await again(drawn('saved'));
     expect(say.mock.calls.map(([words]) => words)).toEqual(['Saving map…', 'Map not saved', 'Saving map…', 'The map works without internet']);
+    say.mockRestore();
+  });
+
+  it('offer no other try when the server gives no more today, and say aloud that it is not saved', async () => {
+    mockLanguage = 'en';
+    const say = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+    const { rerender } = await render(drawn('ready'));
+    await act(async () => screen.getByRole('button', { name: 'Save map, 12 MB' }).props.onClick?.({ nativeEvent: {}, persist: () => undefined, stopPropagation: () => undefined }));
+    await rerender(drawn('refused'));
+    expect(screen.getByText('Map not saved')).toBeOnTheScreen();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(say.mock.calls).toEqual([['Map not saved']]);
     say.mockRestore();
   });
 

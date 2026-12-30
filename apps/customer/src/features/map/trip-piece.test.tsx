@@ -204,7 +204,7 @@ describe('a trip’s map from our own server', () => {
     expect(result.current.state).toBe('saved');
   });
 
-  it.each([404, 429, 503])('is not there when the server says %i, and asks no second time at once', async (status) => {
+  it.each([404, 503])('is not there when the server says %i, and asks no second time at once', async (status) => {
     await goTo('CELLULAR');
     const { result } = await open();
     await wait();
@@ -518,12 +518,12 @@ describe('a trip’s map from our own server', () => {
     expect(result.current.state).toBe('saved');
   });
 
-  it('is not fetched by itself until the next day once the server says it is enough, and the button says so', async () => {
+  it('is not fetched by itself until the next day once the server says it is enough, and says nothing of what nobody asked for', async () => {
     jest.setSystemTime(new Date(2026, 11, 7, 22));
     answers(429);
     const { result } = await open();
     await wait();
-    expect(result.current.state).toBe('failed');
+    expect(result.current.state).toBe('ready');
     await goTo('CELLULAR');
     await goTo('WIFI');
     // Another trip, and another start of the app.
@@ -608,6 +608,36 @@ describe('a trip’s map from our own server', () => {
     await wait();
     expect(mockSave).toHaveBeenLastCalledWith('trip 2', PLAN, expect.anything());
     expect(page.result.current.state).toBe('ready');
+  });
+
+  it('says of one asked for by hand on such a day that it is not saved, with no other try, until its pages are left', async () => {
+    await goTo('CELLULAR');
+    const page = await open();
+    await wait();
+    answers(429);
+    await act(async () => page.result.current.save());
+    expect(page.result.current.state).toBe('refused');
+    await say({ ...PIECE });
+    await goTo('WIFI');
+    await wait(60_000);
+    expect([page.result.current.state, mockFetch.mock.calls.length]).toEqual(['refused', 1]);
+    await page.unmount();
+    expect((await open()).result.current.state).toBe('ready');
+  });
+
+  it('comes the next day to a page that stood open through the night', async () => {
+    jest.setSystemTime(new Date(2026, 11, 7, 22));
+    await goTo('CELLULAR');
+    const { result } = await open();
+    await wait();
+    answers(429);
+    await act(async () => result.current.save());
+    await wait(60 * 60_000);
+    expect(result.current.state).toBe('refused');
+    await wait(60 * 60_000);
+    expect(result.current.state).toBe('ready');
+    await act(async () => result.current.save());
+    expect(result.current.state).toBe('saved');
   });
 
   it('can still be asked for by hand on that day', async () => {
