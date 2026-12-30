@@ -112,6 +112,20 @@ function StopFacts({ stop: { state, stop } }: { stop: PagerStop }) {
   );
 }
 
+/** A stop's name as it is set on its card, with the closer setting that its third line needs, where only its time stands under it. */
+function useStopTitle({ state, stop }: PagerStop, { large, width }: { large: boolean; width: number }) {
+  const i18n = useI18n();
+  const { meta, section } = useAppTheme().type;
+  const { fontScale } = useWindowDimensions();
+  const room = width - 2 * (large ? space.md : space.lg);
+  const title = cardTitle(stop.place, { large, most: large ? 1 : CARD_MAX_SCALE, room, type: section });
+  const facts = state === 'now' || state === 'next' || stop.note || meetingLine(i18n, stop);
+  if (large || facts) return { close: null, title };
+  const below = stop.time ? meta.lineHeight * textScale(fontScale, CARD_MAX_SCALE) : 0;
+  const close = thirdLine(stop.place, title, { below, fontScale, height: CARD_HEIGHT, room, type: section });
+  return { close, title: close ? { ...title, numberOfLines: 3 } : title };
+}
+
 /** The place in the serif, its time, Now or Up next, and the office's note. The bar over the plan names the day; read out, the card does. */
 function StopPagerCard({ dayName, onShowRow, stop, width }: { dayName: string; onShowRow: (row: number) => void; stop: PagerStop; width: number }) {
   const i18n = useI18n();
@@ -125,12 +139,7 @@ function StopPagerCard({ dayName, onShowRow, stop, width }: { dayName: string; o
   const theme = useAppTheme();
   const lead = state === 'now' ? t('plan.now') : state === 'next' ? t('trip.upNext') : null;
   const spoken = [stop.stop.place, dayName, stop.stop.time, ...(large ? [] : [lead, meetingLine(i18n, stop.stop), stop.stop.note])].filter(Boolean).join(', ');
-  const room = width - 2 * (large ? space.md : space.lg);
-  const title = cardTitle(stop.stop.place, { large, most: large ? 1 : CARD_MAX_SCALE, room, type: theme.type.section });
-  const { fontScale } = useWindowDimensions();
-  const bare = !large && !lead && !stop.stop.note && !meetingLine(i18n, stop.stop);
-  const below = stop.stop.time ? theme.type.meta.lineHeight * textScale(fontScale, CARD_MAX_SCALE) : 0;
-  const close = bare ? thirdLine(stop.stop.place, title, { below, fontScale, height: CARD_HEIGHT, room, type: theme.type.section }) : null;
+  const { close, title } = useStopTitle(stop, { large, width });
   return (
     <PressableScale
       accessibilityHint={t('plan.showNext')}
@@ -140,7 +149,7 @@ function StopPagerCard({ dayName, onShowRow, stop, width }: { dayName: string; o
       // Solid: the map's own words would show through the glass, among the card's.
       style={[glass, large ? styles.low : styles.card, close, { backgroundColor: theme.color.navy, width }]}
     >
-      <Text {...title} {...(close ? { numberOfLines: 3 } : null)} tone={done ? 'onNavyQuiet' : 'onNavy'} variant="section">
+      <Text {...title} tone={done ? 'onNavyQuiet' : 'onNavy'} variant="section">
         {stop.stop.place}
       </Text>
       {stop.stop.time ? (
