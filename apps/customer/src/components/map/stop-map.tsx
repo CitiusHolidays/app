@@ -114,19 +114,25 @@ function Drawn({ at, bounds, deepest, free = false, from, letters, low = false, 
   const place = `${view.lat} ${view.lng} ${view.zoom}`;
   useEffect(() => {
     if (!asked) return;
+    const every = free ? BLANK_AGAIN.free : BLANK_AGAIN.still;
     let gone = false;
-    let timer: ReturnType<typeof setTimeout>;
-    const look = async () => {
-      // One that cannot be asked yet has said nothing.
-      const found = await map.current?.queryRenderedFeatures({ layers: ANY_MAP }).catch(() => undefined);
-      if (gone) return;
-      if (found) sayBlank.current?.(found.length === 0);
-      if (!found?.length) timer = setTimeout(look, free ? BLANK_AGAIN.free : BLANK_AGAIN.still);
-    };
-    timer = setTimeout(look, BLANK_AFTER);
+    let waited = 0;
+    const timer = setInterval(() => {
+      waited += every;
+      if (waited < BLANK_AFTER) return;
+      map.current
+        ?.queryRenderedFeatures({ layers: ANY_MAP })
+        .then((found) => {
+          if (gone) return;
+          if (found.length > 0) clearInterval(timer);
+          sayBlank.current?.(found.length === 0);
+        })
+        // One that cannot be asked yet has said nothing.
+        .catch(() => undefined);
+    }, every);
     return () => {
       gone = true;
-      clearTimeout(timer);
+      clearInterval(timer);
     };
   }, [asked, free, place]);
   const lost = useRef(onLost);
