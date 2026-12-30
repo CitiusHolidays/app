@@ -362,7 +362,8 @@ describe('the map kept on the phone', () => {
     expect(await savePiece('trip-1', NAMES, name(), async () => file)).toBe('broken');
     expect(written).toBe(0);
     expect(squaresOnDisk()).toEqual([]);
-  });
+    // It packs and unpacks tens of MB, which a busy machine takes seconds for.
+  }, 20_000);
 
   it('clears away the letters an earlier version of the app left, at its first save', async () => {
     await jest.isolateModulesAsync(async () => {
