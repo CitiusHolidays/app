@@ -135,6 +135,22 @@ describe('the map of a trip', () => {
     expect(result.current.from).toBe(from);
   });
 
+  it('reads the copy by another function once it has come, so that a large map that found none asks again', async () => {
+    const before = mockPieceNow;
+    const { rerender, result } = await renderHook(({ plan }: { plan: PlanStep[] }) => useTripMap(TRIP, plan), { initialProps: { plan: PLAN } });
+    await wait(400);
+    const { keptAt } = result.current;
+    await rerender({ plan: PLAN });
+    expect(result.current.keptAt).toBe(keptAt);
+    try {
+      mockPieceNow = { ...before, state: 'saved' };
+      await rerender({ plan: PLAN });
+      expect(result.current.keptAt).not.toBe(keptAt);
+    } finally {
+      mockPieceNow = before;
+    }
+  });
+
   it('goes by the last known line for the moment in which the phone has not said', async () => {
     mockNet = { online: true, type: 'UNKNOWN' };
     mockLast = false;

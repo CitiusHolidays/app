@@ -31,23 +31,8 @@ export interface LargeMapStop extends MapStop {
 const NETWORK_WAIT = 5000;
 const stopKey = (stop: LargeMapStop) => stop.key;
 
-/**
- * The map over the whole screen: moved and zoomed by hand, with every stop as a numbered button in order (the way
- * through it for a screen reader, which is told nothing of the map itself) and one button for the maps app.
- *
- * It draws from the network while there is any. Without, each stop has the map the phone holds around it, which can be
- * moved and brought closer, and stops where that ends.
- */
-export function LargeMap({ initial, map, onClose, stops }: { initial: string; map: TripMap; /** With the stop it was left on. */ onClose: (stop: string) => void; stops: readonly LargeMapStop[] }) {
-  const theme = useAppTheme();
-  const { t } = useI18n();
-  const insets = useSafeAreaInsets();
-  const [key, setKey] = useState(initial);
-  const [size, setSize] = useState<{ height: number; width: number } | null>(null);
-  const [panel, setPanel] = useState(0);
-  const [first, setFirst] = useState(false);
-  const stop = stops.find((item) => item.key === key) ?? stops[0];
-  const { keptAt, online } = map;
+/** Whether the map is to come from the network: while there is any, and it has not failed to bring the streets. */
+function useNetwork(online: boolean) {
   // A phone can say it is on wifi with nothing behind it: streets that do not come from there are taken from the phone's copy.
   const [stuck, setStuck] = useState(false);
   const [came, setCame] = useState(false);
@@ -67,7 +52,27 @@ export function LargeMap({ initial, map, onClose, stops }: { initial: string; ma
     const timer = setTimeout(() => setStuck(true), NETWORK_WAIT);
     return () => clearTimeout(timer);
   }, [came, online]);
-  const network = online && !stuck;
+  return { network: online && !stuck, setCame, setStuck, woke };
+}
+
+/**
+ * The map over the whole screen: moved and zoomed by hand, with every stop as a numbered button in order (the way
+ * through it for a screen reader, which is told nothing of the map itself) and one button for the maps app.
+ *
+ * It draws from the network while there is any. Without, each stop has the map the phone holds around it, which can be
+ * moved and brought closer, and stops where that ends.
+ */
+export function LargeMap({ initial, map, onClose, stops }: { initial: string; map: TripMap; /** With the stop it was left on. */ onClose: (stop: string) => void; stops: readonly LargeMapStop[] }) {
+  const theme = useAppTheme();
+  const { t } = useI18n();
+  const insets = useSafeAreaInsets();
+  const [key, setKey] = useState(initial);
+  const [size, setSize] = useState<{ height: number; width: number } | null>(null);
+  const [panel, setPanel] = useState(0);
+  const [first, setFirst] = useState(false);
+  const stop = stops.find((item) => item.key === key) ?? stops[0];
+  const { keptAt, online } = map;
+  const { network, setCame, setStuck, woke } = useNetwork(online);
   // Read anew as a copy comes to the phone, but not under a map that does without: it would go back to its stop.
   const read = network ? null : keptAt;
   const shown = useMemo(() => {

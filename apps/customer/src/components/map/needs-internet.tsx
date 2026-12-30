@@ -21,7 +21,7 @@ export function useSheet({ at, kept, online, setStuck, woke }: { at: string; kep
   const [drawn, setDrawn] = useState(false);
   const blank = blankAt === at && !kept;
   if (blankAt !== null && !blank) setBlankAt(null);
-  const turn = useTurnOnceHeard({ at, blank, kept, online, woke });
+  const turn = useTurnOnceHeard({ at, blank, heard: useHeard(online, woke), kept });
   const onBlank = useCallback(
     (nothing: boolean) => {
       setBlankAt(nothing ? at : null);
@@ -35,22 +35,31 @@ export function useSheet({ at, kept, online, setStuck, woke }: { at: string; kep
 }
 
 /**
- * Counts the maps made for one place because the last was blank when a line came back: MapLibre on its own may not ask
- * again for minutes. One for each time the line comes back. One, too, when the maps' server wakes on a line that never
- * went, as a hotel's does; after a line that came back its answer is no news, and a map made then would throw away the
- * squares that are on their way.
+ * Another number each time there is news of a line; -1: there is none. It is news when the line comes back, and when the
+ * maps' server wakes on a line that never went, as a hotel's does. After a line that came back its answer is none: a map
+ * made for it would throw away the squares that are on their way.
  */
-function useTurnOnceHeard({ at, blank, kept, online, woke }: { at: string; blank: boolean; kept: boolean; online: boolean; woke: boolean }) {
+function useHeard(online: boolean, woke: boolean) {
+  const [first] = useState(online);
+  const [steady, setSteady] = useState(true);
+  if (steady && online !== first) setSteady(false);
+  if (!online) return -1;
+  return steady && woke ? 1 : 0;
+}
+
+/**
+ * Counts the maps made for one place because the last was blank when a line came back: MapLibre on its own may not ask
+ * again for minutes. One for each time a line is `heard` of, so a line that brings nothing makes no loop.
+ */
+function useTurnOnceHeard({ at, blank, heard, kept }: { at: string; blank: boolean; /** `useHeard`. */ heard: number; kept: boolean }) {
   const [turn, setTurn] = useState(0);
-  const [last, setLast] = useState({ kept, online, steady: true, woke });
+  const [last, setLast] = useState({ heard, kept });
   /** Where a map from before may still turn out to be blank. */
   const [due, setDue] = useState<string | null>(null);
-  if (last.online !== online || last.woke !== woke || last.kept !== kept) {
-    const steady = last.steady && last.online === online;
-    setLast({ kept, online, steady, woke });
-    const heard = last.online !== online || (woke && !last.woke && steady);
+  if (last.heard !== heard || last.kept !== kept) {
+    setLast({ heard, kept });
     // One that was drawn from the phone's own copy is followed by a new map anyway.
-    if (heard) setDue(online && !last.kept && !kept ? at : null);
+    if (last.heard !== heard) setDue(heard >= 0 && !last.kept && !kept ? at : null);
   }
   if (due !== null && due !== at) setDue(null);
   else if (due !== null && blank) {
