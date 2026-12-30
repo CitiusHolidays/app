@@ -266,9 +266,49 @@ describe.each(KINDS)('%s', (kind) => {
     expect(mockMade).toBe(2);
     await again({ check: false, line: 'WIFI', online: true });
     expect(mockMade).toBe(3);
-    await wait(120);
+    // The one made then may ask on a dead connection too: one more, and no loop.
+    await wait(14);
     expect(mockMade).toBe(3);
+    await wait(106);
+    expect(mockMade).toBe(4);
     expect(log).toEqual(['off', 'on']);
+  });
+
+  it.each([1, 3, 8])('has its map soon where Wi-Fi takes over %i s after mobile data came back, and both maps made then wait for nothing', async (later) => {
+    const again = await open(kind, offline);
+    await wait(13);
+    mockThings = deadUntil(4);
+    server = 'answers';
+    await again({ check: false, line: 'CELLULAR', online: true });
+    await wait(later);
+    await again({ check: false, line: 'WIFI', online: true });
+    await wait(14);
+    expect(mockMade).toBe(3);
+    await wait(8);
+    expect(words()).toBe(false);
+    await wait(600);
+    expect(mockMade).toBe(4);
+    expect(log).toEqual(['off', 'on', 'off']);
+  });
+
+  it('has its map soon on a line that stays, after three of the same kind that came for a moment and went', async () => {
+    const again = await open(kind, offline);
+    await wait(8);
+    server = 'answers';
+    for (let time = 0; time < 3; time += 1) {
+      await again({ check: false, line: 'CELLULAR', online: true });
+      await wait(16);
+      await again(offline);
+      await wait(13);
+    }
+    const made = mockMade;
+    // The first map on the line that stays is dead as well.
+    mockThings = deadUntil(made + 2);
+    await again({ check: false, line: 'CELLULAR', online: true });
+    await wait(17);
+    expect(words()).toBe(false);
+    await wait(600);
+    expect(mockMade).toBe(made + 2);
   });
 
   it('is made anew where it has given up and the server answers, twice at the most, and is then taken for a place with nothing to draw', async () => {

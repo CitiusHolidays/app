@@ -36,6 +36,8 @@ export function useSheet({ at, kept, line, online, setStuck }: { at: string; kep
   const woke = online && wokeOn === which;
   const of = `${at} ${which}`;
   const count = tries.of === of ? tries.count : 0;
+  // A line that comes back is a new one, be it of the same kind.
+  if (!online && tries.count > 0) setTries({ count: 0, of: '' });
   const quiet = online && count > MOST_TRIES;
   const missing = found?.at === at && !kept;
   if (found && !missing) setFound(null);
@@ -60,9 +62,9 @@ export function useSheet({ at, kept, line, online, setStuck }: { at: string; kep
  * Asks the maps' server while a map is blank on a line. `onWoke`: it answers, after a while in which it did not.
  * `onGivenUp`: it answers, and the map is `idle`, blank with nothing on its way: Android gives a square up for good when
  * its fetch is cut off, as when Wi-Fi takes over from mobile. After a `LONG` while a map that still waits counts as such too;
- * once, on a line that is just `back`, `SOON`. A line too slow to answer in time beside the map is left to it.
+ * once, `SOON` after a line came `back` or another took over from that. A line too slow to answer in time beside the map is left to it.
  */
-function useAnswers({ asks, back, idle, last, map, onGivenUp, onWoke }: { asks: boolean; /** `useHeard`. */ back: boolean; idle: boolean; /** No other is made for one that waits. */ last: boolean; /** Another for each new map. */ map: string; onGivenUp: () => void; onWoke: () => void }) {
+function useAnswers({ asks, back, idle, last, map, onGivenUp, onWoke }: { asks: boolean; /** `useHeard`. */ back: number | null; idle: boolean; /** No other is made for one that waits. */ last: boolean; /** Another for each new map. */ map: string; onGivenUp: () => void; onWoke: () => void }) {
   const [heard, setHeard] = useState(false);
   if (heard && !asks) setHeard(false);
   const [late, setLate] = useState<string | null>(null);
@@ -83,7 +85,7 @@ function useAnswers({ asks, back, idle, last, map, onGivenUp, onWoke }: { asks: 
     };
   });
   useEffect(() => {
-    if (!asks || !back) return;
+    if (!asks || back === null) return;
     const timer = setTimeout(() => soon.current(), SOON);
     return () => clearTimeout(timer);
   }, [asks, back]);
@@ -99,17 +101,17 @@ function useAnswers({ asks, back, idle, last, map, onGivenUp, onWoke }: { asks: 
  * Another number each time there is news of a line; -1: there is none. It is news when a line comes back, when another
  * takes over, when the maps' server answers on it after a while in which it did not, as a hotel's does once one has signed
  * in, and when it answers a map that has given up (`tries`). A map made at any other time would throw away the squares that are on their way.
- * `back`: the last news is that there is a line again after none.
+ * `back`: that number, while the news is that there is a line again after none, or that another then took over: a map made
+ * at such a time may ask on a dead connection (`SOON`). Null once a new map was made for any other news.
  */
 function useHeard(told: Line) {
   const [last, setLast] = useState({ ...told, back: false, news: 0 });
   // Not told for a moment, it is still the last one; "none" is no line that another could take over from.
   const now = { ...told, line: told.line ?? (last.online || !told.online ? last.line : undefined) };
   if (last.line !== now.line || last.online !== now.online || last.tries !== now.tries || last.woke !== now.woke) {
-    const news = isNews(last, now);
-    setLast({ ...now, back: news ? !last.online : last.back, news: last.news + (news ? 1 : 0) });
+    setLast({ ...now, back: !last.online || (last.back && !isAnswer(last, now)), news: last.news + (isNews(last, now) ? 1 : 0) });
   }
-  return { back: now.online && last.back, heard: now.online ? last.news : -1 };
+  return { back: now.online && last.back ? last.news : null, heard: now.online ? last.news : -1 };
 }
 
 interface Line {
@@ -119,9 +121,14 @@ interface Line {
   woke: boolean;
 }
 
+/** The maps' server answered, for a map that had given up or after a while in which it did not. */
+function isAnswer(last: Line, now: Line) {
+  return now.tries > last.tries || (now.woke && !last.woke);
+}
+
 function isNews(last: Line, now: Line) {
   if (!now.online) return false;
-  if (!last.online || now.tries > last.tries || (now.woke && !last.woke)) return true;
+  if (!last.online || isAnswer(last, now)) return true;
   // Which line it is may only be known a moment later: that is no other.
   return last.line !== undefined && now.line !== undefined && last.line !== now.line;
 }
