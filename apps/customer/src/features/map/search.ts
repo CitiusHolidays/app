@@ -59,11 +59,11 @@ const wordsIn = (text: string) => ` ${text.normalize('NFKC').toLowerCase().split
 const piecesOf = (address: string) => written(address.split(/[,\n]/));
 
 /**
- * 5 or 6 digits, "431 003" or "97204-1234", with no more digits beside them as a telephone number has ("98200 00000"); or the
- * British form.
+ * 5 or 6 digits, "431 003" or "97204-1234", with no more digits beside them as a telephone number has ("98200 00000"): on the
+ * same line, and not in a bracket that opens after them. Or the British form, which "C4 5TH" is not.
  */
-const POST_CODE = /(?<!\p{Nd}|\p{Nd}{3}[\s()/.-]{1,3}|\+\p{Nd}{1,3}[\s()/.-]{1,3})(?:\p{Nd}{5,6}|\p{Nd}{3} \p{Nd}{3}|\p{Nd}{5}-\p{Nd}{4})(?!\p{Nd}|[\s()/.-]{1,3}\p{Nd}{3})|\b[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}\b/u;
-const TELEPHONE = /\b(?:call|fax|mob(?:ile)?|ph(?:one)?|tel(?:ephone)?)\b[\s.:]*(?:no\b[\s.:]*)?[+\p{Nd}][\p{Nd}\s()/.-]*/giu;
+const POST_CODE = /(?<!\p{Nd}|\p{Nd}{3}(?:[^\S\n]|[()/.-]){1,3}|\+\p{Nd}{1,3}(?:[^\S\n]|[()/.-]){1,3})(?:\p{Nd}{5,6}|\p{Nd}{3} \p{Nd}{3}|\p{Nd}{5}-\p{Nd}{4})(?!\p{Nd}|(?:[^\S\n]|[)/.-]){1,3}\p{Nd}{3})|\b[A-Z]{1,2}\d[A-Z\d]? ?\d(?!ST|ND|RD|TH)[A-Z]{2}\b/u;
+const TELEPHONE = /\b(?:call|fax|mob(?:ile)?|ph(?:one)?|tel(?:ephone)?)\b(?:[^\S\n]|[.:])*(?:no\b(?:[^\S\n]|[.:])*)?[+\p{Nd}](?:[\p{Nd}()/.-]|[^\S\n])*/giu;
 export const hasPostCode = (address: string) => POST_CODE.test(address.replace(TELEPHONE, ' '));
 
 /** "Dal Lake Srinagar-190001" says Srinagar; "Agra-Delhi Road" does not say Agra. */

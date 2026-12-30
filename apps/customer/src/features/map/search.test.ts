@@ -163,6 +163,7 @@ describe('a postal code in an address', () => {
   it.each([
     'Sector 21, Dwarka, New Delhi, Delhi 110075', 'Sector 13 110075', 'Jalna Road, Aurangabad 431 003', 'Dal Lake Srinagar-190001', '525 SW Morrison, Portland, OR 97204', 'Portland, OR 97204-1234',
     '1 Horse Guards, London SW1A 1AA', 'Coldra Woods, Newport NP201DW', 'माल रोड, अमृतसर १४३००१', 'Fort Road, Agra 282001. Tel 98200 00000',
+    'Mumbai 400001\n022 25000001', 'Mumbai 400001\r\n022 25000001', 'Mumbai 400001 (022 25000001)', '022 25000001\nMumbai 400001', 'Tel 022 25000001\n400001 Mumbai',
   ])('is there: %s', (address) => {
     expect(hasPostCode(address)).toBe(true);
   });
@@ -170,6 +171,7 @@ describe('a postal code in an address', () => {
   it.each([
     'Taj Road, Agra', 'Plot 4, Agra', 'Flat A1 4th Floor, Agra', 'Khasra 1234567, Agra', '-', '',
     'Taj Road, Agra. Tel 98200 00000', 'Taj Road, Agra 98200 00000', 'Taj Road +91 98200-00000', 'Taj Road, +91 562 223 1234', 'Taj Road (0562) 223456', 'Taj Road, Phone: 223456', 'Taj Road, Tel. no. 223 456', 'Taj Road, ९८२०० ०००००', 'Taj Road, 9820000000',
+    'NO B12 2ND FLOOR, MG ROAD, UDAIPUR', 'FLAT C4 5TH CROSS', 'SHOP E1 1ST FLOOR', 'SHOP E1 3RD FLOOR', 'Taj Road, Tel 0562 (223456)', 'Taj Road 0562 (223456)', 'Taj Road (98200 00000)',
   ])('is not, nor is a telephone number one: %s', (address) => {
     expect(hasPostCode(address)).toBe(false);
   });
