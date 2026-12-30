@@ -76,17 +76,21 @@ function isAddress(address: string, city: string, names: Names) {
   return (pieces.length > 1 && pieces.some((piece) => isTownName(bare(piece), names))) || endsInTown(bare(address), names);
 }
 
+/** What a street, a house or a part of a town ends in, before its number. */
+const STREET =
+  / (?:airport|ave|avenue|bagh|bazaar|bazar|beach|block|blvd|boulevard|building|bypass|chowk|circle|colony|complex|crescent|cross|drive|enclave|floor|fort|ganj|gardens?|gate|ghat|highway|hills?|house|junction|lake|lane|layout|lines|mall|marg|market|nagar|no|park|phase|place|plaza|plot|rd|road|sector|square|st|stand|station|street|tower|vihar|ward|way) $/;
+
 /**
- * Whether the address puts its town (`part`) where the list has it. What follows the town has to be a state or country it is
- * in: "Aurangabad Bihar" is not the one in Maharashtra, and in "Niagara Falls, ON" the list does not know what ON is. An
- * address that leaves the town out may name no other state.
+ * Whether the city and the address leave the town where the list has it: nothing is written but the town (`part`), a state or
+ * country it is in, and streets. Whatever else there is may be another state, or short for one ("HP", "Niagara Falls, ON").
  */
-function isThere(address: string, { part, town }: { part: string; town: Found }, names: Names) {
-  const pieces = piecesOf(address).map((piece) => wordsIn(piece));
-  const at = pieces.findLastIndex((piece) => piece.includes(wordsIn(part)));
-  if (at >= 0) return [pieces[at]!.slice(pieces[at]!.lastIndexOf(wordsIn(part)) + wordsIn(part).length), ...pieces.slice(at + 1)].every((after) => !after.trim() || isTownIn(town, after, names) === 'in');
-  return pieces.every((piece) => piece.trim().split(' ').every((_, from, words) => isTownIn(town, words.slice(from).join(' '), names) !== 'out'));
-}
+const isThere = (texts: readonly string[], { part, town }: { part: string; town: Found }, names: Names) =>
+  // "London ON" is near enough to London to be a slip of the pen.
+  isTownIn(town, part, names) &&
+  texts.flatMap(piecesOf).flatMap((piece) => wordsIn(piece).split(wordsIn(part))).every((text) => {
+    const words = wordsIn(text.replace(/[\s\p{Nd}]+$/u, ''));
+    return !words.trim() || STREET.test(words) || isTownIn(town, words, names);
+  });
 
 /**
  * What a hotel's button searches for: the office's own words and nothing else, its name, its address as written, and its city
@@ -97,7 +101,7 @@ function hotelPlace(hotel: Sought, names: Names): PlaceToOpen | null {
   const [city = '', address = ''] = (hotel.said ?? []).map((text) => text?.trim() ?? '');
   if (!hotel.query.trim() || !isAddress(address, city, names)) return null;
   const found = hasPostCode(address) ? null : townFor(hotel, names);
-  return { near: found && isThere(address, found, names) ? nearTown(found.town) : null, query: written([hotel.query, address.replace(/[\s,]*\n\s*/g, ', '), saysPlace(address, city) ? '' : city]).join(', ') };
+  return { near: found && isThere([city, address], found, names) ? nearTown(found.town) : null, query: written([hotel.query, address.replace(/[\s,]*\n\s*/g, ', '), saysPlace(address, city) ? '' : city]).join(', ') };
 }
 
 /** What the list says to `answer` of what is `asked`, once, as the page comes up; null: it has not answered. */

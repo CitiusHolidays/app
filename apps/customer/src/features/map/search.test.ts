@@ -230,6 +230,17 @@ describe('the buttons of a page', () => {
       ['Maharashtra', 'Hotel Sagar', 'Aurangabad', 'Station Road Bihar', 'Hotel Sagar, Station Road Bihar, Aurangabad', null],
       ['USA & Canada', 'Hilton', 'Niagara Falls', '6755 Fallsview Blvd, Niagara Falls, ON L2G 3W7', 'Hilton, 6755 Fallsview Blvd, Niagara Falls, ON L2G 3W7', null],
       ['India', 'Hotel Sagar', 'Aurangabad', 'Station Road', 'Hotel Sagar, Station Road, Aurangabad', null],
+      ['USA & Canada', 'Hilton', 'Niagara Falls, ON', '6755 Fallsview Blvd', 'Hilton, 6755 Fallsview Blvd, Niagara Falls, ON', null],
+      ['USA & Canada', 'Hilton', 'Niagara Falls', '6755 Fallsview Blvd, ON', 'Hilton, 6755 Fallsview Blvd, ON, Niagara Falls', null],
+      ['Uttarakhand', 'Hotel Sagar', 'Srinagar, Jammu & Kashmir', 'Boulevard Road', 'Hotel Sagar, Boulevard Road, Srinagar, Jammu & Kashmir', null],
+      ['Uttarakhand', 'Hotel Sagar', null, 'Station Road, J&K, Srinagar', 'Hotel Sagar, Station Road, J&K, Srinagar', null],
+      ['Chhattisgarh', 'Hotel Sagar', 'Bilaspur', 'Station Road, HP', 'Hotel Sagar, Station Road, HP, Bilaspur', null],
+      ['Chhattisgarh', 'Hotel Sagar', 'Bilaspur', 'Station Road HP', 'Hotel Sagar, Station Road HP, Bilaspur', null],
+      ['USA', 'Hilton', 'Boston', 'High Street, Lincolnshire', 'Hilton, High Street, Lincolnshire, Boston', null],
+      ['England', 'Hilton', 'London (ON)', '325 Dundas Street', 'Hilton, 325 Dundas Street, London (ON)', null],
+      // Streets, and the town's own state before it or beside the city.
+      ['Kashmir', 'Hotel Sagar', 'Srinagar, Jammu and Kashmir', 'Boulevard Road, Ward 3', 'Hotel Sagar, Boulevard Road, Ward 3, Srinagar, Jammu and Kashmir', AT.srinagar],
+      ['Uttarakhand', 'Hotel Sagar', null, 'Station Road, Kashmir, Srinagar', 'Hotel Sagar, Station Road, Kashmir, Srinagar', AT.srinagar],
     ] as const)('search for a hotel by the office’s words alone, from its town where the address leaves no other: %s, %s, %s, %s', async (destination, query, city, address, words, at) => {
       const open = await hotel(destination, query, city, address);
       expect(open?.query).toBe(words);

@@ -833,12 +833,9 @@ export function endsInTown(address: string, names: Names) {
   });
 }
 
-/** Whether `text` is the town by another name, or a state or country it is in (`in`), or another state (`out`); null: it is no place of these. */
-export function isTownIn(town: Found, text: string, names: Names): 'in' | 'out' | null {
-  const { exact } = calledSo(names, plainName(text));
-  if (exact.some((found) => (found.kind === 'area' ? isIn(town, found) : isTownFound(found) && kilometres(found, town) <= SAME_TOWN))) return 'in';
-  return exact.some((found) => found.kind === 'area') ? 'out' : null;
-}
+/** Whether `text` is the town by another name, or a state or country it is in. */
+export const isTownIn = (town: Found, text: string, names: Names) =>
+  calledSo(names, plainName(text)).exact.some((found) => (found.kind === 'area' ? isIn(town, found) : isTownFound(found) && kilometres(found, town) <= SAME_TOWN));
 
 /** The town that the place's own name holds (`townInName`). */
 export function townNamed(name: string, destination: string, names: Names): Found | null {
