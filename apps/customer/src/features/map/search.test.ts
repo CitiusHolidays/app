@@ -163,27 +163,33 @@ describe('the buttons of a page', () => {
   afterEach(() => {
     Platform.OS = os;
   });
-  const CERTAIN: Sought = { destination: 'Kashmir', query: 'SMHS Hospital, Srinagar' };
-  const BARE: Sought = { destination: 'Rajasthan and Agra', query: 'Mehtab Bagh' };
+  const HOSPITAL: Sought = { destination: 'Kashmir', query: 'SMHS Hospital, Srinagar' };
   const buttons = async (places: readonly (Sought | null)[]) => (await renderHook(() => useSearches(places))).result;
 
-  it('has none on an iPhone for a place whose town is not certain, which it may look for anywhere in the world', async () => {
-    Platform.OS = 'ios';
-    jest.mocked(findNames).mockImplementation(async (keys) => find(keys));
-    const found = await buttons([CERTAIN, BARE, null, { ...BARE, query: ' ' }]);
-    await waitFor(() => expect(found.current[0]).toMatchObject({ near: { lat: 34.0911 }, query: 'SMHS Hospital, Srinagar' }));
-    expect(found.current.slice(1)).toEqual([null, null, null]);
-  });
+  describe.each(['ios', 'android'] as const)('on %s', (phone) => {
+    beforeEach(() => {
+      Platform.OS = phone;
+      jest.mocked(findNames).mockImplementation(async (keys) => find(keys));
+    });
 
-  it('sends the words as they are written on Android, from the first frame', async () => {
-    Platform.OS = 'android';
-    jest.mocked(findNames).mockReturnValue(new Promise(() => undefined));
-    expect((await buttons([CERTAIN, BARE, null])).current).toEqual([{ near: null, query: 'SMHS Hospital, Srinagar' }, { near: null, query: 'Mehtab Bagh' }, null]);
-  });
+    it('start in the town that is written of a hotel, a hospital or a sight', async () => {
+      const hotel = { destination: 'Kashmir', query: 'Lake View Houseboats' };
+      const found = await buttons([{ ...hotel, said: ['Srinagar', null] }, { ...hotel, said: [null, 'Boulevard Road, Srinagar 190001'] }, HOSPITAL, { destination: 'Rajasthan and Agra', query: 'Mehtab Bagh, Agra' }]);
+      await waitFor(() => expect(found.current[0]).toMatchObject({ near: { lat: 34.0911 }, query: 'Lake View Houseboats, Srinagar, Kashmir' }));
+      expect(found.current.slice(1)).toMatchObject([{ near: { lat: 34.0911 } }, { near: { lat: 34.0911 }, query: 'SMHS Hospital, Srinagar' }, { near: { lat: 27.18 }, query: 'Mehtab Bagh, Agra' }]);
+    });
 
-  it('knows no town when the list fails', async () => {
-    Platform.OS = 'ios';
-    jest.mocked(findNames).mockRejectedValue(new Error('No list of places'));
-    expect((await buttons([CERTAIN])).current).toEqual([null]);
+    it('are not there where no town is certain, which a maps app may look for anywhere', async () => {
+      const found = await buttons([HOSPITAL, { destination: 'Kashmir', query: 'Lake View Houseboats', said: [null, null] }, { destination: 'Kashmir', query: 'City Hospital' }, { destination: 'Rajasthan and Agra', query: 'Mehtab Bagh' }, null, { ...HOSPITAL, query: ' ' }]);
+      await waitFor(() => expect(found.current[0]).not.toBeNull());
+      expect(found.current.slice(1)).toEqual([null, null, null, null, null]);
+    });
+
+    it('are not there until the list has answered, nor when it fails', async () => {
+      jest.mocked(findNames).mockReturnValue(new Promise(() => undefined));
+      expect((await buttons([HOSPITAL])).current).toEqual([null]);
+      jest.mocked(findNames).mockRejectedValue(new Error('No list of places'));
+      expect((await buttons([HOSPITAL])).current).toEqual([null]);
+    });
   });
 });

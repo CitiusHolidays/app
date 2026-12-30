@@ -207,10 +207,10 @@ export function keptView(point: Point, all: readonly Point[], room: { height: nu
 }
 
 /** What a stop's map button opens: the town it is about, else a search, in the town that its own words say. Null: it has no button. */
-export function openingOf({ mapQuery }: Pick<PlanStop, 'mapQuery'>, at: Placed | null | undefined, os?: string): PlaceToOpen | null {
+export function openingOf({ mapQuery }: Pick<PlanStop, 'mapQuery'>, at: Placed | null | undefined): PlaceToOpen | null {
   if (at && !at.loose) return { at, query: at.name };
   if (!mapQuery) return null;
-  return offered(at?.said ? { near: { lat: at.lat, lng: at.lng, reach: TOWN_REACH }, query: at.said.reduce(join, mapQuery) } : { query: mapQuery }, os);
+  return offered(at?.said ? { near: { lat: at.lat, lng: at.lng, reach: TOWN_REACH }, query: at.said.reduce(join, mapQuery) } : { query: mapQuery });
 }
 
 /** The least of a pin that the pager needs to write on it. */

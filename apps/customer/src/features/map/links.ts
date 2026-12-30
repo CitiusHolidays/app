@@ -50,11 +50,10 @@ export function mapsAppUrl(os: string, { at, near, query }: PlaceToOpen, version
 export const TOWN_REACH = 20;
 
 /**
- * What a map button may open, for every one of them. An iPhone's maps app takes a bare name to any place in the world that
- * has it ("Mehtab Bagh", of Agra, to a street in Lucknow), so there a place whose town is not known for certain has no
- * button. Google's app finds it by its name, as it is written.
+ * What a map button may open, for every one of them: only a place with a spot or a certain town. Without one, Apple's app
+ * takes a bare name to any place in the world that has it, and Google's searches round whatever it showed last.
  */
-export const offered = (place: PlaceToOpen | null, os: string = Platform.OS) => (place && (place.at || place.near || os !== 'ios') ? place : null);
+export const offered = (place: PlaceToOpen | null) => (place && (place.at || place.near) ? place : null);
 
 /** The same in the browser, for a phone with no maps app. Google's search link takes no centre, so its words say where. */
 export function webMapUrl({ at, query }: PlaceToOpen) {

@@ -91,7 +91,7 @@ describe('a trip on the map', () => {
     expect(openingOf({ mapQuery: 'Srinagar Golf Club' }, town)).toEqual({ near, query: 'Srinagar Golf Club, Kashmir' });
     expect(openingOf({ mapQuery: 'Zoo, Trivandrum' }, { ...town, name: 'Thiruvananthapuram', said: ['Trivandrum', 'Kerala'] })?.query).toBe('Zoo, Trivandrum, Kerala');
     // In a town that only its day names, it has no search.
-    expect(openingOf({ mapQuery: 'Mughal gardens' }, { ...DAL, loose: true, name: 'Srinagar' }, 'ios')).toBeNull();
+    expect(openingOf({ mapQuery: 'Mughal gardens' }, { ...DAL, loose: true, name: 'Srinagar' })).toBeNull();
     // "Breakfast" names nothing to look for.
     expect(openingOf({ mapQuery: null }, town)).toBeNull();
   });
@@ -113,9 +113,8 @@ describe('a trip on the map', () => {
     for (const tile of tilesOf(view, room.width, room.height)) expect(kept).toContain(tileName(tile));
   });
 
-  it('offers no search on an iPhone for a place whose town is not certain', () => {
-    expect(openingOf({ mapQuery: 'Mehtab Bagh' }, null, 'ios')).toBeNull();
-    expect(openingOf({ mapQuery: 'Mehtab Bagh' }, null, 'android')).toEqual({ query: 'Mehtab Bagh' });
+  it('offers no search for a place whose town is not certain', () => {
+    expect(openingOf({ mapQuery: 'Mehtab Bagh' }, null)).toBeNull();
   });
 });
 

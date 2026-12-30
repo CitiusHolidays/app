@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 import { dayStops, type PlanStep } from '@/features/plan/day-plan';
 
 import { keysOf, kilometres, type Names } from './place';
@@ -26,11 +28,11 @@ const find = (keys: readonly string[]): Names => namesFrom(keys.length ? (db.pre
 
 const step = (index: number, text: string, title?: string): PlanStep => ({ date: 0, dayLabel: `Day ${index + 1}`, key: `day-${index + 1}-${index}`, state: 'upcoming', text, title });
 /** The plan as the app reads it from its text: what each stop's button opens, by its line, and where each day is. */
-function plan(destination: string, days: readonly (readonly string[])[], { hotels = '', os = 'ios', titles = [] as readonly string[] } = {}) {
+function plan(destination: string, days: readonly (readonly string[])[], { hotels = '', titles = [] as readonly string[] } = {}) {
   const steps = days.map((lines, index) => step(index, lines.join('\n'), titles[index]));
   const asked = tripToPlace(steps, destination, hotels);
   const places = placesOf(asked, steps, find(keysOf(asked)));
-  const opens = steps.map(({ key, text }) => dayStops(text, key).map((stop) => ({ line: stop.place, open: openingOf(stop, townSaid(stop, places), os), pin: places[stop.key] ?? null })));
+  const opens = steps.map(({ key, text }) => dayStops(text, key).map((stop) => ({ line: stop.place, open: openingOf(stop, townSaid(stop, places)), pin: places[stop.key] ?? null })));
   return { days: steps.map((one) => placeOfDay(one, places)?.name ?? null), opens };
 }
 const tripDay = (destination: string, lines: readonly string[]) => plan(destination, [lines]).days[0];
@@ -40,8 +42,29 @@ const sought = (destination: string, city: string) => {
   return aimed(hotel, find(searchKeys(hotel)));
 };
 
+describe.each(['ios', 'android'] as const)('a stop’s Map button on %s', (os) => {
+  const before = Platform.OS;
+  beforeAll(() => {
+    Platform.OS = os;
+  });
+  afterAll(() => {
+    Platform.OS = before;
+  });
+  const button = (destination: string, day: readonly string[], stop: string) => plan(destination, [day]).opens[0]!.find(({ line }) => line === stop)!.open;
+
+  it('is not there for a stop that only its day has a town for', () => {
+    expect(button('Rajasthan', ['Jaipur', 'Jantar Mantar'], 'Jantar Mantar')).toBeNull();
+    expect(button('Rajasthan and Agra', ['Agra', 'Dinner at Peshawri'], 'Dinner at Peshawri')).toBeNull();
+  });
+
+  it('starts in the town that the stop itself names', () => {
+    expect(button('Rajasthan', ['Jaipur', 'Jantar Mantar, Jaipur'], 'Jantar Mantar, Jaipur')).toEqual({ near: { lat: 26.915, lng: 75.82, reach: 20 }, query: 'Jantar Mantar, Jaipur, Rajasthan' });
+    expect(button('Rajasthan', ['Jaipur'], 'Jaipur')).toMatchObject({ at: { lat: 26.915, lng: 75.82 }, query: 'Jaipur' });
+  });
+});
+
 describe('the town a stop is in', () => {
-  it('is never the day’s, the title’s or the trip’s: an iPhone has no button, and Android the words as they are written', () => {
+  it('is never the day’s, the title’s or the trip’s, and it has no button', () => {
     const cases = [
       ['Rajasthan and Agra', [['Agra', 'Mehtab Bagh', 'Dinner at Peshawri']], ''],
       ['Delhi', [['Drive to Agra', 'Visit Red Fort']], ''],
@@ -51,11 +74,8 @@ describe('the town a stop is in', () => {
       ['India', [['Hawa Mahal']], ''],
     ] as const;
     for (const [destination, days, hotels] of cases) {
-      const [iphone, android] = ['ios', 'android'].map((os) => plan(destination, days, { hotels, os, titles: ['Agra'] }).opens[0]!);
-      for (const [index, { line, open }] of iphone!.entries()) {
-        if (/^(?:Agra|Drive|Arrive|Haridwar|Pushkar|Ajmer)/.test(line)) continue;
-        expect(open).toBeNull();
-        expect(android![index]!.open).toEqual({ query: line.replace(/^(?:Visit|Dinner at) /, '') });
+      for (const { line, open } of plan(destination, days, { hotels, titles: ['Agra'] }).opens[0]!) {
+        if (!/^(?:Agra|Drive|Arrive|Haridwar|Pushkar|Ajmer)/.test(line)) expect([line, open]).toEqual([line, null]);
       }
     }
   });
@@ -158,13 +178,12 @@ describe('any trip', () => {
       const stop = `${of(BEFORE)}${name}${isSaid ? `, ${town.name}` : ''}`;
       const day = of([[town.name, stop], [other.name, stop], [`Drive to ${other.name}`, stop], [town.name, other.name, stop], [stop, 'Evening flight home'], [stop], [`${other.name}. Then drive to Quexley.`, stop]]);
       const destination = of([town.name, `${town.name} and ${other.name}`, country, `${country}: ${town.name}, ${other.name}`]);
-      const at = (os: string) => plan(destination, [[other.name], day, [town.name]], { hotels: `Arrive in ${town.name}`, os, titles: ['', other.name] }).opens[1]!.find(({ line }) => line === stop)!.open;
-      const [open, words] = [at('ios'), at('android')];
-      const said = `${destination} | ${day.join('; ')} → ${JSON.stringify(open)} ${JSON.stringify(words)}`;
+      const { open } = plan(destination, [[other.name], day, [town.name]], { hotels: `Arrive in ${town.name}`, titles: ['', other.name] }).opens[1]!.find(({ line }) => line === stop)!;
+      const said = `${destination} | ${day.join('; ')} → ${JSON.stringify(open)}`;
       if (open) count.said += 1;
       else count.none += 1;
       if (open && (!isSaid || kilometres((open.at ?? open.near)!, town) > 13)) wrong.push(said);
-      if (!words?.query.startsWith(name) || (!open && (words.near || (!isSaid && words.query !== name)))) wrong.push(said);
+      if (open && !open.query.startsWith(name)) wrong.push(said);
     }
     expect(wrong).toEqual([]);
     expect(count.said).toBeGreaterThan(150);
