@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { corners } from '@/components/corners';
 import { GroundBand } from '@/components/map/ground-band';
 import { inMegabytes, pieceShows } from '@/features/map/piece-words';
-import type { TripPiece } from '@/features/map/trip-piece';
+import type { PieceState, TripPiece } from '@/features/map/trip-piece';
 import { useI18n } from '@/i18n/i18n';
 import { useAnnounce } from '@/lib/use-announce';
 
@@ -35,17 +35,12 @@ export function MapPiece({ band, low, needs, onBox, online, piece, width }: { /*
   const { save, state } = piece;
   const spoken = { failed: t('map.notSaved'), none: null, ready: null, refused: t('map.notSaved'), saved: t('map.savedSpoken'), saving: t('map.saving') }[state];
   useAnnounce(asked ? spoken : null);
-  const saved = state === 'saved';
-  const blank = needs && !saved;
-  // Said for the first card it is so on, and not for every other.
-  const [told, setTold] = useState({ blank: false, times: 0 });
-  if (told.blank !== blank) setTold({ blank, times: told.times + (blank ? 1 : 0) });
-  const first = blank && told.times <= 1;
+  const blank = needs && state !== 'saved';
+  const line = useLine(blank, state);
+  const first = useFirstTime(blank);
   useAnnounce(first ? t('map.needsInternet') : null);
   if (!blank && !pieceShows(piece, online)) return null;
   const live = first || (asked && !blank) ? 'polite' : 'none';
-  // There is nothing to tap once it is saved, nor when the server gives no more today: another try would only meet the same.
-  const line = blank ? { spoken: t('map.needsInternet'), words: t('map.needsInternet') } : saved ? { spoken: t('map.savedSpoken'), words: t('map.saved') } : state === 'refused' ? { spoken: t('map.notSaved'), words: t('map.notSaved') } : null;
   const onSave = () => {
     setAsked(true);
     save();
@@ -63,6 +58,21 @@ export function MapPiece({ band, low, needs, onBox, online, piece, width }: { /*
       </View>
     </>
   );
+}
+
+/** Whether `now` is so for the first time: what is so on card after card is said once. */
+function useFirstTime(now: boolean) {
+  const [told, setTold] = useState({ now: false, times: 0 });
+  if (told.now !== now) setTold({ now, times: told.times + (now ? 1 : 0) });
+  return now && told.times <= 1;
+}
+
+/** The words for a map with nothing to tap: blank, saved, or that the server gives no more today, when another try would only meet the same. */
+function useLine(blank: boolean, state: PieceState) {
+  const { t } = useI18n();
+  if (blank) return { spoken: t('map.needsInternet'), words: t('map.needsInternet') };
+  if (state === 'saved') return { spoken: t('map.savedSpoken'), words: t('map.saved') };
+  return state === 'refused' ? { spoken: t('map.notSaved'), words: t('map.notSaved') } : null;
 }
 
 interface Words {

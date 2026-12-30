@@ -117,10 +117,12 @@ export function MapPager<T>({ bodyKey, everyPage, initialIndex, low = false, map
   const box = useRef<ComponentRef<typeof View>>(null);
   const room = useRoom(map, box);
   const [large, setLarge] = useState(false);
-  const { corner, needs, onBox, tellNeeds } = useWords(map, room);
-  const { above, foot, height, seen, view, width } = usePanel(ring === null ? undefined : current, pins, map?.whole ?? NOWHERE, { cards, corner, low, mapped: room });
+  const shown = ring === null ? undefined : current;
+  const panel = usePanel(shown, pins, map?.whole ?? NOWHERE, { cards, low, mapped: room });
+  const { above, foot, height, view, width } = panel;
   const { bare, ...streets } = useStreets(map, view);
-  if (bare !== needs) tellNeeds(bare);
+  const { corner, onBox } = useCorner(room ? map : null, bare);
+  const seen = useSeen(shown, pins, panel, { corner, low });
   useImperativeHandle(ref, () => ({ show: (to, key) => pager.current?.show(to, key) ?? false }));
   const showStop = (key: string) => {
     if (key !== at) pager.current?.show(body.pageStops.indexOf(stops.findIndex((stop) => stop.key === key)), id);
@@ -153,7 +155,7 @@ export function MapPager<T>({ bodyKey, everyPage, initialIndex, low = false, map
           )}
         </Turning>
       </View>
-      {map && room ? <MapPiece band={bandUnder(corner, seen, view, { height, width })} low={low} needs={needs} onBox={onBox} online={map.online} piece={map.piece} width={width} /> : null}
+      {map && room ? <MapPiece band={bandUnder(corner, seen, view, { height, width })} low={low} needs={bare} onBox={onBox} online={map.online} piece={map.piece} width={width} /> : null}
       {everyPage ? <Tallest cardWidth={cardOf(width).card} onHeight={taller} pageKey={body.pageKey} pages={everyPage} renderCard={body.renderCard} /> : null}
       <LargeWhen initial={large ? current?.key : undefined} map={map} onClose={(left) => {
         setLarge(false);
@@ -163,12 +165,10 @@ export function MapPager<T>({ bodyKey, everyPage, initialIndex, low = false, map
   );
 }
 
-/** The words on the map, of its copy or that it `needs` internet, and the corner they take. */
-function useWords(map: TripMap | null, room: boolean) {
+/** The corner that the words on the map take, of its copy or that it is `bare` for want of internet. */
+function useCorner(map: TripMap | null, bare: boolean) {
   const [box, onBox] = useState<PieceBox | null>(null);
-  const [needs, tellNeeds] = useState(false);
-  const shown = map && room && (needs || pieceShows(map.piece, map.online));
-  return { corner: shown ? box : null, needs, onBox, tellNeeds };
+  return { corner: map && (bare || pieceShows(map.piece, map.online)) ? box : null, onBox };
 }
 
 /** A number of its own for each time `id` changes: a day come back to is a new list too, on its own opening card. */
@@ -247,8 +247,8 @@ function roomOf(low: boolean, mapped: boolean) {
   return { above: mapped ? open + space.sm : 0, foot: mapped ? (low ? CREDIT : CREDIT + space.xs) : 0, open };
 }
 
-/** The panel's size, where its map looks, and the pins drawn on it. */
-function usePanel(current: LargeMapStop | undefined, pins: readonly LargeMapStop[], whole: readonly Placed[], { cards, corner, low, mapped }: { cards: number; /** What the words on the copy take of the top left. */ corner: PieceBox | null; low: boolean; mapped: boolean }) {
+/** The panel's size, and where its map looks: at the current pin, or over the `towns` of the whole trip. */
+function usePanel(current: LargeMapStop | undefined, pins: readonly LargeMapStop[], whole: readonly Placed[], { cards, low, mapped }: { cards: number; low: boolean; mapped: boolean }) {
   const theme = useAppTheme();
   const { width: phone } = useWindowDimensions();
   const { above, foot, open } = roomOf(low, mapped);
@@ -260,13 +260,17 @@ function usePanel(current: LargeMapStop | undefined, pins: readonly LargeMapStop
     if (!mapped || (!current && !towns.length)) return null;
     return current ? viewOf(current, pins, { height, open, width }) : wholeView(towns, { height, open, width });
   }, [current, height, mapped, open, pins, towns, width]);
-  const seen = useMemo((): readonly MapStop[] => {
+  return { above, foot, height, open, towns, view, width };
+}
+
+/** The pins drawn on the panel; `corner`: what the words on the map take of its top left. */
+function useSeen(current: LargeMapStop | undefined, pins: readonly LargeMapStop[], { height, open, towns, view, width }: ReturnType<typeof usePanel>, { corner, low }: { corner: PieceBox | null; low: boolean }) {
+  return useMemo((): readonly MapStop[] => {
     if (!view) return pins;
     if (current) return pinsInSight(current, onePerSpot([current, ...pins]), view, { corner, height, low, open, width });
     const all = towns.map(({ lat, lng, name }, index) => ({ key: `whole-${index}`, lat, lng, look: 'ahead' as const, name, number: 0 }));
     return pinsInSight(all.find((pin) => !isUnder(corner, onScreen(pin, view, width, height))) ?? all[0]!, all, view, { corner, height, low, open, width });
   }, [corner, current, height, low, open, pins, towns, view, width]);
-  return { above, foot, height, open, seen, view, width };
 }
 
 /** The pin under a finger, or null. */
