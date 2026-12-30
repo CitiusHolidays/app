@@ -1,5 +1,5 @@
 /**
- * Plan lines (for `mixed-trips.test.ts`): words alone, or with where they are and how far from it a pin
+ * Plan lines (for `features/map/mixed-trips.test.ts`): words alone, or with where they are and how far from it a pin
  * may be, in km. 1 km for a sight and 3 km for a town, but for these, by name: towns whose middle OpenStreetMap has
  * elsewhere in the same town (Dubai, whose pin is the Burj Khalifa, 7.7 km from it; Haridwar, Kochi, Bhubaneswar, Hurghada,
  * Ajman, Tbilisi, Petra) and things too large for one spot (Dal Lake, Mount Pilatus, Komodo Island, Bet Dwarka).

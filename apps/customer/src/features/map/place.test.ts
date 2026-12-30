@@ -1,5 +1,6 @@
+import { PLACE_TRIPS, type PlaceLine, type PlaceTrip, REGION_LINES, UNSEEN_TRIPS } from '@/test/place-lines';
+
 import { type Found, keysOf, kilometres, type Names, placeTrip, scopeOf } from './place';
-import { UNSEEN_TRIPS, PLACE_TRIPS, type PlaceLine, type PlaceTrip, REGION_LINES } from './place-lines';
 import { namesFrom, placesQuery } from './places-list';
 
 jest.mock('expo-sqlite', () => ({}));

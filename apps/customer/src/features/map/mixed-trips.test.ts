@@ -1,5 +1,6 @@
+import { type CheckedLine, COUNTRY_TRIPS, MISLEADING_TRIPS, MIXED_TRIPS } from '@/test/place-lines-mixed';
+
 import { kilometres, keysOf, type Names, placeTrip } from './place';
-import { MIXED_TRIPS, type CheckedLine, COUNTRY_TRIPS, MISLEADING_TRIPS } from './place-lines-mixed';
 import { namesFrom, placesQuery } from './places-list';
 import { aimed, searchKeys, type Sought } from './search';
 

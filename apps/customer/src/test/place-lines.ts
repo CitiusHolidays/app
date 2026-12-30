@@ -1,5 +1,5 @@
 /**
- * Plan lines of the kind offices write, misspelt ones too, and where each is (for `place.test.ts`). `at` is what a
+ * Plan lines of the kind offices write, misspelt ones too, and where each is (for `features/map/place.test.ts`). `at` is what a
  * person would point to: looked up in OpenStreetMap (by hand for the few it does not know by that name), not in the list
  * of places the app carries. A pin is right within 1 km for a sight and 3 km for a town.
  */
